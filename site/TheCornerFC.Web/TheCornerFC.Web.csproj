@@ -31,8 +31,8 @@
     <ClientInputs Include="$(ClientSource)/src/**/*;$(ClientSource)/package.json;$(ClientSource)/vite.config.ts;$(WebSource)/src/lib/**/*.ts;$(WebSource)/src/lib/*.json" Exclude="$(WebSource)/src/lib/**/*.test.ts" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SkiaSharp" Version="3.116.1" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.116.1" />
+    <PackageReference Include="SkiaSharp" Version="4.158.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.158.0" />
   </ItemGroup>
   <!-- the link preview cards' font (Site/ShareCards.cs): the site's Archivo at two weights, OFL -->
   <ItemGroup>
