@@ -6289,12 +6289,13 @@ COMMIT;
 -- Repeatable. Not applied yet.
 -- Beat the Model's bots (owner's decision 2026-11-30): three characters on the leaderboard, each
 -- marked "bot" and said what it does, so nobody takes them for people. Each plays every Premier
--- League match and every XI by a fixed rule that uses only what was known before kick-off, and is
+-- League match and every XI by a fixed rule (results and line-ups from before kick-off only), and is
 -- scored exactly as a player is (btm_rating, the same formula as the leaderboard's). They sit among
 -- the players in rating order but take no place: a player's place counts players only.
 --
---   Coin Flip Colin    scores: 1-0, 1-1 or 0-1 at random; XIs: 11 of the squad at random. The
---                      "random" is fixed by the match (md5 of its id), so it never changes.
+--   Coin Flip Colin    scores: 1-0, 1-1 or 0-1 at random; XIs: 11 of the club's current squad
+--                      (team_squads, refreshed nightly) at random. The "random" is fixed by the match
+--                      (md5 of its id). The squad list holds no result, so nothing leaks.
 --   Home Banker Hal    scores: 1-0 to the home side; XIs: the team's starting XI in its previous
 --                      finished match (the latest of its last five with 11 starters known).
 --   Draw Merchant Dee  scores: 1-1; XIs: the 11 who have started most for the team in the year
@@ -6328,7 +6329,7 @@ CREATE TABLE IF NOT EXISTS public.btm_bots (
     line text NOT NULL
 );
 INSERT INTO public.btm_bots (bot, name, line) VALUES
-    ('coin', 'Coin Flip Colin', 'Picks every score and every XI at random.'),
+    ('coin', 'Coin Flip Colin', 'Picks every score at random, and 11 of the current squad at random.'),
     ('home', 'Home Banker Hal', 'Backs the home side 1-0 every time, and picks the team''s last starting XI.'),
     ('draw', 'Draw Merchant Dee', 'Calls 1-1 every time, and picks the 11 who''ve started most this year.')
 ON CONFLICT (bot) DO UPDATE SET name = EXCLUDED.name, line = EXCLUDED.line;
@@ -6486,8 +6487,9 @@ BEGIN
     -- 1. Score picks: every match the model's score has been marked for and the bots haven't had
     WITH fresh AS (
         INSERT INTO public.btm_bot_done (fixture_id)
-        SELECT b.fixture_id FROM public.btm_model b
-        WHERE b.points IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.btm_bot_done d WHERE d.fixture_id = b.fixture_id)
+        SELECT b.fixture_id FROM public.btm_model b JOIN site.matches m ON m.fixture_id = b.fixture_id
+        WHERE b.points IS NOT NULL AND (m.data->>7) IS NOT NULL AND (m.data->>8) IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM public.btm_bot_done d WHERE d.fixture_id = b.fixture_id)
         ON CONFLICT DO NOTHING RETURNING fixture_id),
     picks AS (
         SELECT bt.bot, b.season, b.round,
@@ -6524,7 +6526,7 @@ BEGIN
     -- 2. XIs: every team scored in the line-ups and not had by the bots
     WITH fresh AS (
         INSERT INTO public.btm_bot_xi_done (fixture_id, team_id)
-        SELECT b.fixture_id, b.team_id FROM public.btm_xi_model b
+        SELECT b.fixture_id, b.team_id FROM public.btm_xi_model b JOIN site.matches m ON m.fixture_id = b.fixture_id
         WHERE b.scored AND NOT EXISTS (SELECT 1 FROM public.btm_bot_xi_done d WHERE d.fixture_id = b.fixture_id AND d.team_id = b.team_id)
         ON CONFLICT DO NOTHING RETURNING fixture_id, team_id),
     picks AS (

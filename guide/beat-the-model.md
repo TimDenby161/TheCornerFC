@@ -85,7 +85,7 @@ fixed rule using only what was known before kick-off, are rated by the same form
 
 | Bot | Scores | XIs |
 |---|---|---|
-| Coin Flip Colin | 1-0, 1-1 or 0-1, fixed by the match's id | 11 of the squad, fixed by the match's id |
+| Coin Flip Colin | 1-0, 1-1 or 0-1, fixed by the match's id | 11 of the club's current squad, fixed by the match's id |
 | Home Banker Hal | 1-0 to the home side | the team's XI in its previous finished match |
 | Draw Merchant Dee | 1-1 | the 11 who started most in the year before kick-off |
 
