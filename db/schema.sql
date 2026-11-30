@@ -6678,7 +6678,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Not applied yet.
+-- Repeatable. Applied 2026-11-30 to staging; production waiting.
 -- Beat the Model's leaderboard: the average a rating is pulled toward leans on the model while few
 -- people have played (owner's yes 2026-11-30). Until now it was the players' own average, so with one
 -- player it was that player's own figures: a single wrong pick pulled them toward 0%. Now each of the
