@@ -6732,7 +6732,7 @@ REVOKE ALL ON FUNCTION public.btm_board_avg(smallint, integer) FROM PUBLIC;
 
 COMMIT;
 
--- Repeatable. Not applied yet.
+-- Repeatable. Applied 2026-11-30 to staging; production waiting.
 -- Beat the Model's leaderboard gives The Model a rating (owner, 2026-11-30: "Give The Model a
 -- 'Rating'"): worked out by the same formula and averages as the players' and the bots'
 -- (btm_rating, btm_board_avg), from everything it played in the season or round, and shown in its
@@ -6811,7 +6811,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Not applied yet.
+-- Repeatable. Applied 2026-11-30 to staging; production waiting.
 -- Six more labelled bots on Beat the Model's leaderboard (owner, 2026-11-30: "make 6 labeled bots").
 -- Like Coin Flip Colin, Home Banker Hal and Draw Merchant Dee (20261130_btm_bots.sql), each is tagged
 -- "bot" with a line saying its rule, plays every match and XI by that rule, is rated as players are
