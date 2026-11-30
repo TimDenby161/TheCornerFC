@@ -106,7 +106,7 @@ describe('line-ups', () => {
 describe('the leaderboard', () => {
 	it('writes a count out of its total with the percentage', () => {
 		expect(frac(27, 33)).toBe('27/33 · 82%');
-		expect(frac(0, 0)).toBe('–');
+		expect(frac(0, 0)).toBe('0/0');
 	});
 	it('gives +1% a team after the first, up to +10%', () => {
 		expect(varietyBonus(0)).toBe(0);

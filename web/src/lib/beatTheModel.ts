@@ -173,7 +173,7 @@ export function boardRanks(top: BoardRow[], bots: BotRow[], model?: Board['model
 
 // "27/33 · 82%", or "–" when there is nothing to count
 export function frac(n: number, d: number): string {
-	return d > 0 ? `${n}/${d} · ${Math.round((100 * n) / d)}%` : '–';
+	return d > 0 ? `${n}/${d} · ${Math.round((100 * n) / d)}%` : `${n}/${d}`;
 }
 
 // The variety bonus a player has earned: +1% a team after the first, up to +10%

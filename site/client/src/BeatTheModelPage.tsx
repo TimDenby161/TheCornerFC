@@ -307,9 +307,7 @@ function Leaderboard({ n }: { n: number | null }) {
 	}, [which, n]);
 	const row = (r: BoardRow, rank: number | null) => <tr key={`${r[0]}-${r[1]}`} className={r[12] ? 'me' : undefined}>
 		<td>{rank ?? '–'}</td><td className="fpl-player">{r[1]}</td><td><b>{r[2].toFixed(1)}</b></td>
-		<td>{frac(r[3], r[4] * 11)}<div className="btm-vs">Model {r[4] ? `${r[5]}/${r[4] * 11}` : '–'}</div></td>
-		<td>{frac(r[6], r[8])}<div className="btm-vs">Model {r[8] ? `${r[9]}/${r[8]}` : '–'}</div></td>
-		<td>{frac(r[7], r[8])}<div className="btm-vs">Model {r[8] ? `${r[10]}/${r[8]}` : '–'}</div></td>
+		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td>
 		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
 	</tr>;
 	// a bot: rated and ranked as a player, quietly tagged; its rule shows on a tap
@@ -338,7 +336,7 @@ function Leaderboard({ n }: { n: number | null }) {
 						: <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
 					{t.me && !shown.some((r) => r[12]) && row(t.me, null)}
 				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Everyone is ranked by rating: players, The Model and the bots, which play every match by a fixed rule (tap one to see it).</div>}
+		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Ties split by correct starters, then results. Everyone is ranked by rating: players, The Model and the bots, which play every match by a fixed rule (tap one to see it).</div>}
 	</div>;
 }
 
