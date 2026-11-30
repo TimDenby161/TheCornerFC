@@ -185,5 +185,33 @@ class ModelRatingMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), 1)
 
 
+
+MORE_BOTS = ROOT / "db/migrations/20261130_btm_more_bots.sql"
+
+
+class MoreBotsMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(MORE_BOTS.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_six_more_bots_each_say_what_they_do(self):
+        sql = MORE_BOTS.read_text()
+        for name in ("Form Frank", "Big Six Barry", "Goal-Fest Gary", "Away Day Ali", "Youth Yasmin", "Veteran Vic"):
+            self.assertRegex(sql, rf"\('\w+', '{name}', '[^']{{20,}}")
+
+    def test_their_rules_read_only_from_before_kick_off(self):
+        sql = MORE_BOTS.read_text()
+        xi = sql.split("FUNCTION public.btm_bot_xi", 1)[1].split("$$;", 1)[0]
+        self.assertEqual(xi.count("f.kickoff < p_kickoff"), 6)
+        form = sql.split("FUNCTION public.btm_bot_form", 1)[1].split("$$;", 1)[0]
+        self.assertIn("f.kickoff < p_kickoff", form)
+
+    def test_the_back_fill_runs_once_and_nothing_is_granted(self):
+        sql = MORE_BOTS.read_text()
+        self.assertIn("IF EXISTS (SELECT 1 FROM public.btm_bot_seasons s WHERE s.bot = ANY (v_new))", sql)
+        self.assertNotIn("GRANT", sql)
+        functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
+
+
 if __name__ == "__main__":
     unittest.main()

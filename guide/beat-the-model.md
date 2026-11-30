@@ -90,6 +90,17 @@ fixed rule using only what was known before kick-off, are rated by the same form
 | Home Banker Hal | 1-0 to the home side | the team's XI in its previous finished match |
 | Draw Merchant Dee | 1-1 | the 11 who started most in the year before kick-off |
 
+Six more (`20261130_btm_more_bots.sql`, owner 2026-11-30), labelled the same way:
+
+| Bot | Scores | XIs |
+|---|---|---|
+| Form Frank | the side with more points from its last five, 2-1 (1-1 if level) | the 11 who started most in those five |
+| Big Six Barry | Arsenal, Chelsea, Liverpool, City, United or Spurs 2-0 against anyone else (1-1 otherwise) | the 11 who started most in the last ten |
+| Goal-Fest Gary | 2-2 | the XI from two games ago |
+| Away Day Ali | 1-0 to the away side | the 11 with the most minutes in the year before kick-off |
+| Youth Yasmin | 2-1 to the home side | the 11 youngest in the club's current squad |
+| Veteran Vic | 0-0 | the 11 oldest in the club's current squad |
+
 `btm_bot_score()` runs after the players' scoring in every match-day run
 (`beat_the_model.score_bots_safely`); the first run scores the season so far.
 
