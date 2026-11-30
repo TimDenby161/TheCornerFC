@@ -5980,7 +5980,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Beat the Model's one leaderboard (owner's decisions 2026-11-30): the most accurate guesser, not the
 -- one who guesses most. It replaces the separate scores and line-ups tables on the page.
 --
