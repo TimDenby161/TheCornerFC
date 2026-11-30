@@ -69,7 +69,7 @@ One table for both games, on the **Leaderboard** tab: the most accurate guesser,
 - **The rating** (out of 100) is the mean of three accuracies: starters (correct / 11 a XI), results
   and exact scores (each / picks). Each is pulled toward everyone's average while there are few picks,
   as if the player also had 3 average XIs and 10 average score picks, so one lucky guess can't top
-  it; a part never played counts as average. Then a variety bonus: +1% a different team picked an
+  it; a part never played counts as average. The average is the players' figures blended with the model's in the same season or round, the model counting as 10 XIs and 50 score picks (`btm_board_avg`, `20261130_btm_rating_prior.sql`): it decides the average while few have played, and fades as players pick more. Then a variety bonus: +1% a different team picked an
   XI for, after the first, up to +10%. More picks only make the accuracy more the player's own.
 - Ties split by correct starters, then right results. The round email's "Season so far" place uses
   the same ranking.

@@ -15,9 +15,13 @@ export default defineConfig({
 		outDir: '../TheCornerFC.Web/wwwroot/client',
 		emptyOutDir: true,
 		sourcemap: false,
+		manifest: true,
 		rollupOptions: {
 			input: 'src/islands.tsx',
-			output: { entryFileNames: 'islands.js', chunkFileNames: '[name].js', assetFileNames: '[name][extname]' }
+			// every file gets a hash of its content in its name, so each release asks for new files and
+			// no browser or cache keeps an old copy. The page learns the entry's name from the manifest
+			// (Site/ClientAssets.cs); the parts import it by the same name, so React is loaded once
+			output: { entryFileNames: 'islands-[hash].js', chunkFileNames: '[name]-[hash].js', assetFileNames: '[name]-[hash][extname]' }
 		}
 	},
 	test: { include: ['src/**/*.test.{ts,tsx}'], environment: 'node' }

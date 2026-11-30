@@ -218,4 +218,13 @@ public class PlayTests
         Assert.Contains("\"p_round\":14", site.Handler.Bodies[asked]);
         Assert.Equal("Bearer access-9", asked.Headers.Authorization!.ToString());
     }
+
+    [Fact]
+    public void The_react_entry_is_read_from_vites_manifest_and_nothing_odd_is_taken()
+    {
+        Assert.Equal("islands-AbC_12-x.js", ClientAssets.EntryOf("""{"src/islands.tsx":{"file":"islands-AbC_12-x.js","isEntry":true},"x":{"file":"BeatTheModelPage-1.js"}}"""));
+        Assert.Null(ClientAssets.EntryOf("""{"src/islands.tsx":{"file":"../evil.js","isEntry":true}}"""));
+        Assert.Null(ClientAssets.EntryOf("not json"));
+        Assert.Null(ClientAssets.EntryOf(null));
+    }
 }

@@ -151,5 +151,23 @@ class BotsMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
 
 
+
+PRIOR = ROOT / "db/migrations/20261130_btm_rating_prior.sql"
+
+
+class RatingPriorMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(PRIOR.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_the_average_leans_on_the_model_as_10_xis_and_50_picks(self):
+        sql = PRIOR.read_text()
+        self.assertIn("+ 110 * m.mx)", sql)
+        self.assertIn("+ 50 * m.mr)", sql)
+        self.assertIn("+ 50 * m.me)", sql)
+        self.assertIn("REVOKE ALL ON FUNCTION public.btm_board_avg(smallint, integer) FROM PUBLIC;", sql)
+        self.assertNotIn("GRANT", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

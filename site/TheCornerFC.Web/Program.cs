@@ -41,6 +41,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 });
 
 var app = builder.Build();
+ClientAssets.Load(app.Environment.WebRootPath);   // the React parts' entry, by its hashed name
 
 app.UseForwardedHeaders();
 app.UseGate(env);

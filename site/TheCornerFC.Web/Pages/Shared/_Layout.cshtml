@@ -31,11 +31,11 @@
 <html lang="en">
 <head>
     <partial name="_Head" />
-    <link rel="stylesheet" href="/styles/styles.css" />
-    <link rel="stylesheet" href="/styles/crest-hues.css" />
-    <link rel="stylesheet" href="/styles/app.css" />
-    <link rel="stylesheet" href="/styles/placed.css" />
-    <link rel="stylesheet" href="/site.css" />
+    <link rel="stylesheet" href="/styles/styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/styles/crest-hues.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/styles/app.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/styles/placed.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body data-tab="@tab" data-tz="@visitor.Zone.Tz" data-uk-time="@(visitor.Zone.UkTime ? "1" : "0")">
@@ -117,10 +117,10 @@
 </main>
 <!-- the account box opens here, over the page (its props: the JSON) -->
 <div id="account-root"><script type="application/json">@Html.Raw(accountProps)</script></div>
-<script src="/site.js" nonce="@nonce"></script>
+<script src="/site.js" asp-append-version="true" nonce="@nonce"></script>
 @await RenderSectionAsync("Scripts", required: false)
 <!-- the React parts: the account box on every page, and each page's own (data-island) -->
-<script type="module" src="/client/islands.js" nonce="@nonce"></script>
+<script type="module" src="/client/@ClientAssets.Islands" nonce="@nonce"></script>
 <partial name="_Analytics" />
 </body>
 </html>

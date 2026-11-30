@@ -56,7 +56,9 @@ public class PlayerPageTests
         var (_, html) = await Get("/player/129033/career");
         Assert.Contains("data-island=\"rank-chart\"><script type=\"application/json\">{\"points\":[{\"label\":\"24/25\"", html);
         Assert.Contains("<svg viewBox=\"0 0 640 180\"", html);
-        Assert.Contains("<script type=\"module\" src=\"/client/islands.js\"", html);
+        // the React parts, at an address with the file's fingerprint, so a release reaches everyone at once
+        Assert.Matches("<script type=\"module\" src=\"/client/islands(-[A-Za-z0-9_-]+)?\\.js\"", html);
+        Assert.Matches("<link rel=\"stylesheet\" href=\"/styles/styles\\.[a-z0-9]+\\.css\"", html);
         Assert.Contains("rated as full-back", html);
     }
 
