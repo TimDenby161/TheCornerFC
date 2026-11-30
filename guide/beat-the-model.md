@@ -34,7 +34,7 @@ round, under a display name the player chooses (never their email). No mini-leag
 
 ## Line-ups (T-117, owner's decisions 2026-11-30)
 
-The page has three tabs: **Scores**, **Line-ups** (`?game=xi`) and **Leaderboard** (`?game=table`, both tables, each by season or round). On Line-ups: predict the starting XI of as many of the round's
+The page has three tabs: **Scores**, **Line-ups** (`?game=xi`) and **Leaderboard** (`?game=table`, the one table below, by season or round). On Line-ups: predict the starting XI of as many of the round's
 teams as you like, 11 players from the club's squad, one of them a goalkeeper. An XI can be changed
 until picks close, **90 minutes before kick-off** (before the clubs name their teams), when everyone
 sees the model's XI. Each XI scores 1 point per correct starter; the table ranks players by
@@ -58,6 +58,23 @@ sees the model's XI. Each XI scores 1 point per correct starter; the table ranks
   for 30 minutes, so the database is asked about once per club per half hour.
 - **Cost.** About 200 bytes a pick; 15 MB a season at 100 players who pick every XI, 150 MB at
   1,000. No API-Football calls: the line-ups are already captured.
+
+## The leaderboard (owner's decisions 2026-11-30)
+
+One table for both games, on the **Leaderboard** tab: the most accurate guesser, not the busiest
+(`db/migrations/20261130_btm_board.sql`, `btm_board` / `btm_board_rows`, `/btm/board`).
+
+- **Shown**, for the season or a round, for each player and the model on the same picks: correct
+  starters out of 11 a XI (27/33 for three), exact scores and right results out of the matches picked.
+- **The rating** (out of 100) is the mean of three accuracies: starters (correct / 11 a XI), results
+  and exact scores (each / picks). Each is pulled toward everyone's average while there are few picks,
+  as if the player also had 3 average XIs and 10 average score picks, so one lucky guess can't top
+  it; a part never played counts as average. Then a variety bonus: +1% a different team picked an
+  XI for, after the first, up to +10%. More picks only make the accuracy more the player's own.
+- Ties split by correct starters, then right results. The round email's "Season so far" place uses
+  the same ranking.
+- `btm_rounds` / `btm_seasons` carry the model's exact scores and results on each player's own
+  matches, and `btm_xi_rounds` / `btm_xi_seasons` the teams picked, added as they are scored.
 
 ## The round email (T-116)
 

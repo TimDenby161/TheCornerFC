@@ -89,5 +89,34 @@ class LineupsMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
 
 
+
+BOARD = ROOT / "db/migrations/20261130_btm_board.sql"
+
+
+class BoardMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(BOARD.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_players_reach_only_the_board_and_never_the_rows_behind_it(self):
+        sql = BOARD.read_text()
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO authenticated;", sql), ["public.btm_board(integer)"])
+        self.assertNotIn("TO anon", sql)
+        for fn in ("btm_board_rows(smallint, integer)", "btm_team_union(integer[], integer[])", "btm_score()", "btm_xi_score()"):
+            self.assertIn(f"REVOKE ALL ON FUNCTION public.{fn} FROM PUBLIC;", sql)
+
+    def test_the_rating_is_accuracy_pulled_to_the_average_with_a_capped_variety_bonus(self):
+        sql = BOARD.read_text()
+        self.assertIn("(coalesce(x.correct, 0) + 33 * a.px) / (11 * coalesce(x.played, 0) + 33)", sql)
+        self.assertIn("(coalesce(s.results, 0) + 10 * a.pr) / (coalesce(s.played, 0) + 10)", sql)
+        self.assertIn("(coalesce(s.exact, 0) + 10 * a.pe) / (coalesce(s.played, 0) + 10)", sql)
+        self.assertIn("LEAST(0.10, 0.01 * GREATEST(coalesce(pg_catalog.cardinality(x.teams), 0) - 1, 0))", sql)
+        self.assertIn("ORDER BY r.rating DESC, r.xi_correct DESC, r.results DESC", sql)
+
+    def test_every_function_pins_its_search_path(self):
+        sql = BOARD.read_text()
+        functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
+
+
 if __name__ == "__main__":
     unittest.main()

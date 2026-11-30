@@ -45,11 +45,17 @@ limit 1"""
 # Each account due this round's email, with what it says: confirmed, not anonymous, opted in, not
 # yet sent this round. Last round's figures and the season place are null for a player who hasn't
 # played them.
-RECIPIENTS = """
-with named as (
+# The season table's places: Beat the Model's one leaderboard (btm_board_rows, by rating), or, before
+# db/migrations/20261130_btm_board.sql is applied, the score game's points
+BOARD = """named as (
+    select b.user_id, rank() over (order by b.rating desc, b.xi_correct desc, b.results desc) as pos
+    from public.btm_board_rows(%(season)s::smallint, null) b join public.btm_players p using (user_id))"""
+POINTS = """named as (
     select s.user_id, rank() over (order by s.points desc, s.exact desc) as pos
     from public.btm_seasons s join public.btm_players p using (user_id)
-    where s.season = %(season)s)
+    where s.season = %(season)s)"""
+RECIPIENTS = """
+with {named}
 select u.id, u.email, e.token, p.display_name,
        r.points, (select coalesce(sum(b.points), 0) from public.btm_model b
                   where b.season = %(season)s and b.round = %(last)s) as model_points,
@@ -170,7 +176,9 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         (today,) = conn.execute("select count(*) from public.email_sends where sent_at >= %s", [start]).fetchone()
         room = max(0, DAILY_CAP - today)
-        rows = conn.execute(RECIPIENTS, {"season": season, "round": rnd, "last": rnd - 1, "limit": room}).fetchall()
+        (board,) = conn.execute("select to_regprocedure('public.btm_board_rows(smallint,integer)')").fetchone()
+        rows = conn.execute(RECIPIENTS.format(named=BOARD if board else POINTS),
+                            {"season": season, "round": rnd, "last": rnd - 1, "limit": room}).fetchall()
         if dry_run:
             print(f"Round email for round {rnd}: {len(rows)} due today (room for {room}); dry run, nothing sent")
             if rows:

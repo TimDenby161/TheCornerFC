@@ -836,6 +836,8 @@
   .xi-names li.xi-hit { color: var(--good-text); font-weight: 700; }
   .xi-names li.xi-hit::after { content: " ✓"; }
   .xi-names li.xi-miss { color: var(--text-muted); }
+  .btm-vs { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+  .btm-board td { vertical-align: top; }
   .fpl-scroll .btm-table { min-width: 0; }
   .btm-table th:nth-child(2), .btm-table td:nth-child(2) { text-align: left; }
   .btm-table tr.me td { font-weight: 700; }

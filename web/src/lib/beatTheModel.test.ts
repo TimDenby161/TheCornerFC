@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -100,5 +100,18 @@ describe('line-ups', () => {
 		const side = (mine: number | null, model: number | null) => ({ pick: null, model: null, started: null, mine, model_points: model });
 		expect(xiRoundScore([xm({ sides: { 40: side(8, 7), 50: side(null, 9) } }), xm({ sides: { 40: side(6, 8) } })]))
 			.toEqual({ you: 14, model: 15, xis: 2 });
+	});
+});
+
+describe('the leaderboard', () => {
+	it('writes a count out of its total with the percentage', () => {
+		expect(frac(27, 33)).toBe('27/33 · 82%');
+		expect(frac(0, 0)).toBe('–');
+	});
+	it('gives +1% a team after the first, up to +10%', () => {
+		expect(varietyBonus(0)).toBe(0);
+		expect(varietyBonus(1)).toBe(0);
+		expect(varietyBonus(4)).toBe(3);
+		expect(varietyBonus(20)).toBe(10);
 	});
 });

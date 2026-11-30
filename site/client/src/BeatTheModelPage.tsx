@@ -5,7 +5,7 @@
 // shown. And the round email's question until answered (T-116). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { goals, GROUPS, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type BtmMatch, type BtmRound, type BtmRow, type BtmTable, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiRow, type XiSide, type XiTable } from '../../../web/src/lib/beatTheModel.ts';
+import { frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -52,10 +52,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
 			{game === 'scores' && <Round round={round} n={n} step={step} put={put} />}
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} />}
-			{game === 'table' && <>
-				<Table n={n} key={`${round.season}-${n}`} />
-				<XiTableCard n={n} key={`xi-${round.season}-${n}`} />
-			</>}
+			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
 		</div>
 	</div>;
 }
@@ -192,34 +189,6 @@ function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: str
 	</div>;
 }
 
-function Table({ n }: { n: number | null }) {
-	const [which, setWhich] = useState<'season' | 'round'>('season');
-	const [t, setT] = useState<BtmTable | null>(null);
-	useEffect(() => {
-		let gone = false;
-		setT(null);
-		void ask<BtmTable>(`/btm/table${which === 'round' && n ? `?r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
-		return () => { gone = true; };
-	}, [which, n]);
-	const row = (r: BtmRow) => <tr key={`${r[0]}-${r[1]}`} className={r[6] ? 'me' : undefined}><td>{r[0]}</td><td className="fpl-player">{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td className="btm-wide">{r[4]}</td><td className="btm-wide">{r[5]}</td></tr>;
-	const shown = t?.top || [];
-	return <div className="stats-card" id="btm-table">
-		<div className="fpl-filters"><span className="stats-label">Scores table</span>
-			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
-			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
-		</div>
-		{!t ? <div className="stats-note">Loading…</div>
-			: !t.ok ? <div className="stats-note mt-warn" role="alert">{t.error || UNREACHABLE}</div>
-			: <div className="fpl-scroll"><table className="calib-table btm-table">
-				<thead><tr><th>#</th><th>Player</th><th>Pts</th><th title="Exact scores">Exact</th><th title="Right results, exact scores included" className="btm-wide">Results</th><th className="btm-wide">Played</th></tr></thead>
-				<tbody>
-					{t.model && <tr className="model"><td></td><td className="fpl-player">The Model</td><td>{t.model[0]}</td><td>{t.model[1]}</td><td className="btm-wide">{t.model[2]}</td><td className="btm-wide">{t.model[3]}</td></tr>}
-					{shown.length ? shown.map(row) : <tr><td colSpan={6}>No finished matches yet: the table fills as they are played.</td></tr>}
-					{t.me && !shown.some((r) => r[6]) && row(t.me)}
-				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Ties are split by exact scores.</div>}
-	</div>;
-}
 
 // ---- Line-ups (T-117) ----
 
@@ -326,31 +295,42 @@ function XiPicker({ fixture, teamId, name, start, onSaved }: { fixture: number; 
 	</div>;
 }
 
-function XiTableCard({ n }: { n: number | null }) {
+// The one leaderboard: the most accurate guesser, not the busiest (owner, 2026-11-30)
+function Leaderboard({ n }: { n: number | null }) {
 	const [which, setWhich] = useState<'season' | 'round'>('season');
-	const [t, setT] = useState<XiTable | null>(null);
+	const [t, setT] = useState<Board | null>(null);
 	useEffect(() => {
 		let gone = false;
 		setT(null);
-		void ask<XiTable>(`/btm/xi/table${which === 'round' && n ? `?r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
+		void ask<Board>(`/btm/board${which === 'round' && n ? `?r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
 		return () => { gone = true; };
 	}, [which, n]);
-	const signed = (d: number) => (d > 0 ? `+${d}` : `${d}`);
-	const row = (r: XiRow) => <tr key={`${r[0]}-${r[1]}`} className={r[6] ? 'me' : undefined}><td>{r[0]}</td><td className="fpl-player">{r[1]}</td><td>{signed(r[2])}</td><td>{r[3]}</td><td className="btm-wide">{r[4]}</td><td className="btm-wide">{r[5]}</td></tr>;
+	const row = (r: BoardRow) => <tr key={`${r[0]}-${r[1]}`} className={r[12] ? 'me' : undefined}>
+		<td>{r[0]}</td><td className="fpl-player">{r[1]}</td><td><b>{r[2].toFixed(1)}</b></td>
+		<td>{frac(r[3], r[4] * 11)}<div className="btm-vs">Model {r[4] ? `${r[5]}/${r[4] * 11}` : '–'}</div></td>
+		<td>{frac(r[6], r[8])}<div className="btm-vs">Model {r[8] ? `${r[9]}/${r[8]}` : '–'}</div></td>
+		<td>{frac(r[7], r[8])}<div className="btm-vs">Model {r[8] ? `${r[10]}/${r[8]}` : '–'}</div></td>
+		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
+	</tr>;
 	const shown = t?.top || [];
-	return <div className="stats-card" id="btm-xi-table">
-		<div className="fpl-filters"><span className="stats-label">Line-ups table</span>
+	const m = t?.model;
+	return <div className="stats-card" id="btm-board">
+		<div className="fpl-filters"><span className="stats-label">Leaderboard</span>
 			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
 			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
 		</div>
+		<div className="stats-note">The most accurate guesser, not the one who guesses most. Your rating is the average of your three accuracies (starters, exact scores, results) out of 100. With only a few picks it is pulled toward everyone's average, so one lucky guess can't top it. +1% for each different team you pick an XI for, up to +10%.</div>
 		{!t ? <div className="stats-note">Loading…</div>
 			: !t.ok ? <div className="stats-note mt-warn" role="alert">{t.error || UNREACHABLE}</div>
-			: <div className="fpl-scroll"><table className="calib-table btm-table">
-				<thead><tr><th>#</th><th>Player</th><th title="Correct starters minus the model's, over the same XIs">+/− model</th><th title="Correct starters">Starters</th><th className="btm-wide" title="The model's correct starters on the same XIs">Model's</th><th className="btm-wide">XIs</th></tr></thead>
+			: <div className="fpl-scroll"><table className="calib-table btm-table btm-board">
+				<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
+					<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th><th className="btm-wide" title="Different teams picked an XI for">Teams</th></tr></thead>
 				<tbody>
-					{shown.length ? shown.map(row) : <tr><td colSpan={6}>No XIs scored yet: the table fills as matches are played.</td></tr>}
-					{t.me && !shown.some((r) => r[6]) && row(t.me)}
+					{m && <tr className="model"><td></td><td className="fpl-player">The Model</td><td></td>
+						<td>{frac(m[0], m[1] * 11)}</td><td>{frac(m[2], m[4])}</td><td>{frac(m[3], m[4])}</td><td className="btm-wide">{m[5]}</td></tr>}
+					{shown.length ? shown.map(row) : <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
+					{t.me && !shown.some((r) => r[12]) && row(t.me)}
 				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Ranked by starters beaten the model by; ties split by correct starters.</div>}
+		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results.</div>}
 	</div>;
 }

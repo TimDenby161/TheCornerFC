@@ -135,6 +135,15 @@ public static class BeatTheModel
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the XI wasn't saved." }); }
         });
 
+        // The one leaderboard (db/migrations/20261130_btm_board.sql): the most accurate guesser
+        app.MapGet("/btm/board", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            try { return Json(await db.SiteAsk<JsonElement>("btm_board", new { p_round = Round(c) }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
         app.MapGet("/btm/xi/table", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;

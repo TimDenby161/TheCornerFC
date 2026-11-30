@@ -61,7 +61,8 @@ class ComposeTest(unittest.TestCase):
 
 def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted=3, ready="public.email_sends"):
     conn = MagicMock()
-    answers = {"to_regclass": (ready,), "site.matches": next_round, "where weekly": (opted,), "sent_at >=": (sent_today,)}
+    answers = {"to_regclass": (ready,), "to_regprocedure": ("btm_board_rows",), "site.matches": next_round,
+               "where weekly": (opted,), "sent_at >=": (sent_today,)}
 
     def execute(sql, params=None):
         result = MagicMock()
@@ -152,6 +153,17 @@ class RunTest(unittest.TestCase):
             self.assertEqual(round_email.run(now=NOW, conn=conn, post=post), 1)
         conn.rollback.assert_called_once()
         self.assertNotIn("u1", "".join(logs.output) + out.getvalue())
+
+
+class PlaceTest(unittest.TestCase):
+    def test_the_season_place_is_the_leaderboards_once_it_exists(self):
+        conn = fake_conn(recipients=[row()])
+        with patch.dict("os.environ", {"RESEND_API_KEY": "re_test"}), patch.object(config, "require_db_write"), \
+                redirect_stdout(io.StringIO()):
+            round_email.run(dry_run=True, now=NOW, conn=conn)
+        sent = [c.args[0] for c in conn.execute.call_args_list if "with named as" in c.args[0]]
+        self.assertTrue(sent and "btm_board_rows" in sent[0])
+        self.assertNotIn("{named}", sent[0])
 
 
 class MigrationTest(unittest.TestCase):

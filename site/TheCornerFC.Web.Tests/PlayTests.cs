@@ -45,6 +45,7 @@ public class PlayTests
         "email_prefs_get" => StubHandler.Json("""{"ok":true,"asked":false,"weekly":false}"""),
         "email_prefs_set" => StubHandler.Json("""{"ok":true,"asked":true,"weekly":true}"""),
         "email_unsubscribe" => StubHandler.Json("""{"ok":true}"""),
+        "btm_board" => StubHandler.Json("""{"ok":true,"season":2026,"round":14,"players":1,"top":[[1,"Fan",70.5,11,1,9,2,2,2,1,1,1,true]],"me":null,"model":[36,4,1,1,2,4]}"""),
         "site_doc" when r.RequestUri!.Query.Contains("p_key=site&") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Liverpool","50":"Manchester City"}}"""),
         _ => StubHandler.Json("null"),
     });
@@ -201,5 +202,18 @@ public class PlayTests
         var elsewhere = new HttpRequestMessage(HttpMethod.Post, "/email/prefs") { Content = new StringContent("""{"weekly":true}""", Encoding.UTF8, "application/json") };
         elsewhere.Headers.Add("Cookie", Cookie());
         Assert.Equal(HttpStatusCode.Forbidden, (await Client(site).SendAsync(elsewhere)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_leaderboard_is_asked_as_the_visitor_for_the_season_or_a_round()
+    {
+        using var site = Make();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/board", signedIn: false))).StatusCode);
+        var board = await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/board?r=14"));
+        Assert.True(board.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Contains("\"Fan\",70.5", await board.Content.ReadAsStringAsync());
+        var asked = site.Handler.Sent.Single(x => Fn(x) == "btm_board");
+        Assert.Contains("\"p_round\":14", site.Handler.Bodies[asked]);
+        Assert.Equal("Bearer access-9", asked.Headers.Authorization!.ToString());
     }
 }

@@ -68,6 +68,7 @@ SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.btm_xi_pick(p_fixture integer, p_team integer, p_players integer[])",
     "public.btm_xi_round(p_round integer)",
     "public.btm_xi_table(p_round integer)",
+    "public.btm_board(p_round integer)",
     "public.email_prefs_get()",
     "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",

@@ -136,3 +136,23 @@ export function xiRoundScore(ms: XiMatch[]): { you: number; model: number; xis: 
 			if (s.mine != null && s.model_points != null) { you += s.mine; model += s.model_points; xis++; }
 	return { you, model, xis };
 }
+
+// ---- The leaderboard (db/migrations/20261130_btm_board.sql): the most accurate guesser ----
+
+// [position, name, rating, starters right, XIs, the model's starters on them, exact, right results,
+//  score picks, the model's exact, the model's results, teams, is it me]
+export type BoardRow = [number, string, number, number, number, number, number, number, number, number, number, number, boolean];
+export type Board = {
+	ok: boolean; error?: string; season?: number; round?: number | null; players?: number;
+	top?: BoardRow[]; me?: BoardRow | null;
+	// [starters right, XIs, exact, right results, matches, teams]
+	model?: [number, number, number, number, number, number] | null;
+};
+
+// "27/33 · 82%", or "–" when there is nothing to count
+export function frac(n: number, d: number): string {
+	return d > 0 ? `${n}/${d} · ${Math.round((100 * n) / d)}%` : '–';
+}
+
+// The variety bonus a player has earned: +1% a team after the first, up to +10%
+export const varietyBonus = (teams: number) => Math.min(10, Math.max(0, teams - 1));
