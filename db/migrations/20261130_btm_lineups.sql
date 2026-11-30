@@ -1,4 +1,4 @@
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Beat the Model line-ups (T-117, owner's decisions 2026-11-30): signed-in accounts predict the
 -- starting XI of as many of a Premier League round's teams as they like, 11 players each, from the
 -- club's squad. Picks can be changed until they close, 90 minutes before kick-off (before the clubs

@@ -5477,7 +5477,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Beat the Model line-ups (T-117, owner's decisions 2026-11-30): signed-in accounts predict the
 -- starting XI of as many of a Premier League round's teams as they like, 11 players each, from the
 -- club's squad. Picks can be changed until they close, 90 minutes before kick-off (before the clubs
@@ -5857,7 +5857,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- The round email (T-116, owner's decision 2026-11-30): an email before each Premier League round to
 -- the accounts that asked for it: the round is open in Beat the Model, how they did in the last one
 -- against the model, and where they are in the table. Opt-in only (UK email law): an unticked box
