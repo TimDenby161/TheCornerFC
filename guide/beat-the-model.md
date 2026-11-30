@@ -71,6 +71,7 @@ One table for both games, on the **Leaderboard** tab: the most accurate guesser,
   as if the player also had 3 average XIs and 10 average score picks, so one lucky guess can't top
   it; a part never played counts as average. The average is the players' figures blended with the model's in the same season or round, the model counting as 10 XIs and 50 score picks (`btm_board_avg`, `20261130_btm_rating_prior.sql`): it decides the average while few have played, and fades as players pick more. Then a variety bonus: +1% a different team picked an
   XI for, after the first, up to +10%. More picks only make the accuracy more the player's own.
+- The Model's row at the top is rated the same way, from everything it played, and takes no place.
 - Ties split by correct starters, then right results. The round email's "Season so far" place uses
   the same ranking.
 - `btm_rounds` / `btm_seasons` carry the model's exact scores and results on each player's own

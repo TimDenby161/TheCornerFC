@@ -331,7 +331,7 @@ function Leaderboard({ n }: { n: number | null }) {
 				<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
 					<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th><th className="btm-wide" title="Different teams picked an XI for">Teams</th></tr></thead>
 				<tbody>
-					{m && <tr className="model"><td></td><td className="fpl-player">The Model</td><td></td>
+					{m && <tr className="model"><td></td><td className="fpl-player">The Model</td><td>{m[6] != null && <b>{m[6].toFixed(1)}</b>}</td>
 						<td>{frac(m[0], m[1] * 11)}</td><td>{frac(m[2], m[4])}</td><td>{frac(m[3], m[4])}</td><td className="btm-wide">{m[5]}</td></tr>}
 					{shown.length || t.bots?.length
 						? boardOrder(shown, t.bots || []).map((x) => (x.bot ? bot(x.row) : row(x.row)))

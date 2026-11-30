@@ -169,5 +169,21 @@ class RatingPriorMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), 1)
 
 
+
+MODEL_RATING = ROOT / "db/migrations/20261130_btm_model_rating.sql"
+
+
+class ModelRatingMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(MODEL_RATING.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_the_model_is_rated_by_the_same_formula_and_only_the_board_is_granted(self):
+        sql = MODEL_RATING.read_text()
+        self.assertIn("public.btm_rating(x.correct, x.played, s.results, s.exact, s.played, x.teams, a.px, a.pr, a.pe))", sql)
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO authenticated;", sql), ["public.btm_board(integer)"])
+        self.assertNotIn("TO anon", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

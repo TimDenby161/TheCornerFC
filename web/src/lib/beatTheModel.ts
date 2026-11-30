@@ -145,8 +145,8 @@ export type BoardRow = [number, string, number, number, number, number, number, 
 export type Board = {
 	ok: boolean; error?: string; season?: number; round?: number | null; players?: number;
 	top?: BoardRow[]; me?: BoardRow | null;
-	// [starters right, XIs, exact, right results, matches, teams]
-	model?: [number, number, number, number, number, number] | null;
+	// [starters right, XIs, exact, right results, matches, teams, rating (once the database gives it)]
+	model?: [number, number, number, number, number, number, number?] | null;
 	// [name, line, rating, starters right, XIs, the model's starters, exact, results, matches,
 	//  the model's exact, the model's results, teams]: rated as players are, never numbered
 	bots?: BotRow[];
