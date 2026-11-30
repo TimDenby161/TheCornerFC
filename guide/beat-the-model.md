@@ -34,7 +34,7 @@ round, under a display name the player chooses (never their email). No mini-leag
 
 ## Line-ups (T-117, owner's decisions 2026-11-30)
 
-The same page's **Line-ups** switch (`?game=xi`): predict the starting XI of as many of the round's
+The page has three tabs: **Scores**, **Line-ups** (`?game=xi`) and **Leaderboard** (`?game=table`, both tables, each by season or round). On Line-ups: predict the starting XI of as many of the round's
 teams as you like, 11 players from the club's squad, one of them a goalkeeper. An XI can be changed
 until picks close, **90 minutes before kick-off** (before the clubs name their teams), when everyone
 sees the model's XI. Each XI scores 1 point per correct starter; the table ranks players by

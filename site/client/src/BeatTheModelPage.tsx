@@ -45,28 +45,34 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	return <div id="btm-body">
 		<EmailAsk />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
-		<div className="fpl-filters" id="btm-game" role="group" aria-label="Game">
-			<button type="button" className="filter-chip" aria-pressed={game === 'scores'} onClick={() => pick('scores')}>Scores</button>
-			<button type="button" className="filter-chip" aria-pressed={game === 'xi'} onClick={() => pick('xi')}>Line-ups</button>
+		<div className="fpl-filters" id="btm-game" role="tablist" aria-label="Beat the Model">
+			{TABS.map(([g, label]) => <button type="button" key={g} role="tab" id={`btm-tab-${g}`} className="filter-chip"
+				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
-		{game === 'scores' ? <>
-			<Round round={round} n={n} step={step} put={put} />
-			<Table n={n} key={`${round.season}-${n}`} />
-		</> : <>
-			<XiRoundCard asked={asked} step={(by) => step(by)} />
-			<XiTableCard n={n} key={`xi-${round.season}-${n}`} />
-		</>}
+		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
+			{game === 'scores' && <Round round={round} n={n} step={step} put={put} />}
+			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} />}
+			{game === 'table' && <>
+				<Table n={n} key={`${round.season}-${n}`} />
+				<XiTableCard n={n} key={`xi-${round.season}-${n}`} />
+			</>}
+		</div>
 	</div>;
 }
 
-// The game shown, kept in the address (?game=xi) so a link or a reload keeps it
-type Game = 'scores' | 'xi';
+// The tab shown, kept in the address (?game=xi for Line-ups, ?game=table for the Leaderboard) so a
+// link or a reload keeps it; Scores has no parameter
+type Game = 'scores' | 'xi' | 'table';
+const TABS: [Game, string][] = [['scores', 'Scores'], ['xi', 'Line-ups'], ['table', 'Leaderboard']];
 function useGame(): [Game, (g: Game) => void] {
-	const [game, setGame] = useState<Game>(() => (new URLSearchParams(window.location.search).get('game') === 'xi' ? 'xi' : 'scores'));
+	const [game, setGame] = useState<Game>(() => {
+		const g = new URLSearchParams(window.location.search).get('game');
+		return g === 'xi' || g === 'table' ? g : 'scores';
+	});
 	return [game, (g) => {
 		setGame(g);
 		const u = new URL(window.location.href);
-		if (g === 'xi') u.searchParams.set('game', 'xi'); else u.searchParams.delete('game');
+		if (g === 'scores') u.searchParams.delete('game'); else u.searchParams.set('game', g);
 		window.history.replaceState(null, '', u);
 	}];
 }
@@ -198,7 +204,7 @@ function Table({ n }: { n: number | null }) {
 	const row = (r: BtmRow) => <tr key={`${r[0]}-${r[1]}`} className={r[6] ? 'me' : undefined}><td>{r[0]}</td><td className="fpl-player">{r[1]}</td><td>{r[2]}</td><td>{r[3]}</td><td className="btm-wide">{r[4]}</td><td className="btm-wide">{r[5]}</td></tr>;
 	const shown = t?.top || [];
 	return <div className="stats-card" id="btm-table">
-		<div className="fpl-filters"><span className="stats-label">Table</span>
+		<div className="fpl-filters"><span className="stats-label">Scores table</span>
 			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
 			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
 		</div>
