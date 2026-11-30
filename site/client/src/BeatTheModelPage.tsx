@@ -5,7 +5,7 @@
 // shown. And the round email's question until answered (T-116). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { boardOrder, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { boardRanks, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -305,15 +305,18 @@ function Leaderboard({ n }: { n: number | null }) {
 		void ask<Board>(`/btm/board${which === 'round' && n ? `?r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
 		return () => { gone = true; };
 	}, [which, n]);
-	const row = (r: BoardRow) => <tr key={`${r[0]}-${r[1]}`} className={r[12] ? 'me' : undefined}>
-		<td>{r[0]}</td><td className="fpl-player">{r[1]}</td><td><b>{r[2].toFixed(1)}</b></td>
+	const row = (r: BoardRow, rank: number | null) => <tr key={`${r[0]}-${r[1]}`} className={r[12] ? 'me' : undefined}>
+		<td>{rank ?? '–'}</td><td className="fpl-player">{r[1]}</td><td><b>{r[2].toFixed(1)}</b></td>
 		<td>{frac(r[3], r[4] * 11)}<div className="btm-vs">Model {r[4] ? `${r[5]}/${r[4] * 11}` : '–'}</div></td>
 		<td>{frac(r[6], r[8])}<div className="btm-vs">Model {r[8] ? `${r[9]}/${r[8]}` : '–'}</div></td>
 		<td>{frac(r[7], r[8])}<div className="btm-vs">Model {r[8] ? `${r[10]}/${r[8]}` : '–'}</div></td>
 		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
 	</tr>;
-	// a bot: rated as a player, never numbered, quietly tagged; its rule shows on a tap
-	const bot = (r: BotRow) => <BotLine key={`bot-${r[0]}`} r={r} />;
+	// a bot: rated and ranked as a player, quietly tagged; its rule shows on a tap
+	const bot = (r: BotRow, rank: number) => <BotLine key={`bot-${r[0]}`} r={r} rank={rank} />;
+	const model = (mm: NonNullable<Board['model']>, rank: number | null) => <tr className="model" key="model"><td>{rank ?? ''}</td><td className="fpl-player">The Model</td>
+		<td>{mm[6] != null && <b>{mm[6].toFixed(1)}</b>}</td>
+		<td>{frac(mm[0], mm[1] * 11)}</td><td>{frac(mm[2], mm[4])}</td><td>{frac(mm[3], mm[4])}</td><td className="btm-wide">{mm[5]}</td></tr>;
 	const shown = t?.top || [];
 	const m = t?.model;
 	return <div className="stats-card" id="btm-board">
@@ -328,22 +331,22 @@ function Leaderboard({ n }: { n: number | null }) {
 				<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
 					<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th><th className="btm-wide" title="Different teams picked an XI for">Teams</th></tr></thead>
 				<tbody>
-					{m && <tr className="model"><td></td><td className="fpl-player">The Model</td><td>{m[6] != null && <b>{m[6].toFixed(1)}</b>}</td>
-						<td>{frac(m[0], m[1] * 11)}</td><td>{frac(m[2], m[4])}</td><td>{frac(m[3], m[4])}</td><td className="btm-wide">{m[5]}</td></tr>}
+					{/* The Model at the top, unnumbered, until it has a rating to be ranked by */}
+					{m && m[6] == null && model(m, null)}
 					{shown.length || t.bots?.length
-						? boardOrder(shown, t.bots || []).map((x) => (x.bot ? bot(x.row) : row(x.row)))
+						? boardRanks(shown, t.bots || [], m).map((x) => (x.kind === 'bot' ? bot(x.row, x.rank) : x.kind === 'model' ? model(x.row, x.rank) : row(x.row, x.rank)))
 						: <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
-					{t.me && !shown.some((r) => r[12]) && row(t.me)}
+					{t.me && !shown.some((r) => r[12]) && row(t.me, null)}
 				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Bots play every match by a fixed rule (tap one to see it), are rated the same way, and take no place.</div>}
+		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Everyone is ranked by rating: players, The Model and the bots, which play every match by a fixed rule (tap one to see it).</div>}
 	</div>;
 }
 
 // A bot's row: a small grey 'bot' after its name, and its rule under it once the name is tapped
-function BotLine({ r }: { r: BotRow }) {
+function BotLine({ r, rank }: { r: BotRow; rank: number }) {
 	const [open, setOpen] = useState(false);
 	return <tr className="bot">
-		<td></td>
+		<td>{rank}</td>
 		<td className="fpl-player">
 			<button type="button" className="btm-bot-name" aria-expanded={open} onClick={() => setOpen(!open)}>{r[0]} <span className="btm-bot">bot</span></button>
 			{open && <div className="btm-vs">{r[1]}</div>}

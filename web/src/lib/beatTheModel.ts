@@ -153,10 +153,22 @@ export type Board = {
 };
 export type BotRow = [string, string, number, number, number, number, number, number, number, number, number, number];
 
-// The players and the bots in one list, by rating (a bot sits among the players, unnumbered)
-export function boardOrder(top: BoardRow[], bots: BotRow[]): ({ bot: false; row: BoardRow } | { bot: true; row: BotRow })[] {
-	const all = [...top.map((row) => ({ bot: false as const, row, rating: row[2] })), ...bots.map((row) => ({ bot: true as const, row, rating: row[2] }))];
-	return all.sort((a, b) => b.rating - a.rating || Number(a.bot) - Number(b.bot)).map(({ bot, row }) => (bot ? { bot, row: row as BotRow } : { bot, row: row as BoardRow }));
+// Everyone on the board in one ranked list: players, bots and The Model (once it has a rating), by
+// rating, each numbered 1, 2, 3 ... (a shared number on a tie: 1, 2, 2, 4). On a tie a player is
+// listed before a bot, a bot before The Model.
+export type Ranked =
+	| { kind: 'player'; rank: number; row: BoardRow }
+	| { kind: 'bot'; rank: number; row: BotRow }
+	| { kind: 'model'; rank: number; row: NonNullable<Board['model']> };
+export function boardRanks(top: BoardRow[], bots: BotRow[], model?: Board['model']): Ranked[] {
+	const order = { player: 0, bot: 1, model: 2 } as const;
+	const all: (Omit<Ranked, 'rank'> & { rating: number })[] = [
+		...top.map((row) => ({ kind: 'player' as const, row, rating: row[2] })),
+		...bots.map((row) => ({ kind: 'bot' as const, row, rating: row[2] })),
+		...(model && model[6] != null ? [{ kind: 'model' as const, row: model, rating: model[6] }] : []),
+	] as (Omit<Ranked, 'rank'> & { rating: number })[];
+	all.sort((a, b) => b.rating - a.rating || order[a.kind] - order[b.kind]);
+	return all.map((x) => ({ ...x, rank: 1 + all.filter((y) => y.rating > x.rating).length })) as Ranked[];
 }
 
 // "27/33 · 82%", or "–" when there is nothing to count
