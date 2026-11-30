@@ -1,4 +1,4 @@
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Beat the Model's leaderboard gives The Model a rating (owner, 2026-11-30: "Give The Model a
 -- 'Rating'"): worked out by the same formula and averages as the players' and the bots'
 -- (btm_rating, btm_board_avg), from everything it played in the season or round, and shown in its

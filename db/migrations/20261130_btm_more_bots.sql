@@ -1,4 +1,4 @@
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Six more labelled bots on Beat the Model's leaderboard (owner, 2026-11-30: "make 6 labeled bots").
 -- Like Coin Flip Colin, Home Banker Hal and Draw Merchant Dee (20261130_btm_bots.sql), each is tagged
 -- "bot" with a line saying its rule, plays every match and XI by that rule, is rated as players are
