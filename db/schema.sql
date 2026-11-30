@@ -6286,7 +6286,7 @@ END; $$;
 
 COMMIT;
 
--- Repeatable. Applied 2026-11-30 to staging; production waiting.
+-- Repeatable. Applied 2026-11-30, to staging and to production.
 -- Beat the Model's bots (owner's decision 2026-11-30): three characters on the leaderboard, each
 -- marked "bot" and said what it does, so nobody takes them for people. Each plays every Premier
 -- League match and every XI by a fixed rule (results and line-ups from before kick-off only), and is
