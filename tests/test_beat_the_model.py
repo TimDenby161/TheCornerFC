@@ -118,5 +118,38 @@ class BoardMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
 
 
+
+BOTS = ROOT / "db/migrations/20261130_btm_bots.sql"
+
+
+class BotsMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(BOTS.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_the_bots_are_named_said_what_they_do_and_reserved(self):
+        sql = BOTS.read_text()
+        for name in ("Coin Flip Colin", "Home Banker Hal", "Draw Merchant Dee"):
+            self.assertIn(f"'{name}'", sql)
+        self.assertIn("OR EXISTS (SELECT 1 FROM public.btm_bots b WHERE pg_catalog.lower(b.name) = pg_catalog.lower(v_name))", sql)
+
+    def test_a_bot_picks_only_from_before_kick_off(self):
+        xi = BOTS.read_text().split("FUNCTION public.btm_bot_xi", 1)[1].split("$$;", 1)[0]
+        self.assertEqual(xi.count("f.kickoff < p_kickoff"), 2)
+        self.assertNotIn("official_lineup_snapshots", xi.replace("btm_xi_started(f.fixture_id", ""))
+
+    def test_every_table_is_shut_and_nothing_new_is_granted(self):
+        sql = BOTS.read_text()
+        for table in ("btm_bots", "btm_bot_rounds", "btm_bot_seasons", "btm_bot_done", "btm_bot_xi_done"):
+            self.assertIn(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY;", sql)
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO authenticated;", sql),
+                         ["public.btm_board(integer), public.btm_set_name(text)"])
+        self.assertNotIn("TO anon", sql)
+
+    def test_every_function_pins_its_search_path(self):
+        sql = BOTS.read_text()
+        functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
+
+
 if __name__ == "__main__":
     unittest.main()

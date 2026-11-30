@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardOrder, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -113,5 +113,14 @@ describe('the leaderboard', () => {
 		expect(varietyBonus(1)).toBe(0);
 		expect(varietyBonus(4)).toBe(3);
 		expect(varietyBonus(20)).toBe(10);
+	});
+});
+
+describe('the bots on the board', () => {
+	it('sit among the players by rating, a player first on a tie', () => {
+		const p = (name: string, rating: number): BoardRow => [1, name, rating, 0, 0, 0, 0, 0, 0, 0, 0, 0, false];
+		const b = (name: string, rating: number): BotRow => [name, '', rating, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+		expect(boardOrder([p('Sharp', 70.5), p('Busy', 57.3)], [b('Dee', 65.8), b('Colin', 57.3)]).map((x) => x.row[x.bot ? 0 : 1]))
+			.toEqual(['Sharp', 'Dee', 'Busy', 'Colin']);
 	});
 });

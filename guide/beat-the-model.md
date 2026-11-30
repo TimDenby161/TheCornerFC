@@ -76,6 +76,22 @@ One table for both games, on the **Leaderboard** tab: the most accurate guesser,
 - `btm_rounds` / `btm_seasons` carry the model's exact scores and results on each player's own
   matches, and `btm_xi_rounds` / `btm_xi_seasons` the teams picked, added as they are scored.
 
+### The bots (owner's decision 2026-11-30)
+
+Three characters on the leaderboard, each tagged "bot" with a line saying what it does, so nobody
+takes them for people (`db/migrations/20261130_btm_bots.sql`). They play every match and XI by a
+fixed rule using only what was known before kick-off, are rated by the same formula
+(`btm_rating`), sit among the players in rating order and take no place; their names are reserved.
+
+| Bot | Scores | XIs |
+|---|---|---|
+| Coin Flip Colin | 1-0, 1-1 or 0-1, fixed by the match's id | 11 of the squad, fixed by the match's id |
+| Home Banker Hal | 1-0 to the home side | the team's XI in its previous finished match |
+| Draw Merchant Dee | 1-1 | the 11 who started most in the year before kick-off |
+
+`btm_bot_score()` runs after the players' scoring in every match-day run
+(`beat_the_model.score_bots_safely`); the first run scores the season so far.
+
 ## The round email (T-116)
 
 An email before each Premier League round to the accounts that asked: the round is open, last

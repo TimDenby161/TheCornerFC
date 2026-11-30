@@ -45,7 +45,7 @@ public class PlayTests
         "email_prefs_get" => StubHandler.Json("""{"ok":true,"asked":false,"weekly":false}"""),
         "email_prefs_set" => StubHandler.Json("""{"ok":true,"asked":true,"weekly":true}"""),
         "email_unsubscribe" => StubHandler.Json("""{"ok":true}"""),
-        "btm_board" => StubHandler.Json("""{"ok":true,"season":2026,"round":14,"players":1,"top":[[1,"Fan",70.5,11,1,9,2,2,2,1,1,1,true]],"me":null,"model":[36,4,1,1,2,4]}"""),
+        "btm_board" => StubHandler.Json("""{"ok":true,"season":2026,"round":14,"players":1,"top":[[1,"Fan",70.5,11,1,9,2,2,2,1,1,1,true]],"me":null,"model":[36,4,1,1,2,4],"bots":[["Home Banker Hal","Backs the home side 1-0 every time.",63.0,20,2,18,0,1,2,1,1,2]]}"""),
         "site_doc" when r.RequestUri!.Query.Contains("p_key=site&") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Liverpool","50":"Manchester City"}}"""),
         _ => StubHandler.Json("null"),
     });
@@ -211,7 +211,9 @@ public class PlayTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/board", signedIn: false))).StatusCode);
         var board = await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/board?r=14"));
         Assert.True(board.Headers.CacheControl is { Private: true, NoStore: true });
-        Assert.Contains("\"Fan\",70.5", await board.Content.ReadAsStringAsync());
+        var text = await board.Content.ReadAsStringAsync();
+        Assert.Contains("\"Fan\",70.5", text);
+        Assert.Contains("\"Home Banker Hal\"", text);
         var asked = site.Handler.Sent.Single(x => Fn(x) == "btm_board");
         Assert.Contains("\"p_round\":14", site.Handler.Bodies[asked]);
         Assert.Equal("Bearer access-9", asked.Headers.Authorization!.ToString());

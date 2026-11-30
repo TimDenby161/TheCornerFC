@@ -5,7 +5,7 @@
 // shown. And the round email's question until answered (T-116). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { boardOrder, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -312,6 +312,11 @@ function Leaderboard({ n }: { n: number | null }) {
 		<td>{frac(r[7], r[8])}<div className="btm-vs">Model {r[8] ? `${r[10]}/${r[8]}` : '–'}</div></td>
 		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
 	</tr>;
+	// a bot: rated as a player, never numbered, tagged and said what it does
+	const bot = (r: BotRow) => <tr key={`bot-${r[0]}`} className="bot">
+		<td></td><td className="fpl-player">{r[0]} <span className="btm-bot">bot</span><div className="btm-vs">{r[1]}</div></td><td><b>{r[2].toFixed(1)}</b></td>
+		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td><td className="btm-wide">{r[11]}</td>
+	</tr>;
 	const shown = t?.top || [];
 	const m = t?.model;
 	return <div className="stats-card" id="btm-board">
@@ -328,9 +333,11 @@ function Leaderboard({ n }: { n: number | null }) {
 				<tbody>
 					{m && <tr className="model"><td></td><td className="fpl-player">The Model</td><td></td>
 						<td>{frac(m[0], m[1] * 11)}</td><td>{frac(m[2], m[4])}</td><td>{frac(m[3], m[4])}</td><td className="btm-wide">{m[5]}</td></tr>}
-					{shown.length ? shown.map(row) : <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
+					{shown.length || t.bots?.length
+						? boardOrder(shown, t.bots || []).map((x) => (x.bot ? bot(x.row) : row(x.row)))
+						: <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
 					{t.me && !shown.some((r) => r[12]) && row(t.me)}
 				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results.</div>}
+		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Bots play every match by a fixed rule, are rated the same way, and take no place.</div>}
 	</div>;
 }

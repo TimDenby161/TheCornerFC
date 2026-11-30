@@ -147,7 +147,17 @@ export type Board = {
 	top?: BoardRow[]; me?: BoardRow | null;
 	// [starters right, XIs, exact, right results, matches, teams]
 	model?: [number, number, number, number, number, number] | null;
+	// [name, line, rating, starters right, XIs, the model's starters, exact, results, matches,
+	//  the model's exact, the model's results, teams]: rated as players are, never numbered
+	bots?: BotRow[];
 };
+export type BotRow = [string, string, number, number, number, number, number, number, number, number, number, number];
+
+// The players and the bots in one list, by rating (a bot sits among the players, unnumbered)
+export function boardOrder(top: BoardRow[], bots: BotRow[]): ({ bot: false; row: BoardRow } | { bot: true; row: BotRow })[] {
+	const all = [...top.map((row) => ({ bot: false as const, row, rating: row[2] })), ...bots.map((row) => ({ bot: true as const, row, rating: row[2] }))];
+	return all.sort((a, b) => b.rating - a.rating || Number(a.bot) - Number(b.bot)).map(({ bot, row }) => (bot ? { bot, row: row as BotRow } : { bot, row: row as BoardRow }));
+}
 
 // "27/33 · 82%", or "–" when there is nothing to count
 export function frac(n: number, d: number): string {

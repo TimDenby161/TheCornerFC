@@ -18,6 +18,7 @@ from .ingest import (_national_rows, _store_fixtures, player_clubs, sync_injurie
                      sync_odds_fixtures)
 from ..evidence.lineup_snapshots import capture_official
 from ..publish.export import refresh_match_states
+from .beat_the_model import score_bots_safely as score_beat_the_model_bots
 from .beat_the_model import score_lineups_safely as score_beat_the_model_lineups
 from .beat_the_model import score_safely as score_beat_the_model
 
@@ -48,6 +49,7 @@ def run_matchday(api, conn):
     refresh_match_states(conn, recent)      # the site's rows, between nightly exports
     score_beat_the_model(conn)              # the game's picks of matches that have finished
     score_beat_the_model_lineups(conn)      # its line-ups: the model's XI frozen at the close, then scored
+    score_beat_the_model_bots(conn)         # its bots, after the players
     refresh_national_results(api, conn, now)
 
     # Leagues where bookmaker odds are actually available (seen in the last 30 days)
