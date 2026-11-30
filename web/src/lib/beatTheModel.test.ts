@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, type BtmMatch } from './beatTheModel.ts';
+import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -68,5 +68,37 @@ describe('pointsText', () => {
 		expect(pointsText(3)).toBe('+3');
 		expect(pointsText(1)).toBe('+1');
 		expect(pointsText(0)).toBe('0');
+	});
+});
+
+describe('line-ups', () => {
+	const xm = (o: Partial<XiMatch>): XiMatch => ({ id: 1, kickoff: '2026-11-28T15:00:00Z', close: '2026-11-28T13:30:00Z', home: 40, away: 50, status: 'NS', ...o });
+	const squad: SquadPlayer[] = [[1, 'K1', 'G'], [2, 'K2', 'G'], ...Array.from({ length: 12 }, (_, i): SquadPlayer => [10 + i, `P${i}`, 'D'])];
+	it('closes 90 minutes before kick-off', () => {
+		expect(xiState(xm({}), Date.parse('2026-11-28T13:29:59Z'))).toBe('open');
+		expect(xiState(xm({}), Date.parse('2026-11-28T13:30:00Z'))).toBe('closed');
+		expect(xiState(xm({ status: 'FT' }), at)).toBe('done');
+		expect(xiState(xm({ status: 'PST' }), at)).toBe('off');
+	});
+	it('needs 11 with one goalkeeper', () => {
+		const ten = [1, ...Array.from({ length: 9 }, (_, i) => 10 + i)];
+		expect(xiProblem(ten, squad)).toBe('Pick 1 more');
+		expect(xiProblem([...ten, 19], squad)).toBe('');
+		expect(xiProblem([2, ...ten], squad)).toBe('Pick only one goalkeeper');
+		expect(xiProblem(Array.from({ length: 11 }, (_, i) => 10 + i), squad)).toBe('Pick a goalkeeper');
+	});
+	it('toggles a player and stops at 11', () => {
+		const full = Array.from({ length: 11 }, (_, i) => i);
+		expect(toggle([1, 2], 2)).toEqual([1]);
+		expect(toggle([1], 2)).toEqual([1, 2]);
+		expect(toggle(full, 99)).toEqual(full);
+	});
+	it('reads a scored XI and a round against the model', () => {
+		expect(xiVerdict(8, 7)).toBe('You 8 · Model 7: +1');
+		expect(xiVerdict(6, 6)).toBe('You 6 · Model 6: level');
+		expect(xiVerdict(5, 7)).toBe('You 5 · Model 7: -2');
+		const side = (mine: number | null, model: number | null) => ({ pick: null, model: null, started: null, mine, model_points: model });
+		expect(xiRoundScore([xm({ sides: { 40: side(8, 7), 50: side(null, 9) } }), xm({ sides: { 40: side(6, 8) } })]))
+			.toEqual({ you: 14, model: 15, xis: 2 });
 	});
 });

@@ -48,5 +48,46 @@ class MigrationsTest(unittest.TestCase):
         self.assertEqual(set(re.findall(r"d\.name = '(\w+)'", sql)), {"fpl_predictions"})
 
 
+
+XI = ROOT / "db/migrations/20261130_btm_lineups.sql"
+XI_TABLES = ("btm_xi_picks", "btm_xi_model", "btm_xi_rounds", "btm_xi_seasons")
+
+
+class LineupsMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(XI.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_every_table_has_row_level_security_and_is_shut(self):
+        sql = XI.read_text()
+        for table in XI_TABLES:
+            self.assertIn(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY;", sql)
+            self.assertRegex(sql, rf"REVOKE ALL ON [^;]*public\.{table}\b[^;]*FROM %I")
+
+    def test_signed_out_reaches_only_the_squad_list(self):
+        sql = XI.read_text()
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO anon;", sql), ["public.btm_xi_squad(integer)"])
+        grant = re.search(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO authenticated;", sql, re.S).group(1)
+        self.assertEqual(sorted(re.findall(r"public\.(\w+\([^)]*\))", re.sub(r"\s+", " ", grant))),
+                         sorted(["btm_xi_round(integer)", "btm_xi_pick(integer, integer, integer[])",
+                                 "btm_xi_table(integer)", "btm_xi_squad(integer)"]))
+        self.assertIn("REVOKE ALL ON FUNCTION public.btm_xi_score() FROM PUBLIC;", sql)
+
+    def test_the_model_xi_is_shown_only_once_picks_close(self):
+        sql = XI.read_text()
+        self.assertIn("'model', CASE WHEN public.btm_xi_close(m.kickoff) <= pg_catalog.now()", sql)
+        self.assertIn("SELECT p_kickoff - interval '90 minutes';", sql)
+        # picks close at the close, and for good once the model's XI is frozen and shown
+        self.assertIn("IF public.btm_xi_close(m.kickoff) <= pg_catalog.now()\n       OR EXISTS (SELECT 1 FROM public.btm_xi_model b", sql)
+
+    def test_the_squad_list_holds_no_rank(self):
+        squad = XI.read_text().split("FUNCTION public.btm_xi_squad", 1)[1].split("$$;", 1)[0]
+        self.assertNotRegex(squad, r"rank|rating|predicted")
+
+    def test_every_function_pins_its_search_path(self):
+        sql = XI.read_text()
+        functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
+
+
 if __name__ == "__main__":
     unittest.main()

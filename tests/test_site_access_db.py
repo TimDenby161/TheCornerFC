@@ -43,6 +43,10 @@ ANON_FUNCTIONS = {
     "p_not_leagues integer[], p_positions text[], p_age integer[], p_ab integer[], p_crank integer[], "
     "p_mins integer[], p_q text, p_words text[], p_sort text, p_groups text[], p_limit integer, "
     "p_offset integer, p_count boolean)",
+    # Beat the Model line-ups' squad list (T-117: public, no ranks) and the round email's
+    # one-click unsubscribe (T-116: the token is the key)
+    "public.btm_xi_squad(p_team integer)",
+    "public.email_unsubscribe(p_token uuid)",
 }
 SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.admin_doc(p_name text)",
@@ -60,6 +64,12 @@ SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.btm_round(p_round integer)",
     "public.btm_set_name(p_name text)",
     "public.btm_table(p_round integer)",
+    # Beat the Model line-ups (T-117) and the round email's answer and switch (T-116)
+    "public.btm_xi_pick(p_fixture integer, p_team integer, p_players integer[])",
+    "public.btm_xi_round(p_round integer)",
+    "public.btm_xi_table(p_round integer)",
+    "public.email_prefs_get()",
+    "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",
     "public.fantasy_points_stamp()",
 }

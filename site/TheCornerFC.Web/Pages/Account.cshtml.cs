@@ -153,7 +153,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         if (Captcha is null) return await Fail(NoCheck, "signup", email);
         // (the emailed link comes back to Home, or to /subscribe on the way to subscribing: an address
         // with no "?" of its own, since the email's template adds its token after one)
-        var a = await auth.SignUp(email, Text("password"), Captcha, $"{Origin}/{(Then ? "subscribe" : "")}");
+        var a = await auth.SignUp(email, Text("password"), Captcha, $"{Origin}/{(Then ? "subscribe" : "")}", Text("weekly") == "yes");
         if (!a.Ok) return await Fail(AuthClient.ErrorText(a), "signup", email);
         // the same answer whether or not the email has an account, so the box can't be used to find out
         if (a.Session is { } s) { Sessions.Keep(HttpContext, s); return await Done("signin"); }

@@ -55,3 +55,28 @@ emailed link or from Google, and reading who is signed in) and the account page,
      everyone but Google sign-ins out until the site catches up.
 
   To turn it off, undo step 3 first, then step 2.
+
+## The round email (T-116)
+
+Before each Premier League round, one email to every account that asked for it
+(`db/migrations/20261130_round_email.sql`, `thecornerfc/pipeline/round_email.py`).
+
+- **Opt-in only** (UK GDPR consent and PECR): an unticked box when creating an account (kept in the
+  account's sign-up details, `weekly_email`, and recorded in `email_prefs` the first time the
+  account asks), a question on Beat the Model until answered, and a switch on the Account page.
+  Google sign-ins are asked on Beat the Model or the Account page.
+- **Sending.** The daily report's workflow (`.github/workflows/daily-report.yml`) runs
+  `python -m thecornerfc round-email` each morning after the report. A round is due once its
+  first match is less than three days away. Each account gets one email a round
+  (`email_sends`), and the job sends at most 80 a day, so Resend's free 100 a day (shared with the
+  sign-up and reset emails) is never used up; the rest go the next morning. It uses the report's
+  Resend key. Its log holds counts only.
+- **Unsubscribing.** The email's link (`/email/unsubscribe?t=`) opens a page with one button, so a
+  mail scanner opening the link changes nothing. The button and mail apps' one-click unsubscribe
+  (`List-Unsubscribe-Post`) post to `/email/stop?t=`, the one address besides Stripe's webhook that
+  takes a post from outside the site (`Site/Sessions.cs`); it can only turn the email off, for the
+  account whose random token it is given.
+- **Cost.** Free while fewer than about 600 accounts have opted in (Resend's 3,000 a month); past
+  that, Resend's paid plan (about $20 a month) or an email every other round: the owner's
+  decision. The job prints a warning at 500.
+

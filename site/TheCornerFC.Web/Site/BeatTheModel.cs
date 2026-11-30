@@ -6,7 +6,8 @@ namespace TheCornerFC.Web.Site;
 
 // Beat the Model (/beat-the-model, T-095): signed-in accounts predict the score of every Premier
 // League match of a round before kick-off, against the model's most likely score
-// (db/migrations/20261123_beat_the_model.sql has the rules). Everything is asked of the database
+// (db/migrations/20261123_beat_the_model.sql has the rules), and the starting XI of any of the
+// round's teams, against the model's XI (T-117, db/migrations/20261130_btm_lineups.sql). Everything is asked of the database
 // as the visitor, with their own token; the database decides who they are, what they may see and
 // whether a pick is still open. Nothing here is kept between visitors.
 public static class BeatTheModel
@@ -47,6 +48,20 @@ public static class BeatTheModel
         return node;
     }
 
+    // An XI in a body field: exactly 11 whole numbers, or null
+    public static int[]? Eleven(JsonElement? b, string key)
+    {
+        if (b is not { ValueKind: JsonValueKind.Object } o || !o.TryGetProperty(key, out var v) || v.ValueKind != JsonValueKind.Array
+            || v.GetArrayLength() != 11) return null;
+        var ids = new List<int>(11);
+        foreach (var x in v.EnumerateArray())
+        {
+            if (x.ValueKind != JsonValueKind.Number || !x.TryGetInt32(out var id) || id <= 0) return null;
+            ids.Add(id);
+        }
+        return ids.Distinct().Count() == 11 ? [.. ids] : null;
+    }
+
     public static void Map(WebApplication app)
     {
         app.MapGet("/btm/round", async (HttpContext c, Database db) =>
@@ -81,6 +96,51 @@ public static class BeatTheModel
                 return Json(new { ok = false, error = "Not a valid score" }, 400);
             try { return Json(await db.SiteAsk<JsonElement>("btm_pick", new { p_fixture = fixture, p_home = home, p_away = away }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the pick wasn't saved." }); }
+        });
+
+        // Line-ups (T-117): the round, a club's squad, an XI, the table
+        app.MapGet("/btm/xi/round", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            try
+            {
+                var siteTask = db.KeptDoc<SiteDoc>("site");
+                var roundTask = db.SiteAsk<JsonElement>("btm_xi_round", new { p_round = Round(c) }, token);
+                try { await Task.WhenAll(siteTask, roundTask); } catch (Exception) when (roundTask.IsCompletedSuccessfully) { }
+                return Json(WithTeams(roundTask.Result, siteTask.IsCompletedSuccessfully ? siteTask.Result : null));
+            }
+            catch (Exception e) when (Failed(e) || e is AggregateException) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        // A club's squad: the same for everyone and nothing paid in it (no ranks), so one copy is
+        // kept for half an hour (the squads change nightly at most)
+        app.MapGet("/btm/xi/squad", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (!int.TryParse(c.Request.Query["team"], out var team) || team <= 0) return Json(new { ok = false, error = "Not a club" }, 400);
+            try { return Json(new { ok = true, players = await db.KeptAsk<JsonElement>("btm_xi_squad", new { p_team = team }, TimeSpan.FromMinutes(30)) }); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        // An XI: {"fixture": 1, "team": 40, "players": [11 ids]}. Can be changed until picks close
+        app.MapPost("/btm/xi/pick", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            var b = await Body(c.Request);
+            if (Whole(b, "fixture") is not { } fixture || Whole(b, "team") is not { } team) return Json(new { ok = false, error = "Not a team in the game" }, 400);
+            if (Eleven(b, "players") is not { } players) return Json(new { ok = false, error = "Pick 11 different players" }, 400);
+            try { return Json(await db.SiteAsk<JsonElement>("btm_xi_pick", new { p_fixture = fixture, p_team = team, p_players = players }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the XI wasn't saved." }); }
+        });
+
+        app.MapGet("/btm/xi/table", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            try { return Json(await db.SiteAsk<JsonElement>("btm_xi_table", new { p_round = Round(c) }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
         });
 
         // The name shown in the table: {"name": "..."}

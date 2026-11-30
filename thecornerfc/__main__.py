@@ -72,6 +72,8 @@ def main(argv=None):
     suppress.add_argument("--apply", action="store_true", help="Delete and add to suppressed.json (without it: count only)")
     report = sub.add_parser("report", help="Email the owner yesterday's visits, new accounts and paid subscribers")
     report.add_argument("--dry-run", action="store_true", help="Print the email instead of sending it")
+    round_email = sub.add_parser("round-email", help="Email the accounts that asked when a Premier League round is about to start")
+    round_email.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     sub.add_parser("fantasy", help="Snapshot fantasy v1.1 expected points for upcoming Premier League fixtures")
 
     fpl = sub.add_parser("fpl", help="Fantasy Premier League evidence (off unless FPL_CAPTURE_ENABLED)")
@@ -121,6 +123,11 @@ def main(argv=None):
     if args.command == "report":
         from .pipeline import owner_report
         owner_report.run(dry_run=args.dry_run)
+        return 0
+
+    if args.command == "round-email":
+        from .pipeline import round_email
+        round_email.run(dry_run=args.dry_run)
         return 0
 
     usage.prune()

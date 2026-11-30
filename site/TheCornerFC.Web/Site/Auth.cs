@@ -86,8 +86,11 @@ public sealed class AuthClient(HttpClient http, SiteEnvironment env)
         SessionCall(HttpMethod.Post, Auth("token?grant_type=password"), new { email, password, gotrue_meta_security = Captcha(captcha) });
 
     // (a session at once where the project doesn't ask for the email to be confirmed; none where it does)
-    public Task<AuthAnswer> SignUp(string email, string password, string? captcha, string redirectTo) =>
-        SessionCall(HttpMethod.Post, Auth($"signup?redirect_to={Uri.EscapeDataString(redirectTo)}"), new { email, password, gotrue_meta_security = Captcha(captcha) });
+    // weeklyEmail: the round email's box, ticked (T-116). Kept in the account's sign-up details;
+    // email_prefs_get() records it the first time the account asks
+    public Task<AuthAnswer> SignUp(string email, string password, string? captcha, string redirectTo, bool weeklyEmail = false) =>
+        SessionCall(HttpMethod.Post, Auth($"signup?redirect_to={Uri.EscapeDataString(redirectTo)}"),
+            new { email, password, data = new { weekly_email = weeklyEmail }, gotrue_meta_security = Captcha(captcha) });
 
     public async Task<AuthAnswer> Recover(string email, string? captcha, string redirectTo)
     {

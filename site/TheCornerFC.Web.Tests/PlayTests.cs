@@ -27,6 +27,7 @@ public class PlayTests
     static string Fn(HttpRequestMessage r) => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "");
 
     const string Round = """{"ok":true,"season":2026,"round":13,"name":null,"matches":[{"id":5,"kickoff":"2026-11-28T15:00:00Z","home":40,"away":50,"status":"NS","hg":null,"ag":null,"pick":null,"points":null,"model":null,"model_points":null}]}""";
+    const string XiRound = """{"ok":true,"season":2026,"round":13,"name":null,"matches":[{"id":5,"kickoff":"2026-11-28T15:00:00Z","close":"2026-11-28T13:30:00Z","home":40,"away":50,"status":"NS","sides":{"40":{"pick":null,"model":null,"started":null,"mine":null,"model_points":null}}}]}""";
     static string stamp = "2026-11-23T01:00:00+00:00";
     static string Doc(string at) => $$$"""{"ok":true,"updated_at":"{{{at}}}","doc":{"model":"fantasy v1.6","players":[[1,"Secret Player"]]}}""";
     static SiteFactory Make(Func<string>? at = null) => new("production", r => Fn(r) switch
@@ -37,6 +38,13 @@ public class PlayTests
         "btm_table" => StubHandler.Json("""{"ok":true,"season":2026,"round":null,"players":0,"top":[],"me":null,"model":[0,0,0,0]}"""),
         "btm_pick" => StubHandler.Json("""{"ok":true,"pick":[2,1],"model":"1-1"}"""),
         "btm_set_name" => StubHandler.Json("""{"ok":true,"name":"Fan"}"""),
+        "btm_xi_round" => StubHandler.Json(XiRound),
+        "btm_xi_squad" => StubHandler.Json("""[[1,"A Keeper","G"],[2,"A Back","D"]]"""),
+        "btm_xi_pick" => StubHandler.Json("""{"ok":true,"pick":[[1,"A Keeper"]]}"""),
+        "btm_xi_table" => StubHandler.Json("""{"ok":true,"season":2026,"round":null,"players":0,"top":[],"me":null}"""),
+        "email_prefs_get" => StubHandler.Json("""{"ok":true,"asked":false,"weekly":false}"""),
+        "email_prefs_set" => StubHandler.Json("""{"ok":true,"asked":true,"weekly":true}"""),
+        "email_unsubscribe" => StubHandler.Json("""{"ok":true}"""),
         "site_doc" when r.RequestUri!.Query.Contains("p_key=site&") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Liverpool","50":"Manchester City"}}"""),
         _ => StubHandler.Json("null"),
     });
@@ -136,5 +144,62 @@ public class PlayTests
         elsewhere.Headers.Add("Origin", "https://evil.example");
         await Client(site).SendAsync(elsewhere);
         Assert.Single(site.Handler.Sent, x => Fn(x) == "btm_pick");
+    }
+
+    [Fact]
+    public async Task Line_ups_are_asked_as_the_visitor_and_an_xi_must_be_eleven_different_players()
+    {
+        using var site = Make();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/xi/round", signedIn: false))).StatusCode);
+        var round = await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/xi/round?r=13"));
+        Assert.True(round.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Contains("\"teams\":{\"40\":\"Liverpool\",\"50\":\"Manchester City\"}", await round.Content.ReadAsStringAsync());
+        Assert.Equal("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == "btm_xi_round").Headers.Authorization!.ToString());
+
+        var eleven = string.Join(",", Enumerable.Range(1, 11));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(site).SendAsync(Ask(HttpMethod.Post, "/btm/xi/pick", json: $$"""{"fixture":5,"team":40,"players":[{{string.Join(",", Enumerable.Range(1, 10))}}]}"""))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(site).SendAsync(Ask(HttpMethod.Post, "/btm/xi/pick", json: $$"""{"fixture":5,"team":40,"players":[1,1,2,3,4,5,6,7,8,9,10]}"""))).StatusCode);
+        await Client(site).SendAsync(Ask(HttpMethod.Post, "/btm/xi/pick", json: $$"""{"fixture":5,"team":40,"players":[{{eleven}}]}"""));
+        var picked = site.Handler.Sent.Single(x => Fn(x) == "btm_xi_pick");
+        Assert.Contains($"\"p_fixture\":5,\"p_team\":40,\"p_players\":[{eleven}]", site.Handler.Bodies[picked]);
+        Assert.Equal("Bearer access-9", picked.Headers.Authorization!.ToString());
+    }
+
+    [Fact]
+    public async Task A_squad_is_kept_once_for_everyone_and_asked_without_a_token()
+    {
+        using var site = Make();
+        for (var i = 0; i < 3; i++)
+            Assert.Contains("A Keeper", await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/xi/squad?team=40", signedIn: i == 0))).Content.ReadAsStringAsync());
+        var asked = site.Handler.Sent.Single(x => Fn(x) == "btm_xi_squad");
+        Assert.Null(asked.Headers.Authorization is { Scheme: "Bearer" } a && a.Parameter == "access-9" ? a : null);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(site).SendAsync(Ask(HttpMethod.Get, "/btm/xi/squad?team=x"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_email_switch_is_the_visitors_own_and_unsubscribing_needs_only_the_token()
+    {
+        using var site = Make();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Client(site).SendAsync(Ask(HttpMethod.Get, "/email/prefs", signedIn: false))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Client(site).SendAsync(Ask(HttpMethod.Post, "/email/prefs", json: """{"weekly":"yes"}"""))).StatusCode);
+        await Client(site).SendAsync(Ask(HttpMethod.Post, "/email/prefs", json: """{"weekly":true}"""));
+        var set = site.Handler.Sent.Single(x => Fn(x) == "email_prefs_set");
+        Assert.Contains("\"p_weekly\":true", site.Handler.Bodies[set]);
+        Assert.Equal("Bearer access-9", set.Headers.Authorization!.ToString());
+
+        // the email's link: a page with a button, and nothing changed by opening it
+        const string token = "11111111-2222-3333-4444-555555555555";
+        var page = await (await Client(site).SendAsync(Ask(HttpMethod.Get, $"/email/unsubscribe?t={token}", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains($"action=\"/email/stop?t={token}\"", page);
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "email_unsubscribe");
+        // a mail app's one-click post comes from its own servers, with no Origin: let through
+        var oneClick = new HttpRequestMessage(HttpMethod.Post, $"/email/stop?t={token}") { Content = new StringContent("List-Unsubscribe=One-Click", Encoding.UTF8, "application/x-www-form-urlencoded") };
+        var answer = await Client(site).SendAsync(oneClick);
+        Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
+        Assert.Contains($"\"p_token\":\"{token}\"", site.Handler.Bodies[site.Handler.Sent.Single(x => Fn(x) == "email_unsubscribe")]);
+        // other posts from outside are still refused
+        var elsewhere = new HttpRequestMessage(HttpMethod.Post, "/email/prefs") { Content = new StringContent("""{"weekly":true}""", Encoding.UTF8, "application/json") };
+        elsewhere.Headers.Add("Cookie", Cookie());
+        Assert.Equal(HttpStatusCode.Forbidden, (await Client(site).SendAsync(elsewhere)).StatusCode);
     }
 }

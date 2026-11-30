@@ -73,3 +73,66 @@ export function scoreHeadline(s: { you: number; model: number }): string {
 
 // A match's points as its chip shows them: "+3", "+1", "0"
 export const pointsText = (n: number) => (n > 0 ? `+${n}` : '0');
+
+// ---- Line-ups (T-117, db/migrations/20261130_btm_lineups.sql) ----
+
+// [player id, name]
+export type XiPlayer = [number, string];
+export type XiSide = {
+	pick: XiPlayer[] | null; model: XiPlayer[] | null; started: number[] | null;
+	mine: number | null; model_points: number | null;
+};
+export type XiMatch = {
+	id: number; kickoff: string; close: string; home: number; away: number; status: string | null;
+	sides?: Record<string, XiSide>;
+};
+export type XiRound = {
+	ok: boolean; error?: string; season?: number; round?: number | null; name?: string | null;
+	matches?: XiMatch[]; teams?: Record<string, string>;
+};
+// [id, name, group: G, D, M or F]
+export type SquadPlayer = [number, string, 'G' | 'D' | 'M' | 'F'];
+// [position, name, beaten the model by, correct starters, the model's, XIs, is it me]
+export type XiRow = [number, string, number, number, number, number, boolean];
+export type XiTable = { ok: boolean; error?: string; season?: number; round?: number | null; players?: number; top?: XiRow[]; me?: XiRow | null };
+
+export const GROUPS: Record<SquadPlayer[2], string> = { G: 'Goalkeepers', D: 'Defenders', M: 'Midfielders', F: 'Forwards' };
+
+// open: picks can be made or changed; closed: picks closed, not finished; done: finished; off: called off
+export type XiState = 'open' | 'closed' | 'done' | 'off';
+export function xiState(m: XiMatch, now: number): XiState {
+	if (m.status && OFF.has(m.status)) return 'off';
+	if (m.status && FINISHED.has(m.status)) return 'done';
+	return Date.parse(m.close) > now ? 'open' : 'closed';
+}
+
+// What's wrong with a selection before it can be saved, or '' when it's a full XI: 11 players,
+// exactly one goalkeeper
+export function xiProblem(ids: number[], squad: SquadPlayer[]): string {
+	const keepers = ids.filter((id) => squad.find((p) => p[0] === id)?.[2] === 'G').length;
+	if (ids.length < 11) return `Pick ${11 - ids.length} more`;
+	if (ids.length > 11) return 'Pick no more than 11';
+	if (keepers !== 1) return keepers === 0 ? 'Pick a goalkeeper' : 'Pick only one goalkeeper';
+	return '';
+}
+
+// Add or remove a player from a selection, never past 11
+export function toggle(ids: number[], id: number): number[] {
+	if (ids.includes(id)) return ids.filter((x) => x !== id);
+	return ids.length >= 11 ? ids : [...ids, id];
+}
+
+// A scored XI against the model's: "You 8 · Model 7: +1"
+export function xiVerdict(mine: number, model: number): string {
+	const d = mine - model;
+	return `You ${mine} · Model ${model}: ${d > 0 ? `+${d}` : d === 0 ? 'level' : `${d}`}`;
+}
+
+// The round's line-ups so far, over the XIs scored: correct starters, the model's, and the margin
+export function xiRoundScore(ms: XiMatch[]): { you: number; model: number; xis: number } {
+	let you = 0, model = 0, xis = 0;
+	for (const m of ms)
+		for (const s of Object.values(m.sides || {}))
+			if (s.mine != null && s.model_points != null) { you += s.mine; model += s.model_points; xis++; }
+	return { you, model, xis };
+}

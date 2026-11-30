@@ -30,3 +30,28 @@ def score_safely(conn):
         conn.rollback()
         log.exception("Beat the Model not scored")
         return None
+
+
+def score_lineups_safely(conn):
+    """Beat the Model line-ups (T-117, db/migrations/20261130_btm_lineups.sql): freezes the model's XI
+    of each Premier League team whose picks have closed (90 minutes before kick-off) and scores the
+    teams whose match has finished against the XI that started (public.btm_xi_score). How many XIs it
+    added to the totals; None when it didn't run. A failure is logged and never stops the run."""
+    try:
+        config.require_db_write("score Beat the Model line-ups")
+    except config.SafetyError as exc:
+        log.info("Beat the Model line-ups not scored: %s", exc)
+        return None
+    try:
+        (ready,) = conn.execute("select to_regprocedure('public.btm_xi_score()')").fetchone()
+        if ready is None:
+            log.info("Beat the Model line-ups not scored: db/migrations/20261130_btm_lineups.sql isn't applied")
+            return None
+        (added,) = conn.execute("select public.btm_xi_score()").fetchone()
+        conn.commit()
+        log.info("Beat the Model line-ups: %d XIs scored", added)
+        return added
+    except Exception:
+        conn.rollback()
+        log.exception("Beat the Model line-ups not scored")
+        return None

@@ -32,6 +32,40 @@ round, under a display name the player chooses (never their email). No mini-leag
 - **Cost.** About 150 bytes a pick, 380 picks a player a season: about 57 MB a season at 1,000
   players. No API-Football calls: the results are already stored.
 
+## Line-ups (T-117, owner's decisions 2026-11-30)
+
+The same page's **Line-ups** switch (`?game=xi`): predict the starting XI of as many of the round's
+teams as you like, 11 players from the club's squad, one of them a goalkeeper. An XI can be changed
+until picks close, **90 minutes before kick-off** (before the clubs name their teams), when everyone
+sees the model's XI. Each XI scores 1 point per correct starter; the table ranks players by
+**starters beaten the model by** (their correct starters minus the model's, over the same XIs).
+
+| Part | Where |
+|---|---|
+| Tables and functions | `db/migrations/20261130_btm_lineups.sql` |
+| Scoring | `public.btm_xi_score()`, after `btm_score()` in every match-day run (`beat_the_model.score_lineups_safely`) |
+| Site endpoints | `Site/BeatTheModel.cs`: `/btm/xi/round`, `/btm/xi/squad`, `/btm/xi/pick`, `/btm/xi/table` |
+| Page | `site/client/src/BeatTheModelPage.tsx` (`XiRoundCard`, `XiPicker`), logic in `web/src/lib/beatTheModel.ts` |
+
+- **The model's XI** is frozen at the first match-day run after the close: its last prospective
+  capture before the close (`lineup_prediction_snapshots`), else the current predicted XI. Between
+  the close and the freeze the page shows it as it stands.
+- **The XI that started** is the latest official line-up's starters (`official_lineup_snapshots`),
+  else the match's player rows. A team is scored once its match is finished and 11 starters are known.
+- **Scoring adds, never rebuilds**, and never rewrites a pick: a pick's points are worked out when
+  read. Each team is marked and its picks added in one statement, so a rerun adds nothing twice.
+- **The squad list** (`btm_xi_squad`) is public and holds no ranks; the site keeps one copy per club
+  for 30 minutes, so the database is asked about once per club per half hour.
+- **Cost.** About 200 bytes a pick; 15 MB a season at 100 players who pick every XI, 150 MB at
+  1,000. No API-Football calls: the line-ups are already captured.
+
+## The round email (T-116)
+
+An email before each Premier League round to the accounts that asked: the round is open, last
+round's scores and line-ups against the model, and their place in the table. Opt-in only (an
+unticked box at sign-up, a question on this page until answered, a switch on the Account page),
+with a one-click unsubscribe. See [accounts.md](accounts.md).
+
 ## Fantasy points (`/fantasy-points`)
 
 Every Premier League player's expected fantasy points for the next 10 rounds, with price,

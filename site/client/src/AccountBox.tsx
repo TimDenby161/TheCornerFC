@@ -131,7 +131,10 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 	else if (view === 'signup') body = <>
 		{then && <p className="account-text">Create an account, then choose your plan.</p>}
 		{google(then ? SUBSCRIBE : here)}
-		{form('signup', <>{after}{field('email', 'Email', 'email', 'email')}{field('password', 'Password (8 characters or more)', 'password', 'new-password', 8)}{bot}<button type="submit" className="mt-btn" disabled={busy}>Create account</button></>)}
+		{form('signup', <>{after}{field('email', 'Email', 'email', 'email')}{field('password', 'Password (8 characters or more)', 'password', 'new-password', 8)}
+			{/* the round email (T-116): unticked, and sent only if ticked here or said yes to later */}
+			<label className="account-check"><input type="checkbox" name="weekly" value="yes" id="signup-weekly" /> Email me before each Premier League round: a Beat the Model reminder and how I did. Unsubscribe any time.</label>
+			{bot}<button type="submit" className="mt-btn" disabled={busy}>Create account</button></>)}
 		<div className="stats-note">By creating an account you agree to the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy notice</a>.</div>
 		<div className="account-links">{link('signin', 'Already have an account? Sign in')}</div>
 	</>;
@@ -186,6 +189,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 				{pay && sub.status && form('manage', <button type="submit" className="mt-btn account-out" disabled={busy}>Manage or cancel subscription</button>, '')}
 			</>
 			: <p className="account-text">No subscription on this account. {link('subscribe', 'What subscribers get')}</p>)}
+		<EmailSwitch />
 		{form('signout', <button type="submit" className="mt-btn account-out" disabled={busy}>Sign out</button>, '')}
 		<div className="account-links">{link('delete', 'Delete account')}</div>
 	</>;
@@ -238,4 +242,26 @@ export function accountBox(holder: HTMLElement, props: AccountProps) {
 		const view = new URL(a.href).searchParams.get('view');
 		open(view && view in TITLES ? (view as View) : null);
 	});
+}
+
+// The round email's on/off switch (T-116), on the account view: asked of /email/prefs as the visitor
+function EmailSwitch() {
+	const [on, setOn] = useState<boolean | null>(null);
+	const [msg, setMsg] = useState('');
+	useEffect(() => {
+		fetch('/email/prefs').then((r) => r.json()).then((r: { ok: boolean; weekly?: boolean }) => { if (r.ok) setOn(!!r.weekly); }).catch(() => {});
+	}, []);
+	if (on === null) return null;
+	const change = async (weekly: boolean) => {
+		setMsg('');
+		try {
+			const r = await (await fetch('/email/prefs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ weekly }) })).json() as { ok: boolean; error?: string };
+			if (!r.ok) { setMsg(r.error || "Couldn't save that just now."); return; }
+			setOn(weekly);
+		} catch { setMsg("Couldn't save that just now."); }
+	};
+	return <>
+		<label className="account-check"><input type="checkbox" id="account-weekly" checked={on} onChange={(e) => void change(e.currentTarget.checked)} /> Email me before each Premier League round (Beat the Model)</label>
+		{msg && <div className="stats-note bad" role="alert">{msg}</div>}
+	</>;
 }

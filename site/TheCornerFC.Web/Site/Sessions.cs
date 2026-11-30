@@ -65,10 +65,11 @@ public static class Sessions
         // A form or a script's request may only be posted here from this site's own pages: one from
         // anywhere else, or that won't say where it is from, goes no further. (Stripe's webhook is
         // the one post from outside: it is known by its signature, Site/Payments.cs; a refusal of
-        // its own passes here again as the error page, still under the address it was sent to)
+        // its own passes here again as the error page, still under the address it was sent to; and
+        // the round email's one-click unsubscribe, which can only turn that email off, Site/RoundEmail.cs)
         var sentTo = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IStatusCodeReExecuteFeature>()?.OriginalPath
             ?? context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>()?.Path ?? request.Path.Value;
-        if (HttpMethods.IsPost(request.Method) && sentTo != StripeWebhook.Path && request.Headers.Origin.ToString() != $"{request.Scheme}://{request.Host}")
+        if (HttpMethods.IsPost(request.Method) && sentTo != StripeWebhook.Path && sentTo != RoundEmail.StopPath && request.Headers.Origin.ToString() != $"{request.Scheme}://{request.Host}")
         {
             context.Response.StatusCode = 403;
             await context.Response.WriteAsync("Cross-site form submissions are forbidden");

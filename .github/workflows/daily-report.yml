@@ -1,8 +1,11 @@
 name: Daily report
 
 # Emails the owner yesterday's visits, new accounts and paid subscribers
-# (thecornerfc/pipeline/owner_report.py). Reads only: nothing is written, nothing committed, no
-# API-Football calls. This repository's logs are public, so the figures go only into the email.
+# (thecornerfc/pipeline/owner_report.py), then, when a Premier League round starts within three
+# days, the round email to the accounts that asked for it (thecornerfc/pipeline/round_email.py: at
+# most 80 a day, each logged in public.email_sends so nobody gets one twice). The report writes
+# nothing; the round email writes only its send log. Nothing committed, no API-Football calls. This
+# repository's logs are public, so the figures and addresses go only into the emails.
 on:
   # GitHub's scheduler is best-effort (2026-11-25: not started by 10:30), so the timer (timer/)
   # starts this at 06:30 UTC and this schedule is the back-up; it skips once one has sent today's.
@@ -55,7 +58,7 @@ jobs:
     env:
       THECORNERFC_ENV: production      # the database must be production's, and say so
       THECORNERFC_MODE: production
-      THECORNERFC_READ_ONLY: "false"   # to be given DATABASE_URL; the report's statements are read-only
+      THECORNERFC_READ_ONLY: "false"   # to be given DATABASE_URL; the report reads, the round email logs its sends
       THECORNERFC_NO_API: "true"       # API-Football is not called
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -84,3 +87,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_SITE_TAG: ${{ secrets.CLOUDFLARE_SITE_TAG }}
         run: python -m thecornerfc report
+
+      # After the report, whether or not it was sent: the round email, when a round is due
+      - name: Email the round reminder
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc round-email

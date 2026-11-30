@@ -1,0 +1,32 @@
+@page "/email/unsubscribe"
+@model EmailUnsubscribeModel
+@{
+    // The round email's unsubscribe link (Site/RoundEmail.cs): one button, so opening the link alone
+    // changes nothing; the button posts to /email/stop
+    ViewData["Title"] = "Round email · The Corner FC";
+}
+<section class="panel" data-tab="email" data-active="true">
+    <div class="stats-card" id="email-stop">
+        <div class="stats-label">The round email</div>
+        @if (Model.Done)
+        {
+            <div class="stats-note">Unsubscribed: you won't get the round email again. You can switch it back on from your Account page.</div>
+        }
+        else if (Model.Token is { } t)
+        {
+            @if (Model.Failed)
+            {
+                <div class="stats-note mt-warn" role="alert">That didn't go through. Please try again.</div>
+            }
+            <div class="stats-note">Stop the email we send before each Premier League round?</div>
+            <form method="post" action="/email/stop?t=@t">
+                <input type="hidden" name="from" value="page">
+                <button type="submit" class="mt-btn" id="email-stop-button">Unsubscribe</button>
+            </form>
+        }
+        else
+        {
+            <div class="stats-note">This link is incomplete. You can switch the round email off from your Account page.</div>
+        }
+    </div>
+</section>

@@ -41,5 +41,34 @@ class ScoreTest(unittest.TestCase):
         conn.execute.assert_not_called()
 
 
+
+class LineupsScoreTest(unittest.TestCase):
+    def test_scores_and_commits(self):
+        conn = conn_answering(("btm_xi_score()",), (4,))
+        with patch.object(config, "require_db_write"):
+            self.assertEqual(beat_the_model.score_lineups_safely(conn), 4)
+        self.assertIn("public.btm_xi_score()", conn.execute.call_args_list[-1].args[0])
+        conn.commit.assert_called_once()
+
+    def test_skips_before_the_migration(self):
+        conn = conn_answering((None,))
+        with patch.object(config, "require_db_write"):
+            self.assertIsNone(beat_the_model.score_lineups_safely(conn))
+        conn.commit.assert_not_called()
+
+    def test_a_failure_is_rolled_back_and_does_not_stop_the_run(self):
+        conn = conn_answering(("btm_xi_score()",))
+        conn.execute.side_effect = [conn.execute.return_value, RuntimeError("deadlock")]
+        with patch.object(config, "require_db_write"), self.assertLogs(beat_the_model.log, "ERROR"):
+            self.assertIsNone(beat_the_model.score_lineups_safely(conn))
+        conn.rollback.assert_called_once()
+
+    def test_read_only_runs_do_not_touch_the_database(self):
+        conn = MagicMock()
+        with patch.object(config, "require_db_write", side_effect=config.SafetyError("read-only")):
+            self.assertIsNone(beat_the_model.score_lineups_safely(conn))
+        conn.execute.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

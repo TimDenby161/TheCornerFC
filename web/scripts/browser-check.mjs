@@ -345,6 +345,7 @@ check('Sign in opens the account box', (await run(`document.querySelector('#acco
 check('the bot check is drawn in the form', await run(`!!document.querySelector('#account-botcheck iframe, #account-botcheck input[name="cf-turnstile-response"]')`));
 await run(`[...document.querySelectorAll('#account-body .link-btn')].find((b) => b.textContent === 'Create an account')?.click()`); await sleep(600);
 check('Create an account view', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Create an account' && (await run(`document.querySelector('#account-body input[name=password]')?.minLength`)) === 8);
+check('... with the round email box, unticked (T-116)', (await run(`document.querySelector('#account-body #signup-weekly')?.checked`)) === false);
 await run(`document.querySelector('#account-modal .modal-close')?.click()`); await sleep(300);
 check('the box closes and stays on the page', !(await run(`!!document.querySelector('#account-modal')`)) && (await run('location.pathname')) === '/clubs');
 // with no bot-check answer the server refuses, and says so in the box (asked as the form would)
@@ -386,6 +387,11 @@ for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'Predict the
 	check(`${path}: in the menu`, await run(`!!document.querySelector('a[href="${path}"]')`));
 	check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
 }
+// the round email (T-116): the email's link opens a page with one button and changes nothing by
+// itself (the sign-up form's box is checked with the account box, above)
+await open('/email/unsubscribe?t=11111111-2222-3333-4444-555555555555');
+check('Unsubscribe page: one button posting to /email/stop, nothing asked on opening', await until(`document.querySelector('#email-stop form')?.getAttribute('action') === '/email/stop?t=11111111-2222-3333-4444-555555555555' && !!document.querySelector('#email-stop-button')`)
+	&& await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/email/stop'))`));
 // ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)
 await open('/');
 check('Home: the Play free band names both, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));

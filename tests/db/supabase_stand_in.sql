@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
     id uuid PRIMARY KEY,
     email text,
     email_confirmed_at timestamptz,
+    raw_user_meta_data jsonb,
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
