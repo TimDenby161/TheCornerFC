@@ -838,7 +838,9 @@
   .xi-names li.xi-miss { color: var(--text-muted); }
   .btm-vs { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .btm-board td { vertical-align: top; }
-  .btm-bot { display: inline-block; padding: 0 5px; margin-left: 4px; border: 1px solid var(--border); border-radius: 3px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--text-muted); vertical-align: 1px; }
+  .btm-bot { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--text-muted); }
+  .btm-bot-name { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .btm-bot-name:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }
   .btm-table tr.bot td { color: var(--text-secondary); }
   .fpl-scroll .btm-table { min-width: 0; }
   .btm-table th:nth-child(2), .btm-table td:nth-child(2) { text-align: left; }

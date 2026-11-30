@@ -312,11 +312,8 @@ function Leaderboard({ n }: { n: number | null }) {
 		<td>{frac(r[7], r[8])}<div className="btm-vs">Model {r[8] ? `${r[10]}/${r[8]}` : '–'}</div></td>
 		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
 	</tr>;
-	// a bot: rated as a player, never numbered, tagged and said what it does
-	const bot = (r: BotRow) => <tr key={`bot-${r[0]}`} className="bot">
-		<td></td><td className="fpl-player">{r[0]} <span className="btm-bot">bot</span><div className="btm-vs">{r[1]}</div></td><td><b>{r[2].toFixed(1)}</b></td>
-		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td><td className="btm-wide">{r[11]}</td>
-	</tr>;
+	// a bot: rated as a player, never numbered, quietly tagged; its rule shows on a tap
+	const bot = (r: BotRow) => <BotLine key={`bot-${r[0]}`} r={r} />;
 	const shown = t?.top || [];
 	const m = t?.model;
 	return <div className="stats-card" id="btm-board">
@@ -338,6 +335,20 @@ function Leaderboard({ n }: { n: number | null }) {
 						: <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
 					{t.me && !shown.some((r) => r[12]) && row(t.me)}
 				</tbody></table></div>}
-		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Bots play every match by a fixed rule, are rated the same way, and take no place.</div>}
+		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Under each figure, the model's on the same picks. Ties split by correct starters, then results. Bots play every match by a fixed rule (tap one to see it), are rated the same way, and take no place.</div>}
 	</div>;
+}
+
+// A bot's row: a small grey 'bot' after its name, and its rule under it once the name is tapped
+function BotLine({ r }: { r: BotRow }) {
+	const [open, setOpen] = useState(false);
+	return <tr className="bot">
+		<td></td>
+		<td className="fpl-player">
+			<button type="button" className="btm-bot-name" aria-expanded={open} onClick={() => setOpen(!open)}>{r[0]} <span className="btm-bot">bot</span></button>
+			{open && <div className="btm-vs">{r[1]}</div>}
+		</td>
+		<td><b>{r[2].toFixed(1)}</b></td>
+		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td><td className="btm-wide">{r[11]}</td>
+	</tr>;
 }
