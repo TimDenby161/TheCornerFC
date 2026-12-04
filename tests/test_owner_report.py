@@ -22,7 +22,7 @@ class Response:
 class Connection:
     def __init__(self):
         self.statements = []
-        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1), (6, 4)]
+        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1), (6, 4), (6, 5, 3, 1, 0), (2, 4, 1, 3)]
 
     def transaction(self):
         return self
@@ -42,7 +42,8 @@ class Connection:
 
 
 FIGURES = {"new_accounts": 2, "new_confirmed": 1, "accounts": 40, "yours": 3, "paid": 3, "monthly": 2,
-           "yearly": 1, "cancelling": 1, "paid_changed": 1, "week_accounts": 6, "prev_accounts": 4}
+           "yearly": 1, "cancelling": 1, "paid_changed": 1, "week_accounts": 6, "prev_accounts": 4,
+           "funnel": (6, 5, 3, 1, 0), "play": (2, 4, 1, 3)}
 
 
 class OwnerReportTests(unittest.TestCase):
@@ -65,7 +66,7 @@ class OwnerReportTests(unittest.TestCase):
             self.assertTrue(sql.strip().startswith("SELECT"))
 
     def test_the_owners_accounts_are_left_out(self):
-        for sql in (owner_report.ACCOUNTS_SQL, owner_report.SUBSCRIBERS_SQL):
+        for sql in (owner_report.ACCOUNTS_SQL, owner_report.SUBSCRIBERS_SQL, owner_report.FUNNEL_SQL, owner_report.PLAY_SQL):
             self.assertIn("LIKE 'timdenby161%%'", sql)
             self.assertIn("site_admins", sql)
             self.assertIn("fpl_team_owners", sql)
@@ -132,6 +133,33 @@ class OwnerReportTests(unittest.TestCase):
         self.assertIn("Where the last 7 days' visits came from: google.com 60, direct or unknown 30, example.org 12", text)
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, None)
         self.assertIn("The last 7 days, against the 7 before\nVisits: Cloudflare couldn't be read", text)
+
+    def test_the_way_in_follows_the_weeks_new_accounts_and_yesterdays_play(self):
+        self.assertIn("'active', 'trialing', 'past_due'", owner_report.FUNNEL_SQL)
+        self.assertIn("m.user_id IS DISTINCT FROM l.made_by", owner_report.PLAY_SQL)
+        # the owner is left out of each of its four counts
+        self.assertEqual(owner_report.PLAY_SQL.count("LIKE 'timdenby161%%'"), 4)
+        sent = {}
+
+        def post(url, json, headers, timeout):
+            sent.update(json["variables"])
+            return Response(body={"data": {"viewer": {"accounts": [{"pages": [
+                {"count": 40, "dimensions": {"requestPath": "/beat-the-model"}},
+                {"count": 2, "dimensions": {"requestPath": "/beat-the-model/"}},
+                {"count": 9, "dimensions": {"requestPath": "/subscribe"}}]}]}}})
+
+        end = datetime(2026, 11, 24, tzinfo=timezone.utc)
+        pages = owner_report.page_views(end, token="t", account="a", site="s", post=post)
+        self.assertEqual(sent["weekStart"], "2026-11-17T00:00:00Z")
+        self.assertEqual(pages, {"/beat-the-model": 42, "/fantasy-points": 0, "/subscribe": 9})
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, {"visits": 17, "page_views": 120}, None, pages)
+        self.assertIn("Last 7 days' new accounts: 6 > confirmed email 5 > made a pick 3 > in a league 1 > paying 0", text)
+        self.assertIn("Beat the Model yesterday: 4 players picked (2 for the first time), 1 league made, 3 joins by invite", text)
+        self.assertIn("Pages viewed (last 7 days): Beat the Model 42, Fantasy points 0, Subscribe 9", text)
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, None, None)
+        self.assertIn("Pages viewed (last 7 days): Cloudflare couldn't be read", text)
+        errors = lambda *a, **k: Response(body={"errors": [{"message": "unknown field requestPath"}], "data": None})
+        self.assertIsNone(owner_report.page_views(end, token="t", account="a", site="s", post=errors))
 
     def test_a_refused_email_fails_the_run(self):
         sent = {}

@@ -1,4 +1,6 @@
-"""The owner's morning email: yesterday's visits, new accounts and paid subscribers.
+"""The owner's morning email: yesterday's visits, new accounts and paid subscribers, and the way
+in: how far the last 7 days' new accounts got (confirmed, played, joined a league, paid), yesterday
+in Beat the Model, and the week's views of the pages that lead to an account (T-120).
 
     python -m thecornerfc report            # read the figures and email them
     python -m thecornerfc report --dry-run  # read them and print the email, send nothing
@@ -59,6 +61,49 @@ FROM auth.users u
 WHERE NOT ({OWNER})
 """
 
+# The way in (T-120): how far the last 7 days' new accounts have got, the owner's left out.
+# Played: a score or an XI picked; in a league: a member of one; paying: as SUBSCRIBERS_SQL
+FUNNEL_SQL = f"""
+SELECT count(*),
+       count(*) FILTER (WHERE u.email_confirmed_at IS NOT NULL),
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.btm_picks p WHERE p.user_id = u.id)
+                           OR EXISTS (SELECT 1 FROM public.btm_xi_picks x WHERE x.user_id = u.id)),
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.btm_league_members m WHERE m.user_id = u.id)),
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.subscriptions b WHERE b.user_id = u.id AND {PAID}))
+FROM auth.users u
+WHERE u.created_at >= %(week_start)s AND u.created_at < %(end)s AND NOT ({OWNER})
+"""
+
+# Yesterday in Beat the Model: players whose first score pick it was, players who picked, leagues
+# made, and joins by invite (anyone but the league's maker). The owner is left out of every count
+PLAY_SQL = f"""
+SELECT (SELECT count(*) FROM (SELECT p.user_id FROM public.btm_picks p JOIN auth.users u ON u.id = p.user_id
+                              WHERE NOT ({OWNER}) GROUP BY p.user_id
+                              HAVING min(p.picked_at) >= %(start)s AND min(p.picked_at) < %(end)s) f),
+       (SELECT count(DISTINCT p.user_id) FROM public.btm_picks p JOIN auth.users u ON u.id = p.user_id
+        WHERE p.picked_at >= %(start)s AND p.picked_at < %(end)s AND NOT ({OWNER})),
+       (SELECT count(*) FROM public.btm_leagues l JOIN auth.users u ON u.id = l.made_by
+        WHERE l.made_at >= %(start)s AND l.made_at < %(end)s AND NOT ({OWNER})),
+       (SELECT count(*) FROM public.btm_league_members m JOIN public.btm_leagues l ON l.league_id = m.league_id
+        JOIN auth.users u ON u.id = m.user_id
+        WHERE m.joined_at >= %(start)s AND m.joined_at < %(end)s AND m.user_id IS DISTINCT FROM l.made_by AND NOT ({OWNER}))
+"""
+
+# The pages that lead to an account, viewed over the last 7 days (a request of its own, so that if
+# Cloudflare refuses it only this line is lost)
+WAY_IN_PAGES = {"/beat-the-model": "Beat the Model", "/fantasy-points": "Fantasy points", "/subscribe": "Subscribe"}
+PAGES_QUERY = """
+query ($account: String!, $site: String!, $weekStart: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: {accountTag: $account}) {
+      pages: rumPageloadEventsAdaptiveGroups(limit: 10, filter: {AND: [
+        {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site},
+        {requestPath_in: ["/beat-the-model", "/fantasy-points", "/subscribe"]}]}) { count dimensions { requestPath } }
+    }
+  }
+}
+"""
+
 # The last 7 days and the 7 before, and where the last 7 days' visits came from (one request)
 WEEK_QUERY = """
 query ($account: String!, $site: String!, $weekStart: Time!, $prevStart: Time!, $end: Time!) {
@@ -108,9 +153,12 @@ def database_figures(conn, start, end):
         paid, monthly, yearly, cancelling, changed = conn.execute(SUBSCRIBERS_SQL, params).fetchone()
         week, prev = conn.execute(ACCOUNTS_WEEK_SQL, {"end": end, "week_start": end - timedelta(days=7),
                                                       "prev_start": end - timedelta(days=14)}).fetchone()
+        funnel = conn.execute(FUNNEL_SQL, {"end": end, "week_start": end - timedelta(days=7)}).fetchone()
+        play = conn.execute(PLAY_SQL, params).fetchone()
     return {"new_accounts": new, "new_confirmed": confirmed, "accounts": accounts, "yours": mine,
             "paid": paid, "monthly": monthly, "yearly": yearly, "cancelling": cancelling,
-            "paid_changed": changed, "week_accounts": week, "prev_accounts": prev}
+            "paid_changed": changed, "week_accounts": week, "prev_accounts": prev,
+            "funnel": tuple(funnel), "play": tuple(play)}
 
 
 def visits(start, end, *, token, account, site, post=requests.post):
@@ -159,6 +207,50 @@ def week_visits(end, *, token, account, site, post=requests.post):
     return {"visits": wv, "page_views": wp, "prev_visits": pv, "prev_page_views": pp, "refs": refs}
 
 
+def page_views(end, *, token, account, site, post=requests.post):
+    """The last 7 days' views of the pages that lead to an account, {path: views}; None when
+    Cloudflare can't be read."""
+    if not (token and account and site):
+        return None
+    iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    variables = {"account": account, "site": site, "end": iso(end), "weekStart": iso(end - timedelta(days=7))}
+    try:
+        response = post(CLOUDFLARE_GRAPHQL, json={"query": PAGES_QUERY, "variables": variables},
+                        headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        response.raise_for_status()
+        body = response.json()
+        if body.get("errors"):
+            return None
+        rows = body["data"]["viewer"]["accounts"][0]["pages"]
+        views = {path: 0 for path in WAY_IN_PAGES}
+        for r in rows:
+            path = (r["dimensions"].get("requestPath") or "").rstrip("/") or "/"
+            if path in views:
+                views[path] += r["count"]
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return None
+    return views
+
+
+def _way_in_lines(figures, pages):
+    """The way in (T-120): where the last 7 days' new accounts got to, yesterday in Beat the Model,
+    and the week's views of the pages that lead to an account."""
+    lines = ["The way in"]
+    if "funnel" in figures:
+        new, confirmed, played, league, paying = figures["funnel"]
+        lines.append(f"Last 7 days' new accounts: {new:,} > confirmed email {confirmed:,} > made a pick {played:,}"
+                     f" > in a league {league:,} > paying {paying:,}")
+    if "play" in figures:
+        first, pickers, made, joins = figures["play"]
+        lines.append(f"Beat the Model yesterday: {_plural(pickers, 'player')} picked ({first:,} for the first time),"
+                     f" {_plural(made, 'league')} made, {_plural(joins, 'join')} by invite")
+    if pages is None:
+        lines.append("Pages viewed (last 7 days): Cloudflare couldn't be read this morning.")
+    else:
+        lines.append("Pages viewed (last 7 days): " + ", ".join(f"{name} {pages.get(path, 0):,}" for path, name in WAY_IN_PAGES.items()))
+    return lines
+
+
 def _change(now, before):
     if not before:
         return "none the week before" if not now else "from none the week before"
@@ -170,7 +262,7 @@ def _plural(n, word):
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def compose(day, figures, web, week=None):
+def compose(day, figures, web, week=None, pages=None):
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
     subject = (f"TheCorner FC, {day.day} {day:%b}: {visits_short}, "
@@ -193,6 +285,8 @@ def compose(day, figures, web, week=None):
         f"Subscriptions started, renewed or changed yesterday: {figures['paid_changed']:,}",
         "",
         *_week_lines(figures, week),
+        "",
+        *_way_in_lines(figures, pages),
         "",
         "Visits and page views are Cloudflare Web Analytics' figures (sampled). Your own visits",
         "count too. Your own accounts are left out of the account and subscriber figures.",
@@ -241,11 +335,15 @@ def run(dry_run=False):
     week = week_visits(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
                        account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
                        site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
-    subject, text = compose(day, figures, web, week)
+    pages = page_views(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
+                       account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
+                       site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
+    subject, text = compose(day, figures, web, week, pages)
     if dry_run:
         print(subject, text, sep="\n\n")
         return
     send(subject, text, api_key=api_key, to=to)
     # Nothing else: the logs are public
     print("Report sent" + ("" if web else " (without visits: Cloudflare couldn't be read)")
-          + ("" if week else " (without the week's visits: Cloudflare couldn't be read)"))
+          + ("" if week else " (without the week's visits: Cloudflare couldn't be read)")
+          + ("" if pages else " (without the page views: Cloudflare couldn't be read)"))
