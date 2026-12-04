@@ -13,7 +13,7 @@ export function FantasyPointsPage({ email }: { email: string | null }) {
 					? <div className="stats-note">Loading…</div>
 					: <>
 						<div className="stats-note">Every Premier League player's expected fantasy points for each of the next 10 rounds, with price, position and injury news. Free with an account.</div>
-						{!email && <div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign in free</a></div>}
+						{!email && <div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>}
 						{email && <div className="stats-note mt-warn" role="alert">{owner.error || "Couldn't load the points just now."}</div>}
 					</>}
 			</div>

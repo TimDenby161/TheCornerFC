@@ -62,8 +62,59 @@ public static class BeatTheModel
         return ids.Distinct().Count() == 11 ? [.. ids] : null;
     }
 
+    // Trying it before signing up (T-120): the days asked of site_matches, from the UTC date only, so
+    // every signed-out visitor on the same day shares one kept answer (from yesterday, four weeks on)
+    public static (string From, string To) PreviewDays(DateTimeOffset now)
+    {
+        var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        return (day.AddDays(-1).ToString("yyyy-MM-ddTHH:mm:ssZ"), day.AddDays(28).ToString("yyyy-MM-ddTHH:mm:ssZ"));
+    }
+
+    // The round being played or next, as btm_round finds it: the one holding the earliest unfinished
+    // match among rounds with at least 5 matches listed; its matches, oldest first. Only what the
+    // fixture list shows: no model figures, nothing about any account.
+    public static (int Round, List<Match> Matches)? PreviewRound(IEnumerable<Match> all, DateTimeOffset now)
+    {
+        static int? RoundOf(string? r) =>
+            r is not null && System.Text.RegularExpressions.Regex.Match(r, @"(\d+)\s*$") is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
+        bool Open(Match m) => !ClubData.Finished.Contains(m.Status) && !ClubData.CalledOff.Contains(m.Status)
+            && DateTimeOffset.TryParse(m.Kickoff, out var k) && k > now.AddDays(-1);
+        var best = all.Where(m => m.League == League && RoundOf(m.Round) is not null)
+            .GroupBy(m => RoundOf(m.Round)!.Value)
+            .Select(g => (Round: g.Key, List: g.OrderBy(m => m.Kickoff, StringComparer.Ordinal).ThenBy(m => m.Id).ToList()))
+            .Where(g => g.List.Count >= 5 && g.List.Any(Open))
+            .OrderBy(g => g.List.Where(Open).Min(m => m.Kickoff), StringComparer.Ordinal)
+            .FirstOrDefault();
+        return best.List is null ? null : (best.Round, best.List);
+    }
+
     public static void Map(WebApplication app)
     {
+        // The round's fixtures for a visitor who isn't signed in (T-120): shared by every one of them
+        app.MapGet("/btm/preview", async (HttpContext c, Database db, TimeProvider clock) =>
+        {
+            c.Response.Headers.CacheControl = "no-cache";
+            try
+            {
+                var now = clock.GetUtcNow();
+                var (from, to) = PreviewDays(now);
+                var siteTask = db.KeptDoc<SiteDoc>("site");
+                var answerTask = db.KeptAsk<MatchesAnswer>("site_matches", new { p_from = from, p_to = to, p_leagues = new[] { League } }, TimeSpan.FromMinutes(10));
+                await Task.WhenAll(siteTask, answerTask);
+                if (siteTask.Result is not { } site || answerTask.Result?.Matches is null) return Json(new { ok = false, error = Unreachable });
+                if (PreviewRound(ClubData.MatchRows(site, answerTask.Result), now) is not var (round, ms))
+                    return Json(new { ok = true, round = (int?)null, matches = Array.Empty<object>(), teams = new { } });
+                var teams = ms.SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToDictionary(id => id.ToString(), id => site.TeamName(id));
+                return Json(new
+                {
+                    ok = true, round,
+                    matches = ms.Select(m => new { id = m.Id, kickoff = m.Kickoff, home = m.Home, away = m.Away, status = m.Status }),
+                    teams,
+                });
+            }
+            catch (Exception e) when (Failed(e) || e is AggregateException) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
         app.MapGet("/btm/round", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;

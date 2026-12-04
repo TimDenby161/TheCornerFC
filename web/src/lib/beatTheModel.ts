@@ -178,3 +178,36 @@ export function frac(n: number, d: number): string {
 
 // The variety bonus a player has earned: +1% a team after the first, up to +10%
 export const varietyBonus = (teams: number) => Math.min(10, Math.max(0, teams - 1));
+
+// ---- Trying it before signing up (T-120) ----
+// A signed-out visitor sees the round's fixtures (/btm/preview) and types scores; they are kept in
+// the browser only ({fixture id: [home, away]}) until the visitor has an account, when the page
+// offers to save them as picks (each one final once saved, as usual).
+export type BtmPreview = {
+	ok: boolean; error?: string; round?: number | null;
+	matches?: { id: number; kickoff: string; home: number; away: number; status: string | null }[];
+	teams?: Record<string, string>;
+};
+export type Draft = Record<string, [number, number]>;
+export const DRAFT_KEY = 'btm-draft';
+
+// What the browser kept, read back: anything that isn't a fixture id with two scores of 0 to 20 is
+// dropped, so a damaged or old value never reaches the server
+export function draftOf(text: string | null): Draft {
+	let raw: unknown;
+	try { raw = JSON.parse(text || '{}'); } catch { return {}; }
+	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+	const out: Draft = {};
+	for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+		if (!/^\d{1,10}$/.test(k) || !Array.isArray(v) || v.length !== 2) continue;
+		const [h, a] = v;
+		if (Number.isInteger(h) && Number.isInteger(a) && h >= 0 && h <= 20 && a >= 0 && a <= 20) out[k] = [h, a];
+	}
+	return out;
+}
+
+// The kept scores that can still become picks in this round: the match is in it, not kicked off,
+// and not already picked
+export function draftToSave(draft: Draft, ms: BtmMatch[], now: number): { m: BtmMatch; pick: [number, number] }[] {
+	return ms.filter((m) => draft[String(m.id)] && matchState(m, now) === 'open').map((m) => ({ m, pick: draft[String(m.id)] }));
+}

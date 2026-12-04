@@ -381,12 +381,25 @@ await send('Emulation.setTimezoneOverride', { timezoneId: '' });
 
 // free with an account (T-095, T-104): signed out, each page says what it is and offers the way
 // in, its React part draws without a fault, and its sign-in button opens the account box
-for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'Predict the score'], ['/fantasy-points', '#points-body', 'expected fantasy points']]) {
+for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'free account'], ['/fantasy-points', '#points-body', 'expected fantasy points']]) {
 	await open(path);
 	check(`${path}: says what it is and offers a sign-in`, await until(`(document.querySelector('${body}')?.textContent || '').includes('${words}') && !!document.querySelector('${body} a.owner-signin')`));
 	check(`${path}: in the menu`, await run(`!!document.querySelector('a[href="${path}"]')`));
-	check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
+	if (path === '/fantasy-points') check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
 }
+// trying it before signing up (T-120): signed out, Beat the Model shows the round's fixtures (or says
+// there are none), asks only /btm/preview, keeps typed scores in the browser, and its button opens
+// Create an account
+await open('/beat-the-model');
+check('Beat the Model signed out: the fixtures to try, from /btm/preview only', await until(`!!document.querySelector('#btm-try .btm-list') && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/preview')) && !performance.getEntriesByType('resource').some((e) => ['/btm/round', '/btm/pick', '/btm/board'].some((x) => e.name.includes(x)))`));
+const tryRow = await run(`document.querySelector('#btm-try .btm-match')?.dataset.fixture || ''`);
+if (tryRow) {
+	await run(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; for (const [i, v] of [[0, '2'], [1, '1']]) { const b = document.querySelectorAll('#btm-try .btm-match input')[i]; set.call(b, v); b.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
+	check('... a typed score is kept in this browser and the button counts it', await until(`(localStorage.getItem('btm-draft') || '').includes('"${tryRow}":[2,1]') && /Save my 1 pick/.test(document.querySelector('#btm-join a')?.textContent || '')`));
+	await run(`localStorage.removeItem('btm-draft')`);
+} else check('... no Premier League match to try just now', await run(`(document.querySelector('#btm-try')?.textContent || '').includes('No Premier League match')`));
+await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
+check('... and its button opens Create an account', await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 4000));
 // the round email (T-116): the email's link opens a page with one button and changes nothing by
 // itself (the sign-up form's box is checked with the account box, above)
 await open('/email/unsubscribe?t=11111111-2222-3333-4444-555555555555');
@@ -403,7 +416,7 @@ const plUpcoming = await until(`[...document.querySelectorAll('.match-card')].so
 check('Matches (Premier League): the Beat the Model banner and "Predict this score" on cards to come', !plUpcoming || await until(`!!document.querySelector('.play-banner a[href="/beat-the-model"]') && !!document.querySelector('.match-card:not([data-finished="1"]) a.play-link[href="/beat-the-model"]')`), plUpcoming ? '' : 'no match to come shown');
 await open('/fantasy-points');
 await run(`document.querySelector('#points-body a.owner-signin')?.click()`);
-check('... and Sign in free opens the account box', await until(`document.querySelector('#account-title')?.textContent === 'Sign in'`, 4000));
+check('... and Create a free account opens the account box on Create an account', await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 4000));
 
 } catch (err) { out.push('STOPPED: ' + err.message.split('\n')[0]); out.push('at ' + await run('location.href') + ' · body: ' + (await run('document.body.innerText.slice(0, 300)'))); }
 console.log(out.join('\n'));

@@ -5,7 +5,7 @@
 // shown. And the round email's question until answered (T-116). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { boardRanks, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmRound, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { boardRanks, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -30,11 +30,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	}, []);
 	useEffect(() => { if (email) void load(asked); }, [email, asked, load]);
 
-	if (!email)
-		return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div>
-			<div className="stats-note">Predict the score of every Premier League match before kick-off: 3 points for the exact score, 1 for the right result. And predict the starting XIs: a point for each correct starter. Our model plays too. Free with an account.</div>
-			<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign in free to play</a></div>
-		</div></div>;
+	if (!email) return <div id="btm-body"><Preview /></div>;
 	if (!round) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div><div className="stats-note">Loading…</div></div></div>;
 	if (!round.ok) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div></div>;
@@ -44,6 +40,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const step = (by: number) => n && setAsked(Math.max(1, Math.min(38, n + by)));
 	return <div id="btm-body">
 		<EmailAsk />
+		<DraftSave round={round} put={put} />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
 		<div className="fpl-filters" id="btm-game" role="tablist" aria-label="Beat the Model">
 			{TABS.map(([g, label]) => <button type="button" key={g} role="tab" id={`btm-tab-${g}`} className="filter-chip"
@@ -54,6 +51,112 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
 		</div>
+	</div>;
+}
+
+// ---- Trying it before signing up (T-120) ----
+// A signed-out visitor sees this round's fixtures and types scores, kept in this browser only; the
+// account box (Create account first) saves them, and the page then offers them as picks.
+const readDraft = (): Draft => { try { return draftOf(localStorage.getItem(DRAFT_KEY)); } catch { return {}; } };
+function writeDraft(d: Draft) {
+	try { if (Object.keys(d).length) localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); else localStorage.removeItem(DRAFT_KEY); } catch { /* private mode: kept for this visit only */ }
+}
+
+function Preview() {
+	const [p, setP] = useState<BtmPreview | null>(null);
+	const [boxes, setBoxes] = useState<Record<string, [string, string]>>(() =>
+		Object.fromEntries(Object.entries(readDraft()).map(([k, [h, a]]) => [k, [String(h), String(a)]])));
+	useEffect(() => { void ask<BtmPreview>('/btm/preview').then(setP); }, []);
+	const ms = (p?.ok && p.matches) || [];
+	const now = Date.now();
+	const open = ms.filter((m) => matchState({ ...m, hg: null, ag: null, pick: null, points: null, model: null, model_points: null }, now) === 'open');
+	// the scores typed in full, for matches still open
+	const done: Draft = {};
+	for (const m of open) {
+		const [h, a] = boxes[String(m.id)] || ['', ''];
+		const hg = goals(h), ag = goals(a);
+		if (hg !== null && ag !== null) done[String(m.id)] = [hg, ag];
+	}
+	const n = Object.keys(done).length;
+	const type = (id: number, side: 0 | 1, text: string) => setBoxes((b) => {
+		const was = b[String(id)] || ['', ''];
+		const next = { ...b, [String(id)]: (side === 0 ? [text, was[1]] : [was[0], text]) as [string, string] };
+		const keep: Draft = {};
+		for (const [k, [h, a]] of Object.entries(next)) { const hg = goals(h), ag = goals(a); if (hg !== null && ag !== null) keep[k] = [hg, ag]; }
+		writeDraft(keep);
+		return next;
+	});
+	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
+	return <div className="stats-card" id="btm-try">
+		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round}: have a go` : 'This round'}</div>
+		<div className="stats-note">Type your scores below, then create a free account to save them. You'll see the model's score for each match as soon as yours is saved.</div>
+		{!p ? <div className="stats-note">Loading…</div>
+			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
+			: <div className="btm-list">
+				{open.length ? open.map((m) => {
+					const [h, a] = boxes[String(m.id)] || ['', ''];
+					const home = team(m.home), away = team(m.away);
+					const side = (id: number, name: string, cls: string) =>
+						<div className={`btm-side ${cls}`}><Crest id={id} name={name} href={pageHref('club', id)} />
+							<span title={name}><span className="nm-full">{name}</span><span className="nm-short">{CLUB_SHORT[id] || name}</span></span></div>;
+					return <div className="btm-match" data-fixture={m.id} key={m.id}>
+						{side(m.home, home, 'home')}
+						<div className="btm-mid"><span className="btm-score btm-v">v</span></div>
+						{side(m.away, away, 'away')}
+						<div className="btm-under">
+							<div className="btm-boxes">
+								<input inputMode="numeric" maxLength={2} value={h} aria-label={`${home} goals`} onChange={(e) => type(m.id, 0, e.currentTarget.value)} />
+								<span>–</span>
+								<input inputMode="numeric" maxLength={2} value={a} aria-label={`${away} goals`} onChange={(e) => type(m.id, 1, e.currentTarget.value)} />
+							</div>
+							<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
+						</div>
+					</div>;
+				}) : <div className="stats-note">No Premier League match to pick just now: create a free account and we'll have the next round ready.</div>}
+			</div>}
+		<div className="mt-lock" id="btm-join">
+			<a role="button" className="mt-btn owner-signin" href="/account?view=signup">{n ? `Save my ${n} ${n === 1 ? 'pick' : 'picks'}: create a free account` : 'Create a free account to play'}</a>
+			<div className="stats-note">Free, no card. Already have an account? <a href="/account?view=signin">Sign in</a></div>
+		</div>
+	</div>;
+}
+
+// Signed in with scores kept from before: offered as picks (each final once saved, as usual)
+function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void }) {
+	const [draft, setDraft] = useState<Draft>(readDraft);
+	const [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
+	const ms = round.matches || [];
+	const todo = draftToSave(draft, ms, Date.now());
+	// what can no longer be saved (this round's matches kicked off or already picked) is let go; a
+	// score for another round's match waits until that round is shown
+	useEffect(() => {
+		const now = Date.now();
+		const stale = ms.filter((m) => draft[String(m.id)] && matchState(m, now) !== 'open').map((m) => String(m.id));
+		if (!stale.length) return;
+		const keep = Object.fromEntries(Object.entries(draft).filter(([k]) => !stale.includes(k)));
+		writeDraft(keep); setDraft(keep);
+	}, [draft, ms]);
+	if (!todo.length) return null;
+	const save = async () => {
+		setBusy(true); setMsg('');
+		const left: Draft = {};
+		for (const { m, pick } of todo) {
+			const r = await ask<{ ok: boolean; error?: string; model?: string | null }>('/btm/pick', { fixture: m.id, home: pick[0], away: pick[1] });
+			if (r.ok) put({ ...m, pick, model: (r as { model?: string | null }).model ?? null });
+			else { left[String(m.id)] = pick; setMsg(r.error || UNREACHABLE); }
+		}
+		writeDraft(left); setDraft(left); setBusy(false);
+	};
+	const drop = () => { writeDraft({}); setDraft({}); };
+	return <div className="stats-card" id="btm-draft">
+		<div className="stats-label">Your picks from before you signed in</div>
+		<div className="stats-note">{todo.map(({ m, pick }) => `${round.teams?.[String(m.home)] || m.home} ${pick[0]}–${pick[1]} ${round.teams?.[String(m.away)] || m.away}`).join(' · ')}</div>
+		<div className="stats-note">A pick is final once saved, and you'll see the model's score straight away.</div>
+		<div className="btm-name">
+			<button type="button" className="mt-btn btm-save" disabled={busy} onClick={() => void save()}>{`Save my ${todo.length} ${todo.length === 1 ? 'pick' : 'picks'}`}</button>
+			<button type="button" className="filter-chip" disabled={busy} onClick={drop}>Start again</button>
+		</div>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 	</div>;
 }
 

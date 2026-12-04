@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { draftOf, draftToSave, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -129,5 +129,23 @@ describe('the board ranks everyone', () => {
 	});
 	it('leaves The Model out until it has a rating', () => {
 		expect(boardRanks([p('Pat', 40)], [], [0, 0, 0, 0, 0, 0]).map(name)).toEqual(['Pat']);
+	});
+});
+
+describe('draftOf', () => {
+	it('keeps fixture ids with two scores of 0 to 20', () => {
+		expect(draftOf('{"5":[2,1],"6":[0,0]}')).toEqual({ '5': [2, 1], '6': [0, 0] });
+	});
+	it('drops anything else, and survives a damaged value', () => {
+		expect(draftOf('{"5":[2],"x":[1,1],"7":[21,0],"8":[1.5,1],"9":["1",1],"10":[-1,0]}')).toEqual({});
+		for (const bad of [null, '', 'not json', '[1,2]', '3', 'null']) expect(draftOf(bad)).toEqual({});
+	});
+});
+
+describe('draftToSave', () => {
+	it('offers only matches of the round still open and not picked', () => {
+		const ms = [match({ id: 5 }), match({ id: 6, pick: [1, 1] }), match({ id: 7, kickoff: '2026-11-28T12:00:00Z' }), match({ id: 8 })];
+		const got = draftToSave({ '5': [2, 1], '6': [0, 0], '7': [1, 0], '99': [3, 3] }, ms, at - 1);
+		expect(got.map((x) => [x.m.id, x.pick])).toEqual([[5, [2, 1]]]);
 	});
 });
