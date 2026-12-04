@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftOf, draftToSave, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { challengeText, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -147,5 +147,24 @@ describe('draftToSave', () => {
 		const ms = [match({ id: 5 }), match({ id: 6, pick: [1, 1] }), match({ id: 7, kickoff: '2026-11-28T12:00:00Z' }), match({ id: 8 })];
 		const got = draftToSave({ '5': [2, 1], '6': [0, 0], '7': [1, 0], '99': [3, 3] }, ms, at - 1);
 		expect(got.map((x) => [x.m.id, x.pick])).toEqual([[5, [2, 1]]]);
+	});
+});
+
+describe('leagues', () => {
+	it('takes an invite code of 10 letters and numbers, whatever the case or spaces', () => {
+		expect(inviteCode(' w7z9sibvuz ')).toBe('W7Z9SIBVUZ');
+		for (const bad of [null, '', 'W7Z9SIBVU', 'W7Z9SIBVUZZ', 'W7Z9-IBVUZ']) expect(inviteCode(bad)).toBeNull();
+	});
+	it('links to the game with the invite', () => {
+		expect(inviteUrl('https://thecornerfc.com', 'W7Z9SIBVUZ')).toBe('https://thecornerfc.com/beat-the-model?join=W7Z9SIBVUZ');
+	});
+	it('takes the league names the database takes', () => {
+		for (const ok of ["Dave's Mates", 'The Lads', 'Office 5-a-side', 'Abc']) expect(leagueNameOk(ok)).toBe(true);
+		for (const bad of ['ab', ' ', '-Lads', 'x'.repeat(31), 'Lads <3']) expect(leagueNameOk(bad)).toBe(false);
+	});
+	it('writes the invite and the challenge', () => {
+		expect(inviteText('The Lads')).toContain('"The Lads"');
+		const t = challengeText(14, [{ home: 'Aston Villa', away: 'Crystal Palace', pick: [2, 1] }]);
+		expect(t.split('\n')).toEqual(['My Round 14 picks on Beat the Model:', 'Aston Villa 2-1 Crystal Palace', 'Can you beat me and the model?']);
 	});
 });

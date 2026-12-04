@@ -400,6 +400,11 @@ if (tryRow) {
 } else check('... no Premier League match to try just now', await run(`(document.querySelector('#btm-try')?.textContent || '').includes('No Premier League match')`));
 await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
 check('... and its button opens Create an account', await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 4000));
+// an invite link (T-121): the code is kept in this browser for after signing up and asked about by
+// /btm/league/peek only; an unknown one shows no banner and the round to try still draws
+await open('/beat-the-model?join=ZZZZZZZZZ1');
+check('Beat the Model invite link: kept, asked of /btm/league/peek, the round still drawn', await until(`localStorage.getItem('btm-join') === 'ZZZZZZZZZ1' && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/league/peek?invite=ZZZZZZZZZ1')) && !!document.querySelector('#btm-try') && !document.querySelector('#btm-invite')`));
+await run(`localStorage.removeItem('btm-join')`);
 // the round email (T-116): the email's link opens a page with one button and changes nothing by
 // itself (the sign-up form's box is checked with the account box, above)
 await open('/email/unsubscribe?t=11111111-2222-3333-4444-555555555555');

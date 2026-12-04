@@ -68,3 +68,68 @@ public class PreviewTests
         Assert.DoesNotContain(site.Handler.Sent, x => x.RequestUri!.AbsolutePath.Contains("btm_"));
     }
 }
+
+// Private leagues (T-121): everything as the visitor, except an invite's name and size
+public class BtmLeagueTests
+{
+    static string Cookie() =>
+        $"{Sessions.Cookie}={Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Session("access-9", "refresh-9", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-9", "fan@example.com")))}";
+    static string Fn(HttpRequestMessage r) => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "");
+    static SiteFactory Make() => new("production", r => Fn(r) switch
+    {
+        "btm_leagues_mine" => StubHandler.Json("""{"ok":true,"leagues":[[1,"Dave's Mates","EDF6A732QZ",3,true]]}"""),
+        "btm_league_table" => StubHandler.Json("""{"ok":true,"league":1,"name":"Dave's Mates","code":"EDF6A732QZ","members":1,"top":[]}"""),
+        "btm_league_peek" => StubHandler.Json("""{"ok":true,"name":"Dave's Mates","members":3}"""),
+        "btm_league_create" => StubHandler.Json("""{"ok":true,"league":2,"code":"ABCD1234XY"}"""),
+        "btm_league_join" => StubHandler.Json("""{"ok":true,"league":1,"name":"Dave's Mates"}"""),
+        "btm_league_leave" => StubHandler.Json("""{"ok":true}"""),
+        _ => StubHandler.Json("null"),
+    });
+    static async Task<HttpResponseMessage> Send(SiteFactory site, HttpMethod method, string path, bool signedIn = true, string? json = null)
+    {
+        var m = new HttpRequestMessage(method, path);
+        if (signedIn) m.Headers.Add("Cookie", Cookie());
+        if (json is not null) m.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        if (method == HttpMethod.Post) m.Headers.Add("Origin", "https://thecornerfc.com");
+        return await site.CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new Uri("https://thecornerfc.com"), HandleCookies = false }).SendAsync(m);
+    }
+
+    [Fact]
+    public async Task Signed_out_a_visitor_sees_only_an_invite_and_the_database_is_asked_nothing_else()
+    {
+        using var site = Make();
+        foreach (var (method, path, body) in new[] { (HttpMethod.Get, "/btm/leagues", (string?)null), (HttpMethod.Get, "/btm/league?id=1", null),
+                     (HttpMethod.Post, "/btm/league/create", """{"name":"Mates"}"""), (HttpMethod.Post, "/btm/league/join", """{"code":"EDF6A732QZ"}"""),
+                     (HttpMethod.Post, "/btm/league/leave", """{"league":1}""") })
+            Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await Send(site, method, path, signedIn: false, json: body)).StatusCode);
+        var peek = await (await Send(site, HttpMethod.Get, "/btm/league/peek?invite=edf6a732qz", signedIn: false)).Content.ReadAsStringAsync();
+        Assert.Contains("Mates", peek);
+        Assert.Equal(["btm_league_peek"], site.Handler.Sent.Select(Fn).Where(f => f.StartsWith("btm_")).ToArray());
+    }
+
+    [Fact]
+    public async Task A_bad_invite_code_never_reaches_the_database()
+    {
+        using var site = Make();
+        foreach (var code in new[] { "", "short", "TOOLONG12345", "AB-D123456", "ABCD12345!", "EDF6A732" })
+            Assert.Contains("No league has that invite", await (await Send(site, HttpMethod.Get, $"/btm/league/peek?invite={Uri.EscapeDataString(code)}", signedIn: false)).Content.ReadAsStringAsync());
+        Assert.Contains("No league has that invite", await (await Send(site, HttpMethod.Post, "/btm/league/join", json: """{"code":"nope"}""")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x).StartsWith("btm_league"));
+    }
+
+    [Fact]
+    public async Task Signed_in_each_call_goes_as_the_visitor_and_is_not_kept()
+    {
+        using var site = Make();
+        var mine = await Send(site, HttpMethod.Get, "/btm/leagues");
+        Assert.True(mine.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Contains("EDF6A732QZ", await mine.Content.ReadAsStringAsync());
+        Assert.Contains("\"ok\":true", await (await Send(site, HttpMethod.Get, "/btm/league?id=1&r=14")).Content.ReadAsStringAsync());
+        Assert.Contains("ABCD1234XY", await (await Send(site, HttpMethod.Post, "/btm/league/create", json: """{"name":"Mates"}""")).Content.ReadAsStringAsync());
+        Assert.Contains("Mates", await (await Send(site, HttpMethod.Post, "/btm/league/join", json: """{"code":" edf6a732qz "}""")).Content.ReadAsStringAsync());
+        Assert.Contains("\"ok\":true", await (await Send(site, HttpMethod.Post, "/btm/league/leave", json: """{"league":1}""")).Content.ReadAsStringAsync());
+        foreach (var fn in new[] { "btm_leagues_mine", "btm_league_table", "btm_league_create", "btm_league_join", "btm_league_leave" })
+            Assert.Equal("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == fn).Headers.Authorization!.ToString());
+        Assert.Equal(400, (int)(await Send(site, HttpMethod.Get, "/btm/league?id=x")).StatusCode);
+    }
+}

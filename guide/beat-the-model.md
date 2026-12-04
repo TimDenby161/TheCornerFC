@@ -10,7 +10,8 @@ Players predict the score of every Premier League match of a round before kick-o
 the exact score, 1 for the right result. The model plays too, with its most likely score (the
 `likely` field of the match row). Once a player has picked a match they see the model's score for
 it, so a pick is final once saved; everyone sees it at kick-off. One table, by season and by
-round, under a display name the player chooses (never their email). No mini-leagues.
+round, under a display name the player chooses (never their email). Private leagues for groups of
+friends: see [Private leagues](#private-leagues-t-121).
 
 | Part | Where |
 |---|---|
@@ -103,6 +104,29 @@ Six more (`20261130_btm_more_bots.sql`, owner 2026-11-30), labelled the same way
 
 `btm_bot_score()` runs after the players' scoring in every match-day run
 (`beat_the_model.score_bots_safely`); the first run scores the season so far.
+
+## Private leagues (T-121)
+
+A player makes a league on the **Leagues** tab and shares its invite link,
+`/beat-the-model?join=CODE` (by WhatsApp or the phone's share sheet). Anyone with the link sees the
+league's name and size and the round to try; joining needs an account. A league's table is the
+leaderboard's rating for its members only, so both rank the same way; members with no picks yet are
+listed last (`db/migrations/20261204_btm_leagues.sql`).
+
+| Part | Where |
+|---|---|
+| Tables and functions | `btm_leagues`, `btm_league_members`; `btm_league_create`, `_join`, `_leave`, `_peek`, `btm_leagues_mine`, `btm_league_table` |
+| Site endpoints | `Site/BeatTheModel.cs`: `/btm/leagues`, `/btm/league?id=`, `/btm/league/peek?invite=` (the only one without an account), `/btm/league/create`, `/join`, `/leave` |
+| Page | `BeatTheModelPage.tsx` (`Leagues`, `Invite`), share text built in `web/src/lib/beatTheModel.ts` |
+
+- **The invite code** is 10 random capital letters and numbers. The site refuses any other shape
+  before asking the database. The query parameter is `invite`, not `code`: `?code=` is taken by the
+  Google sign-in's return.
+- **Limits**: 20 leagues a player, 500 members a league, names of 3 to 30 characters. Join and leave
+  lock the league's row, so the limits hold under calls at once. The last member out removes the league; a
+  league stays if its maker deletes their account.
+- **Cost.** About 100 bytes a league and 60 a membership. A league's table costs about one opening of
+  the leaderboard.
 
 ## The round email (T-116)
 

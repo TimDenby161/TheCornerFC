@@ -816,6 +816,9 @@
   .btm-total b { font-variant-numeric: tabular-nums; color: var(--text-primary); }
   .btm-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
   .btm-name .table-search { flex: 1 1 160px; width: auto; margin: 0; }
+  .btm-link { overflow-wrap: anywhere; user-select: all; }
+  .btm-share a.filter-chip, .btm-share a.mt-btn { text-decoration: none; }
+  #btm-leagues .stats-card + .stats-card, #btm-challenge, #btm-invite, #btm-join-league { margin-top: 12px; }
   /* The round email's box and switch (T-116) */
   .account-check, .account-form label.account-check { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; line-height: 1.4; margin: 6px 0; }
   .account-check input { width: 20px; height: 20px; margin: 0; flex: none; }

@@ -5,7 +5,7 @@
 // shown. And the round email's question until answered (T-116). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { boardRanks, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { boardRanks, challengeText, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -24,13 +24,14 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const [round, setRound] = useState<BtmRound | null>(null);
 	const [asked, setAsked] = useState<number | null>(null);
 	const [game, pick] = useGame();
+	const [focus, setFocus] = useState<number | null>(null);   // a league just joined or made
 	const load = useCallback(async (r: number | null) => {
 		setRound(null);
 		setRound(await ask<BtmRound>(`/btm/round${r ? `?r=${r}` : ''}`));
 	}, []);
 	useEffect(() => { if (email) void load(asked); }, [email, asked, load]);
 
-	if (!email) return <div id="btm-body"><Preview /></div>;
+	if (!email) return <div id="btm-body"><InviteBanner /><Preview /></div>;
 	if (!round) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div><div className="stats-note">Loading…</div></div></div>;
 	if (!round.ok) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div></div>;
@@ -40,6 +41,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const step = (by: number) => n && setAsked(Math.max(1, Math.min(38, n + by)));
 	return <div id="btm-body">
 		<EmailAsk />
+		<JoinCard onJoined={(id) => { setFocus(id); pick('leagues'); }} />
 		<DraftSave round={round} put={put} />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
 		<div className="fpl-filters" id="btm-game" role="tablist" aria-label="Beat the Model">
@@ -47,9 +49,10 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
-			{game === 'scores' && <Round round={round} n={n} step={step} put={put} />}
+			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
+			{game === 'leagues' && <Leagues n={n} focus={focus} />}
 		</div>
 	</div>;
 }
@@ -160,14 +163,190 @@ function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void
 	</div>;
 }
 
+// ---- Private leagues (T-121) ----
+// An invite arrives as /beat-the-model?join=CODE: kept in this browser until the visitor has an
+// account and has said yes or no, so it survives signing up.
+function pendingInvite(): string | null {
+	const fromUrl = inviteCode(new URLSearchParams(location.search).get('join'));
+	try {
+		if (fromUrl) localStorage.setItem(JOIN_KEY, fromUrl);
+		return fromUrl || inviteCode(localStorage.getItem(JOIN_KEY));
+	} catch { return fromUrl; }
+}
+function dropInvite() {
+	try { localStorage.removeItem(JOIN_KEY); } catch { /* nothing kept */ }
+	const u = new URL(location.href);
+	if (u.searchParams.has('join')) { u.searchParams.delete('join'); history.replaceState(null, '', u); }
+}
+type Peek = { ok: boolean; error?: string; name?: string; members?: number };
+function usePeek(code: string | null): Peek | null {
+	const [p, setP] = useState<Peek | null>(null);
+	useEffect(() => { if (code) void ask<Peek>(`/btm/league/peek?invite=${code}`).then(setP); }, [code]);
+	return p;
+}
+const players = (n: number) => `${n} ${n === 1 ? 'player' : 'players'}`;
+
+// Signed out, with an invite: whose league it is, above the round to try
+function InviteBanner() {
+	const [code] = useState(pendingInvite);
+	const p = usePeek(code);
+	if (!code || !p?.ok) return null;
+	return <div className="stats-card" id="btm-invite">
+		<div className="stats-label">You're invited</div>
+		<div className="btm-head">Join “{p.name}” on Beat the Model</div>
+		<div className="stats-note">{players(p.members ?? 0)} so far. Type your scores below, then create a free account to join the league and save them.</div>
+	</div>;
+}
+
+// Signed in, with an invite: join it, or not
+function JoinCard({ onJoined }: { onJoined: (league: number) => void }) {
+	const [code, setCode] = useState(pendingInvite);
+	const p = usePeek(code);
+	const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+	if (!code || !p) return null;
+	if (!p.ok) { dropInvite(); return null; }
+	const join = async () => {
+		setBusy(true);
+		const r = await ask<{ ok: boolean; error?: string; league?: number }>('/btm/league/join', { code });
+		setBusy(false);
+		if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
+		dropInvite(); setCode(null);
+		onJoined((r as { league: number }).league);
+	};
+	return <div className="stats-card" id="btm-join-league">
+		<div className="stats-label">You're invited</div>
+		<div className="btm-head">Join “{p.name}”</div>
+		<div className="stats-note">{players(p.members ?? 0)} so far. Its table ranks you against them by the same rating as the leaderboard.</div>
+		<div className="btm-name">
+			<button type="button" className="mt-btn btm-save" disabled={busy} onClick={() => void join()}>Join the league</button>
+			<button type="button" className="filter-chip" disabled={busy} onClick={() => { dropInvite(); setCode(null); }}>No thanks</button>
+		</div>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+	</div>;
+}
+
+// Sharing: the phone's own share sheet where there is one, WhatsApp always, and copying the link
+function ShareButtons({ text, url, what }: { text: string; url: string; what: string }) {
+	const [copied, setCopied] = useState(false);
+	const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+	return <div className="btm-name btm-share">
+		{canShare && <button type="button" className="mt-btn btm-save" onClick={() => { void navigator.share({ text, url }).catch(() => { /* closed */ }); }}>{what}</button>}
+		<a className={canShare ? 'filter-chip' : 'mt-btn btm-save'} href={`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+		<button type="button" className="filter-chip" onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)).catch(() => { /* not allowed */ }); }}>{copied ? 'Link copied' : 'Copy link'}</button>
+	</div>;
+}
+
+// Under the round, once a pick is in: challenge friends with the picks
+function Challenge({ round, n, toLeagues }: { round: BtmRound; n: number | null; toLeagues: () => void }) {
+	const mine = (round.matches || []).filter((m) => m.pick);
+	if (!mine.length) return null;
+	const name = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
+	const text = challengeText(n, mine.map((m) => ({ home: name(m.home), away: name(m.away), pick: m.pick as [number, number] })));
+	return <div className="stats-card" id="btm-challenge">
+		<div className="stats-label">Challenge your mates</div>
+		<div className="stats-note">Send them your picks and see who beats the model. For a table of your own, <button type="button" className="link-btn" onClick={toLeagues}>make a league</button>.</div>
+		<ShareButtons text={text} url={`${location.origin}/beat-the-model`} what="Share my picks" />
+	</div>;
+}
+
+function Leagues({ n, focus }: { n: number | null; focus: number | null }) {
+	const [list, setList] = useState<LeagueRef[] | null>(null);
+	const [err, setErr] = useState('');
+	const [chosen, setChosen] = useState<number | null>(focus);
+	const load = useCallback(async () => {
+		const r = await ask<{ ok: boolean; error?: string; leagues?: LeagueRef[] }>('/btm/leagues');
+		if (!r.ok) { setErr(r.error || UNREACHABLE); return; }
+		const ls = (r as { leagues: LeagueRef[] }).leagues || [];
+		setList(ls);
+		setChosen((c) => (c && ls.some((l) => l[0] === c) ? c : ls[0]?.[0] ?? null));
+	}, []);
+	useEffect(() => { void load(); }, [load]);
+	if (err) return <div className="stats-card" id="btm-leagues"><div className="stats-note mt-warn" role="alert">{err}</div></div>;
+	if (!list) return <div className="stats-card" id="btm-leagues"><div className="stats-note">Loading…</div></div>;
+	return <div id="btm-leagues">
+		<div className="stats-card">
+			<div className="stats-label">Your leagues</div>
+			<div className="stats-note">A table for you and your friends: make a league, send the link to your group chat, and anyone who joins is ranked against you by the leaderboard's rating.</div>
+			{list.length > 0 && <div className="fpl-filters" role="group" aria-label="Your leagues">
+				{list.map((l) => <button type="button" key={l[0]} className="filter-chip" aria-pressed={chosen === l[0]} onClick={() => setChosen(l[0])}>{l[1]}</button>)}
+			</div>}
+			<NewLeague onMade={(id) => { setChosen(id); void load(); }} />
+		</div>
+		{chosen != null && <LeagueCard key={chosen} id={chosen} n={n} onLeft={() => { setChosen(null); void load(); }} />}
+	</div>;
+}
+
+function NewLeague({ onMade }: { onMade: (id: number) => void }) {
+	const [name, setName] = useState('');
+	const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+	const make = async () => {
+		if (!leagueNameOk(name)) { setMsg('A name of 3 to 30 letters or numbers (spaces and . \' & ! ? _ - allowed).'); return; }
+		setBusy(true);
+		const r = await ask<{ ok: boolean; error?: string; league?: number }>('/btm/league/create', { name: name.trim() });
+		setBusy(false);
+		if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
+		setName(''); setMsg('');
+		onMade((r as { league: number }).league);
+	};
+	return <form className="btm-name" id="btm-new-league" onSubmit={(e) => { e.preventDefault(); void make(); }}>
+		<input className="table-search" maxLength={30} value={name} placeholder="League name" aria-label="New league's name" onChange={(e) => setName(e.currentTarget.value)} />
+		<button type="submit" className="mt-btn btm-save" disabled={busy}>Make a league</button>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+	</form>;
+}
+
+function LeagueCard({ id, n, onLeft }: { id: number; n: number | null; onLeft: () => void }) {
+	const [which, setWhich] = useState<'season' | 'round'>('season');
+	const [t, setT] = useState<LeagueTable | null>(null);
+	const [leaving, setLeaving] = useState(false);
+	useEffect(() => {
+		let gone = false;
+		setT(null);
+		void ask<LeagueTable>(`/btm/league?id=${id}${which === 'round' && n ? `&r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
+		return () => { gone = true; };
+	}, [id, which, n]);
+	const leave = async () => {
+		const r = await ask<{ ok: boolean }>('/btm/league/leave', { league: id });
+		if (r.ok) onLeft();
+	};
+	const row = (r: LeagueRow, i: number) => <tr key={i} className={r[12] ? 'me' : undefined}>
+		<td>{r[0] ?? '–'}</td><td className="fpl-player">{r[1]}</td><td>{r[2] != null && <b>{r[2].toFixed(1)}</b>}</td>
+		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td>
+	</tr>;
+	if (!t) return <div className="stats-card" id="btm-league"><div className="stats-note">Loading…</div></div>;
+	if (!t.ok) return <div className="stats-card" id="btm-league"><div className="stats-note mt-warn" role="alert">{t.error || UNREACHABLE}</div></div>;
+	const url = inviteUrl(location.origin, t.code || '');
+	return <div className="stats-card" id="btm-league">
+		<div className="fpl-filters"><span className="stats-label">{t.name}</span>
+			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
+			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
+		</div>
+		<div className="fpl-scroll"><table className="calib-table btm-table btm-board">
+			<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
+				<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th></tr></thead>
+			<tbody>{(t.top || []).map(row)}</tbody></table></div>
+		<div className="stats-note">{players(t.members ?? 0)}. Members without a scored pick yet are listed last.</div>
+		<div className="stats-label">Invite friends</div>
+		<div className="stats-note btm-link">{url}</div>
+		<ShareButtons text={inviteText(t.name || '')} url={url} what="Invite friends" />
+		<div className="btm-name">
+			{leaving
+				? <><span className="stats-note">Leave “{t.name}”?</span>
+					<button type="button" className="filter-chip" onClick={() => void leave()}>Yes, leave</button>
+					<button type="button" className="filter-chip" onClick={() => setLeaving(false)}>Stay</button></>
+				: <button type="button" className="filter-chip" onClick={() => setLeaving(true)}>Leave this league</button>}
+		</div>
+	</div>;
+}
+
 // The tab shown, kept in the address (?game=xi for Line-ups, ?game=table for the Leaderboard) so a
 // link or a reload keeps it; Scores has no parameter
-type Game = 'scores' | 'xi' | 'table';
-const TABS: [Game, string][] = [['scores', 'Scores'], ['xi', 'Line-ups'], ['table', 'Leaderboard']];
+type Game = 'scores' | 'xi' | 'table' | 'leagues';
+const TABS: [Game, string][] = [['scores', 'Scores'], ['xi', 'Line-ups'], ['table', 'Leaderboard'], ['leagues', 'Leagues']];
 function useGame(): [Game, (g: Game) => void] {
 	const [game, setGame] = useState<Game>(() => {
 		const g = new URLSearchParams(window.location.search).get('game');
-		return g === 'xi' || g === 'table' ? g : 'scores';
+		return g === 'xi' || g === 'table' || g === 'leagues' ? g : 'scores';
 	});
 	return [game, (g) => {
 		setGame(g);

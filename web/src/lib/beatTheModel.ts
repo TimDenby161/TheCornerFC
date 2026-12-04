@@ -211,3 +211,31 @@ export function draftOf(text: string | null): Draft {
 export function draftToSave(draft: Draft, ms: BtmMatch[], now: number): { m: BtmMatch; pick: [number, number] }[] {
 	return ms.filter((m) => draft[String(m.id)] && matchState(m, now) === 'open').map((m) => ({ m, pick: draft[String(m.id)] }));
 }
+
+// ---- Private leagues (T-121) ----
+// [id, name, invite code, members, made by me]
+export type LeagueRef = [number, string, string, number, boolean];
+// as a BoardRow, but the position and rating are null for a member with no picks yet
+export type LeagueRow = [number | null, string, number | null, number, number, number, number, number, number, number, number, number, boolean];
+export type LeagueTable = {
+	ok: boolean; error?: string; season?: number; round?: number | null; league?: number; name?: string; code?: string;
+	mine?: boolean; members?: number; top?: LeagueRow[];
+};
+export const JOIN_KEY = 'btm-join';
+
+// An invite code as the site takes it: 10 capital letters and numbers, or null
+export function inviteCode(text: string | null | undefined): string | null {
+	const t = (text || '').trim().toUpperCase();
+	return /^[A-Z0-9]{10}$/.test(t) ? t : null;
+}
+export const inviteUrl = (origin: string, code: string) => `${origin}/beat-the-model?join=${encodeURIComponent(code)}`;
+export const leagueNameOk = (name: string) => /^[A-Za-z0-9][A-Za-z0-9 .'&!?_-]{1,28}[A-Za-z0-9.'!?_-]$/.test(name.trim());
+
+// The message a player shares: an invite to a league, or their picks for the round as a challenge
+export function inviteText(league: string): string {
+	return `Join my league "${league}" on Beat the Model: predict every Premier League score and see who beats the model.`;
+}
+export function challengeText(round: number | null, picks: { home: string; away: string; pick: [number, number] }[]): string {
+	const lines = picks.slice(0, 10).map((p) => `${p.home} ${p.pick[0]}-${p.pick[1]} ${p.away}`);
+	return [`My ${round ? `Round ${round} ` : ''}picks on Beat the Model:`, ...lines, 'Can you beat me and the model?'].join('\n');
+}

@@ -214,5 +214,75 @@ public static class BeatTheModel
             try { return Json(await db.SiteAsk<JsonElement>("btm_set_name", new { p_name = name }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the name wasn't saved." }); }
         });
+
+        // ---- Private leagues (T-121, db/migrations/20261204_btm_leagues.sql) ----
+        // The visitor's leagues, a league's table, and making, joining and leaving one: all as the
+        // visitor. Only an invite's name and size (peek) is asked without an account, for the page a
+        // shared link opens.
+        app.MapGet("/btm/leagues", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            try { return Json(await db.SiteAsk<JsonElement>("btm_leagues_mine", new { }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        app.MapGet("/btm/league", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            if (!long.TryParse(c.Request.Query["id"], out var id) || id <= 0) return Json(new { ok = false, error = "Not a league" }, 400);
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_table", new { p_league = id, p_round = Round(c) }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        app.MapGet("/btm/league/peek", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (InviteCode(c.Request.Query["invite"]) is not { } code) return Json(new { ok = false, error = "No league has that invite" });
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_peek", new { p_code = code })); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        app.MapPost("/btm/league/create", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            var name = Text(await Body(c.Request), "name");
+            if (name is null || name.Length > 40) return Json(new { ok = false, error = "A name of 3 to 30 letters or numbers" }, 400);
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_create", new { p_name = name }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the league wasn't made." }); }
+        });
+
+        app.MapPost("/btm/league/join", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            if (InviteCode(Text(await Body(c.Request), "code")) is not { } code) return Json(new { ok = false, error = "No league has that invite" });
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_join", new { p_code = code }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: you haven't joined yet." }); }
+        });
+
+        app.MapPost("/btm/league/leave", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            var b = await Body(c.Request);
+            if (b is not { ValueKind: JsonValueKind.Object } o || !o.TryGetProperty("league", out var v) || !v.TryGetInt64(out var id) || id <= 0)
+                return Json(new { ok = false, error = "Not a league" }, 400);
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_leave", new { p_league = id }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+    }
+
+    // a text field of a body, or null
+    static string? Text(JsonElement? b, string key) =>
+        b is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+    // An invite code as the database keeps it (10 capital letters and numbers), or null
+    public static string? InviteCode(string? text)
+    {
+        var t = text?.Trim().ToUpperInvariant();
+        return t is { Length: 10 } && t.All(ch => ch is >= 'A' and <= 'Z' or >= '0' and <= '9') ? t : null;
     }
 }

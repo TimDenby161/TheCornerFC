@@ -213,5 +213,48 @@ class MoreBotsMigrationTest(unittest.TestCase):
         self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
 
 
+
+LEAGUES = ROOT / "db/migrations/20261204_btm_leagues.sql"
+
+
+class LeaguesMigrationTest(unittest.TestCase):
+    """Private leagues (T-121): shut tables, and a signed-out visitor reaches only an invite's name"""
+
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(LEAGUES.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_both_tables_have_row_level_security_and_are_shut(self):
+        sql = LEAGUES.read_text()
+        for table in ("btm_leagues", "btm_league_members"):
+            self.assertIn(f"ALTER TABLE public.{table} ENABLE ROW LEVEL SECURITY;", sql)
+        self.assertIn("REVOKE ALL ON public.btm_leagues, public.btm_league_members FROM %I", sql)
+        self.assertNotIn("CREATE POLICY", sql)
+
+    def test_signed_out_reaches_only_the_invite_peek(self):
+        sql = LEAGUES.read_text()
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO anon;", sql), ["public.btm_league_peek(text)"])
+
+    def test_every_player_function_checks_the_caller_and_answers_no_store(self):
+        sql = LEAGUES.read_text()
+        bodies = re.findall(r"FUNCTION public\.(btm_\w+)\([^)]*\) RETURNS jsonb(.*?)END; \$\$;", sql, re.S)
+        self.assertEqual({n for n, _ in bodies}, {"btm_league_create", "btm_league_peek", "btm_league_join",
+                                                  "btm_league_leave", "btm_leagues_mine", "btm_league_table"})
+        for name, body in bodies:
+            self.assertIn("private, no-store", body, name)
+            if name != "btm_league_peek":
+                self.assertIn("auth.uid()", body, name)
+                self.assertIn("is_anonymous", body, name)
+
+    def test_a_table_is_only_for_its_members_and_never_shows_an_email(self):
+        sql = LEAGUES.read_text()
+        table = sql[sql.index("FUNCTION public.btm_league_table"):]
+        self.assertIn("JOIN public.btm_league_members m ON m.league_id = x.league_id AND m.user_id = v_me", table)
+        self.assertNotIn("email", table)
+
+    def test_every_function_pins_its_search_path(self):
+        sql = LEAGUES.read_text()
+        self.assertEqual(len(re.findall(r"CREATE OR REPLACE FUNCTION", sql)), len(re.findall(r"SET search_path = ''", sql)))
+
+
 if __name__ == "__main__":
     unittest.main()
