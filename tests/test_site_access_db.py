@@ -47,6 +47,8 @@ ANON_FUNCTIONS = {
     # one-click unsubscribe (T-116: the token is the key)
     "public.btm_xi_squad(p_team integer)",
     "public.email_unsubscribe(p_token uuid)",
+    # a Beat the Model league invite's name and size, for the page its link opens (T-121)
+    "public.btm_league_peek(p_code text)",
 }
 SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.admin_doc(p_name text)",
@@ -69,6 +71,12 @@ SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.btm_xi_round(p_round integer)",
     "public.btm_xi_table(p_round integer)",
     "public.btm_board(p_round integer)",
+    # Beat the Model's private leagues (T-121), each checking the caller
+    "public.btm_league_create(p_name text)",
+    "public.btm_league_join(p_code text)",
+    "public.btm_league_leave(p_league bigint)",
+    "public.btm_leagues_mine()",
+    "public.btm_league_table(p_league bigint, p_round integer)",
     "public.email_prefs_get()",
     "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",
