@@ -157,3 +157,62 @@ test("players out for the whole plan are all sold in the first week, hits and al
   // locked-in transfers are kept as they are
   assert.deepEqual(P.plan(prep, { ft: 1, first: [] }).weeks[0].moves, []);
 });
+
+// Free Hit: every legal squad tried, for the most points the best XI of each can score in week k
+function bruteFreeHit(ctx, budget, k) {
+  const by = { G: [], D: [], M: [], F: [] };
+  for (const p of ctx.players.values()) if (!p.missing) by[p.pos].push(p);
+  const choose = (list, n, from = 0) => (n === 0 ? [[]] : list.slice(from).flatMap((p, i) => choose(list, n - 1, from + i + 1).map((r) => [p, ...r])));
+  const sets = ["G", "D", "M", "F"].map((pos) => choose(by[pos], { G: 2, D: 5, M: 5, F: 3 }[pos]));
+  let best = -Infinity;
+  for (const g of sets[0]) for (const d of sets[1]) for (const m of sets[2]) for (const f of sets[3]) {
+    const sq = [...g, ...d, ...m, ...f];
+    if (sq.reduce((a, p) => a + p.price, 0) > budget) continue;
+    const clubs = new Map();
+    for (const p of sq) clubs.set(p.team, (clubs.get(p.team) || 0) + 1);
+    if ([...clubs.values()].some((n) => n > 3)) continue;
+    best = Math.max(best, P.lineup(ctx, sq.map((p) => p.id), k).points);
+  }
+  return best;
+}
+function rng(seed) {
+  let s = seed;
+  return () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+}
+
+test("a Free Hit squad is the week's best squad: every legal squad tried on small random pools", () => {
+  for (let seed = 1; seed <= 25; seed++) {
+    const r = rng(seed);
+    // the squad and a few others, in few clubs so that three a club binds; points and prices at random
+    const extra = [..."GDDMMFF"].map((pos, i) => [80 + i, pos, 100 + Math.floor(r() * 5), 40 + Math.floor(r() * 70), 0]);
+    const players = [...SQUAD, ...extra].map(([id, pos, t]) => [id, pos, t, 40 + Math.floor(r() * 70),
+      GWS.map(() => Math.round(r() * 80) / 10)]);
+    const prep = P.prepare(world(players), team());
+    const budget = 600 + Math.floor(r() * 400);
+    for (const k of [0, 3]) {
+      const squad = P.freeHitSquad(prep.ctx, budget, k);
+      const want = bruteFreeHit(prep.ctx, budget, k);
+      if (want === -Infinity) { assert.equal(squad, null); continue; }
+      assert.equal(squad.length, 15);
+      assert.ok(squad.reduce((a, id) => a + prep.ctx.players.get(id).price, 0) <= budget);
+      expect(P.lineup(prep.ctx, squad, k).points).toBeCloseTo(want, 9);
+    }
+  }
+});
+
+test("the Free Hit advice holds the week's best squad, not one a few transfers from the plan's", () => {
+  // the planned squad is all £5.0m players at 2 points; a striker and the defender facing him at 6
+  // each, and stars elsewhere that only selling several at once can pay for
+  const r = rng(7);
+  const pool = [[60, "F", 200, 120, 9], [61, "M", 201, 125, 10], [62, "M", 202, 110, 8], [63, "D", 200, 70, 6],
+    [64, "F", 203, 75, 6], [65, "D", 203, 40, 1], [66, "G", 204, 45, 5], [67, "D", 205, 60, 5], [68, "M", 206, 65, 6]];
+  const players = [...SQUAD.map(([id, pos, t, price]) => [id, pos, t, price, 1 + Math.round(r() * 10) / 10]), ...pool];
+  const chips = [{ name: "freehit", start: 1, stop: 19, played: null }];
+  const prep = P.prepare(world(players), team({ chips, bank: 30 }));
+  const planned = P.plan(prep, { ft: 1, first: [] });
+  const fh = P.chipAdvice(prep, planned, chips).find((a) => a.name === "freehit");
+  const opt = fh.options.find((o) => o.k === 0);
+  const w = planned.weeks[0], budget = w.bank + w.squad.reduce((a, id) => a + w.sell[id], 0);
+  expect(P.lineup(prep.ctx, opt.squad, 0).points).toBeCloseTo(bruteFreeHit(prep.ctx, budget, 0), 9);
+  expect(opt.gain).toBeCloseTo(P.lineup(prep.ctx, opt.squad, 0).points - w.lineup.points, 9);
+});
