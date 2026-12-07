@@ -117,6 +117,10 @@ in them asks anyone to play.
 - **The lines in the results and round emails.** The player's place in each league they share
   with at least one other player on the board, and, for the round just played, their points
   against each rival who played it too and has a name. One query each for a whole run.
+- **Round winners and milestones (T-125).** Also in those lines: who scored most in the round in
+  each of the player's leagues (members who played it; none named when nobody scored), and two
+  milestones: beating the model 2 or more score rounds running, and their best round yet once 3
+  rounds came before. Two more queries a run, no more emails.
 - **Unsubscribing.** The results email's token and switch (`email_results`, `&k=results`): one
   switch for the emails about your games. The unsubscribe page says so.
 
@@ -132,6 +136,9 @@ Supabase's own sign-up and reset emails use the same design: `site/email-templat
 `email_layout.auth_template`, kept equal by `tests/test_email_layout.py`). They are pasted by hand
 into Authentication → Emails → Templates on each project (staging first): Confirm signup takes
 `confirm-signup.html`, subject "Confirm your TheCorner FC account"; Reset password takes
-`reset-password.html`, subject "Reset your TheCorner FC password". Change them there only by
-changing them here first.
+`reset-password.html`, subject "Reset your TheCorner FC password"; Change email address takes
+`change-email.html`, subject "Confirm your new email for TheCorner FC"; Magic link takes
+`magic-link.html`, subject "Your TheCorner FC sign-in link"; Reauthentication takes
+`reauthentication.html` (a code, no link), subject "Your TheCorner FC confirmation code" (T-125).
+Change them there only by changing them here first.
 

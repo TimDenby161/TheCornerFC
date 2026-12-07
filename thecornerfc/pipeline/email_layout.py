@@ -59,6 +59,12 @@ def button(label, url):
             f'color:#ffffff;text-decoration:none;border-radius:6px;">{escape(label)}</a></td></tr></table>')
 
 
+def code(text):
+    """A one-time code, large and easy to copy (Supabase's reauthentication email)."""
+    return (f'<p style="margin:4px 0 18px;padding:14px 18px;background:{PAPER};border:1px solid {LINE};border-radius:6px;'
+            f'font:bold 28px/1.2 {FONT};letter-spacing:.2em;color:{INK};text-align:center;">{escape(text)}</p>')
+
+
 def page(*, title, preheader, headline, blocks, footer, unsubscribe=None):
     """The whole email. blocks are pieces made above; footer is plain sentences; the last footer line
     holds the unsubscribe link (none for an account's own sign-up and reset emails)."""
@@ -96,7 +102,8 @@ def page(*, title, preheader, headline, blocks, footer, unsubscribe=None):
 
 
 # Supabase Auth's own emails, in the same design: pasted by the owner into Authentication -> Emails
-# -> Templates on each project (site/email-templates/, kept equal to these by
+# -> Templates on each project (Confirm signup, Reset password, Change email address, Magic link,
+# Reauthentication) (site/email-templates/, kept equal to these by
 # tests/test_email_layout.py). The links are the ones guide/accounts.md gives, so they work in any
 # browser; {{ ... }} is Supabase's, filled in when it sends.
 AUTH = {
@@ -116,11 +123,34 @@ AUTH = {
         button="Choose a new password",
         url="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery",
         footer="If it wasn't you, ignore this email: your password stays as it is."),
+    "change-email": dict(
+        subject="Confirm your new email for TheCorner FC",
+        headline="Confirm your new email",
+        lines=["Someone asked to change the email address on your TheCorner FC account to this one.",
+               "Press the button to confirm it. Until you do, the account keeps its old address."],
+        button="Confirm my new email",
+        url="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email_change",
+        footer="If it wasn't you, ignore this email: nothing changes until the link is used."),
+    "magic-link": dict(
+        subject="Your TheCorner FC sign-in link",
+        headline="Sign in to TheCorner FC",
+        lines=["Here's the link you asked for to sign in to your TheCorner FC account.",
+               "Press the button to sign in. The link works once and expires soon."],
+        button="Sign me in",
+        url="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=magiclink",
+        footer="If it wasn't you, ignore this email: nobody can sign in without the link."),
+    "reauthentication": dict(
+        subject="Your TheCorner FC confirmation code",
+        headline="Confirm it's you",
+        lines=["Enter this code on TheCorner FC to confirm it's you. It works once and expires soon."],
+        code="{{ .Token }}",
+        footer="If it wasn't you, ignore this email and nothing will change."),
 }
 
 
 def auth_template(name):
     t = AUTH[name]
+    action = code(t["code"]) if "code" in t else button(t["button"], t["url"])
     return page(title=t["subject"], preheader=t["lines"][0], headline=t["headline"],
-                blocks=[*(paragraph(line) for line in t["lines"]), button(t["button"], t["url"])],
+                blocks=[*(paragraph(line) for line in t["lines"]), action],
                 footer=[t["footer"]])

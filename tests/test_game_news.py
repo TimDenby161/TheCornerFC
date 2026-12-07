@@ -27,6 +27,26 @@ class LinesTest(unittest.TestCase):
         self.assertIsNone(game_lines.league_line([]))
         self.assertIsNone(game_lines.rival_line(15, None))
 
+    def test_who_won_the_round_in_each_league(self):
+        line = game_lines.winners_line("u1", 15, {"Pub Lads": [("u1", "Fan", 9)], "Work": [("u2", "Sam", 7), ("u3", None, 7)]})
+        self.assertEqual(line, "Round 15 in your leagues: You won Pub Lads with 9 points; Sam and a new player won Work with 7 points.")
+        self.assertEqual(game_lines.winners_line("u1", 15, {"L": [("u1", "Fan", 1), ("u2", "Sam", 1)]}),
+                         "Round 15 in your leagues: You shared the top spot in L with 1 point.")
+        self.assertIsNone(game_lines.winners_line("u1", 15, {"L": [("u2", "Sam", 0)]}))     # nobody scored
+        self.assertIsNone(game_lines.winners_line("u1", 15, None))
+        self.assertIn("s.players > 1", game_lines.WINNERS)
+
+    def test_milestones(self):
+        beat = [(12, 5, 3), (13, 6, 4), (14, 7, 5), (15, 9, 6)]
+        self.assertEqual(game_lines.milestones(15, beat),
+                         ["Milestone: you've beaten the model 4 rounds running.", "Milestone: 9 points is your best round yet."])
+        # a round missed or lost ends the run; one round is no run; not the best when level with it
+        self.assertEqual(game_lines.milestones(15, [(12, 5, 3), (14, 7, 5), (15, 8, 6)]), ["Milestone: you've beaten the model 2 rounds running."])
+        self.assertEqual(game_lines.milestones(15, [(13, 9, 4), (14, 2, 5), (15, 8, 6)]), [])
+        self.assertEqual(game_lines.milestones(15, [(11, 9, 9), (12, 2, 5), (13, 4, 5), (14, 3, 5), (15, 9, 9)]), [])
+        self.assertEqual(game_lines.milestones(15, [(14, 9, 2)]), [])        # didn't play this round
+        self.assertEqual(game_lines.milestones(15, None), [])
+
     def test_one_query_each_for_every_recipient_together(self):
         conn = MagicMock()
         answers = {"to_regclass": ("x",), }
@@ -38,14 +58,22 @@ class LinesTest(unittest.TestCase):
                 result.fetchall.return_value = [("u1", "Pub Lads", 2, 6)]
             elif "btm_rivals" in sql:
                 result.fetchall.return_value = [("u2", "Sam", 3, 5)]
+            elif "rank() over (partition by m.league_id order by r.points desc)" in sql:
+                result.fetchall.return_value = [("u1", "Pub Lads", "u1", "Fan", 9)]
+            elif "2 * r.model_exact" in sql:
+                result.fetchall.return_value = [("u2", 14, 6, 2), ("u2", 15, 3, 5)]
+            else:
+                result.fetchall.return_value = []
             return result
         conn.execute.side_effect = execute
         out = game_lines.lines_for(conn, ["u1", "u2", "u3"], 2026, 15)
-        self.assertEqual(out, {"u1": ["Your leagues: Pub Lads 2nd of 6."],
+        self.assertEqual(out, {"u1": ["Round 15 in your leagues: You won Pub Lads with 9 points.", "Your leagues: Pub Lads 2nd of 6."],
                                "u2": ["Your challenges in round 15: Sam beat you 5-3."]})
         sql = [c.args[0] for c in conn.execute.call_args_list]
         self.assertEqual(sum("btm_board_rows" in q for q in sql), 1)
         self.assertEqual(sum("from public.btm_rivals" in q for q in sql), 1)
+        self.assertEqual(sum("order by r.points desc" in q for q in sql), 1)
+        self.assertEqual(sum("2 * r.model_exact" in q for q in sql), 1)
 
     def test_nothing_before_the_migrations(self):
         conn = MagicMock()

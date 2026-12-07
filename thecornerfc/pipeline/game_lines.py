@@ -1,11 +1,13 @@
 """The lines about a player's private leagues and challenges (T-124) that the results email and the
 round email add: their place in each league they share with someone, and how they did against each
 rival (someone who took their challenge, or whose challenge they took) in the round just played.
+Then (T-125) who won the round in each of their leagues, and their milestones: beating the model
+rounds running, and their best round yet.
 
 One query each for every recipient of a run together, never one per recipient (cost-checker
 2026-12-07): the league places read the leaderboard's rows once.
 """
-from .round_email import ordinal
+from .round_email import ordinal, plural
 
 # Each recipient's place in each of their leagues with at least two players with picks: the league
 # table's order (db/migrations/20261204_btm_leagues.sql), among members on the board
@@ -41,6 +43,77 @@ join public.btm_rounds theirs on theirs.user_id = p.them and theirs.season = %s 
 order by p.me, bp.display_name"""
 
 
+# The top scorer(s) of the round in each recipient's leagues, among members who played its scores
+WINNERS = """
+with mine as (
+    select m.user_id, m.league_id from public.btm_league_members m where m.user_id = any(%s::uuid[])),
+scored as (
+    select m.league_id, m.user_id, r.points, p.display_name,
+           rank() over (partition by m.league_id order by r.points desc) as pos,
+           count(*) over (partition by m.league_id) as players
+    from public.btm_league_members m
+    join public.btm_rounds r on r.user_id = m.user_id and r.season = %s and r.round = %s and r.played > 0
+    left join public.btm_players p on p.user_id = m.user_id
+    where m.league_id in (select league_id from mine))
+select mine.user_id, l.name, s.user_id, s.display_name, s.points
+from scored s
+join mine on mine.league_id = s.league_id
+join public.btm_leagues l on l.league_id = s.league_id
+where s.pos = 1 and s.players > 1
+order by mine.user_id, l.name, s.display_name"""
+
+# Each recipient's score rounds this season up to the round: for the milestones
+HISTORY = """
+select r.user_id, r.round, r.points, 2 * r.model_exact + r.model_results
+from public.btm_rounds r
+where r.user_id = any(%s::uuid[]) and r.season = %s and r.round <= %s and r.played > 0
+order by r.user_id, r.round"""
+STREAK_FROM = 2     # "beaten the model N rounds running" from 2
+BEST_AFTER = 3      # "your best round yet" once 3 rounds came before
+
+
+def winners_line(user, rnd, leagues):
+    """{league: [(winner id, name, points)]} as one sentence for the recipient user."""
+    if not leagues:
+        return None
+    parts = []
+    for name, top in leagues.items():
+        points = top[0][2]
+        if not points:      # nobody scored: no winner to name
+            continue
+        pts = plural(points, "point")
+        if any(w == user for w, _, _ in top):
+            others = len(top) - 1
+            parts.append(f"you won {name} with {pts}" if not others else
+                         f"you shared the top spot in {name} with {pts}")
+        else:
+            who = " and ".join(n or "a new player" for _, n, _ in top)
+            parts.append(f"{who} won {name} with {pts}")
+    if not parts:
+        return None
+    text = "; ".join(parts)
+    return f"Round {rnd} in your leagues: {text[0].upper()}{text[1:]}."
+
+
+def milestones(rnd, rounds):
+    """[(round, points, the model's points)], oldest first, as milestone sentences for round rnd."""
+    if not rounds or rounds[-1][0] != rnd:
+        return []
+    out = []
+    streak = 0
+    for i in range(len(rounds) - 1, -1, -1):
+        r, points, model = rounds[i]
+        if points <= model or (i < len(rounds) - 1 and rounds[i + 1][0] != r + 1):
+            break
+        streak += 1
+    if streak >= STREAK_FROM:
+        out.append(f"Milestone: you've beaten the model {streak} rounds running.")
+    before = [points for _, points, _ in rounds[:-1]]
+    if len(before) >= BEST_AFTER and rounds[-1][1] > max(before):
+        out.append(f"Milestone: {plural(rounds[-1][1], 'point')} is your best round yet.")
+    return out
+
+
 def league_line(places):
     """[(league, place, players)] as one sentence."""
     if not places:
@@ -73,9 +146,17 @@ def lines_for(conn, user_ids, season, rnd):
     if rivals_ready and rnd and rnd >= 1:
         for user, name, mine, theirs in conn.execute(RIVALS, [ids, ids, season, rnd, season, rnd]).fetchall():
             rivals.setdefault(str(user), []).append((name, mine, theirs))
+    won, history = {}, {}
+    if leagues_ready and rnd and rnd >= 1:
+        for user, league, winner, name, points in conn.execute(WINNERS, [ids, season, rnd]).fetchall():
+            won.setdefault(str(user), {}).setdefault(league, []).append((str(winner), name, points))
+    if rnd and rnd >= 1:
+        for user, r, points, model in conn.execute(HISTORY, [ids, season, rnd]).fetchall():
+            history.setdefault(str(user), []).append((r, points, model))
     out = {}
     for user in ids:
-        lines = [line for line in (rival_line(rnd, rivals.get(user)), league_line(places.get(user))) if line]
+        lines = [line for line in (rival_line(rnd, rivals.get(user)), winners_line(user, rnd, won.get(user)),
+                                   *milestones(rnd, history.get(user)), league_line(places.get(user))) if line]
         if lines:
             out[user] = lines
     return out

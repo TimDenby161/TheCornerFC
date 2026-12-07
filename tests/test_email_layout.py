@@ -29,6 +29,14 @@ class LayoutTest(unittest.TestCase):
         # guide/accounts.md: token_hash links, not Supabase's default {{ .ConfirmationURL }}
         self.assertIn("token_hash={{ .TokenHash }}&amp;type=email", layout.auth_template("confirm-signup"))
         self.assertIn("token_hash={{ .TokenHash }}&amp;type=recovery", layout.auth_template("reset-password"))
+        self.assertIn("token_hash={{ .TokenHash }}&amp;type=email_change", layout.auth_template("change-email"))
+        self.assertIn("token_hash={{ .TokenHash }}&amp;type=magiclink", layout.auth_template("magic-link"))
+
+    def test_every_supabase_account_email_is_in_the_design(self):
+        self.assertEqual(set(layout.AUTH), {"confirm-signup", "reset-password", "change-email", "magic-link", "reauthentication"})
+        code = layout.auth_template("reauthentication")
+        self.assertIn("{{ .Token }}", code)          # a code to type, no link
+        self.assertNotIn("href=\"{{", code)
 
 
 if __name__ == "__main__":
