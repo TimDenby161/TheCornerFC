@@ -134,6 +134,8 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 		{form('signup', <>{after}{field('email', 'Email', 'email', 'email')}{field('password', 'Password (8 characters or more)', 'password', 'new-password', 8)}
 			{/* the round email (T-116): unticked, and sent only if ticked here or said yes to later */}
 			<label className="account-check"><input type="checkbox" name="weekly" value="yes" id="signup-weekly" /> Email me before each Premier League round: a Beat the Model reminder and how I did. Unsubscribe any time.</label>
+			{/* the site news (T-127): unticked, its own consent, separate from the round email's */}
+			<label className="account-check"><input type="checkbox" name="news" value="yes" id="signup-news" /> Email me site news: new features and tips, about once a month. Unsubscribe any time.</label>
 			{bot}<button type="submit" className="mt-btn" disabled={busy}>Create account</button></>)}
 		<div className="stats-note">By creating an account you agree to the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy notice</a>.</div>
 		<div className="account-links">{link('signin', 'Already have an account? Sign in')}</div>
@@ -190,6 +192,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 			</>
 			: <p className="account-text">No subscription on this account. {link('subscribe', 'What subscribers get')}</p>)}
 		<EmailSwitch />
+		<NewsSwitch />
 		{form('signout', <button type="submit" className="mt-btn account-out" disabled={busy}>Sign out</button>, '')}
 		<div className="account-links">{link('delete', 'Delete account')}</div>
 	</>;
@@ -242,6 +245,28 @@ export function accountBox(holder: HTMLElement, props: AccountProps) {
 		const view = new URL(a.href).searchParams.get('view');
 		open(view && view in TITLES ? (view as View) : null);
 	});
+}
+
+// The site news's on/off switch (T-127), on the account view: its own consent, asked of /email/news
+function NewsSwitch() {
+	const [on, setOn] = useState<boolean | null>(null);
+	const [msg, setMsg] = useState('');
+	useEffect(() => {
+		fetch('/email/news').then((r) => r.json()).then((r: { ok: boolean; news?: boolean }) => { if (r.ok) setOn(!!r.news); }).catch(() => {});
+	}, []);
+	if (on === null) return null;
+	const change = async (news: boolean) => {
+		setMsg('');
+		try {
+			const r = await (await fetch('/email/news', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ news }) })).json() as { ok: boolean; error?: string };
+			if (!r.ok) { setMsg(r.error || "Couldn't save that just now."); return; }
+			setOn(news);
+		} catch { setMsg("Couldn't save that just now."); }
+	};
+	return <>
+		<label className="account-check"><input type="checkbox" id="account-news" checked={on} onChange={(e) => void change(e.currentTarget.checked)} /> Email me site news: new features and tips, about once a month</label>
+		{msg && <div className="stats-note bad" role="alert">{msg}</div>}
+	</>;
 }
 
 // The round email's on/off switch (T-116), on the account view: asked of /email/prefs as the visitor

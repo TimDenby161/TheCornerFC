@@ -25,7 +25,7 @@ import requests
 from .. import config
 from . import email_layout as layout
 from .game_lines import season_lines
-from .game_news import MONTH_CAP, MONTH_SENT
+from .game_news import MONTH_CAP, month_sent
 from .results_email import LAST_ROUND, unsubscribe_link
 from .round_email import BOARD, DAILY_CAP, SITE, ordinal, plural, send, sent_today
 
@@ -165,7 +165,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
             print("Season email: no season just finished; nothing sent")
             return 0
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        (month,) = conn.execute(MONTH_SENT, {"start": start.replace(day=1)}).fetchone()
+        month = month_sent(conn, start.replace(day=1))
         room = max(0, min(DAILY_CAP - sent_today(conn, start), MONTH_CAP - month))
         params = {"season": season, "limit": room, "start": start}
         if not dry_run:

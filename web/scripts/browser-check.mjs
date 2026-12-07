@@ -346,6 +346,7 @@ check('the bot check is drawn in the form', await run(`!!document.querySelector(
 await run(`[...document.querySelectorAll('#account-body .link-btn')].find((b) => b.textContent === 'Create an account')?.click()`); await sleep(600);
 check('Create an account view', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Create an account' && (await run(`document.querySelector('#account-body input[name=password]')?.minLength`)) === 8);
 check('... with the round email box, unticked (T-116)', (await run(`document.querySelector('#account-body #signup-weekly')?.checked`)) === false);
+check('... and the site news box, its own and unticked (T-127)', (await run(`document.querySelector('#account-body #signup-news')?.checked`)) === false);
 await run(`document.querySelector('#account-modal .modal-close')?.click()`); await sleep(300);
 check('the box closes and stays on the page', !(await run(`!!document.querySelector('#account-modal')`)) && (await run('location.pathname')) === '/clubs');
 // with no bot-check answer the server refuses, and says so in the box (asked as the form would)

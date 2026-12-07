@@ -53,6 +53,8 @@ ANON_FUNCTIONS = {
     "public.btm_league_peek(p_code text)",
     # a Beat the Model challenge's sender's name, for the page its link opens (T-124)
     "public.btm_challenge_peek(p_code text)",
+    # the site news's one-click unsubscribe (T-127: the token is the key)
+    "public.email_site_news_stop(p_token uuid)",
 }
 SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.admin_doc(p_name text)",
@@ -84,6 +86,9 @@ SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     # Beat the Model's challenges (T-124), each checking the caller
     "public.btm_challenge_code()",
     "public.btm_challenge_take(p_code text)",
+    # the site news's switch (T-127)
+    "public.email_site_news_get()",
+    "public.email_site_news_set(p_on boolean)",
     "public.email_prefs_get()",
     "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",

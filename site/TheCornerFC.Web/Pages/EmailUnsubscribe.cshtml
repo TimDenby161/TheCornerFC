@@ -1,23 +1,26 @@
 @page "/email/unsubscribe"
 @model EmailUnsubscribeModel
 @{
-    // The round email's and the results and news emails' unsubscribe link (Site/RoundEmail.cs): one button, so
-    // opening the link alone changes nothing; the button posts to /email/stop
-    ViewData["Title"] = (Model.ForResults ? "Results and news emails" : "Round email") + " · The Corner FC";
+    // The unsubscribe link of the round email, the results and news emails, and the site news
+    // (Site/RoundEmail.cs): one button, so opening the link alone changes nothing; the button posts
+    // to /email/stop
+    ViewData["Title"] = (Model.ForResults ? "Results and news emails" : Model.ForNews ? "Site news" : "Round email") + " · The Corner FC";
+    var done = Model.ForResults ? "Unsubscribed: you won't get your results or news of your leagues and challenges by email again."
+        : Model.ForNews ? "Unsubscribed: you won't get the site news again. You can switch it back on from your Account page."
+        : "Unsubscribed: you won't get the round email again. You can switch it back on from your Account page.";
+    var ask = Model.ForResults ? "Stop the emails about your own games: your results after each Premier League round you play, and news of your leagues and challenges?"
+        : Model.ForNews ? "Stop the site news: new features and tips from TheCorner FC?"
+        : "Stop the email we send before each Premier League round?";
+    var incomplete = Model.ForResults ? "Please use the link in your latest results or news email."
+        : Model.ForNews ? "You can switch the site news off from your Account page."
+        : "You can switch the round email off from your Account page.";
 }
 <section class="panel" data-tab="email" data-active="true">
     <div class="stats-card" id="email-stop">
         <div class="stats-label">The @Model.Name</div>
         @if (Model.Done)
         {
-            @if (Model.ForResults)
-            {
-                <div class="stats-note">Unsubscribed: you won't get your results or news of your leagues and challenges by email again.</div>
-            }
-            else
-            {
-                <div class="stats-note">Unsubscribed: you won't get the round email again. You can switch it back on from your Account page.</div>
-            }
+            <div class="stats-note">@done</div>
         }
         else if (Model.Token is { } t)
         {
@@ -25,15 +28,15 @@
             {
                 <div class="stats-note mt-warn" role="alert">That didn't go through. Please try again.</div>
             }
-            <div class="stats-note">@(Model.ForResults ? "Stop the emails about your own games: your results after each Premier League round you play, and news of your leagues and challenges?" : "Stop the email we send before each Premier League round?")</div>
-            <form method="post" action="/email/stop?t=@t@(Model.ForResults ? "&k=results" : "")">
+            <div class="stats-note">@ask</div>
+            <form method="post" action="/email/stop?t=@t@(RoundEmail.Query(Model.Kind))">
                 <input type="hidden" name="from" value="page">
                 <button type="submit" class="mt-btn" id="email-stop-button">Unsubscribe</button>
             </form>
         }
         else
         {
-            <div class="stats-note">This link is incomplete. @(Model.ForResults ? "Please use the link in your latest results or news email." : "You can switch the round email off from your Account page.")</div>
+            <div class="stats-note">This link is incomplete. @incomplete</div>
         }
     </div>
 </section>

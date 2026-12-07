@@ -72,6 +72,20 @@ select (select count(*) from public.email_sends where sent_at >= %(start)s)
      + (select count(*) from public.email_results_sends where sent_at >= %(start)s)
      + (select count(*) from public.email_news_sends where sent_at >= %(start)s)"""
 
+
+
+def month_sent(conn, start):
+    """Emails the jobs sent to players since start (the month's first day): the round, results,
+    season, news and site-news emails, which share MONTH_CAP."""
+    (n,) = conn.execute(MONTH_SENT, {"start": start}).fetchone()
+    (ready,) = conn.execute("select to_regclass('public.email_site_news_sends')").fetchone()
+    if ready:
+        (m,) = conn.execute("select count(*) from public.email_site_news_sends where sent_at >= %(start)s",
+                            {"start": start}).fetchone()
+        n += m
+    return n
+
+
 WHY = "This is news about your own games in Beat the Model: your private leagues and your challenges."
 
 
@@ -129,7 +143,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
             print("News email: db/migrations/20261207_btm_challenges.sql isn't applied; nothing sent")
             return 0
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        (month,) = conn.execute(MONTH_SENT, {"start": start.replace(day=1)}).fetchone()
+        month = month_sent(conn, start.replace(day=1))
         room = max(0, min(DAILY_CAP - sent_today(conn, start), MONTH_CAP - month))
         if not dry_run:
             conn.execute(TOKENS, {"now": now})

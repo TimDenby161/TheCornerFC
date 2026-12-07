@@ -78,6 +78,8 @@ def main(argv=None):
     results_email.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     season_email = sub.add_parser("season-email", help="Email each Beat the Model player their season once the Premier League season is over")
     season_email.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
+    site_news = sub.add_parser("site-news", help="Email the newest site-news issue to the accounts that asked for it")
+    site_news.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     game_news = sub.add_parser("game-news", help="Email Beat the Model players who joined their leagues or took their challenges")
     game_news.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     sub.add_parser("fantasy", help="Snapshot fantasy v1.1 expected points for upcoming Premier League fixtures")
@@ -144,6 +146,11 @@ def main(argv=None):
     if args.command == "season-email":
         from .pipeline import season_email
         season_email.run(dry_run=args.dry_run)
+        return 0
+
+    if args.command == "site-news":
+        from .pipeline import site_news
+        site_news.run(dry_run=args.dry_run)
         return 0
 
     if args.command == "game-news":

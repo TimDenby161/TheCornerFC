@@ -24,11 +24,30 @@ public static class RoundEmail
 
     public static Guid? Token(HttpContext c) => Guid.TryParse(c.Request.Query["t"], out var t) ? t : null;
 
-    // Which email a link stops: the round email (no k), or the emails about the player's own games
-    // (k=results): the results email (T-123, thecornerfc/pipeline/results_email.py) and the news of
-    // their leagues and challenges (T-124, game_news.py), which share a token and an off switch
-    public static bool IsResults(HttpContext c) => c.Request.Query["k"] == "results";
-    public static string Name(bool results) => results ? "results and news emails" : "round email";
+    // Which email a link stops: the round email (no k); the emails about the player's own games
+    // (k=results): the results email (T-123, thecornerfc/pipeline/results_email.py), the news of
+    // their leagues and challenges (T-124, game_news.py) and the season email (T-126), which share a
+    // token and an off switch; or the site news (k=news, T-127, site_news.py), with its own
+    public enum Kind { Round, Results, News }
+    public static Kind KindOf(HttpContext c) => c.Request.Query["k"].ToString() switch
+    {
+        "results" => Kind.Results,
+        "news" => Kind.News,
+        _ => Kind.Round,
+    };
+    public static string Name(Kind k) => k switch
+    {
+        Kind.Results => "results and news emails",
+        Kind.News => "site news",
+        _ => "round email",
+    };
+    public static string Query(Kind k) => k switch { Kind.Results => "&k=results", Kind.News => "&k=news", _ => "" };
+    static string StopFunction(Kind k) => k switch
+    {
+        Kind.Results => "email_results_stop",
+        Kind.News => "email_site_news_stop",
+        _ => "email_unsubscribe",
+    };
 
     public static void Map(WebApplication app)
     {
@@ -58,25 +77,51 @@ public static class RoundEmail
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: nothing was changed." }); }
         });
 
+        // The site news's switch (T-127): {"news": true|false}
+        app.MapGet("/email/news", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return Json(new { ok = false, error = "Sign in first" }, 401);
+            try { return Json(await db.SiteAsk<JsonElement>("email_site_news_get", new { }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database just now." }); }
+        });
+
+        app.MapPost("/email/news", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return Json(new { ok = false, error = "Sign in first" }, 401);
+            bool? news = null;
+            try
+            {
+                var b = (await JsonDocument.ParseAsync(c.Request.Body)).RootElement;
+                if (b.ValueKind == JsonValueKind.Object && b.TryGetProperty("news", out var w) && w.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                    news = w.GetBoolean();
+            }
+            catch (JsonException) { }
+            if (news is null) return Json(new { ok = false, error = "Say yes or no" }, 400);
+            try { return Json(await db.SiteAsk<JsonElement>("email_site_news_set", new { p_on = news }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: nothing was changed." }); }
+        });
+
         // Turns the email off for the token's account. From the page's button: back to the page,
         // which says so. From a mail app: a plain answer.
         app.MapPost(StopPath, async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;
             var token = Token(c);
-            var results = IsResults(c);
-            var k = results ? "&k=results" : "";
+            var kind = KindOf(c);
+            var k = Query(kind);
             var fromPage = c.Request.HasFormContentType && c.Request.Form["from"] == "page";
             try
             {
                 if (token is { } t)
-                    await db.SiteAsk<JsonElement>(results ? "email_results_stop" : "email_unsubscribe", new { p_token = t });
+                    await db.SiteAsk<JsonElement>(StopFunction(kind), new { p_token = t });
             }
             catch (Exception e) when (Failed(e))
             {
                 return fromPage ? Results.Redirect($"/email/unsubscribe?t={token}{k}&failed=1") : Results.Text("Couldn't reach the database just now: please try again.", statusCode: 503);
             }
-            return fromPage ? Results.Redirect($"/email/unsubscribe?done=1{k}") : Results.Text($"Unsubscribed: you won't get the {Name(results)} again.");
+            return fromPage ? Results.Redirect($"/email/unsubscribe?done=1{k}") : Results.Text($"Unsubscribed: you won't get the {Name(kind)} again.");
         });
     }
 }

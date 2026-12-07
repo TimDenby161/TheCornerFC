@@ -142,6 +142,36 @@ rival (`game_lines.season_lines`). A service message: it never invites anyone to
   it says so in the log, the sign that a big list may not all go in 10 mornings (the owner's
   decision: Resend's paid plan).
 
+## The site news (T-127)
+
+News of new features and tips, about once a month, to the accounts that asked
+(`db/migrations/20261207_site_news.sql`, `thecornerfc/pipeline/site_news.py`; owner's decision
+2026-12-07). Marketing, so consent only: an unticked box at sign-up (`news_email` in the sign-up
+details) and a switch on the Account page (`/email/news`, `email_site_news_get`/`_set`). Its own answer,
+apart from the round email's. `email_site_news` keeps the latest answer with when and how it was
+given (`signup`, `account`, `unsubscribe`): the record of consent (the latest answer is the one
+relied on). A box ticked at sign-up is recorded when first seen, not as of the account's creation,
+because an account can change its own sign-up details.
+
+The wording agreed to, kept here so the consent can be shown (change it only with a new dated line):
+
+| From | Where | Wording |
+|---|---|---|
+| 2026-12-07 | Sign-up box | Email me site news: new features and tips, about once a month. Unsubscribe any time. |
+| 2026-12-07 | Account switch | Email me site news: new features and tips, about once a month |
+
+- **An issue** is a file in `site-news/`, `YYYY-MM-DD-short-name.txt`: `Subject:`, optional
+  `Headline:` and `Button: label | https://thecornerfc.com/...`, a blank line, then paragraphs.
+  Written with the owner; it goes once it is on `main`, from its date for 14 days.
+  `tests/test_site_news.py` refuses a badly written one before it can be pushed.
+- **Sending.** `python -m thecornerfc site-news`, the very last step of the daily report's
+  workflow: the newest issue due, once to each account that asked (`email_site_news_sends`), in
+  whatever room the other emails left under the 80 a day and 2,300 a month. On mornings with no
+  issue due it doesn't touch the database. If an issue's 14 days end with accounts unsent, the log
+  says so (the owner's decision: Resend's paid plan).
+- **Unsubscribing.** Its own token, `&k=news` on `/email/unsubscribe` and `/email/stop`
+  (`email_site_news_stop`), and the Account page switch.
+
 ## How the emails look
 
 Every email the jobs send to players is HTML in one design (drawn in Canva 2026-12-07), with the

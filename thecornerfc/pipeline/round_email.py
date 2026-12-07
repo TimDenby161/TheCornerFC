@@ -195,10 +195,10 @@ def send(to, subject, text, unsubscribe, key, *, api_key, html=None, post=reques
 
 
 def sent_today(conn, start):
-    """Emails the jobs sent to players since start: the round email's, the results email's and the
-    news email's (game_news.py), which share DAILY_CAP."""
+    """Emails the jobs sent to players since start: the round email's, the results and season
+    emails', the news email's (game_news.py) and the site news's (site_news.py), which share DAILY_CAP."""
     (n,) = conn.execute("select count(*) from public.email_sends where sent_at >= %s", [start]).fetchone()
-    for table in ("email_results_sends", "email_news_sends"):
+    for table in ("email_results_sends", "email_news_sends", "email_site_news_sends"):
         (ready,) = conn.execute(f"select to_regclass('public.{table}')").fetchone()
         if ready:
             (m,) = conn.execute(f"select count(*) from public.{table} where sent_at >= %s", [start]).fetchone()

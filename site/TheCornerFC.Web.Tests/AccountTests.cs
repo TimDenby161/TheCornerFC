@@ -247,6 +247,20 @@ public class AccountTests
         Assert.Equal("?redirect_to=https%3A%2F%2Fthecornerfc.com%2F", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/auth/v1/signup").RequestUri!.Query);
     }
 
+    // The two email boxes at sign-up (T-116, T-127): each its own consent, kept in the sign-up details
+    [Fact]
+    public async Task The_sign_up_boxes_are_kept_apart_and_off_unless_ticked()
+    {
+        using var site = Site(r => r.RequestUri!.AbsolutePath == "/auth/v1/signup"
+            ? StubHandler.Json("""{"id":"user-1","email":"fan@example.com","confirmation_sent_at":"2026-10-19T10:00:00Z"}""") : null);
+        await Client(site).SendAsync(Post("/account?handler=signup", new() { ["email"] = "fan@example.com", ["password"] = "longenough", ["cf-turnstile-response"] = "ok", ["news"] = "yes" }, json: true));
+        await Client(site).SendAsync(Post("/account?handler=signup", new() { ["email"] = "fan2@example.com", ["password"] = "longenough", ["cf-turnstile-response"] = "ok" }, json: true));
+        var bodies = site.Handler.Sent.Where(x => x.RequestUri!.AbsolutePath == "/auth/v1/signup").Select(x => site.Handler.Bodies[x]).ToArray();
+        Assert.Contains("\"news_email\":true", bodies[0]);
+        Assert.Contains("\"weekly_email\":false", bodies[0]);
+        Assert.Contains("\"news_email\":false", bodies[1]);
+    }
+
     // From the Subscribe view, signing in or creating an account comes back to the plans: Google and
     // the forms carry it, and the emailed link returns to /subscribe, which has no "?" of its own
     [Fact]

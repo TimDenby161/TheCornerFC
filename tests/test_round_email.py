@@ -68,7 +68,8 @@ def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted
                "to_regclass('public.email_results_sends')": (None if results_today is None else "public.email_results_sends",),
                "email_results_sends where sent_at": (results_today,),
                "to_regclass('public.email_news_sends')": (None if news_today is None else "public.email_news_sends",),
-               "email_news_sends where sent_at": (news_today,)}
+               "email_news_sends where sent_at": (news_today,),
+               "to_regclass('public.email_site_news_sends')": (None,)}
 
     def execute(sql, params=None):
         result = MagicMock()

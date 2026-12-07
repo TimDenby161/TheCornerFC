@@ -123,3 +123,12 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
         run: python -m thecornerfc game-news
+
+      # Very last, the site news (marketing, opt-in only): the newest issue in site-news/ to the
+      # accounts that asked for it (thecornerfc/pipeline/site_news.py), in whatever room is left
+      - name: Email the site news to the accounts that asked
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc site-news
