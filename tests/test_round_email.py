@@ -59,10 +59,14 @@ class ComposeTest(unittest.TestCase):
         self.assertIn("1 XI, 1 starter behind the model.", text)
 
 
-def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted=3, ready="public.email_sends"):
+def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted=3, ready="public.email_sends",
+              results_today=None):
     conn = MagicMock()
+    # later keys win: the results email's log is there only when results_today is given
     answers = {"to_regclass": (ready,), "to_regprocedure": ("btm_board_rows",), "site.matches": next_round,
-               "where weekly": (opted,), "sent_at >=": (sent_today,)}
+               "where weekly": (opted,), "sent_at >=": (sent_today,),
+               "to_regclass('public.email_results_sends')": (None if results_today is None else "public.email_results_sends",),
+               "email_results_sends where sent_at": (results_today,)}
 
     def execute(sql, params=None):
         result = MagicMock()
@@ -108,6 +112,24 @@ class RunTest(unittest.TestCase):
         post = MagicMock(return_value=MagicMock(status_code=200))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(round_email.run(now=NOW, conn=conn, post=post), 3)
+
+    def test_the_results_emails_sends_count_against_the_same_cap(self):
+        conn = fake_conn(recipients=[row()] * 10, sent_today=round_email.DAILY_CAP - 5, results_today=3)
+        post = MagicMock(return_value=MagicMock(status_code=200))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(round_email.run(now=NOW, conn=conn, post=post), 2)
+
+    def test_the_email_goes_as_the_design_with_the_same_words_as_text(self):
+        post = MagicMock(return_value=MagicMock(status_code=200))
+        with redirect_stdout(io.StringIO()):
+            round_email.run(now=NOW, conn=fake_conn(recipients=[row(name="<b>Fan</b>")]), post=post)
+        body = post.call_args.kwargs["json"]
+        self.assertIn("Hi &lt;b&gt;Fan&lt;/b&gt;,", body["html"])     # a name can't add markup
+        self.assertIn("Hi <b>Fan</b>,", body["text"])
+        self.assertIn("Make your picks", body["html"])
+        self.assertIn("You beat the model.", body["html"])
+        self.assertIn(f"/email/unsubscribe?t={TOKEN}", body["html"])
+        self.assertNotIn("<img", body["html"])
 
     def test_nothing_is_sent_when_no_round_is_due(self):
         post = MagicMock()

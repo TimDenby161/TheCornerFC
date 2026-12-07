@@ -2,10 +2,11 @@
 // round before kick-off; the model plays too. A pick is final once saved, and the model's score is
 // shown at once (owner's decisions 2026-11-23). Line-ups (T-117, 2026-11-30): predict the starting XI
 // of any of the round's teams, changeable until 90 minutes before kick-off, when the model's XI is
-// shown. And the round email's question until answered (T-116). Everything is asked of the server as
+// shown. And the round email's question until answered (T-116), and its offer again once a pick is
+// saved (T-123). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { boardRanks, challengeText, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { remindAsk, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -25,6 +26,11 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const [asked, setAsked] = useState<number | null>(null);
 	const [game, pick] = useGame();
 	const [focus, setFocus] = useState<number | null>(null);   // a league just joined or made
+	const [prefs, setPrefs] = useState<EmailPrefs | null>(null);
+	const [picked, setPicked] = useState(false);               // a pick saved on this visit
+	useEffect(() => {
+		if (email) void ask<{ ok: boolean } & EmailPrefs>('/email/prefs').then((r) => { if (r.ok) setPrefs(r as EmailPrefs); });
+	}, [email]);
 	const load = useCallback(async (r: number | null) => {
 		setRound(null);
 		setRound(await ask<BtmRound>(`/btm/round${r ? `?r=${r}` : ''}`));
@@ -37,10 +43,13 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div></div>;
 
 	const n = round.round ?? null;
-	const put = (m: BtmMatch) => setRound((x) => x && { ...x, matches: (x.matches || []).map((y) => (y.id === m.id ? m : y)) });
+	const put = (m: BtmMatch) => {
+		setPicked(true);
+		setRound((x) => x && { ...x, matches: (x.matches || []).map((y) => (y.id === m.id ? m : y)) });
+	};
 	const step = (by: number) => n && setAsked(Math.max(1, Math.min(38, n + by)));
 	return <div id="btm-body">
-		<EmailAsk />
+		<EmailAsk prefs={prefs} setPrefs={setPrefs} n={n} />
 		<JoinCard onJoined={(id) => { setFocus(id); pick('leagues'); }} />
 		<DraftSave round={round} put={put} />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
@@ -50,10 +59,11 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
 			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
-			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} />}
+			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
 			{game === 'leagues' && <Leagues n={n} focus={focus} />}
 		</div>
+		{(game === 'scores' || game === 'xi') && <Remind prefs={prefs} setPrefs={setPrefs} picked={picked} n={n} />}
 	</div>;
 }
 
@@ -357,27 +367,60 @@ function useGame(): [Game, (g: Game) => void] {
 }
 
 // The round email's question (T-116), until answered: an answer is needed before it is ever sent
-function EmailAsk() {
-	const [state, setState] = useState<'unknown' | 'ask' | 'yes' | 'no' | 'gone'>('unknown');
+type PrefsProps = { prefs: EmailPrefs | null; setPrefs: (p: EmailPrefs) => void; n: number | null };
+const readDeclined = () => { try { return localStorage.getItem(REMIND_KEY); } catch { return null; } };
+const declineFor = (n: number | null) => { try { if (n !== null) localStorage.setItem(REMIND_KEY, String(n)); } catch { /* private mode */ } };
+
+async function setWeekly(weekly: boolean): Promise<string | null> {
+	const r = await ask<{ ok: boolean; error?: string }>('/email/prefs', { weekly });
+	return r.ok ? null : (r as { error?: string }).error || UNREACHABLE;
+}
+
+function EmailAsk({ prefs, setPrefs, n }: PrefsProps) {
+	const [said, setSaid] = useState<'yes' | 'no' | null>(null);
 	const [msg, setMsg] = useState('');
-	useEffect(() => {
-		void ask<{ ok: boolean; asked?: boolean }>('/email/prefs').then((r) => setState(r.ok && r.asked === false ? 'ask' : 'gone'));
-	}, []);
 	const answer = async (weekly: boolean) => {
-		const r = await ask<{ ok: boolean; error?: string }>('/email/prefs', { weekly });
-		if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
-		setState(weekly ? 'yes' : 'no');
+		const fault = await setWeekly(weekly);
+		if (fault) { setMsg(fault); return; }
+		if (!weekly) declineFor(n);     // just said no: not asked again after a pick this round
+		setSaid(weekly ? 'yes' : 'no');
+		setPrefs({ asked: true, weekly });
 	};
-	if (state === 'unknown' || state === 'gone') return null;
-	if (state !== 'ask') return <div className="stats-note" id="btm-email">{state === 'yes'
+	if (said) return <div className="stats-note" id="btm-email">{said === 'yes'
 		? "Done: we'll email you before each round. Switch it off any time on your Account page."
 		: 'No emails. You can switch them on any time on your Account page.'}</div>;
+	if (!prefs || prefs.asked !== false) return null;
 	return <div className="stats-card" id="btm-email">
 		<div className="stats-label">An email before each round?</div>
 		<div className="stats-note">A reminder when a Premier League round is about to start, with how you did in the last one against the model. One a round, no other mail, unsubscribe in one click.</div>
 		<div className="btm-name">
 			<button type="button" className="mt-btn btm-save" onClick={() => void answer(true)}>Yes, email me</button>
 			<button type="button" className="filter-chip" onClick={() => void answer(false)}>No thanks</button>
+		</div>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+	</div>;
+}
+
+// Once a pick is saved, the round email offered to a player not getting it (T-123): the moment they
+// have something riding on the next round. "Not now" keeps it away for the rest of the round.
+function Remind({ prefs, setPrefs, picked, n }: PrefsProps & { picked: boolean }) {
+	const [state, setState] = useState<'ask' | 'yes' | 'later'>('ask');
+	const [msg, setMsg] = useState('');
+	if (state === 'later') return null;
+	if (state === 'yes') return <div className="stats-note" id="btm-remind">Done: we'll email you before each round. Switch it off any time on your Account page.</div>;
+	if (!remindAsk(prefs, picked, n, readDeclined())) return null;
+	const yes = async () => {
+		const fault = await setWeekly(true);
+		if (fault) { setMsg(fault); return; }
+		setState('yes');
+		setPrefs({ asked: true, weekly: true });
+	};
+	return <div className="stats-card" id="btm-remind">
+		<div className="stats-label">Picks saved. Want a reminder next round?</div>
+		<div className="stats-note">{n ? `We'll email you before round ${n + 1}` : "We'll email you before the next round"} with how you did in this one against the model. One email a round, unsubscribe in one click.</div>
+		<div className="btm-name">
+			<button type="button" className="mt-btn btm-save" id="btm-remind-yes" onClick={() => void yes()}>Yes, remind me</button>
+			<button type="button" className="filter-chip" id="btm-remind-later" onClick={() => { declineFor(n); setState('later'); }}>Not now</button>
 		</div>
 		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 	</div>;
@@ -474,7 +517,7 @@ function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: str
 
 // ---- Line-ups (T-117) ----
 
-function XiRoundCard({ asked, step }: { asked: number | null; step: (by: number) => void }) {
+function XiRoundCard({ asked, step, onPicked }: { asked: number | null; step: (by: number) => void; onPicked: () => void }) {
 	const [round, setRound] = useState<XiRound | null>(null);
 	const [open, setOpen] = useState<string | null>(null);   // "fixture-team" being picked
 	useEffect(() => {
@@ -491,6 +534,7 @@ function XiRoundCard({ asked, step }: { asked: number | null; step: (by: number)
 	const team = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
 	const saved = (m: XiMatch, teamId: number, pick: XiPlayer[]) => {
 		setOpen(null);
+		onPicked();
 		setRound((x) => x && { ...x, matches: (x.matches || []).map((y) => y.id !== m.id ? y
 			: { ...y, sides: { ...(y.sides || {}), [teamId]: { ...(y.sides?.[teamId] || { model: null, started: null, mine: null, model_points: null }), pick } } }) });
 	};

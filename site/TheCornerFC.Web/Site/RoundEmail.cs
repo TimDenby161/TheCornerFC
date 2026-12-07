@@ -24,6 +24,11 @@ public static class RoundEmail
 
     public static Guid? Token(HttpContext c) => Guid.TryParse(c.Request.Query["t"], out var t) ? t : null;
 
+    // Which email a link stops: the round email (no k), or the results email (k=results, T-123,
+    // thecornerfc/pipeline/results_email.py), which has its own token and its own off switch
+    public static bool IsResults(HttpContext c) => c.Request.Query["k"] == "results";
+    public static string Name(bool results) => results ? "results email" : "round email";
+
     public static void Map(WebApplication app)
     {
         app.MapGet("/email/prefs", async (HttpContext c, Database db) =>
@@ -58,16 +63,19 @@ public static class RoundEmail
         {
             c.Response.Headers.CacheControl = NoStore;
             var token = Token(c);
+            var results = IsResults(c);
+            var k = results ? "&k=results" : "";
             var fromPage = c.Request.HasFormContentType && c.Request.Form["from"] == "page";
             try
             {
-                if (token is { } t) await db.SiteAsk<JsonElement>("email_unsubscribe", new { p_token = t });
+                if (token is { } t)
+                    await db.SiteAsk<JsonElement>(results ? "email_results_stop" : "email_unsubscribe", new { p_token = t });
             }
             catch (Exception e) when (Failed(e))
             {
-                return fromPage ? Results.Redirect($"/email/unsubscribe?t={token}&failed=1") : Results.Text("Couldn't reach the database just now: please try again.", statusCode: 503);
+                return fromPage ? Results.Redirect($"/email/unsubscribe?t={token}{k}&failed=1") : Results.Text("Couldn't reach the database just now: please try again.", statusCode: 503);
             }
-            return fromPage ? Results.Redirect("/email/unsubscribe?done=1") : Results.Text("Unsubscribed: you won't get the round email again.");
+            return fromPage ? Results.Redirect($"/email/unsubscribe?done=1{k}") : Results.Text($"Unsubscribed: you won't get the {Name(results)} again.");
         });
     }
 }

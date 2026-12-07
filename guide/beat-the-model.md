@@ -135,6 +135,19 @@ round's scores and line-ups against the model, and their place in the table. Opt
 unticked box at sign-up, a question on this page until answered, a switch on the Account page),
 with a one-click unsubscribe. See [accounts.md](accounts.md).
 
+Once a player not getting it saves a pick (a score or an XI), the page offers it again under the
+round: "Picks saved. Want a reminder next round?" (`Remind` in `BeatTheModelPage.tsx`, the rule in
+`remindAsk`, `web/src/lib/beatTheModel.ts`). "Not now" keeps it away until the next round (the
+round is kept in this browser, `btm-remind-round`); nothing is stored on the server until they say
+yes.
+
+## The results email (T-123)
+
+Once a round is all played, each player of it who doesn't get the round email is sent their own
+results: points, exact scores and right results against the model on the same matches, correct
+starters against the model's, and their season place. A service message about their own game, so
+it needs no opt-in, and it never invites them to play the next round. See [accounts.md](accounts.md).
+
 ## Fantasy points (`/fantasy-points`)
 
 Every Premier League player's expected fantasy points for the next 10 rounds, with price,

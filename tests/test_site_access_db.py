@@ -47,6 +47,8 @@ ANON_FUNCTIONS = {
     # one-click unsubscribe (T-116: the token is the key)
     "public.btm_xi_squad(p_team integer)",
     "public.email_unsubscribe(p_token uuid)",
+    # the results email's one-click unsubscribe (T-123: the token is the key)
+    "public.email_results_stop(p_token uuid)",
     # a Beat the Model league invite's name and size, for the page its link opens (T-121)
     "public.btm_league_peek(p_code text)",
 }

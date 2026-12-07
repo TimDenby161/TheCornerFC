@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { challengeText, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, challengeText, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -166,5 +166,23 @@ describe('leagues', () => {
 		expect(inviteText('The Lads')).toContain('"The Lads"');
 		const t = challengeText(14, [{ home: 'Aston Villa', away: 'Crystal Palace', pick: [2, 1] }]);
 		expect(t.split('\n')).toEqual(['My Round 14 picks on Beat the Model:', 'Aston Villa 2-1 Crystal Palace', 'Can you beat me and the model?']);
+	});
+});
+
+describe('the reminder after a pick', () => {
+	const no = { asked: true, weekly: false };
+	it('asks a player who said no, once a pick is saved', () => {
+		expect(remindAsk(no, true, 15, null)).toBe(true);
+		expect(remindAsk(no, false, 15, null)).toBe(false);
+	});
+	it('never asks one already getting the email, or one still shown the first question', () => {
+		expect(remindAsk({ asked: true, weekly: true }, true, 15, null)).toBe(false);
+		expect(remindAsk({ asked: false, weekly: false }, true, 15, null)).toBe(false);
+		expect(remindAsk(null, true, 15, null)).toBe(false);
+	});
+	it('stays quiet for the rest of a round once turned down, and asks again the next', () => {
+		expect(remindAsk(no, true, 15, '15')).toBe(false);
+		expect(remindAsk(no, true, 16, '15')).toBe(true);
+		expect(remindAsk(no, true, null, null)).toBe(false);
 	});
 });

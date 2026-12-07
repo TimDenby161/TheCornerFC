@@ -239,3 +239,17 @@ export function challengeText(round: number | null, picks: { home: string; away:
 	const lines = picks.slice(0, 10).map((p) => `${p.home} ${p.pick[0]}-${p.pick[1]} ${p.away}`);
 	return [`My ${round ? `Round ${round} ` : ''}picks on Beat the Model:`, ...lines, 'Can you beat me and the model?'].join('\n');
 }
+
+// ---- The reminder after a pick (T-123) ----
+// The round email's answer, as /email/prefs gives it
+export type EmailPrefs = { asked?: boolean; weekly?: boolean };
+export const REMIND_KEY = 'btm-remind-round';
+
+// Whether to offer the round email to a player who has just saved a pick: not already getting it,
+// past the first-time question (which shows on its own until answered), and not turned down this
+// round (the round of the last "Not now", kept in this browser)
+export function remindAsk(prefs: EmailPrefs | null, picked: boolean, round: number | null, declined: string | null): boolean {
+	if (!prefs || !picked || round === null) return false;
+	if (prefs.weekly || prefs.asked === false) return false;
+	return declined !== String(round);
+}

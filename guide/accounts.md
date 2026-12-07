@@ -80,3 +80,38 @@ Before each Premier League round, one email to every account that asked for it
   that, Resend's paid plan (about $20 a month) or an email every other round: the owner's
   decision. The job prints a warning at 500.
 
+## The results email (T-123)
+
+After each Premier League round, one email to each account that played it in Beat the Model and
+doesn't get the round email (`db/migrations/20261207_results_email.sql`,
+`thecornerfc/pipeline/results_email.py`; owner's decision 2026-12-07).
+
+- **Why no opt-in.** It is a service message: the player's own figures for a round they played,
+  a link to the table, and nothing inviting them to play again or selling anything (PECR covers
+  marketing, not this). Players who asked for the round email are left out, because it already
+  gives them the same figures: nobody gets two emails a round.
+- **Sending.** The same workflow runs `python -m thecornerfc results-email` after the round email.
+  A round is due once every match of it (postponed ones aside) is finished and the last kicked off
+  8 hours ago, for 5 days. One email a player a round (`email_results_sends`); both emails share the
+  80 a day. Its log holds counts only.
+- **Unsubscribing.** Its own token (`email_results`, written by the job before the first send) and
+  the same two addresses with `&k=results`: `/email/unsubscribe?t=...&k=results` (a page with a
+  button) and `/email/stop?t=...&k=results` (`email_results_stop`). It doesn't touch the round email.
+- **Cost.** At most one email a player a round, so the round email's free ceiling holds (about
+  600 people in all). The job warns past 500.
+
+## How the emails look
+
+Every email the jobs send to players is HTML in one design (drawn in Canva 2026-12-07), with the
+same words as plain text beside it: `thecornerfc/pipeline/email_layout.py`. Real text, no pictures
+(nothing to fetch or host), inline styles, one button, every value escaped. What else keeps them out
+of spam: the sending domain is verified in Resend with SPF and DKIM, DMARC is `p=reject`, every
+email has `List-Unsubscribe` one-click, and Resend's open and click tracking stay off.
+
+Supabase's own sign-up and reset emails use the same design: `site/email-templates/` (made by
+`email_layout.auth_template`, kept equal by `tests/test_email_layout.py`). They are pasted by hand
+into Authentication → Emails → Templates on each project (staging first): Confirm signup takes
+`confirm-signup.html`, subject "Confirm your TheCorner FC account"; Reset password takes
+`reset-password.html`, subject "Reset your TheCorner FC password". Change them there only by
+changing them here first.
+

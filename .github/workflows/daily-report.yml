@@ -95,3 +95,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
         run: python -m thecornerfc round-email
+
+      # Then the results email, once a round is all played, to the players who didn't ask for the
+      # round email (thecornerfc/pipeline/results_email.py: shares the round email's 80 a day, each
+      # logged in public.email_results_sends)
+      - name: Email each player their round results
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc results-email

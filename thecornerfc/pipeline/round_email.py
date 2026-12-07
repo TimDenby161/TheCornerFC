@@ -19,6 +19,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from .. import config
+from . import email_layout as layout
 
 log = logging.getLogger(__name__)
 UK = ZoneInfo("Europe/London")
@@ -94,39 +95,79 @@ def plural(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+GAMES = [("Scores:", "predict every match, 3 points for the exact score and 1 for the right result."),
+         ("Line-ups:", "predict the starting XI of any team you like, 1 point for each correct starter. "
+                       "Line-up picks close 90 minutes before kick-off, when you'll see the model's XI.")]
+WHY = "You're getting this because you asked for the round email on TheCorner FC."
+
+
+def last_round(row, rnd):
+    """How the player did in the round before: the sentences, and the scorecard's rows and verdict
+    (none when they didn't play it)."""
+    _id, _email, _token, _name, points, model_points, margin, xis, _pos, _players = row
+    last = rnd - 1
+    lines, card, verdict = [], [], None
+    if last < 1:
+        return lines, card, verdict
+    if points is None and xis is None:
+        lines.append(f"You didn't play round {last}. The model scored {plural(model_points, 'point')}.")
+        return lines, card, verdict
+    if points is not None:
+        verdict = ("you beat the model" if points > model_points else
+                   "level with the model" if points == model_points else "the model beat you")
+        lines.append(f"Round {last} scores: you {plural(points, 'point')}, the model {model_points}: {verdict}.")
+        card.append((f"Round {last} scores (points)", points, model_points))
+        verdict = verdict[0].upper() + verdict[1:] + "."
+    if xis:
+        lines.append(f"Round {last} line-ups: {plural(xis, 'XI')}, "
+                     + (f"{plural(margin, 'starter')} better than the model." if margin > 0 else
+                        "level with the model." if margin == 0 else
+                        f"{plural(-margin, 'starter')} behind the model."))
+    return lines, card, verdict
+
+
+def season_line(row):
+    name, pos, players = row[3], row[8], row[9]
+    if pos is not None:
+        return f"Season so far: {ordinal(pos)} of {players}."
+    return "Choose a name on the game page to appear in the table." if not name else None
+
+
 def compose(row, season, rnd, first):
     """The email's subject, text and unsubscribe address for one recipient row."""
-    _id, _email, token, name, points, model_points, margin, xis, pos, players = row
-    last = rnd - 1
+    token, name = row[2], row[3]
     lines = [f"Hi {name or 'there'},", "",
              f"Round {rnd} of the Premier League starts {when(first)} (UK time), and your picks are open in Beat the Model:",
-             "- Scores: predict every match, 3 points for the exact score and 1 for the right result.",
-             "- Line-ups: predict the starting XI of any team you like, 1 point for each correct starter. "
-             "Line-up picks close 90 minutes before kick-off, when you'll see the model's XI.",
-             ""]
-    if last >= 1:
-        if points is None and xis is None:
-            lines.append(f"You didn't play round {last}. The model scored {plural(model_points, 'point')}.")
-        else:
-            if points is not None:
-                verdict = ("you beat the model" if points > model_points else
-                           "level with the model" if points == model_points else "the model beat you")
-                lines.append(f"Round {last} scores: you {plural(points, 'point')}, the model {model_points}: {verdict}.")
-            if xis:
-                lines.append(f"Round {last} line-ups: {plural(xis, 'XI')}, "
-                             + (f"{plural(margin, 'starter')} better than the model." if margin > 0 else
-                                "level with the model." if margin == 0 else
-                                f"{plural(-margin, 'starter')} behind the model."))
-    if pos is not None:
-        lines.append(f"Season so far: {ordinal(pos)} of {players}.")
-    elif not name:
-        lines.append("Choose a name on the game page to appear in the table.")
+             *(f"- {lead} {rest}" for lead, rest in GAMES), ""]
+    lines += last_round(row, rnd)[0]
+    if (s := season_line(row)):
+        lines.append(s)
     unsubscribe = f"{SITE}/email/unsubscribe?t={token}"
-    lines += ["", f"Play: {SITE}/beat-the-model", "",
-              "You're getting this because you asked for the round email on TheCorner FC.",
+    lines += ["", f"Play: {SITE}/beat-the-model", "", WHY,
               f"Stop these emails: {unsubscribe}",
               "Or switch them off on your Account page."]
     return f"Round {rnd} is open: can you beat the model?", "\n".join(lines), unsubscribe
+
+
+def compose_html(row, season, rnd, first):
+    """The same email in the shared design (email_layout.py)."""
+    token, name = row[2], row[3]
+    lines, card, verdict = last_round(row, rnd)
+    blocks = [layout.paragraph(f"Hi {name or 'there'},"),
+              layout.paragraph(f"Round {rnd} of the Premier League starts {when(first)} (UK time), "
+                               "and your picks are open in Beat the Model."),
+              layout.bullets([(lead, rest[0].upper() + rest[1:]) for lead, rest in GAMES]),
+              layout.button("Make your picks", f"{SITE}/beat-the-model")]
+    if card:   # the scorecard says the scores line; the rest (line-ups) as sentences
+        blocks.append(layout.scorecard(card, verdict))
+        lines = lines[1:]
+    blocks += [layout.paragraph(line) for line in lines]
+    if (s := season_line(row)):
+        blocks.append(layout.paragraph(s))
+    return layout.page(title=f"Round {rnd} is open", preheader=f"Round {rnd} starts {when(first)}. Can you beat the model?",
+                       headline=f"Round {rnd} is open: can you beat the model?", blocks=blocks,
+                       footer=[WHY, "You can also switch it off on your Account page."],
+                       unsubscribe=f"{SITE}/email/unsubscribe?t={token}")
 
 
 def ordinal(n):
@@ -139,13 +180,26 @@ def one_click(unsubscribe):
     return unsubscribe.replace("/email/unsubscribe?", "/email/stop?")
 
 
-def send(to, subject, text, unsubscribe, key, *, api_key, post=requests.post):
-    response = post(RESEND_EMAILS, json={
-        "from": SENDER, "to": [to], "reply_to": REPLY_TO, "subject": subject, "text": text,
-        "headers": {"List-Unsubscribe": f"<{one_click(unsubscribe)}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"},
-    }, headers={"Authorization": f"Bearer {api_key}", "Idempotency-Key": key}, timeout=30)
+def send(to, subject, text, unsubscribe, key, *, api_key, html=None, post=requests.post):
+    """One email through Resend: the HTML design with the same words as plain text beside it."""
+    body = {"from": SENDER, "to": [to], "reply_to": REPLY_TO, "subject": subject, "text": text,
+            "headers": {"List-Unsubscribe": f"<{one_click(unsubscribe)}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}}
+    if html:
+        body["html"] = html
+    response = post(RESEND_EMAILS, json=body, headers={"Authorization": f"Bearer {api_key}", "Idempotency-Key": key}, timeout=30)
     if response.status_code >= 300:
         raise RuntimeError(f"Resend refused the email (HTTP {response.status_code})")
+
+
+def sent_today(conn, start):
+    """Emails the jobs sent to players since start: the round email's and the results email's,
+    which share DAILY_CAP."""
+    (n,) = conn.execute("select count(*) from public.email_sends where sent_at >= %s", [start]).fetchone()
+    (results,) = conn.execute("select to_regclass('public.email_results_sends')").fetchone()
+    if results:
+        (m,) = conn.execute("select count(*) from public.email_results_sends where sent_at >= %s", [start]).fetchone()
+        n += m
+    return n
 
 
 def run(dry_run=False, now=None, conn=None, post=requests.post):
@@ -174,8 +228,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
             print(f"Round email: {opted} accounts opted in. Past about 600, Resend's free plan runs out "
                   "(about $20 a month, or send every two weeks): the owner's decision")
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        (today,) = conn.execute("select count(*) from public.email_sends where sent_at >= %s", [start]).fetchone()
-        room = max(0, DAILY_CAP - today)
+        room = max(0, DAILY_CAP - sent_today(conn, start))
         (board,) = conn.execute("select to_regprocedure('public.btm_board_rows(smallint,integer)')").fetchone()
         rows = conn.execute(RECIPIENTS.format(named=BOARD if board else POINTS),
                             {"season": season, "round": rnd, "last": rnd - 1, "limit": room}).fetchall()
@@ -192,7 +245,8 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
         for row in rows:
             subject, text, unsubscribe = compose(row, season, rnd, first)
             try:
-                send(row[1], subject, text, unsubscribe, f"round-email/{season}-{rnd}/{row[0]}", api_key=api_key, post=post)
+                send(row[1], subject, text, unsubscribe, f"round-email/{season}-{rnd}/{row[0]}", api_key=api_key,
+                     html=compose_html(row, season, rnd, first), post=post)
             except Exception as exc:     # one refused address doesn't stop the rest
                 failed += 1
                 log.warning("Round email not sent to one account: %s", type(exc).__name__)
