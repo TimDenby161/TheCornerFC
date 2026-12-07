@@ -245,6 +245,35 @@ export function challengeText(round: number | null, picks: { home: string; away:
 	return [`My ${round ? `Round ${round} ` : ''}picks on Beat the Model:`, ...lines, 'Can you beat me and the model?'].join('\n');
 }
 
+// ---- The round card (T-130): the player's round against the model, to share ----
+// On the matches the player picked only, as the results email counts it: marked = picked and scored
+export type ShareScore = { you: number; model: number; marked: number; picked: number; done: boolean };
+export function shareScore(ms: BtmMatch[]): ShareScore {
+	let you = 0, model = 0, marked = 0, picked = 0;
+	for (const m of ms) {
+		if (!m.pick) continue;
+		picked++;
+		if (m.points == null) continue;
+		marked++;
+		you += m.points;
+		model += m.model_points ?? 0;
+	}
+	return { you, model, marked, picked, done: picked > 0 && marked === picked };
+}
+const pts = (n: number) => `${n} ${n === 1 ? 'point' : 'points'}`;
+export function shareVerdict(s: { you: number; model: number; done?: boolean }): string {
+	const d = s.you - s.model;
+	if (s.done === false) return d > 0 ? `I'm beating the model by ${pts(d)}` : d < 0 ? `The model leads me by ${pts(-d)}` : "I'm level with the model";
+	return d > 0 ? `I beat the model by ${pts(d)}` : d < 0 ? `The model beat me by ${pts(-d)}` : 'I drew with the model';
+}
+export function shareText(round: number | null, s: ShareScore): string {
+	const r = round ? `Round ${round}` : 'This round';
+	const sofar = s.done ? '' : ` after ${s.marked} of my ${s.picked} picks`;
+	return `${r} on Beat the Model: me ${s.you}, the model ${s.model}${sofar}. Can you beat us both?`;
+}
+export const xPostUrl = (text: string, url: string) =>
+	`https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+
 // ---- The reminder after a pick (T-123) ----
 // The round email's answer, as /email/prefs gives it
 export type EmailPrefs = { asked?: boolean; weekly?: boolean };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, remindMoment, REMIND_TEXT, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -208,5 +208,30 @@ describe('the moments the round email is offered (T-129)', () => {
 	it('each says one email a round and how to stop', () => {
 		for (const f of Object.values(REMIND_TEXT)) expect(f(15)[1]).toMatch(/One email a round, unsubscribe in one click\.$/);
 		expect(REMIND_TEXT.pick(15)[1]).toContain('before round 16');
+	});
+});
+
+describe('the round card (T-130)', () => {
+	const m = (pick: [number, number] | null, points: number | null, model: number | null) =>
+		({ id: 1, kickoff: '', home: 1, away: 2, status: null, hg: null, ag: null, pick, points, model: null, model_points: model }) as BtmMatch;
+	it('counts the model on the matches the player picked only', () => {
+		const s = shareScore([m([1, 0], 3, 1), m([2, 2], 0, 3), m(null, null, 3), m([0, 1], null, null)]);
+		expect(s).toEqual({ you: 3, model: 4, marked: 2, picked: 3, done: false });
+		expect(shareScore([m([1, 0], 1, 0)]).done).toBe(true);
+		expect(shareScore([m(null, null, 3)]).picked).toBe(0);
+	});
+	it('says who won in the first person', () => {
+		expect(shareVerdict({ you: 9, model: 6 })).toBe('I beat the model by 3 points');
+		expect(shareVerdict({ you: 5, model: 6 })).toBe('The model beat me by 1 point');
+		expect(shareVerdict({ you: 6, model: 6 })).toBe('I drew with the model');
+		expect(shareVerdict({ you: 4, model: 6, done: false })).toBe('The model leads me by 2 points');
+		expect(shareVerdict({ you: 7, model: 6, done: false })).toBe("I'm beating the model by 1 point");
+	});
+	it('the share text says so far until every pick is scored', () => {
+		expect(shareText(15, { you: 9, model: 6, marked: 10, picked: 10, done: true })).toBe('Round 15 on Beat the Model: me 9, the model 6. Can you beat us both?');
+		expect(shareText(15, { you: 4, model: 3, marked: 4, picked: 10, done: false })).toContain('after 4 of my 10 picks');
+	});
+	it('the X post link carries the text and the challenge link', () => {
+		expect(xPostUrl('a b', 'https://thecornerfc.com/beat-the-model?vs=AB')).toBe('https://x.com/intent/tweet?text=a%20b&url=https%3A%2F%2Fthecornerfc.com%2Fbeat-the-model%3Fvs%3DAB');
 	});
 });

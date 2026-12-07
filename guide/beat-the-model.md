@@ -105,6 +105,17 @@ Six more (`20261130_btm_more_bots.sql`, owner 2026-11-30), labelled the same way
 `btm_bot_score()` runs after the players' scoring in every match-day run
 (`beat_the_model.score_bots_safely`); the first run scores the season so far.
 
+## The round card (T-130)
+
+Once a player has a scored pick in the round shown, the Scores tab offers their round as a picture
+to share (`site/client/src/RoundCard.tsx`, words in `web/src/lib/beatTheModel.ts`): their points
+against the model's on the matches they picked, as the results email counts them, "so far" until
+every pick is scored. It is drawn on a canvas in the browser in pitch green, with nothing asked of
+the server but the player's challenge code (asked once a visit, shared with the challenge card),
+so it costs nothing. The phone's share sheet sends the picture where it can take files; otherwise
+the picture can be saved, and WhatsApp and X get the words with the challenge link, so a friend who
+plays from it becomes the player's rival.
+
 ## Private leagues (T-121)
 
 A player makes a league on the **Leagues** tab and shares its invite link,

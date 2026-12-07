@@ -109,6 +109,33 @@ has been checked:
 - **Say what was checked** in the Source line: the site list and the outlets, with times.
   If the check couldn't be done, the post is not offered.
 
+## Beat the Model every round (owner, 2026-12-07)
+
+Two fixed posts each Premier League round, midweek rounds too, to bring new players to the game.
+Each counts as that day's Premier League post under "Variety", and each is offered in the three
+on its day, ahead of the ranking.
+
+1. **The model's calls.** The evening before the round's first kick-off (17:00 to 19:00 UK; a
+   Friday-night start means Thursday evening). The card lists every match of the round with the
+   model's favourite and its chance (or "draw" when the draw is likeliest), read in this run as a
+   signed-out visitor sees them on `/matches` or each match's page (a match showing no chances is
+   left off); the most one-sided and the closest game
+   picked out. The hook dares the reader ("The model's calls for round 15. Think you can do
+   better?"); the link line is `Predict the scores against it, free: https://thecornerfc.com/beat-the-model`.
+   Keep the calls in the day's folder as `btm-round-<n>.json` (match, favourite, chance, the time
+   read) for the second post.
+2. **The model's round.** The morning after the round's last match (08:00 to 09:30 UK). From that
+   file and the final scores on the site: how many of its favourites won ("6 of 10"), its best
+   call and its worst miss. The card shows every match, the favourite and its chance beside the
+   result, marked ✓ or ✗; a postponed match is shown as P–P and not counted. The hook owns the
+   number, a miss as honestly as a hit ("The model called 6 of 10 in round 15. Can you beat
+   it this week?"), and the link line is the same. No file from before the round means no post:
+   the calls are never rebuilt afterwards.
+
+Never the model's projected or likely scores (they are for subscribers, and they are what players
+play against), never a player's name, score or place, nor how many players beat the model (those
+are behind the sign-in). Only the public chances and the results.
+
 ## Full cards (owner, 2026-11-06)
 
 "The full graphic filled in, not top 5 players! At minimum top 10."

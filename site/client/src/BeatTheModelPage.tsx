@@ -3,7 +3,8 @@
 // shown at once (owner's decisions 2026-11-23). Line-ups (T-117, 2026-11-30): predict the starting XI
 // of any of the round's teams, changeable until 90 minutes before kick-off, when the model's XI is
 // shown. And the round email's question until answered (T-116), and its offer again once a pick is
-// saved (T-123), a league joined or made, or the table opened (T-129). Everything is asked of the server as
+// saved (T-123), a league joined or made, or the table opened (T-129). The round card to share (T-130,
+// RoundCard.tsx). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
 import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
@@ -11,6 +12,7 @@ import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
 import { LocalTime } from './LocalTime.tsx';
+import { RoundCard } from './RoundCard.tsx';
 
 const UNREACHABLE = "Couldn't reach the database just now.";
 async function ask<T>(path: string, body?: unknown): Promise<T | { ok: false; error: string }> {
@@ -60,7 +62,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
-			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
+			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
 			{game === 'leagues' && <Leagues n={n} focus={focus} onMade={() => setJoined(true)} />}
@@ -313,13 +315,28 @@ function ChallengeCard({ picked }: { picked: boolean }) {
 
 // Under the round, once a pick is in: challenge friends with the picks, by a link with the player's
 // own code
+function Card({ round, n }: { round: BtmRound; n: number | null }) {
+	const ms = round.matches || [];
+	const code = useChallengeCode(ms.some((m) => m.pick));
+	return <RoundCard round={n} matches={ms} name={round.name ?? null} code={code} />;
+}
+
+// The player's challenge code, asked for once a visit, once they have a pick (the challenge card and
+// the round card both carry it)
+let codeAsked: Promise<string | null> | null = null;
+function useChallengeCode(any: boolean): string | null {
+	const [code, setCode] = useState<string | null>(null);
+	useEffect(() => {
+		if (!any) return;
+		codeAsked ??= ask<{ ok: boolean; code?: string }>('/btm/challenge/code').then((r) => (r.ok ? (r as { code?: string }).code ?? null : null));
+		void codeAsked.then(setCode);
+	}, [any]);
+	return code;
+}
+
 function Challenge({ round, n, toLeagues }: { round: BtmRound; n: number | null; toLeagues: () => void }) {
 	const mine = (round.matches || []).filter((m) => m.pick);
-	const [code, setCode] = useState<string | null>(null);
-	const any = mine.length > 0;
-	useEffect(() => {
-		if (any) void ask<{ ok: boolean; code?: string }>('/btm/challenge/code').then((r) => { if (r.ok) setCode((r as { code?: string }).code ?? null); });
-	}, [any]);
+	const code = useChallengeCode(mine.length > 0);
 	if (!mine.length) return null;
 	const name = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
 	const text = challengeText(n, mine.map((m) => ({ home: name(m.home), away: name(m.away), pick: m.pick as [number, number] })));
