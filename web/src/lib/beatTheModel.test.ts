@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, challengeText, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -184,5 +184,12 @@ describe('the reminder after a pick', () => {
 		expect(remindAsk(no, true, 15, '15')).toBe(false);
 		expect(remindAsk(no, true, 16, '15')).toBe(true);
 		expect(remindAsk(no, true, null, null)).toBe(false);
+	});
+});
+
+describe('challengeUrl (T-124)', () => {
+	it('carries the sender\'s code, or is the plain page without one', () => {
+		expect(challengeUrl('https://thecornerfc.com', 'QWERTY1234')).toBe('https://thecornerfc.com/beat-the-model?vs=QWERTY1234');
+		expect(challengeUrl('https://thecornerfc.com', null)).toBe('https://thecornerfc.com/beat-the-model');
 	});
 });

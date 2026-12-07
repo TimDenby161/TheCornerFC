@@ -128,6 +128,17 @@ listed last (`db/migrations/20261204_btm_leagues.sql`).
 - **Cost.** About 100 bytes a league and 60 a membership. A league's table costs about one opening of
   the leaderboard.
 
+## Challenges (T-124)
+
+The "Challenge your mates" card shares the player's picks with a link carrying their own code,
+`/beat-the-model?vs=CODE` (`btm_challenge_code`, made on first use). Whoever opens it sees who sent
+it (`btm_challenge_peek`, the only call without an account); the code is kept in the browser
+(`btm-vs`) through signing up, and their first saved pick takes the challenge
+(`btm_challenge_take`): the two become rivals (`btm_rivals`), once a pair either way round, never
+oneself, 50 taken at most. Rivals see each other's round points in the emails after each round, and
+the sender gets the news email (`guide/accounts.md`). Site endpoints: `/btm/challenge/code`,
+`/btm/challenge/peek?vs=`, `/btm/challenge/take`. Cost: about 60 bytes a code and a rival pair.
+
 ## The round email (T-116)
 
 An email before each Premier League round to the accounts that asked: the round is open, last

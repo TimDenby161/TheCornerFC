@@ -235,6 +235,11 @@ export const leagueNameOk = (name: string) => /^[A-Za-z0-9][A-Za-z0-9 .'&!?_-]{1
 export function inviteText(league: string): string {
 	return `Join my league "${league}" on Beat the Model: predict every Premier League score and see who beats the model.`;
 }
+// A challenge link carries the sender's own code (T-124): a friend who opens it and saves a pick
+// becomes their rival. Kept in this browser until then, so it survives signing up.
+export const VS_KEY = 'btm-vs';
+export const challengeUrl = (origin: string, code: string | null) =>
+	code ? `${origin}/beat-the-model?vs=${encodeURIComponent(code)}` : `${origin}/beat-the-model`;
 export function challengeText(round: number | null, picks: { home: string; away: string; pick: [number, number] }[]): string {
 	const lines = picks.slice(0, 10).map((p) => `${p.home} ${p.pick[0]}-${p.pick[1]} ${p.away}`);
 	return [`My ${round ? `Round ${round} ` : ''}picks on Beat the Model:`, ...lines, 'Can you beat me and the model?'].join('\n');

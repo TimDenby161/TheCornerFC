@@ -60,13 +60,15 @@ class ComposeTest(unittest.TestCase):
 
 
 def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted=3, ready="public.email_sends",
-              results_today=None):
+              results_today=None, news_today=None):
     conn = MagicMock()
     # later keys win: the results email's log is there only when results_today is given
     answers = {"to_regclass": (ready,), "to_regprocedure": ("btm_board_rows",), "site.matches": next_round,
                "where weekly": (opted,), "sent_at >=": (sent_today,),
                "to_regclass('public.email_results_sends')": (None if results_today is None else "public.email_results_sends",),
-               "email_results_sends where sent_at": (results_today,)}
+               "email_results_sends where sent_at": (results_today,),
+               "to_regclass('public.email_news_sends')": (None if news_today is None else "public.email_news_sends",),
+               "email_news_sends where sent_at": (news_today,)}
 
     def execute(sql, params=None):
         result = MagicMock()
@@ -115,6 +117,12 @@ class RunTest(unittest.TestCase):
 
     def test_the_results_emails_sends_count_against_the_same_cap(self):
         conn = fake_conn(recipients=[row()] * 10, sent_today=round_email.DAILY_CAP - 5, results_today=3)
+        post = MagicMock(return_value=MagicMock(status_code=200))
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(round_email.run(now=NOW, conn=conn, post=post), 2)
+
+    def test_the_news_emails_sends_count_against_the_same_cap(self):
+        conn = fake_conn(recipients=[row()] * 10, sent_today=round_email.DAILY_CAP - 5, results_today=1, news_today=2)
         post = MagicMock(return_value=MagicMock(status_code=200))
         with redirect_stdout(io.StringIO()):
             self.assertEqual(round_email.run(now=NOW, conn=conn, post=post), 2)

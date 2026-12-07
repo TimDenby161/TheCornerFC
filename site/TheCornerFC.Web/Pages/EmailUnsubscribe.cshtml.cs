@@ -3,7 +3,7 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages;
 
-// The round email's (T-116) and results email's (T-123) unsubscribe page: reads the address only; the button posts to /email/stop.
+// The round email's (T-116) and results and news emails' (T-123, T-124) unsubscribe page: reads the address only; the button posts to /email/stop.
 public sealed class EmailUnsubscribeModel : PageModel
 {
     public Guid? Token { get; private set; }

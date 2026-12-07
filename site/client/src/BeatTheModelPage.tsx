@@ -6,7 +6,7 @@
 // saved (T-123). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { remindAsk, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { remindAsk, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -37,7 +37,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	}, []);
 	useEffect(() => { if (email) void load(asked); }, [email, asked, load]);
 
-	if (!email) return <div id="btm-body"><InviteBanner /><Preview /></div>;
+	if (!email) return <div id="btm-body"><InviteBanner /><ChallengeBanner /><Preview /></div>;
 	if (!round) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div><div className="stats-note">Loading…</div></div></div>;
 	if (!round.ok) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div></div>;
@@ -51,6 +51,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	return <div id="btm-body">
 		<EmailAsk prefs={prefs} setPrefs={setPrefs} n={n} />
 		<JoinCard onJoined={(id) => { setFocus(id); pick('leagues'); }} />
+		<ChallengeCard picked={picked} />
 		<DraftSave round={round} put={put} />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
 		<div className="fpl-filters" id="btm-game" role="tablist" aria-label="Beat the Model">
@@ -246,16 +247,85 @@ function ShareButtons({ text, url, what }: { text: string; url: string; what: st
 	</div>;
 }
 
-// Under the round, once a pick is in: challenge friends with the picks
+// ---- Challenges (T-124) ----
+// A challenge arrives as /beat-the-model?vs=CODE (the sender's code): kept in this browser until the
+// visitor has an account and saves a pick, which takes it. The two are then rivals: each sees how they
+// did against the other in the emails after each round.
+function pendingChallenge(): string | null {
+	const fromUrl = inviteCode(new URLSearchParams(location.search).get('vs'));
+	try {
+		if (fromUrl) localStorage.setItem(VS_KEY, fromUrl);
+		return fromUrl || inviteCode(localStorage.getItem(VS_KEY));
+	} catch { return fromUrl; }
+}
+function dropChallenge() {
+	try { localStorage.removeItem(VS_KEY); } catch { /* nothing kept */ }
+	const u = new URL(location.href);
+	if (u.searchParams.has('vs')) { u.searchParams.delete('vs'); history.replaceState(null, '', u); }
+}
+type VsPeek = { ok: boolean; error?: string; name?: string | null };
+function useVs(code: string | null): VsPeek | null {
+	const [p, setP] = useState<VsPeek | null>(null);
+	useEffect(() => { if (code) void ask<VsPeek>(`/btm/challenge/peek?vs=${code}`).then(setP); }, [code]);
+	return p;
+}
+
+// Signed out, with a challenge: who sent it, above the round to try
+function ChallengeBanner() {
+	const [code] = useState(pendingChallenge);
+	const p = useVs(code);
+	if (!code || !p?.ok) return null;
+	return <div className="stats-card" id="btm-vs">
+		<div className="stats-label">You've been challenged</div>
+		<div className="btm-head">{p.name || 'A friend'} challenged you to beat their picks</div>
+		<div className="stats-note">Type your scores below, then create a free account to save them and take the challenge.</div>
+	</div>;
+}
+
+// Signed in, with a challenge: taken with the first pick saved
+function ChallengeCard({ picked }: { picked: boolean }) {
+	const [code, setCode] = useState(pendingChallenge);
+	const p = useVs(code);
+	const [taken, setTaken] = useState<string | null>(null), [msg, setMsg] = useState('');
+	useEffect(() => {
+		if (!code || !picked || !p?.ok) return;
+		void ask<VsPeek>('/btm/challenge/take', { code }).then((r) => {
+			if (r.ok) { dropChallenge(); setCode(null); setTaken((r as VsPeek).name || 'your friend'); }
+			else if (r.error === UNREACHABLE) setMsg(r.error);
+			else { dropChallenge(); setCode(null); }     // their own, or no longer there
+		});
+	}, [code, picked, p]);
+	if (taken) return <div className="stats-card" id="btm-vs">
+		<div className="stats-label">Challenge taken</div>
+		<div className="stats-note">You're on against {taken}. After each round you'll see who did better, in your results email.</div>
+	</div>;
+	if (!code || !p) return null;
+	if (!p.ok) { dropChallenge(); return null; }
+	return <div className="stats-card" id="btm-vs">
+		<div className="stats-label">You've been challenged</div>
+		<div className="btm-head">{p.name || 'A friend'} challenged you to beat their picks</div>
+		<div className="stats-note">Save a pick below to take the challenge.</div>
+		<div className="btm-name"><button type="button" className="filter-chip" onClick={() => { dropChallenge(); setCode(null); }}>No thanks</button></div>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+	</div>;
+}
+
+// Under the round, once a pick is in: challenge friends with the picks, by a link with the player's
+// own code
 function Challenge({ round, n, toLeagues }: { round: BtmRound; n: number | null; toLeagues: () => void }) {
 	const mine = (round.matches || []).filter((m) => m.pick);
+	const [code, setCode] = useState<string | null>(null);
+	const any = mine.length > 0;
+	useEffect(() => {
+		if (any) void ask<{ ok: boolean; code?: string }>('/btm/challenge/code').then((r) => { if (r.ok) setCode((r as { code?: string }).code ?? null); });
+	}, [any]);
 	if (!mine.length) return null;
 	const name = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
 	const text = challengeText(n, mine.map((m) => ({ home: name(m.home), away: name(m.away), pick: m.pick as [number, number] })));
 	return <div className="stats-card" id="btm-challenge">
 		<div className="stats-label">Challenge your mates</div>
-		<div className="stats-note">Send them your picks and see who beats the model. For a table of your own, <button type="button" className="link-btn" onClick={toLeagues}>make a league</button>.</div>
-		<ShareButtons text={text} url={`${location.origin}/beat-the-model`} what="Share my picks" />
+		<div className="stats-note">Send them your picks and see who beats the model. A friend who takes your challenge is your rival: after each round you'll both see who did better. For a table of your own, <button type="button" className="link-btn" onClick={toLeagues}>make a league</button>.</div>
+		<ShareButtons text={text} url={challengeUrl(location.origin, code)} what="Share my picks" />
 	</div>;
 }
 

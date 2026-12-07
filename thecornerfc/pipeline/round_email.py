@@ -133,8 +133,9 @@ def season_line(row):
     return "Choose a name on the game page to appear in the table." if not name else None
 
 
-def compose(row, season, rnd, first):
-    """The email's subject, text and unsubscribe address for one recipient row."""
+def compose(row, season, rnd, first, extra=()):
+    """The email's subject, text and unsubscribe address for one recipient row; extra: the lines about
+    their leagues and challenges (game_lines.py)."""
     token, name = row[2], row[3]
     lines = [f"Hi {name or 'there'},", "",
              f"Round {rnd} of the Premier League starts {when(first)} (UK time), and your picks are open in Beat the Model:",
@@ -142,6 +143,7 @@ def compose(row, season, rnd, first):
     lines += last_round(row, rnd)[0]
     if (s := season_line(row)):
         lines.append(s)
+    lines += extra
     unsubscribe = f"{SITE}/email/unsubscribe?t={token}"
     lines += ["", f"Play: {SITE}/beat-the-model", "", WHY,
               f"Stop these emails: {unsubscribe}",
@@ -149,7 +151,7 @@ def compose(row, season, rnd, first):
     return f"Round {rnd} is open: can you beat the model?", "\n".join(lines), unsubscribe
 
 
-def compose_html(row, season, rnd, first):
+def compose_html(row, season, rnd, first, extra=()):
     """The same email in the shared design (email_layout.py)."""
     token, name = row[2], row[3]
     lines, card, verdict = last_round(row, rnd)
@@ -164,6 +166,7 @@ def compose_html(row, season, rnd, first):
     blocks += [layout.paragraph(line) for line in lines]
     if (s := season_line(row)):
         blocks.append(layout.paragraph(s))
+    blocks += [layout.paragraph(line) for line in extra]
     return layout.page(title=f"Round {rnd} is open", preheader=f"Round {rnd} starts {when(first)}. Can you beat the model?",
                        headline=f"Round {rnd} is open: can you beat the model?", blocks=blocks,
                        footer=[WHY, "You can also switch it off on your Account page."],
@@ -192,13 +195,14 @@ def send(to, subject, text, unsubscribe, key, *, api_key, html=None, post=reques
 
 
 def sent_today(conn, start):
-    """Emails the jobs sent to players since start: the round email's and the results email's,
-    which share DAILY_CAP."""
+    """Emails the jobs sent to players since start: the round email's, the results email's and the
+    news email's (game_news.py), which share DAILY_CAP."""
     (n,) = conn.execute("select count(*) from public.email_sends where sent_at >= %s", [start]).fetchone()
-    (results,) = conn.execute("select to_regclass('public.email_results_sends')").fetchone()
-    if results:
-        (m,) = conn.execute("select count(*) from public.email_results_sends where sent_at >= %s", [start]).fetchone()
-        n += m
+    for table in ("email_results_sends", "email_news_sends"):
+        (ready,) = conn.execute(f"select to_regclass('public.{table}')").fetchone()
+        if ready:
+            (m,) = conn.execute(f"select count(*) from public.{table} where sent_at >= %s", [start]).fetchone()
+            n += m
     return n
 
 
@@ -241,12 +245,15 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                     shown = shown.replace(rows[0][3], "<name>")
                 print(subject, shown, sep="\n\n")
             return 0
+        from .game_lines import lines_for     # (game_lines imports from here)
+        extras = lines_for(conn, [row[0] for row in rows], season, rnd - 1)
         sent = failed = 0
         for row in rows:
-            subject, text, unsubscribe = compose(row, season, rnd, first)
+            extra = extras.get(str(row[0]), [])
+            subject, text, unsubscribe = compose(row, season, rnd, first, extra)
             try:
                 send(row[1], subject, text, unsubscribe, f"round-email/{season}-{rnd}/{row[0]}", api_key=api_key,
-                     html=compose_html(row, season, rnd, first), post=post)
+                     html=compose_html(row, season, rnd, first, extra), post=post)
             except Exception as exc:     # one refused address doesn't stop the rest
                 failed += 1
                 log.warning("Round email not sent to one account: %s", type(exc).__name__)

@@ -1,9 +1,9 @@
 @page "/email/unsubscribe"
 @model EmailUnsubscribeModel
 @{
-    // The round email's and the results email's unsubscribe link (Site/RoundEmail.cs): one button, so
+    // The round email's and the results and news emails' unsubscribe link (Site/RoundEmail.cs): one button, so
     // opening the link alone changes nothing; the button posts to /email/stop
-    ViewData["Title"] = (Model.ForResults ? "Results email" : "Round email") + " · The Corner FC";
+    ViewData["Title"] = (Model.ForResults ? "Results and news emails" : "Round email") + " · The Corner FC";
 }
 <section class="panel" data-tab="email" data-active="true">
     <div class="stats-card" id="email-stop">
@@ -12,7 +12,7 @@
         {
             @if (Model.ForResults)
             {
-                <div class="stats-note">Unsubscribed: you won't get the results email again.</div>
+                <div class="stats-note">Unsubscribed: you won't get your results or news of your leagues and challenges by email again.</div>
             }
             else
             {
@@ -25,7 +25,7 @@
             {
                 <div class="stats-note mt-warn" role="alert">That didn't go through. Please try again.</div>
             }
-            <div class="stats-note">@(Model.ForResults ? "Stop the email with your results after each Premier League round you play?" : "Stop the email we send before each Premier League round?")</div>
+            <div class="stats-note">@(Model.ForResults ? "Stop the emails about your own games: your results after each Premier League round you play, and news of your leagues and challenges?" : "Stop the email we send before each Premier League round?")</div>
             <form method="post" action="/email/stop?t=@t@(Model.ForResults ? "&k=results" : "")">
                 <input type="hidden" name="from" value="page">
                 <button type="submit" class="mt-btn" id="email-stop-button">Unsubscribe</button>
@@ -33,7 +33,7 @@
         }
         else
         {
-            <div class="stats-note">This link is incomplete. @(Model.ForResults ? "Please use the link in your latest results email." : "You can switch the round email off from your Account page.")</div>
+            <div class="stats-note">This link is incomplete. @(Model.ForResults ? "Please use the link in your latest results or news email." : "You can switch the round email off from your Account page.")</div>
         }
     </div>
 </section>

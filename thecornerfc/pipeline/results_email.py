@@ -23,6 +23,7 @@ import requests
 
 from .. import config
 from . import email_layout as layout
+from .game_lines import lines_for
 from .round_email import BOARD, DAILY_CAP, ROUND, SITE, WARN_AT, ordinal, plural, send, sent_today
 
 log = logging.getLogger(__name__)
@@ -120,8 +121,9 @@ def season_line(row):
     return "Choose a name on the game page to appear in the table." if not name else None
 
 
-def compose(row, season, rnd):
-    """Subject, text, HTML and unsubscribe address for one recipient row."""
+def compose(row, season, rnd, extra=()):
+    """Subject, text, HTML and unsubscribe address for one recipient row; extra: the lines about their
+    leagues and challenges (game_lines.py)."""
     token, name = row[2], row[3]
     card, verdict, lines = figures(row)
     season_text = season_line(row)
@@ -129,13 +131,14 @@ def compose(row, season, rnd):
     table = f"{SITE}/beat-the-model?game=table"
     subject = f"Your round {rnd} results in Beat the Model"
     text = "\n".join([f"Hi {name or 'there'},", "", f"Round {rnd} of the Premier League is finished. How you did:", "",
-                      *lines, *([verdict] if verdict else []), *([season_text] if season_text else []), "",
+                      *lines, *([verdict] if verdict else []), *([season_text] if season_text else []), *extra, "",
                       f"The table: {table}", "", WHY, f"Stop these emails: {unsubscribe}"])
     blocks = [layout.paragraph(f"Hi {name or 'there'},"),
               layout.paragraph(f"Round {rnd} of the Premier League is finished. Here's how you did against the model."),
               layout.scorecard(card, verdict)]
     if season_text:
         blocks.append(layout.paragraph(season_text))
+    blocks += [layout.paragraph(line) for line in extra]
     blocks.append(layout.button("See the table", table))
     html = layout.page(title=subject, preheader=f"Round {rnd}: {verdict or 'your results'}",
                        headline=f"Round {rnd}: how you did", blocks=blocks, footer=[WHY], unsubscribe=unsubscribe)
@@ -179,9 +182,10 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                     shown = shown.replace(rows[0][3], "<name>")
                 print(subject, shown, sep="\n\n")
             return 0
+        extras = lines_for(conn, [row[0] for row in rows], season, rnd)
         sent = failed = 0
         for row in rows:
-            subject, text, html, unsubscribe = compose(row, season, rnd)
+            subject, text, html, unsubscribe = compose(row, season, rnd, extras.get(str(row[0]), []))
             try:
                 send(row[1], subject, text, unsubscribe, f"results-email/{season}-{rnd}/{row[0]}", api_key=api_key,
                      html=html, post=post)

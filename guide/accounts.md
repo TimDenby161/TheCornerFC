@@ -100,6 +100,26 @@ doesn't get the round email (`db/migrations/20261207_results_email.sql`,
 - **Cost.** At most one email a player a round, so the round email's free ceiling holds (about
   600 people in all). The job warns past 500.
 
+## The news email and the challenge lines (T-124)
+
+Emails about a player's own private leagues and challenges
+(`db/migrations/20261207_btm_challenges.sql`, `thecornerfc/pipeline/game_news.py` and
+`game_lines.py`; owner's decision 2026-12-07). Service messages, like the results email: nothing
+in them asks anyone to play.
+
+- **The news email.** At most one a day, when since the player's last one (2 days at most)
+  someone joined one of their leagues after them, or someone took their challenge. The daily
+  report's workflow runs `python -m thecornerfc game-news` last, after the round and results
+  emails, with whatever room they left under the 80 a day, and never past 2,300 emails to players
+  in a calendar month (`MONTH_CAP`), so Resend's free 3,000 a month holds with room for sign-up
+  and reset emails (cost-checker 2026-12-07). Each send is logged in `email_news_sends` at the
+  run's time, which is where the next one looks back to.
+- **The lines in the results and round emails.** The player's place in each league they share
+  with at least one other player on the board, and, for the round just played, their points
+  against each rival who played it too and has a name. One query each for a whole run.
+- **Unsubscribing.** The results email's token and switch (`email_results`, `&k=results`): one
+  switch for the emails about your games. The unsubscribe page says so.
+
 ## How the emails look
 
 Every email the jobs send to players is HTML in one design (drawn in Canva 2026-12-07), with the

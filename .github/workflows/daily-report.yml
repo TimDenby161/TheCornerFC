@@ -105,3 +105,12 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
         run: python -m thecornerfc results-email
+
+      # Last, the news email: someone joined one of a player's leagues or took their challenge
+      # (thecornerfc/pipeline/game_news.py: only the room the other two left, and a monthly cap)
+      - name: Email players news of their leagues and challenges
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc game-news

@@ -273,6 +273,35 @@ public static class BeatTheModel
             try { return Json(await db.SiteAsk<JsonElement>("btm_league_leave", new { p_league = id }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
         });
+
+        // ---- Challenges (T-124, db/migrations/20261207_btm_challenges.sql) ----
+        // A player's challenge link carries their own code (?vs=CODE); a friend who opens it and saves
+        // a pick takes it, and the two are rivals in the results and news emails. The sender's name
+        // (peek) is the only part asked without an account, for the page the link opens.
+        app.MapGet("/btm/challenge/code", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            try { return Json(await db.SiteAsk<JsonElement>("btm_challenge_code", new { }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        app.MapGet("/btm/challenge/peek", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (InviteCode(c.Request.Query["vs"]) is not { } code) return Json(new { ok = false, error = "No challenge has that link" });
+            try { return Json(await db.SiteAsk<JsonElement>("btm_challenge_peek", new { p_code = code })); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
+        app.MapPost("/btm/challenge/take", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            if (InviteCode(Text(await Body(c.Request), "code")) is not { } code) return Json(new { ok = false, error = "No challenge has that link" });
+            try { return Json(await db.SiteAsk<JsonElement>("btm_challenge_take", new { p_code = code }, token)); }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
     }
 
     // a text field of a body, or null

@@ -405,6 +405,10 @@ check('... and its button opens Create an account', await until(`document.queryS
 await open('/beat-the-model?join=ZZZZZZZZZ1');
 check('Beat the Model invite link: kept, asked of /btm/league/peek, the round still drawn', await until(`localStorage.getItem('btm-join') === 'ZZZZZZZZZ1' && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/league/peek?invite=ZZZZZZZZZ1')) && !!document.querySelector('#btm-try') && !document.querySelector('#btm-invite')`));
 await run(`localStorage.removeItem('btm-join')`);
+// a challenge link (T-124): the same, kept for after signing up and asked of /btm/challenge/peek only
+await open('/beat-the-model?vs=ZZZZZZZZZ1');
+check('Beat the Model challenge link: kept, asked of /btm/challenge/peek, the round still drawn', await until(`localStorage.getItem('btm-vs') === 'ZZZZZZZZZ1' && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/challenge/peek?vs=ZZZZZZZZZ1')) && !!document.querySelector('#btm-try') && !document.querySelector('#btm-vs')`));
+await run(`localStorage.removeItem('btm-vs')`);
 // the round email (T-116): the email's link opens a page with one button and changes nothing by
 // itself (the sign-up form's box is checked with the account box, above)
 await open('/email/unsubscribe?t=11111111-2222-3333-4444-555555555555');

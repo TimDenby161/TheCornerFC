@@ -83,6 +83,9 @@ public class BtmLeagueTests
         "btm_league_create" => StubHandler.Json("""{"ok":true,"league":2,"code":"ABCD1234XY"}"""),
         "btm_league_join" => StubHandler.Json("""{"ok":true,"league":1,"name":"Dave's Mates"}"""),
         "btm_league_leave" => StubHandler.Json("""{"ok":true}"""),
+        "btm_challenge_code" => StubHandler.Json("""{"ok":true,"code":"QWERTY1234"}"""),
+        "btm_challenge_peek" => StubHandler.Json("""{"ok":true,"name":"Dave"}"""),
+        "btm_challenge_take" => StubHandler.Json("""{"ok":true,"name":"Dave"}"""),
         _ => StubHandler.Json("null"),
     });
     static async Task<HttpResponseMessage> Send(SiteFactory site, HttpMethod method, string path, bool signedIn = true, string? json = null)
@@ -131,5 +134,39 @@ public class BtmLeagueTests
         foreach (var fn in new[] { "btm_leagues_mine", "btm_league_table", "btm_league_create", "btm_league_join", "btm_league_leave" })
             Assert.Equal("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == fn).Headers.Authorization!.ToString());
         Assert.Equal(400, (int)(await Send(site, HttpMethod.Get, "/btm/league?id=x")).StatusCode);
+    }
+
+    // Challenges (T-124): the sender's name is the only part asked signed out; a bad code never
+    // reaches the database; the rest goes as the visitor and is never kept
+    [Fact]
+    public async Task A_challenge_link_shows_who_sent_it_and_taking_it_needs_an_account()
+    {
+        using var site = Make();
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await Send(site, HttpMethod.Get, "/btm/challenge/code", signedIn: false)).StatusCode);
+        Assert.Equal(System.Net.HttpStatusCode.Unauthorized, (await Send(site, HttpMethod.Post, "/btm/challenge/take", signedIn: false, json: """{"code":"QWERTY1234"}""")).StatusCode);
+        var peek = await Send(site, HttpMethod.Get, "/btm/challenge/peek?vs=qwerty1234", signedIn: false);
+        Assert.True(peek.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Contains("Dave", await peek.Content.ReadAsStringAsync());
+        Assert.Equal(["btm_challenge_peek"], site.Handler.Sent.Select(Fn).Where(f => f.StartsWith("btm_")).ToArray());
+        Assert.NotEqual("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == "btm_challenge_peek").Headers.Authorization?.ToString());
+    }
+
+    [Fact]
+    public async Task A_challenge_is_taken_and_a_code_given_as_the_visitor()
+    {
+        using var site = Make();
+        foreach (var code in new[] { "", "short", "AB-D123456" })
+        {
+            Assert.Contains("No challenge has that link", await (await Send(site, HttpMethod.Get, $"/btm/challenge/peek?vs={Uri.EscapeDataString(code)}", signedIn: false)).Content.ReadAsStringAsync());
+            Assert.Contains("No challenge has that link", await (await Send(site, HttpMethod.Post, "/btm/challenge/take", json: $"{{\"code\":\"{code}\"}}")).Content.ReadAsStringAsync());
+        }
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x).StartsWith("btm_challenge"));
+        var code1 = await Send(site, HttpMethod.Get, "/btm/challenge/code");
+        Assert.True(code1.Headers.CacheControl is { Private: true, NoStore: true });
+        Assert.Contains("QWERTY1234", await code1.Content.ReadAsStringAsync());
+        Assert.Contains("Dave", await (await Send(site, HttpMethod.Post, "/btm/challenge/take", json: """{"code":" qwerty1234 "}""")).Content.ReadAsStringAsync());
+        foreach (var fn in new[] { "btm_challenge_code", "btm_challenge_take" })
+            Assert.Equal("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == fn).Headers.Authorization!.ToString());
+        Assert.Contains("\"p_code\":\"QWERTY1234\"", site.Handler.Bodies[site.Handler.Sent.Single(x => Fn(x) == "btm_challenge_take")]);
     }
 }

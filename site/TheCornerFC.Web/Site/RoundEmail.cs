@@ -24,10 +24,11 @@ public static class RoundEmail
 
     public static Guid? Token(HttpContext c) => Guid.TryParse(c.Request.Query["t"], out var t) ? t : null;
 
-    // Which email a link stops: the round email (no k), or the results email (k=results, T-123,
-    // thecornerfc/pipeline/results_email.py), which has its own token and its own off switch
+    // Which email a link stops: the round email (no k), or the emails about the player's own games
+    // (k=results): the results email (T-123, thecornerfc/pipeline/results_email.py) and the news of
+    // their leagues and challenges (T-124, game_news.py), which share a token and an off switch
     public static bool IsResults(HttpContext c) => c.Request.Query["k"] == "results";
-    public static string Name(bool results) => results ? "results email" : "round email";
+    public static string Name(bool results) => results ? "results and news emails" : "round email";
 
     public static void Map(WebApplication app)
     {

@@ -51,6 +51,8 @@ ANON_FUNCTIONS = {
     "public.email_results_stop(p_token uuid)",
     # a Beat the Model league invite's name and size, for the page its link opens (T-121)
     "public.btm_league_peek(p_code text)",
+    # a Beat the Model challenge's sender's name, for the page its link opens (T-124)
+    "public.btm_challenge_peek(p_code text)",
 }
 SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.admin_doc(p_name text)",
@@ -79,6 +81,9 @@ SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
     "public.btm_league_leave(p_league bigint)",
     "public.btm_leagues_mine()",
     "public.btm_league_table(p_league bigint, p_round integer)",
+    # Beat the Model's challenges (T-124), each checking the caller
+    "public.btm_challenge_code()",
+    "public.btm_challenge_take(p_code text)",
     "public.email_prefs_get()",
     "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",

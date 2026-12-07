@@ -212,12 +212,12 @@ public class PlayTests
         const string token = "11111111-2222-3333-4444-555555555555";
         var page = await (await Client(site).SendAsync(Ask(HttpMethod.Get, $"/email/unsubscribe?t={token}&k=results", signedIn: false))).Content.ReadAsStringAsync();
         Assert.Contains($"action=\"/email/stop?t={token}&amp;k=results\"", page);
-        Assert.Contains("The results email", page);
+        Assert.Contains("The results and news emails", page);
         Assert.Empty(site.Handler.Sent.Where(x => Fn(x) is "email_results_stop" or "email_unsubscribe"));
         var oneClick = new HttpRequestMessage(HttpMethod.Post, $"/email/stop?t={token}&k=results") { Content = new StringContent("List-Unsubscribe=One-Click", Encoding.UTF8, "application/x-www-form-urlencoded") };
         var answer = await Client(site).SendAsync(oneClick);
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        Assert.Contains("results email", await answer.Content.ReadAsStringAsync());
+        Assert.Contains("results and news emails", await answer.Content.ReadAsStringAsync());
         Assert.Contains($"\"p_token\":\"{token}\"", site.Handler.Bodies[site.Handler.Sent.Single(x => Fn(x) == "email_results_stop")]);
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "email_unsubscribe");
     }
