@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-07, to staging and to production.
 -- The results email (T-123, owner's decision 2026-12-07): once every match of a Premier League round
 -- is finished, one email to each account that played that round in Beat the Model, with their own
 -- results against the model and their place in the table. A service message about the player's own
