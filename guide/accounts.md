@@ -124,6 +124,24 @@ in them asks anyone to play.
 - **Unsubscribing.** The results email's token and switch (`email_results`, `&k=results`): one
   switch for the emails about your games. The unsubscribe page says so.
 
+## The season email (T-126)
+
+Once the Premier League's round 38 is all played, one email to each account that played Beat the
+Model that season (`thecornerfc/pipeline/season_email.py`; owner's decision 2026-12-07): points
+against the model on the same picks, the rounds they beat it in, their best round, correct starters,
+their final place, their final place in each league and their won-drawn-lost record against each
+rival (`game_lines.season_lines`). A service message: it never invites anyone to next season.
+
+- **Who and when.** Everyone who played that season, round email or not, unless they stopped the
+  results email (the same switch, `email_results`, `&k=results`; the job makes the token first).
+  The daily report's workflow runs `python -m thecornerfc season-email` after the results email;
+  it is due from 32 hours after round 38's last kick-off, for 10 mornings, and leaves anyone who got
+  a results email that morning for the next one.
+- **Log and caps.** Each send is a row in `email_results_sends` with round 0 (the season's row: no
+  new table). It shares the 80 a day and the news email's 2,300 a month; when the day's room fills
+  it says so in the log, the sign that a big list may not all go in 10 mornings (the owner's
+  decision: Resend's paid plan).
+
 ## How the emails look
 
 Every email the jobs send to players is HTML in one design (drawn in Canva 2026-12-07), with the

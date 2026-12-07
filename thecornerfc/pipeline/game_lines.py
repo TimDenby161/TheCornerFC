@@ -114,6 +114,57 @@ def milestones(rnd, rounds):
     return out
 
 
+# Each recipient's record over a season against each named rival: rounds both played, won, drawn
+# and lost on score points (T-126, the season email)
+RIVALS_SEASON = """
+with pairs as (
+    select r.challenger as me, r.taker as them from public.btm_rivals r where r.challenger = any(%s::uuid[])
+    union
+    select r.taker, r.challenger from public.btm_rivals r where r.taker = any(%s::uuid[]))
+select p.me, bp.display_name,
+       count(*) filter (where mine.points > theirs.points),
+       count(*) filter (where mine.points = theirs.points),
+       count(*) filter (where mine.points < theirs.points)
+from pairs p
+join public.btm_players bp on bp.user_id = p.them and bp.display_name is not null
+join public.btm_rounds mine on mine.user_id = p.me and mine.season = %s and mine.played > 0
+join public.btm_rounds theirs on theirs.user_id = p.them and theirs.season = mine.season
+     and theirs.round = mine.round and theirs.played > 0
+group by p.me, bp.display_name
+order by p.me, bp.display_name"""
+
+
+def season_rival_line(records):
+    """[(name, won, drawn, lost)] as one sentence."""
+    if not records:
+        return None
+    parts = [f"{name}: won {w}, drew {d}, lost {l}" for name, w, d, l in records]
+    return "Against your rivals this season (rounds you both played): " + "; ".join(parts) + "."
+
+
+def season_lines(conn, user_ids, season):
+    """{user id: [sentences]} for the season email: their record against each rival, then their final
+    place in each league."""
+    ids = [str(u) for u in user_ids]
+    if not ids:
+        return {}
+    places, records = {}, {}
+    (leagues_ready,) = conn.execute("select to_regclass('public.btm_league_members')").fetchone()
+    if leagues_ready:
+        for user, name, pos, n in conn.execute(LEAGUES, [ids, season]).fetchall():
+            places.setdefault(str(user), []).append((name, pos, n))
+    (rivals_ready,) = conn.execute("select to_regclass('public.btm_rivals')").fetchone()
+    if rivals_ready:
+        for user, name, w, d, l in conn.execute(RIVALS_SEASON, [ids, ids, season]).fetchall():
+            records.setdefault(str(user), []).append((name, w, d, l))
+    out = {}
+    for user in ids:
+        lines = [line for line in (season_rival_line(records.get(user)), league_line(places.get(user))) if line]
+        if lines:
+            out[user] = lines
+    return out
+
+
 def league_line(places):
     """[(league, place, players)] as one sentence."""
     if not places:

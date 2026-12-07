@@ -106,6 +106,15 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
         run: python -m thecornerfc results-email
 
+      # The season email, once the Premier League season is over (thecornerfc/pipeline/season_email.py:
+      # the same caps, over 10 mornings)
+      - name: Email each player their season
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc season-email
+
       # Last, the news email: someone joined one of a player's leagues or took their challenge
       # (thecornerfc/pipeline/game_news.py: only the room the other two left, and a monthly cap)
       - name: Email players news of their leagues and challenges
