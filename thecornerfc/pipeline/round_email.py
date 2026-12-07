@@ -246,7 +246,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                 print(subject, shown, sep="\n\n")
             return 0
         from .game_lines import lines_for     # (game_lines imports from here)
-        extras = lines_for(conn, [row[0] for row in rows], season, rnd - 1)
+        extras = lines_for(conn, [row[0] for row in rows], season, rnd - 1, now)
         sent = failed = 0
         for row in rows:
             extra = extras.get(str(row[0]), [])
@@ -259,8 +259,9 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                 log.warning("Round email not sent to one account: %s", type(exc).__name__)
                 continue
             try:
-                conn.execute("insert into public.email_sends (user_id, season, round) values (%s, %s, %s) "
-                             "on conflict do nothing", [row[0], season, rnd])
+                # the run's time: the league news told is what happened up to it (game_lines.news_sql)
+                conn.execute("insert into public.email_sends (user_id, season, round, sent_at) values (%s, %s, %s, %s) "
+                             "on conflict do nothing", [row[0], season, rnd, now])
                 conn.commit()
             except Exception as exc:     # (an account deleted mid-run: the error's detail holds its id)
                 conn.rollback()

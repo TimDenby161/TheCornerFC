@@ -215,7 +215,8 @@ class RunTest(unittest.TestCase):
         sql = game_news.EVENTS
         self.assertIn("j.joined_at > m.joined_at", sql)          # not those who were there first
         self.assertIn("j.user_id <> s.user_id", sql)             # not their own joining
-        self.assertIn("interval '2 days'", sql)
+        self.assertIn("having min(at) <= %(now)s - %(hold)s", sql)   # only news that waited a week
+        self.assertEqual(game_news.HOLD.days, 7)
         self.assertIn("not er.off", sql)                         # the results email's switch
         self.assertIn("email_confirmed_at is not null", game_news.CANDIDATES)
 

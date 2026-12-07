@@ -3,10 +3,10 @@
 // shown at once (owner's decisions 2026-11-23). Line-ups (T-117, 2026-11-30): predict the starting XI
 // of any of the round's teams, changeable until 90 minutes before kick-off, when the model's XI is
 // shown. And the round email's question until answered (T-116), and its offer again once a pick is
-// saved (T-123). Everything is asked of the server as
+// saved (T-123), a league joined or made, or the table opened (T-129). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { remindAsk, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, GROUPS, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, toggle, xiProblem, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type SquadPlayer, type XiMatch, type XiPlayer, type XiRound, type XiSide } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -28,6 +28,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const [focus, setFocus] = useState<number | null>(null);   // a league just joined or made
 	const [prefs, setPrefs] = useState<EmailPrefs | null>(null);
 	const [picked, setPicked] = useState(false);               // a pick saved on this visit
+	const [joined, setJoined] = useState(false);               // a league joined or made on this visit
 	useEffect(() => {
 		if (email) void ask<{ ok: boolean } & EmailPrefs>('/email/prefs').then((r) => { if (r.ok) setPrefs(r as EmailPrefs); });
 	}, [email]);
@@ -50,7 +51,7 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 	const step = (by: number) => n && setAsked(Math.max(1, Math.min(38, n + by)));
 	return <div id="btm-body">
 		<EmailAsk prefs={prefs} setPrefs={setPrefs} n={n} />
-		<JoinCard onJoined={(id) => { setFocus(id); pick('leagues'); }} />
+		<JoinCard onJoined={(id) => { setFocus(id); setJoined(true); pick('leagues'); }} />
 		<ChallengeCard picked={picked} />
 		<DraftSave round={round} put={put} />
 		<Name name={round.name ?? null} onSaved={(name) => setRound((x) => x && { ...x, name })} />
@@ -62,9 +63,9 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
-			{game === 'leagues' && <Leagues n={n} focus={focus} />}
+			{game === 'leagues' && <Leagues n={n} focus={focus} onMade={() => setJoined(true)} />}
 		</div>
-		{(game === 'scores' || game === 'xi') && <Remind prefs={prefs} setPrefs={setPrefs} picked={picked} n={n} />}
+		<Remind key={game} prefs={prefs} setPrefs={setPrefs} moment={remindMoment(game, picked, joined)} n={n} />
 	</div>;
 }
 
@@ -329,7 +330,7 @@ function Challenge({ round, n, toLeagues }: { round: BtmRound; n: number | null;
 	</div>;
 }
 
-function Leagues({ n, focus }: { n: number | null; focus: number | null }) {
+function Leagues({ n, focus, onMade }: { n: number | null; focus: number | null; onMade: () => void }) {
 	const [list, setList] = useState<LeagueRef[] | null>(null);
 	const [err, setErr] = useState('');
 	const [chosen, setChosen] = useState<number | null>(focus);
@@ -350,7 +351,7 @@ function Leagues({ n, focus }: { n: number | null; focus: number | null }) {
 			{list.length > 0 && <div className="fpl-filters" role="group" aria-label="Your leagues">
 				{list.map((l) => <button type="button" key={l[0]} className="filter-chip" aria-pressed={chosen === l[0]} onClick={() => setChosen(l[0])}>{l[1]}</button>)}
 			</div>}
-			<NewLeague onMade={(id) => { setChosen(id); void load(); }} />
+			<NewLeague onMade={(id) => { setChosen(id); onMade(); void load(); }} />
 		</div>
 		{chosen != null && <LeagueCard key={chosen} id={chosen} n={n} onLeft={() => { setChosen(null); void load(); }} />}
 	</div>;
@@ -471,14 +472,16 @@ function EmailAsk({ prefs, setPrefs, n }: PrefsProps) {
 	</div>;
 }
 
-// Once a pick is saved, the round email offered to a player not getting it (T-123): the moment they
-// have something riding on the next round. "Not now" keeps it away for the rest of the round.
-function Remind({ prefs, setPrefs, picked, n }: PrefsProps & { picked: boolean }) {
+// The round email offered to a player not getting it at the moments they care: a pick saved (T-123),
+// a league joined or made, or the table opened, where the results email sends them (T-129). "Not now"
+// keeps it away everywhere for the rest of the round, so it's asked at most once a round.
+function Remind({ prefs, setPrefs, moment, n }: PrefsProps & { moment: RemindMoment | null }) {
 	const [state, setState] = useState<'ask' | 'yes' | 'later'>('ask');
 	const [msg, setMsg] = useState('');
 	if (state === 'later') return null;
 	if (state === 'yes') return <div className="stats-note" id="btm-remind">Done: we'll email you before each round. Switch it off any time on your Account page.</div>;
-	if (!remindAsk(prefs, picked, n, readDeclined())) return null;
+	if (!moment || !remindAsk(prefs, true, n, readDeclined())) return null;
+	const [head, note] = REMIND_TEXT[moment](n);
 	const yes = async () => {
 		const fault = await setWeekly(true);
 		if (fault) { setMsg(fault); return; }
@@ -486,8 +489,8 @@ function Remind({ prefs, setPrefs, picked, n }: PrefsProps & { picked: boolean }
 		setPrefs({ asked: true, weekly: true });
 	};
 	return <div className="stats-card" id="btm-remind">
-		<div className="stats-label">Picks saved. Want a reminder next round?</div>
-		<div className="stats-note">{n ? `We'll email you before round ${n + 1}` : "We'll email you before the next round"} with how you did in this one against the model. One email a round, unsubscribe in one click.</div>
+		<div className="stats-label">{head}</div>
+		<div className="stats-note">{note}</div>
 		<div className="btm-name">
 			<button type="button" className="mt-btn btm-save" id="btm-remind-yes" onClick={() => void yes()}>Yes, remind me</button>
 			<button type="button" className="filter-chip" id="btm-remind-later" onClick={() => { declineFor(n); setState('later'); }}>Not now</button>

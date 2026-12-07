@@ -258,3 +258,22 @@ export function remindAsk(prefs: EmailPrefs | null, picked: boolean, round: numb
 	if (prefs.weekly || prefs.asked === false) return false;
 	return declined !== String(round);
 }
+
+// The moments the round email is offered (T-129): a pick just saved (Scores or Line-ups), a league
+// just joined or made (Leagues), or the table, where the results email sends a player after a round.
+// One "Not now" covers them all for the round, so a player is asked at most once a round.
+export type RemindMoment = 'pick' | 'league' | 'table';
+export function remindMoment(game: string, picked: boolean, leagueJoined: boolean): RemindMoment | null {
+	if ((game === 'scores' || game === 'xi') && picked) return 'pick';
+	if (game === 'leagues' && leagueJoined) return 'league';
+	if (game === 'table') return 'table';
+	return null;
+}
+export const REMIND_TEXT: Record<RemindMoment, (round: number | null) => [string, string]> = {
+	pick: (n) => ['Picks saved. Want a reminder next round?',
+		`${n ? `We'll email you before round ${n + 1}` : "We'll email you before the next round"} with how you did in this one against the model. One email a round, unsubscribe in one click.`],
+	league: () => ['Your league in your inbox?',
+		"We'll email you before each round with who won the last one in your leagues and where you stand. One email a round, unsubscribe in one click."],
+	table: () => ['Want this before each round?',
+		"We'll email you before each round with your score against the model, your place and your leagues. One email a round, unsubscribe in one click."],
+};

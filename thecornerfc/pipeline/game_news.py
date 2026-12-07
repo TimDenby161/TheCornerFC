@@ -1,71 +1,60 @@
-"""The news email (T-124, db/migrations/20261207_btm_challenges.sql, owner's decision 2026-12-07): at
-most one email a day to a Beat the Model player when something happened in their own games since
-their last one: someone joined one of their private leagues, or someone took their challenge.
+"""The news email (T-124, db/migrations/20261207_btm_challenges.sql, owner's decision 2026-12-07): the
+news of a Beat the Model player's own games: someone joined one of their private leagues, or someone
+took their challenge.
 
     python -m thecornerfc game-news            # send what is due today
     python -m thecornerfc game-news --dry-run  # say what would be sent, send and write nothing
 
+Folded into the round and results emails (T-129, owner's decision 2026-12-07: nobody gets more than one
+email a round): they tell the news since the player's last email (game_lines.news_sql). This email goes
+on its own only when news has waited HOLD with no email to tell it (an international break, or a
+player who neither plays nor gets the round email), so a player gets it at most once a week.
+
 A service message about the player's own leagues and challenges, never an invitation to play. Its
 unsubscribe is the results email's (email_results: one switch for the emails about your games).
 
-Runs each morning from .github/workflows/daily-report.yml, last, with whatever room the round and
-results emails left under the daily cap, and never past MONTH_CAP emails to players in a calendar
+Runs each morning from .github/workflows/daily-report.yml after the round and results emails, with
+whatever room they left under the daily cap, and never past MONTH_CAP emails to players in a calendar
 month, so Resend's free 3,000 a month holds with room for sign-up and reset emails (cost-checker
-2026-12-07). It looks back to the player's last news email, and never more than 2 days. The logs are
-public: counts only.
+2026-12-07). The logs are public: counts only.
 """
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import requests
 
 from .. import config
 from . import email_layout as layout
+from .game_lines import NEWS_FOR, news_sql, sentence
 from .results_email import unsubscribe_link
 from .round_email import DAILY_CAP, SITE, send, sent_today
 
 log = logging.getLogger(__name__)
 MONTH_CAP = 2300        # of Resend's 3,000 a month: the rest for sign-up, reset and the owner's emails
+HOLD = timedelta(days=7)    # news waits this long for a round or results email to tell it
 
-# The players something happened to in the last 2 days, confirmed and not anonymous
+# The players something happened to in the last NEWS_FOR, confirmed and not anonymous
 CANDIDATES = """
 select u.id from auth.users u
 where u.email is not null and u.email_confirmed_at is not null and not coalesce(u.is_anonymous, false)
   and (u.id in (select m.user_id from public.btm_league_members m
                 join public.btm_league_members j on j.league_id = m.league_id and j.user_id <> m.user_id
-                where j.joined_at > %(now)s - interval '2 days' and j.joined_at > m.joined_at)
-       or u.id in (select r.challenger from public.btm_rivals r where r.taken_at > %(now)s - interval '2 days'))"""
+                where j.joined_at > %(now)s - %(news_for)s and j.joined_at > m.joined_at)
+       or u.id in (select r.challenger from public.btm_rivals r where r.taken_at > %(now)s - %(news_for)s))"""
 TOKENS = f"""
 insert into public.email_results (user_id)
 {CANDIDATES}
 on conflict (user_id) do nothing"""
-# What happened to each since their last news email (2 days at most): [user, email, token, their
+# The untold news of each player whose oldest untold news has waited HOLD: [user, email, token, their
 # name, kind, league, who], oldest first
-EVENTS = f"""
-with seen as (
-    select c.id as user_id,
-           greatest(coalesce((select max(s.sent_at) from public.email_news_sends s where s.user_id = c.id), '-infinity'),
-                    %(now)s - interval '2 days') as since
-    from ({CANDIDATES}) c),
-events as (
-    select s.user_id, 'league' as kind, l.name as about, p.display_name as who, j.joined_at as at
-    from seen s
-    join public.btm_league_members m on m.user_id = s.user_id
-    join public.btm_league_members j on j.league_id = m.league_id and j.user_id <> s.user_id
-         and j.joined_at > s.since and j.joined_at > m.joined_at and j.joined_at <= %(now)s
-    join public.btm_leagues l on l.league_id = m.league_id
-    left join public.btm_players p on p.user_id = j.user_id
-    union all
-    select s.user_id, 'rival', null, p.display_name, r.taken_at
-    from seen s
-    join public.btm_rivals r on r.challenger = s.user_id and r.taken_at > s.since and r.taken_at <= %(now)s
-    left join public.btm_players p on p.user_id = r.taker)
+EVENTS = news_sql(CANDIDATES) + """
 select e.user_id, u.email, er.token, me.display_name, e.kind, e.about, e.who
 from events e
 join auth.users u on u.id = e.user_id
 join public.email_results er on er.user_id = e.user_id and not er.off
 left join public.btm_players me on me.user_id = e.user_id
+where e.user_id in (select user_id from events group by user_id having min(at) <= %(now)s - %(hold)s)
 order by e.user_id, e.at"""
 MONTH_SENT = """
 select (select count(*) from public.email_sends where sent_at >= %(start)s)
@@ -87,12 +76,6 @@ def month_sent(conn, start):
 
 
 WHY = "This is news about your own games in Beat the Model: your private leagues and your challenges."
-
-
-def sentence(kind, about, who):
-    if kind == "league":
-        return f"{who or 'A new player'} joined your league {about}."
-    return f"{who or 'A friend'} took your challenge. You'll see how you did against each other after each round."
 
 
 def subject_of(events):
@@ -146,14 +129,14 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
         month = month_sent(conn, start.replace(day=1))
         room = max(0, min(DAILY_CAP - sent_today(conn, start), MONTH_CAP - month))
         if not dry_run:
-            conn.execute(TOKENS, {"now": now})
+            conn.execute(TOKENS, {"now": now, "news_for": NEWS_FOR})
             conn.commit()
-        players = group(conn.execute(EVENTS, {"now": now}).fetchall())
+        players = group(conn.execute(EVENTS, {"now": now, "news_for": NEWS_FOR, "hold": HOLD}).fetchall())
         held = max(0, len(players) - room)
         players = players[:room]
         if held:
             print(f"News email: {held} held back by the cap ({month} emails to players this month, "
-                  f"{MONTH_CAP} at most): the rest tomorrow, if still within 2 days")
+                  f"{MONTH_CAP} at most): the rest tomorrow")
         if dry_run:
             print(f"News email: {len(players)} due today (room for {room}); dry run, nothing sent")
             return 0

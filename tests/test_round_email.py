@@ -76,7 +76,7 @@ def fake_conn(next_round=(2026, 14, FIRST), recipients=None, sent_today=0, opted
         for key, value in answers.items():
             if key in sql:
                 result.fetchone.return_value = value
-        result.fetchall.return_value = (recipients or [])[: (params or {}).get("limit", 99)] if isinstance(params, dict) else []
+        result.fetchall.return_value = (recipients or [])[: params["limit"]] if isinstance(params, dict) and "limit" in params else []
         return result
     conn.execute.side_effect = execute
     return conn

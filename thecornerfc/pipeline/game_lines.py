@@ -2,11 +2,15 @@
 round email add: their place in each league they share with someone, and how they did against each
 rival (someone who took their challenge, or whose challenge they took) in the round just played.
 Then (T-125) who won the round in each of their leagues, and their milestones: beating the model
-rounds running, and their best round yet.
+rounds running, and their best round yet. And (T-129) the news of their games since their last
+email (someone joined their league, someone took their challenge), so the news email only goes on its
+own when no other email has told it for a week (game_news.py).
 
 One query each for every recipient of a run together, never one per recipient (cost-checker
 2026-12-07): the league places read the leaderboard's rows once.
 """
+from datetime import timedelta
+
 from .round_email import ordinal, plural
 
 # Each recipient's place in each of their leagues with at least two players with picks: the league
@@ -182,12 +186,66 @@ def rival_line(rnd, rivals):
     return f"Your challenges in round {rnd}: " + ", ".join(parts) + "."
 
 
-def lines_for(conn, user_ids, season, rnd):
-    """{user id: [sentences]} for the recipients: their leagues this season and their rivals in round
-    rnd. Empty before db/migrations/20261207_btm_challenges.sql (leagues need 20261204_btm_leagues.sql)."""
+NEWS_FOR = timedelta(days=14)   # news older than this is never told
+# The news of a player's games (T-124, folded into the round and results emails by T-129): someone
+# joined one of their private leagues after them, or took their challenge. Told once: each email about
+# their games (round, results or news; not the season's, round 0) marks everything before it as told.
+def news_sql(people):
+    """The untold events of the players that the query people selects (one column, id), as the CTE
+    events (user_id, kind, about, who, at). Parameters: now, news_for."""
+    return f"""
+with people as ({people}),
+seen as (
+    select p.id as user_id,
+           greatest(coalesce((select max(s.sent_at) from public.email_sends s where s.user_id = p.id), '-infinity'),
+                    coalesce((select max(s.sent_at) from public.email_results_sends s where s.user_id = p.id and s.round > 0), '-infinity'),
+                    coalesce((select max(s.sent_at) from public.email_news_sends s where s.user_id = p.id), '-infinity'),
+                    %(now)s - %(news_for)s) as since
+    from people p),
+events as (
+    select s.user_id, 'league' as kind, l.name as about, bp.display_name as who, j.joined_at as at
+    from seen s
+    join public.btm_league_members m on m.user_id = s.user_id
+    join public.btm_league_members j on j.league_id = m.league_id and j.user_id <> s.user_id
+         and j.joined_at > s.since and j.joined_at > m.joined_at and j.joined_at <= %(now)s
+    join public.btm_leagues l on l.league_id = m.league_id
+    left join public.btm_players bp on bp.user_id = j.user_id
+    union all
+    select s.user_id, 'rival', null, bp.display_name, r.taken_at
+    from seen s
+    join public.btm_rivals r on r.challenger = s.user_id and r.taken_at > s.since and r.taken_at <= %(now)s
+    left join public.btm_players bp on bp.user_id = r.taker)"""
+
+
+NEWS = news_sql("select unnest(%(ids)s::uuid[]) as id") + """
+select user_id, kind, about, who from events order by user_id, at"""
+
+
+def sentence(kind, about, who):
+    if kind == "league":
+        return f"{who or 'A new player'} joined your league {about}."
+    return f"{who or 'A friend'} took your challenge. You'll see how you did against each other after each round."
+
+
+def news_lines(conn, ids, now):
+    """{user id: [sentences]}: each recipient's untold news, oldest first."""
+    (ready,) = conn.execute("select to_regclass('public.email_news_sends')").fetchone()
+    if not ready or not ids:
+        return {}
+    out = {}
+    for user, kind, about, who in conn.execute(NEWS, {"ids": ids, "now": now, "news_for": NEWS_FOR}).fetchall():
+        out.setdefault(str(user), []).append(sentence(kind, about, who))
+    return out
+
+
+def lines_for(conn, user_ids, season, rnd, now=None):
+    """{user id: [sentences]} for the recipients: their untold news (when now is given), their rivals
+    in round rnd, their leagues' round winners, their milestones and their leagues this season. Empty
+    before db/migrations/20261207_btm_challenges.sql (leagues need 20261204_btm_leagues.sql)."""
     ids = [str(u) for u in user_ids]
     if not ids:
         return {}
+    news = news_lines(conn, ids, now) if now else {}
     places, rivals = {}, {}
     (leagues_ready,) = conn.execute("select to_regclass('public.btm_league_members')").fetchone()
     if leagues_ready:
@@ -206,7 +264,8 @@ def lines_for(conn, user_ids, season, rnd):
             history.setdefault(str(user), []).append((r, points, model))
     out = {}
     for user in ids:
-        lines = [line for line in (rival_line(rnd, rivals.get(user)), winners_line(user, rnd, won.get(user)),
+        lines = [line for line in (*news.get(user, []), rival_line(rnd, rivals.get(user)),
+                                   winners_line(user, rnd, won.get(user)),
                                    *milestones(rnd, history.get(user)), league_line(places.get(user))) if line]
         if lines:
             out[user] = lines

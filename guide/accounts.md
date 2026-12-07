@@ -64,6 +64,10 @@ Before each Premier League round, one email to every account that asked for it
 - **Opt-in only** (UK GDPR consent and PECR): an unticked box when creating an account (kept in the
   account's sign-up details, `weekly_email`, and recorded in `email_prefs` the first time the
   account asks), a question on Beat the Model until answered, and a switch on the Account page.
+  After that, Beat the Model offers it again to a player not getting it at the moments they care
+  (T-123, T-129): a pick just saved, a league just joined or made, and the Leaderboard tab, where
+  the results email sends them. One "Not now" (kept in the browser) covers all three for the
+  round, so a player is asked at most once a round (`remindMoment` in `web/src/lib/beatTheModel.ts`).
   Google sign-ins are asked on Beat the Model or the Account page.
 - **Sending.** The daily report's workflow (`.github/workflows/daily-report.yml`) runs
   `python -m thecornerfc round-email` each morning after the report. A round is due once its
@@ -107,13 +111,19 @@ Emails about a player's own private leagues and challenges
 `game_lines.py`; owner's decision 2026-12-07). Service messages, like the results email: nothing
 in them asks anyone to play.
 
-- **The news email.** At most one a day, when since the player's last one (2 days at most)
-  someone joined one of their leagues after them, or someone took their challenge. The daily
-  report's workflow runs `python -m thecornerfc game-news` last, after the round and results
-  emails, with whatever room they left under the 80 a day, and never past 2,300 emails to players
-  in a calendar month (`MONTH_CAP`), so Resend's free 3,000 a month holds with room for sign-up
-  and reset emails (cost-checker 2026-12-07). Each send is logged in `email_news_sends` at the
-  run's time, which is where the next one looks back to.
+- **The news, folded in (T-129, owner's decision 2026-12-07: nobody gets more than one email a
+  round).** Someone joined one of the player's leagues after them, or took their challenge: the
+  first lines of their next round or results email say so (`game_lines.news_sql`). Each email about
+  their games (round, results, news; not the season's, round 0) marks the news before it as told,
+  so the round and results emails log their sends at the run's time. News older than 14 days
+  (`NEWS_FOR`) is never told.
+- **The news email.** Only when the player's oldest untold news has waited a week (`HOLD`) with no
+  email to tell it: an international break, or a player who neither plays nor gets the round
+  email. So at most one a week. The daily report's workflow runs `python -m thecornerfc game-news`
+  after the round and results emails, with whatever room they left under the 80 a day, and never
+  past 2,300 emails to players in a calendar month (`MONTH_CAP`), so Resend's free 3,000 a month
+  holds with room for sign-up and reset emails (cost-checker 2026-12-07). Each send is logged in
+  `email_news_sends` at the run's time.
 - **The lines in the results and round emails.** The player's place in each league they share
   with at least one other player on the board, and, for the round just played, their points
   against each rival who played it too and has a name. One query each for a whole run.

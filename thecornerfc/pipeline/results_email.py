@@ -182,7 +182,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                     shown = shown.replace(rows[0][3], "<name>")
                 print(subject, shown, sep="\n\n")
             return 0
-        extras = lines_for(conn, [row[0] for row in rows], season, rnd)
+        extras = lines_for(conn, [row[0] for row in rows], season, rnd, now)
         sent = failed = 0
         for row in rows:
             subject, text, html, unsubscribe = compose(row, season, rnd, extras.get(str(row[0]), []))
@@ -194,8 +194,9 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
                 log.warning("Results email not sent to one account: %s", type(exc).__name__)
                 continue
             try:
-                conn.execute("insert into public.email_results_sends (user_id, season, round) values (%s, %s, %s) "
-                             "on conflict do nothing", [row[0], season, rnd])
+                # the run's time: the league news told is what happened up to it (game_lines.news_sql)
+                conn.execute("insert into public.email_results_sends (user_id, season, round, sent_at) values (%s, %s, %s, %s) "
+                             "on conflict do nothing", [row[0], season, rnd, now])
                 conn.commit()
             except Exception as exc:     # (an account deleted mid-run: the error's detail holds its id)
                 conn.rollback()

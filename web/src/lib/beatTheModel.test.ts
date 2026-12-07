@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -191,5 +191,22 @@ describe('challengeUrl (T-124)', () => {
 	it('carries the sender\'s code, or is the plain page without one', () => {
 		expect(challengeUrl('https://thecornerfc.com', 'QWERTY1234')).toBe('https://thecornerfc.com/beat-the-model?vs=QWERTY1234');
 		expect(challengeUrl('https://thecornerfc.com', null)).toBe('https://thecornerfc.com/beat-the-model');
+	});
+});
+
+describe('the moments the round email is offered (T-129)', () => {
+	it('after a pick, after joining or making a league, and on the table', () => {
+		expect(remindMoment('scores', true, false)).toBe('pick');
+		expect(remindMoment('xi', true, false)).toBe('pick');
+		expect(remindMoment('leagues', false, true)).toBe('league');
+		expect(remindMoment('table', false, false)).toBe('table');
+	});
+	it('not before a pick, nor on Leagues without a league joined or made', () => {
+		expect(remindMoment('scores', false, true)).toBeNull();
+		expect(remindMoment('leagues', true, false)).toBeNull();
+	});
+	it('each says one email a round and how to stop', () => {
+		for (const f of Object.values(REMIND_TEXT)) expect(f(15)[1]).toMatch(/One email a round, unsubscribe in one click\.$/);
+		expect(REMIND_TEXT.pick(15)[1]).toContain('before round 16');
 	});
 });
