@@ -28,6 +28,18 @@ emailed link or from Google, and reading who is signed in) and the account page,
   make them work anywhere, set these in Authentication → Emails → Templates:
   Confirm signup `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=email`,
   Reset password `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`.
+- **From Beat the Model (T-132).** Its "Save my picks" opens the account page itself (not the box:
+  a page of its own, so the owner's report counts its views) with `then=play`. The sign-up form carries
+  the scores typed signed out (`draft`, filled from the browser by `islands.tsx`), and Supabase keeps
+  them in the account's sign-up details (`btm_draft`, checked by `Site/SignupDraft.cs`: a fixture id
+  and two scores of 0 to 20, at most 20). The emailed link comes back to `/beat-the-model`, whose
+  `/btm/draft` reads them from the session's own access token (no database call) and offers them as
+  picks, so they survive the link opening in another browser. Once they are saved or dropped,
+  `/btm/draft/clear` removes them from the sign-up details (Supabase Auth's `PUT /user`). Signing in with `then=play` also comes
+  back to the game.
+- **Inside an app's browser** (X, Instagram, Facebook...: `SignupDraft.InAppBrowser`, `inApp.ts`),
+  Google refuses to sign anyone in, so the forms say so and offer the email form instead of a Google
+  button that can't work.
 - **On the way to subscribing.** The Subscribe view (`/account?view=subscribe`, also reached as
   `/subscribe`) offers a signed-out visitor Google or an account by email, and either comes back
   to that view with the plans to pick from: the forms carry `then=subscribe`, Google is sent back

@@ -397,10 +397,17 @@ const tryRow = await run(`document.querySelector('#btm-try .btm-match')?.dataset
 if (tryRow) {
 	await run(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; for (const [i, v] of [[0, '2'], [1, '1']]) { const b = document.querySelectorAll('#btm-try .btm-match input')[i]; set.call(b, v); b.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
 	check('... a typed score is kept in this browser and the button counts it', await until(`(localStorage.getItem('btm-draft') || '').includes('"${tryRow}":[2,1]') && /Save my 1 pick/.test(document.querySelector('#btm-join a')?.textContent || '')`));
+	// the way in (T-132): the button stays in view once a score is typed, and opens the sign-up page
+	// itself (then=play), whose form carries the typed scores with the sign-up
+	check('... the save button stays in view once a score is typed', await run(`document.querySelector('#btm-join')?.classList.contains('btm-sticky') && getComputedStyle(document.querySelector('#btm-join')).position === 'sticky'`));
+	await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
+	check('... and opens the sign-up page, which carries the typed scores', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Create an account' && (document.querySelector('#signup-draft')?.value || '').includes('"${tryRow}":[2,1]')`));
 	await run(`localStorage.removeItem('btm-draft')`);
-} else check('... no Premier League match to try just now', await run(`(document.querySelector('#btm-try')?.textContent || '').includes('No Premier League match')`));
-await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
-check('... and its button opens Create an account', await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 4000));
+} else {
+	check('... no Premier League match to try just now', await run(`(document.querySelector('#btm-try')?.textContent || '').includes('No Premier League match')`));
+	await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
+	check('... and its button opens the sign-up page (then=play)', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Create an account'`));
+}
 // an invite link (T-121): the code is kept in this browser for after signing up and asked about by
 // /btm/league/peek only; an unknown one shows no banner and the round to try still draws
 await open('/beat-the-model?join=ZZZZZZZZZ1');

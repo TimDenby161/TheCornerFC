@@ -10,23 +10,33 @@
     var sub = Model.Sub;
     // on the way to subscribing (AccountModel.Then): signing in or creating an account comes back to the plans
     var then = Model.Then;
+    // or back to Beat the Model from its "Save my picks" (AccountModel.Play, T-132)
+    var play = Model.Play;
+    var inApp = Model.InApp;
     // (where the page's script isn't running, a link to another view opens the page on it)
-    string Href(string to) => $"/account?view={to}{(then && to is "signin" or "signup" ? "&then=subscribe" : "")}";
+    string Href(string to) => $"/account?view={to}{(to is "signin" or "signup" ? (then ? "&then=subscribe" : play ? "&then=play" : "") : "")}";
 }
 @functions {
     // the page they were on, to come back to after Google (the account page itself: Home), or the
     // Subscribe view on the way to subscribing
     const string Here = "/";
-    void Then(bool then)
+    void Then(bool then, bool play = false)
     {
         if (then){<input type="hidden" name="then" value="subscribe" />}
+        else if (play){<input type="hidden" name="then" value="play" />}
     }
     void Field(string name, string label, string type, string autocomplete, int? min = null, string value = "")
     {
         <label>@label<input type="@type" name="@name" class="table-search" autocomplete="@autocomplete" required minlength="@min" value="@(value == "" ? null : value)" /></label>
     }
-    void Google(string back = Here)
+    void Google(string back = Here, bool inApp = false)
     {
+        // (inside an app's browser Google refuses to sign anyone in: say so instead, T-132)
+        if (inApp)
+        {
+            <p class="stats-note" id="account-inapp">@SignupDraft.GoogleInApp</p>
+            return;
+        }
         <form method="post" action="/account?/google">
             <input type="hidden" name="back" value="@back" />
             <button type="submit" class="google-btn">
@@ -48,9 +58,10 @@
             @if (view == "signin")
             {
                 if (then){<p class="account-text">Sign in, then choose your plan.</p>}
-                Google(then ? AccountModel.Subscribe : Here);
+                else if (play){<p class="account-text">Sign in to save your picks.</p>}
+                Google(then ? AccountModel.Subscribe : play ? AccountModel.Game : Here, inApp);
                 <form class="account-form" method="post" action="/account?/signin">
-                    @{ Then(then); Field("email", "Email", "email", "username", value: Model.Email); Field("password", "Password", "password", "current-password"); BotCheck(); }
+                    @{ Then(then, play); Field("email", "Email", "email", "username", value: Model.Email); Field("password", "Password", "password", "current-password"); BotCheck(); }
                     <button type="submit" class="mt-btn">Sign in</button>
                 </form>
                 <div class="account-links"><a class="link-btn" href="@Href("signup")">Create an account</a><a class="link-btn" href="@Href("reset")">Forgotten your password?</a></div>
@@ -58,9 +69,12 @@
             else if (view == "signup")
             {
                 if (then){<p class="account-text">Create an account, then choose your plan.</p>}
-                Google(then ? AccountModel.Subscribe : Here);
+                else if (play){<p class="account-text" id="account-play">Create a free account to save your picks. We'll email you a link: open it and your picks are waiting on Beat the Model.</p>}
+                Google(then ? AccountModel.Subscribe : play ? AccountModel.Game : Here, inApp);
                 <form class="account-form" method="post" action="/account?/signup">
-                    @{ Then(then); Field("email", "Email", "email", "email", value: Model.Email); Field("password", "Password (8 characters or more)", "password", "new-password", 8); BotCheck(); }
+                    @* the scores typed on Beat the Model, put here by the page's script from this browser (SignupDraft.cs) *@
+                    @if (play){<input type="hidden" name="draft" id="signup-draft" value="" />}
+                    @{ Then(then, play); Field("email", "Email", "email", "email", value: Model.Email); Field("password", "Password (8 characters or more)", "password", "new-password", 8); BotCheck(); }
                     <button type="submit" class="mt-btn">Create account</button>
                 </form>
                 <div class="stats-note">By creating an account you agree to the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy notice</a>.</div>

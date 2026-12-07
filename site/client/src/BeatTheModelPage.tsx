@@ -131,9 +131,11 @@ function Preview() {
 					</div>;
 				}) : <div className="stats-note">No Premier League match to pick just now: create a free account and we'll have the next round ready.</div>}
 			</div>}
-		<div className="mt-lock" id="btm-join">
-			<a role="button" className="mt-btn owner-signin" href="/account?view=signup">{n ? `Save my ${n} ${n === 1 ? 'pick' : 'picks'}: create a free account` : 'Create a free account to play'}</a>
-			<div className="stats-note">Free, no card. Already have an account? <a href="/account?view=signin">Sign in</a></div>
+		{/* the way on stays in view once a score is typed (T-132), and opens the sign-up page itself,
+		    which comes back here with the scores (then=play) */}
+		<div className={`mt-lock${n ? ' btm-sticky' : ''}`} id="btm-join">
+			<a role="button" className="mt-btn owner-signin" data-page="" href="/account?view=signup&then=play">{n ? `Save my ${n} ${n === 1 ? 'pick' : 'picks'}: create a free account` : 'Create a free account to play'}</a>
+			<div className="stats-note">Free, no card. Already have an account? <a data-page="" href="/account?view=signin&then=play">Sign in</a></div>
 		</div>
 	</div>;
 }
@@ -141,6 +143,17 @@ function Preview() {
 // Signed in with scores kept from before: offered as picks (each final once saved, as usual)
 function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void }) {
 	const [draft, setDraft] = useState<Draft>(readDraft);
+	// the scores the sign-up carried (T-132), for when the emailed link opened in another browser:
+	// this browser's own come first; once saved or dropped they're cleared from the account
+	const [carried, setCarried] = useState(false);
+	useEffect(() => {
+		void ask<{ ok: boolean; draft?: Record<string, unknown> }>('/btm/draft').then((r) => {
+			if (!r.ok) return;
+			const kept = draftOf(JSON.stringify((r as { draft?: unknown }).draft ?? {}));
+			if (Object.keys(kept).length) { setCarried(true); setDraft((d) => ({ ...kept, ...d })); }
+		});
+	}, []);
+	const letGo = () => { if (carried) { setCarried(false); void ask('/btm/draft/clear', {}); } };
 	const [busy, setBusy] = useState(false), [msg, setMsg] = useState('');
 	const ms = round.matches || [];
 	const todo = draftToSave(draft, ms, Date.now());
@@ -163,8 +176,9 @@ function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void
 			else { left[String(m.id)] = pick; setMsg(r.error || UNREACHABLE); }
 		}
 		writeDraft(left); setDraft(left); setBusy(false);
+		if (!Object.keys(left).length) letGo();
 	};
-	const drop = () => { writeDraft({}); setDraft({}); };
+	const drop = () => { writeDraft({}); setDraft({}); letGo(); };
 	return <div className="stats-card" id="btm-draft">
 		<div className="stats-label">Your picks from before you signed in</div>
 		<div className="stats-note">{todo.map(({ m, pick }) => `${round.teams?.[String(m.home)] || m.home} ${pick[0]}–${pick[1]} ${round.teams?.[String(m.away)] || m.away}`).join(' · ')}</div>

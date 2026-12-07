@@ -278,6 +278,23 @@ public static class BeatTheModel
         // A player's challenge link carries their own code (?vs=CODE); a friend who opens it and saves
         // a pick takes it, and the two are rivals in the results and news emails. The sender's name
         // (peek) is the only part asked without an account, for the page the link opens.
+        // The scores typed before signing up, as the sign-up carried them (T-132, SignupDraft.cs): read
+        // from the visitor's own session, nothing asked of the database
+        app.MapGet("/btm/draft", (HttpContext c) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            return Json(new { ok = true, draft = (object?)SignupDraft.FromToken(token) ?? new { } });
+        });
+        // ...and let go once saved or dropped: cleared from the account's sign-up details
+        app.MapPost("/btm/draft/clear", async (HttpContext c, AuthClient auth) =>
+        {
+            c.Response.Headers.CacheControl = NoStore;
+            if (Visitor.Of(c).Token is not { } token) return SignIn();
+            var a = await auth.ClearDraft(token);
+            return Json(new { ok = a.Ok });
+        });
+
         app.MapGet("/btm/challenge/code", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;

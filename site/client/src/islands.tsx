@@ -1,6 +1,7 @@
 import type { FunctionComponent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { accountBox, type AccountProps } from './AccountBox.tsx';
+import { draftOf, DRAFT_KEY } from '../../../web/src/lib/beatTheModel.ts';
 import { DualRange, PlayerRanges } from './DualRange.tsx';
 import { matchCards } from './MatchCards.tsx';
 import { RankChart } from './RankChart.tsx';
@@ -46,3 +47,13 @@ matchCards();
 const account = document.getElementById('account-root');
 const accountData = account?.querySelector(':scope > script[type="application/json"]');
 if (account && accountData) accountBox(account, JSON.parse(accountData.textContent || '{}') as AccountProps);
+
+// The sign-up page from Beat the Model's "Save my picks" (T-132): the scores typed there, from this
+// browser, go with the sign-up, so they're waiting wherever the emailed link is opened
+const draftField = document.getElementById('signup-draft') as HTMLInputElement | null;
+if (draftField) {
+	try {
+		const d = draftOf(localStorage.getItem(DRAFT_KEY));
+		if (Object.keys(d).length) draftField.value = JSON.stringify(d);
+	} catch { /* private mode: nothing kept */ }
+}

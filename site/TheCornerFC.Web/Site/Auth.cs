@@ -89,9 +89,11 @@ public sealed class AuthClient(HttpClient http, SiteEnvironment env)
     // weeklyEmail: the round email's box, ticked (T-116); newsEmail: the site news's (T-127). Kept in
     // the account's sign-up details; email_prefs_get() and email_site_news_get() (or the site-news job)
     // record them the first time
-    public Task<AuthAnswer> SignUp(string email, string password, string? captcha, string redirectTo, bool weeklyEmail = false, bool newsEmail = false) =>
+    // (btm_draft: the scores typed on Beat the Model before signing up, SignupDraft.cs)
+    public Task<AuthAnswer> SignUp(string email, string password, string? captcha, string redirectTo, bool weeklyEmail = false, bool newsEmail = false,
+        Dictionary<string, int[]>? draft = null) =>
         SessionCall(HttpMethod.Post, Auth($"signup?redirect_to={Uri.EscapeDataString(redirectTo)}"),
-            new { email, password, data = new { weekly_email = weeklyEmail, news_email = newsEmail }, gotrue_meta_security = Captcha(captcha) });
+            new { email, password, data = new { weekly_email = weeklyEmail, news_email = newsEmail, btm_draft = draft }, gotrue_meta_security = Captcha(captcha) });
 
     public async Task<AuthAnswer> Recover(string email, string? captcha, string redirectTo)
     {
@@ -125,6 +127,14 @@ public sealed class AuthClient(HttpClient http, SiteEnvironment env)
             return (u?.Id is { Length: > 0 } id ? new(id, u.Email ?? "") : null, false);
         }
         catch (JsonException) { return (null, false); }
+    }
+
+    // The scores carried by the sign-up (SignupDraft.cs) let go once they've been offered back and
+    // used, so they aren't kept with the account (T-132)
+    public async Task<AuthAnswer> ClearDraft(string token)
+    {
+        var r = await Send(HttpMethod.Put, Auth("user"), new { data = new { btm_draft = (object?)null } }, token);
+        return r is null ? new(null, null, 0, true) : (int)r.Value.Status >= 300 ? Failed(r.Value) : new(null, null);
     }
 
     public async Task<AuthAnswer> UpdatePassword(string token, string password)

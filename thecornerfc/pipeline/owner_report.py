@@ -91,14 +91,17 @@ SELECT (SELECT count(*) FROM (SELECT p.user_id FROM public.btm_picks p JOIN auth
 
 # The pages that lead to an account, viewed over the last 7 days (a request of its own, so that if
 # Cloudflare refuses it only this line is lost)
-WAY_IN_PAGES = {"/beat-the-model": "Beat the Model", "/fantasy-points": "Fantasy points", "/subscribe": "Subscribe"}
+# (/account: Beat the Model's "Save my picks" opens it as a page of its own, so its views are the step
+# between playing signed out and creating an account, T-132; signing in from elsewhere counts too)
+WAY_IN_PAGES = {"/beat-the-model": "Beat the Model", "/account": "Sign-up and sign-in page",
+                "/fantasy-points": "Fantasy points", "/subscribe": "Subscribe"}
 PAGES_QUERY = """
 query ($account: String!, $site: String!, $weekStart: Time!, $end: Time!) {
   viewer {
     accounts(filter: {accountTag: $account}) {
       pages: rumPageloadEventsAdaptiveGroups(limit: 10, filter: {AND: [
         {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site},
-        {requestPath_in: ["/beat-the-model", "/fantasy-points", "/subscribe"]}]}) { count dimensions { requestPath } }
+        {requestPath_in: ["/beat-the-model", "/account", "/fantasy-points", "/subscribe"]}]}) { count dimensions { requestPath } }
     }
   }
 }

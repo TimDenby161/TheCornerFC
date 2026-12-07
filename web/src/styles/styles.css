@@ -938,6 +938,8 @@
   .mt-warn { color: #f08a5a; }
   .mt-lock, .mt-locked { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
   .mt-lock .table-search, .mt-locked .table-search { flex: 1 1 160px; width: auto; }
+  /* Beat the Model's way on, kept in view once a score is typed (T-132) */
+  .mt-lock.btm-sticky { position: sticky; bottom: 0; z-index: 5; background: var(--page-plane); padding: 10px 0 12px; border-top: 1px solid var(--gridline); }
   .mt-locked > span { color: var(--good-text); font-weight: 700; }
   .mt-btn { font: inherit; font-stretch: 76%; font-weight: 800; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; padding: 9px 16px; border: 0; cursor: pointer;
     background: var(--text-primary); color: var(--page-plane); }

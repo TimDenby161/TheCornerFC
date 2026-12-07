@@ -146,16 +146,18 @@ class OwnerReportTests(unittest.TestCase):
             return Response(body={"data": {"viewer": {"accounts": [{"pages": [
                 {"count": 40, "dimensions": {"requestPath": "/beat-the-model"}},
                 {"count": 2, "dimensions": {"requestPath": "/beat-the-model/"}},
-                {"count": 9, "dimensions": {"requestPath": "/subscribe"}}]}]}}})
+                {"count": 9, "dimensions": {"requestPath": "/subscribe"}},
+                {"count": 5, "dimensions": {"requestPath": "/account"}}]}]}}})
 
         end = datetime(2026, 11, 24, tzinfo=timezone.utc)
         pages = owner_report.page_views(end, token="t", account="a", site="s", post=post)
         self.assertEqual(sent["weekStart"], "2026-11-17T00:00:00Z")
-        self.assertEqual(pages, {"/beat-the-model": 42, "/fantasy-points": 0, "/subscribe": 9})
+        self.assertEqual(pages, {"/beat-the-model": 42, "/account": 5, "/fantasy-points": 0, "/subscribe": 9})
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, {"visits": 17, "page_views": 120}, None, pages)
         self.assertIn("Last 7 days' new accounts: 6 > confirmed email 5 > made a pick 3 > in a league 1 > paying 0", text)
         self.assertIn("Beat the Model yesterday: 4 players picked (2 for the first time), 1 league made, 3 joins by invite", text)
-        self.assertIn("Pages viewed (last 7 days): Beat the Model 42, Fantasy points 0, Subscribe 9", text)
+        # the sign-up page counted (T-132): the step between playing signed out and an account
+        self.assertIn("Pages viewed (last 7 days): Beat the Model 42, Sign-up and sign-in page 5, Fantasy points 0, Subscribe 9", text)
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, None, None)
         self.assertIn("Pages viewed (last 7 days): Cloudflare couldn't be read", text)
         errors = lambda *a, **k: Response(body={"errors": [{"message": "unknown field requestPath"}], "data": None})

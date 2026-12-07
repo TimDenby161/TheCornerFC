@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { longDate } from '../../../web/src/lib/club.ts';
+import { GOOGLE_IN_APP, inAppBrowser } from '../../../web/src/lib/inApp.ts';
 
 // The account box (AccountBox.svelte and the layout's box): sign in with Google or an email and
 // password, create an account, reset a password, and for a signed-in visitor their profile, signing
@@ -106,7 +107,8 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 	const field = (name: string, label: string, type: string, autocomplete: string, min?: number) =>
 		<label>{label}<input type={type} name={name} className="table-search" autoComplete={autocomplete} required minLength={min} /></label>;
 	const link = (to: View, label: string) => <button type="button" className="link-btn" onClick={() => go(to)}>{label}</button>;
-	const google = (back: string) => (
+	// (inside an app's browser Google refuses to sign anyone in: say so instead, T-132)
+	const google = (back: string) => inAppBrowser(navigator.userAgent) ? <p className="stats-note" id="account-inapp">{GOOGLE_IN_APP}</p> : (
 		<>
 			<form method="post" action="/account?/google" onSubmit={(e) => sent(e, 'google')}>
 				<input type="hidden" name="back" value={back} />
@@ -239,7 +241,9 @@ export function accountBox(holder: HTMLElement, props: AccountProps) {
 		root.render(<AccountModal {...props} start={start} onclose={close} key={Date.now()} />);
 	};
 	document.addEventListener('click', (e) => {
-		const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.account-btn, a[href^="/account?view="]');
+		// (a link marked data-page opens the account page itself: Beat the Model's "Save my picks", whose
+		// visits the owner's report counts, T-132)
+		const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a.account-btn, a[href^="/account?view="]:not([data-page])');
 		if (!a || location.pathname === '/account' || e.metaKey || e.ctrlKey || e.shiftKey) return;
 		e.preventDefault();
 		const view = new URL(a.href).searchParams.get('view');
