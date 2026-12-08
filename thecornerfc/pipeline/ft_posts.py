@@ -11,6 +11,12 @@ the one the site showed, rounded the same way (Cards.ShownProbs). Only predictio
 kick-off (source 'live'). Posts go out at once through Buffer's free plan (BUFFER_API_KEY), text
 only. Buffer's own list of the X channel's posts is the record of what went out, so a result is never
 posted twice and no table is needed. At most PER_RUN a run and PER_DAY a UK day.
+
+Buffer's free plan allows a few thousand requests per 30 days across the account (shared with the
+nightly X and Instagram routines), so a run with something to post makes two lookups (the
+organization, then its recent posts, which also give the X channel's id) plus one request a post,
+and a run with nothing to post makes none. A refusal from Buffer (a limit reached, a fault) is
+logged and nothing more is sent: the match-day run stays green.
 """
 import json
 import logging
@@ -29,8 +35,8 @@ API = "https://api.buffer.com"
 UK = ZoneInfo("Europe/London")
 # A match is looked at only while it kicked off 1h40 to 2h45 ago: full time (or the end of extra time)
 # falls in it, and the runs are 30 minutes apart, so each result is seen in about two runs. That keeps
-# the Buffer calls to about two a match, well inside the free plan's 1,000 a channel a month
-# (cost-checker, 2026-12-08: a 4-hour window could have passed it on a busy month).
+# the Buffer calls down (cost-checker, 2026-12-08: a 4-hour window could have passed the free plan's
+# limit on a busy month).
 EARLIEST, LATEST = timedelta(hours=2, minutes=45), timedelta(hours=1, minutes=40)
 PER_RUN, PER_DAY = 3, 8
 TITLE = "Full Time"
@@ -98,9 +104,10 @@ def gql(key, query, variables, post=requests.post):
 
 ORG = "{ account { organizations { id } } }"
 CHANNELS = "query($o: OrganizationId!) { channels(input: {organizationId: $o}) { id service isDisconnected isQueuePaused } }"
-RECENT = """query($o: OrganizationId!, $c: [ChannelId!]) { posts(input: {organizationId: $o,
-  filter: {status: [scheduled, sent], channelIds: $c}, sort: [{field: dueAt, direction: desc}]}, first: 50)
-  { edges { node { text dueAt } } } }"""
+# Every channel's recent posts, newest first: X's give its channel id and what went out already.
+RECENT = """query($o: OrganizationId!) { posts(input: {organizationId: $o,
+  filter: {status: [scheduled, sent]}, sort: [{field: dueAt, direction: desc}]}, first: 100)
+  { edges { node { text dueAt channelId channelService } } } }"""
 CREATE = """mutation($i: CreatePostInput!) { createPost(input: $i) {
   ... on PostActionSuccess { post { id } } ... on MutationError { message } } }"""
 
@@ -135,13 +142,31 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
             print("WOULD POST:\n" + t + "\n")
         return 0
 
-    org = gql(key, ORG, {}, post)["account"]["organizations"][0]["id"]
-    xs = [c for c in gql(key, CHANNELS, {"o": org}, post)["channels"]
-          if str(c["service"]).lower() in ("twitter", "x") and not c["isDisconnected"] and not c["isQueuePaused"]]
-    if len(xs) != 1:
-        print(f"Full-time posts: expected one live X channel in Buffer, found {len(xs)}; nothing sent")
+    try:
+        return _send(key, texts, now, post)
+    except Exception as e:   # a limit reached or a Buffer fault: no post, but the match-day run goes on
+        print(f"Full-time posts: Buffer didn't answer ({type(e).__name__}); nothing more sent")
         return 0
-    recent = [n["node"] for n in gql(key, RECENT, {"o": org, "c": [xs[0]["id"]]}, post)["posts"]["edges"]]
+
+
+def is_x(service):
+    return str(service).lower() in ("twitter", "x")
+
+
+def _send(key, texts, now, post):
+    org = gql(key, ORG, {}, post)["account"]["organizations"][0]["id"]
+    every = [n["node"] for n in gql(key, RECENT, {"o": org}, post)["posts"]["edges"]]
+    recent = [p for p in every if is_x(p.get("channelService"))]
+    ids = {p["channelId"] for p in recent}
+    if len(ids) != 1:   # no recent X post to read the id from (or two X channels): ask for the channels
+        xs = [c for c in gql(key, CHANNELS, {"o": org}, post)["channels"]
+              if is_x(c["service"]) and not c["isDisconnected"] and not c["isQueuePaused"]]
+        if len(xs) != 1:
+            print(f"Full-time posts: expected one live X channel in Buffer, found {len(xs)}; nothing sent")
+            return 0
+        ids = {xs[0]["id"]}
+        recent = [p for p in recent if p["channelId"] in ids]
+    channel = ids.pop()
     day_start = now.astimezone(UK).replace(hour=0, minute=0, second=0, microsecond=0)
     done_today = sum(1 for p in recent if p["text"].startswith(TITLE) and p.get("dueAt")
                      and datetime.fromisoformat(p["dueAt"].replace("Z", "+00:00")) >= day_start)
@@ -153,7 +178,7 @@ def run(dry_run=False, now=None, conn=None, post=requests.post):
         if sent >= PER_RUN or done_today + sent >= PER_DAY:
             log.info("Full-time posts: cap reached (%d this run, %d today)", sent, done_today + sent)
             break
-        r = gql(key, CREATE, {"i": {"text": t, "channelId": xs[0]["id"], "schedulingType": "automatic",
+        r = gql(key, CREATE, {"i": {"text": t, "channelId": channel, "schedulingType": "automatic",
                                     "mode": "shareNow", "assets": []}}, post)["createPost"]
         if "post" not in r:
             print(f"Full-time posts: Buffer refused one: {r.get('message')}")

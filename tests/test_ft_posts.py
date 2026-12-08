@@ -26,18 +26,22 @@ class Conn:
 
 
 class Buffer:
-    """Answers the four GraphQL calls ft_posts makes, and records what it was asked to post."""
-    def __init__(self, recent=(), service="twitter"):
-        self.recent, self.service, self.created = list(recent), service, []
+    """Answers the GraphQL calls ft_posts makes, and records what it was asked and to post."""
+    def __init__(self, recent=(), service="twitter", fail=False):
+        self.recent, self.service, self.fail, self.created, self.calls = list(recent), service, fail, [], 0
 
     def __call__(self, url, json, headers, timeout):
         q, v = json["query"], json["variables"]
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("429")
         if "organizations" in q:
             data = {"account": {"organizations": [{"id": "o"}]}}
         elif "channels(" in q:
             data = {"channels": [{"id": "c", "service": self.service, "isDisconnected": False, "isQueuePaused": False}]}
         elif "posts(" in q:
-            data = {"posts": {"edges": [{"node": p} for p in self.recent]}}
+            data = {"posts": {"edges": [{"node": {"channelId": "c", "channelService": "twitter", **p}}
+                                        for p in self.recent]}}
         else:
             self.created.append(v["i"])
             data = {"createPost": {"post": {"id": "p"}}}
@@ -94,6 +98,25 @@ class Run(unittest.TestCase):
         # only matches that kicked off 1h40 to 2h45 ago are looked at
         self.assertEqual(conn.args["since"], NOW - ft_posts.EARLIEST)
         self.assertEqual(conn.args["until"], NOW - ft_posts.LATEST)
+        self.assertEqual(buf.calls, 4)   # nothing recent on X yet: organization, posts, channels, the post
+
+    def test_two_lookups_once_x_has_posts(self):
+        buf = Buffer(recent=[{"text": "Something else", "dueAt": "2026-12-06T08:30:00Z"},
+                             {"text": "A reel", "dueAt": "2026-12-06T09:00:00Z", "channelId": "i",
+                              "channelService": "instagram"}])
+        ft_posts.run(now=NOW, conn=Conn([(row(), "Tottenham", "Arsenal")]), post=buf)
+        self.assertEqual(buf.calls, 3)   # organization, posts, the post
+        self.assertEqual(buf.created[0]["channelId"], "c")
+
+    def test_a_refusal_keeps_the_run_green(self):
+        buf = Buffer(fail=True)
+        self.assertEqual(ft_posts.run(now=NOW, conn=Conn([(row(), "Tottenham", "Arsenal")]), post=buf), 0)
+        self.assertEqual(buf.created, [])
+
+    def test_nothing_due_asks_buffer_nothing(self):
+        buf = Buffer()
+        ft_posts.run(now=NOW, conn=Conn([]), post=buf)
+        self.assertEqual(buf.calls, 0)
 
     def test_never_posts_the_same_result_twice(self):
         out = ft_posts.text_for(row(), "Tottenham", "Arsenal")
