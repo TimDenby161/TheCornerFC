@@ -25,7 +25,9 @@ anything but that one plan.
 
 Everything else is free: the staging Supabase project, Cloudflare (DNS, Access, the timer
 Worker), GitHub (public repository) and Resend (the sign-up and reset emails and the owner's
-morning report: free up to 100 emails a day and 3,000 a month). Check the providers' pages for the current figures before
+morning report: free up to 100 emails a day and 3,000 a month) and Buffer (the X and Instagram posts:
+free plan, 3 channels, 10 scheduled posts a channel at a time, about 1,000 API requests a channel and
+3,000 in all per 30 days; the match-day job's full-time posts use about two a big-club result). Check the providers' pages for the current figures before
 relying on a number here.
 
 ## The services and what to watch

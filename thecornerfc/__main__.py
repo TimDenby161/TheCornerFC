@@ -80,6 +80,8 @@ def main(argv=None):
     season_email.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     site_news = sub.add_parser("site-news", help="Email the newest site-news issue to the accounts that asked for it")
     site_news.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
+    ft_posts = sub.add_parser("ft-posts", help="Post big clubs' results on X through Buffer at full time, with the site's pre-match chance")
+    ft_posts.add_argument("--dry-run", action="store_true", help="Say what would be posted, post nothing")
     game_news = sub.add_parser("game-news", help="Email Beat the Model players who joined their leagues or took their challenges")
     game_news.add_argument("--dry-run", action="store_true", help="Say what would be sent, send and write nothing")
     sub.add_parser("fantasy", help="Snapshot fantasy v1.1 expected points for upcoming Premier League fixtures")
@@ -137,6 +139,10 @@ def main(argv=None):
         from .pipeline import round_email
         round_email.run(dry_run=args.dry_run)
         return 0
+
+    if args.command == "ft-posts":
+        from .pipeline import ft_posts
+        return ft_posts.run(dry_run=args.dry_run)
 
     if args.command == "results-email":
         from .pipeline import results_email

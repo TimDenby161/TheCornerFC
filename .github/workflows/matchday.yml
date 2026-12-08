@@ -98,6 +98,12 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m thecornerfc matchday
 
+      - name: Full-time posts on X (big clubs' results, through Buffer)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: python -m thecornerfc ft-posts
+
       - name: Report API usage
         if: always()
         env:
