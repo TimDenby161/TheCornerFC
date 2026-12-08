@@ -1,0 +1,65 @@
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using TheCornerFC.Web.Data;
+using TheCornerFC.Web.Site;
+
+namespace TheCornerFC.Web.Pages;
+
+// Predicted line-ups (/predicted-lineups, T-134): the Premier League round with the eleven the model
+// expects each club to start. The elevens are a subscriber's, asked with their own sign-in; anyone
+// else gets the round, the record and an example from a match already played, all shared answers.
+public sealed class PredictedLineupsModel(Database db, IConfiguration settings, SiteEnvironment env, TimeProvider clock) : PageModel
+{
+    public int? RoundNo { get; private set; }
+    public List<PredictedLineups.MatchXi> Matches { get; private set; } = [];
+    public PredictedLineups.RecordLine? Record { get; private set; }
+    public Home.XiSlide? Example { get; private set; }
+    public bool Subscriber { get; private set; }
+    public bool SignedIn { get; private set; }
+    public bool Pay => Payments.From(settings, env) is not null;
+    public AccountModel.PriceWords Prices => AccountModel.PricesAt(clock.GetUtcNow());
+
+    static async Task<T?> Quiet<T>(Task<T> t) where T : class
+    {
+        try { return await t; }
+        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return null; }
+    }
+
+    public async Task OnGet()
+    {
+        var visitor = Visitor.Of(HttpContext);
+        SignedIn = visitor.SignedIn;
+        ViewData["TabHead"] = TabHead.For("Predicted line-ups", "predictedlineups");
+        var now = clock.GetUtcNow();
+        var (from, to) = BeatTheModel.PreviewDays(now);
+        // (the same kept answers as Beat the Model's round, Home's line-up slide and the Line-up record)
+        var siteTask = db.KeptDoc<SiteDoc>("site");
+        var docTask = db.KeptDoc<Rankings>("rankings");
+        var answerTask = Quiet(db.KeptAsk<MatchesAnswer>("site_matches", new { p_from = from, p_to = to, p_leagues = new[] { BeatTheModel.League } }, TimeSpan.FromMinutes(10)));
+        var recTask = Quiet(db.KeptDoc<LiveDoc>("lineups", TimeSpan.FromMinutes(5)));
+        var subTask = Subscription.Of(db, HttpContext);
+        await Task.WhenAll(siteTask, docTask, answerTask, recTask, subTask);
+        var site = siteTask.Result;
+        Subscriber = subTask.Result?.Subscriber == true;
+        Record = PredictedLineups.Record(recTask.Result, now);
+        if (!Subscriber)
+        {
+            try { Example = await Home.Xi(db, site, Data.Clubs.From(docTask.Result), visitor.Zone.Tz, now); }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { Example = null; }
+        }
+        if (answerTask.Result is { Matches: not null } answer && BeatTheModel.PreviewRound(ClubData.MatchRows(site, answer), now) is var (round, ms))
+        {
+            RoundNo = round;
+            var answers = new Dictionary<int, PredictedLineups.Answer?>();
+            // a subscriber's elevens, one question a match not yet started, asked with their own sign-in
+            if (Subscriber && visitor.Token is { } token)
+            {
+                var asked = ms.Where(m => !(DateTimeOffset.TryParse(m.Kickoff, out var k) && k <= now))
+                    .Select(async m => (m.Id, A: await Quiet(db.SiteAsk<PredictedLineups.Answer>("site_lineups", new { p_fixture = m.Id }, token))))
+                    .ToList();
+                foreach (var (id, a) in await Task.WhenAll(asked)) answers[id] = a;
+            }
+            Matches = PredictedLineups.Round(ms, site, answers, now);
+        }
+        Response.Headers.CacheControl = SignedIn ? "private, no-store" : "public, max-age=60";
+    }
+}

@@ -119,6 +119,10 @@
                 }
                 else
                 {
+                    if (sub?.Status is null)
+                    {
+                        <p class="account-text sub-trial"><b>@AccountModel.Trial</b></p>
+                    }
                     if (user.SignedIn)
                     {
                         <form method="post" action="/account?/subscribe" class="account-plans">
@@ -159,7 +163,7 @@
                 {
                     if (sub.Subscriber)
                     {
-                        <p class="account-text">Subscription: <b>@(sub.Status is { } st ? (st == "past_due" ? "payment due" : st) : "active")</b>@(sub.Plan is { } plan ? $" ({plan})" : "")@(sub.RenewsAt is { Length: >= 10 } ra ? $" · {(sub.Ends ? "ends" : "renews")} {ClubPage.LongDate(ra[..10])}" : "")</p>
+                        <p class="account-text">Subscription: <b>@AccountModel.StatusName(sub.Status)</b>@(sub.Plan is { } plan ? $" ({plan})" : "")@(sub.RenewsAt is { Length: >= 10 } ra ? $" · {(sub.Ends ? "ends" : sub.Status == "trialing" ? "first payment" : "renews")} {ClubPage.LongDate(ra[..10])}" : "")</p>
                         if (Model.Pay && sub.Status is not null)
                         {
                             <form method="post" action="/account?/manage"><button type="submit" class="mt-btn account-out">Manage or cancel subscription</button></form>

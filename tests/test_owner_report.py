@@ -22,7 +22,7 @@ class Response:
 class Connection:
     def __init__(self):
         self.statements = []
-        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1), (6, 4), (6, 5, 3, 1, 0), (2, 4, 1, 3)]
+        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1, 2, 1), (6, 4), (6, 5, 3, 1, 2, 0), (2, 4, 1, 3)]
 
     def transaction(self):
         return self
@@ -43,7 +43,7 @@ class Connection:
 
 FIGURES = {"new_accounts": 2, "new_confirmed": 1, "accounts": 40, "yours": 3, "paid": 3, "monthly": 2,
            "yearly": 1, "cancelling": 1, "paid_changed": 1, "week_accounts": 6, "prev_accounts": 4,
-           "funnel": (6, 5, 3, 1, 0), "play": (2, 4, 1, 3)}
+           "funnel": (6, 5, 3, 1, 2, 0), "play": (2, 4, 1, 3), "trials": 2, "trials_changed": 1}
 
 
 class OwnerReportTests(unittest.TestCase):
@@ -106,6 +106,7 @@ class OwnerReportTests(unittest.TestCase):
         self.assertIn("Visits: 17", text)
         self.assertIn("New accounts: 2 (1 confirmed their email)", text)
         self.assertIn("Paid subscribers now: 3 (2 monthly, 1 yearly)", text)
+        self.assertIn("On a free trial now: 2 (started or changed yesterday: 1)", text)
         self.assertIn("All accounts: 40 (your own 3 left out)", text)
         subject, text = owner_report.compose(date(2026, 11, 23), FIGURES, None)
         self.assertIn("visits unknown", subject)
@@ -136,6 +137,9 @@ class OwnerReportTests(unittest.TestCase):
 
     def test_the_way_in_follows_the_weeks_new_accounts_and_yesterdays_play(self):
         self.assertIn("'active', 'trialing', 'past_due'", owner_report.FUNNEL_SQL)
+        # a free trial is not a payer (T-134)
+        self.assertIn("b.status <> 'trialing'", owner_report.PAID)
+        self.assertIn("b.status = 'trialing'", owner_report.TRIAL)
         self.assertIn("m.user_id IS DISTINCT FROM l.made_by", owner_report.PLAY_SQL)
         # the owner is left out of each of its four counts
         self.assertEqual(owner_report.PLAY_SQL.count("LIKE 'timdenby161%%'"), 4)
@@ -146,18 +150,18 @@ class OwnerReportTests(unittest.TestCase):
             return Response(body={"data": {"viewer": {"accounts": [{"pages": [
                 {"count": 40, "dimensions": {"requestPath": "/beat-the-model"}},
                 {"count": 2, "dimensions": {"requestPath": "/beat-the-model/"}},
-                {"count": 9, "dimensions": {"requestPath": "/subscribe"}},
+                {"count": 9, "dimensions": {"requestPath": "/predicted-lineups"}},
                 {"count": 5, "dimensions": {"requestPath": "/account"}}]}]}}})
 
         end = datetime(2026, 11, 24, tzinfo=timezone.utc)
         pages = owner_report.page_views(end, token="t", account="a", site="s", post=post)
         self.assertEqual(sent["weekStart"], "2026-11-17T00:00:00Z")
-        self.assertEqual(pages, {"/beat-the-model": 42, "/account": 5, "/fantasy-points": 0, "/subscribe": 9})
+        self.assertEqual(pages, {"/beat-the-model": 42, "/predicted-lineups": 9, "/account": 5, "/fantasy-points": 0})
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, {"visits": 17, "page_views": 120}, None, pages)
-        self.assertIn("Last 7 days' new accounts: 6 > confirmed email 5 > made a pick 3 > in a league 1 > paying 0", text)
+        self.assertIn("Last 7 days' new accounts: 6 > confirmed email 5 > made a pick 3 > in a league 1 > on a free trial 2 > paying 0", text)
         self.assertIn("Beat the Model yesterday: 4 players picked (2 for the first time), 1 league made, 3 joins by invite", text)
         # the sign-up page counted (T-132): the step between playing signed out and an account
-        self.assertIn("Pages viewed (last 7 days): Beat the Model 42, Sign-up and sign-in page 5, Fantasy points 0, Subscribe 9", text)
+        self.assertIn("Pages viewed (last 7 days): Beat the Model 42, Predicted line-ups 9, Account pages (sign-up, sign-in, Subscribe) 5, Fantasy points 0", text)
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, None, None)
         self.assertIn("Pages viewed (last 7 days): Cloudflare couldn't be read", text)
         errors = lambda *a, **k: Response(body={"errors": [{"message": "unknown field requestPath"}], "data": None})

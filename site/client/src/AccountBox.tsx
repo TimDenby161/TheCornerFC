@@ -21,9 +21,13 @@ const TITLES: Record<View, string> = {
 
 // What a subscription adds, and what is free without one: the account page has the same words
 // (AccountModel.Benefits, Free and Promise in Account.cshtml.cs): change the two together
-const BENEFITS = ['The projected score', 'The key reasons', 'Predicted line-ups', 'Projected tables', 'Every player ranked', 'Matches further ahead'];
+const BENEFITS = ['Predicted line-ups', 'The projected score', 'The key reasons', 'Projected tables', 'Every player ranked', 'Matches further ahead'];
 const FREE = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, and the top 50 players with the top 10 of each league and position.";
 const PROMISE = 'Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.';
+// the free trial for an account that has never subscribed (AccountModel.Trial, Payments.TrialDays)
+const TRIAL_DAYS = 7;
+const TRIAL = `New subscribers get the first ${TRIAL_DAYS} days free. Your card is taken now and first charged when the ${TRIAL_DAYS} days are up; cancel before then and you pay nothing.`;
+const STATUS: Record<string, string> = { past_due: 'payment due', trialing: 'free trial' };
 
 // ---- The check that a visitor isn't a bot (Cloudflare Turnstile, BotCheck.svelte). Its script is
 // asked for only when a form that needs it is first shown; the widget writes its answer into the
@@ -171,6 +175,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 			{!pay ? <p className="account-text"><b>Subscriptions are coming soon.</b> Until then, everything listed as free below is here for everyone, with no account needed.</p>
 				: sub?.subscriber ? <p className="account-text"><b>This account is subscribed.</b></p>
 				: <>
+					{!sub?.status && <p className="account-text sub-trial"><b>{TRIAL}</b></p>}
 					{who ? form('subscribe', <>{plan('yearly')}{plan('monthly')}</>, 'account-plans') : <div className="account-plans">{plan('yearly')}{plan('monthly')}</div>}
 					{prices.note && <p className="account-text sub-note">{prices.note}</p>}
 					{!who && <>
@@ -189,7 +194,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 		<p className="account-text">Signed in as <b>{who.email}</b></p>
 		{sub?.paywall && (sub.subscriber
 			? <>
-				<p className="account-text">Subscription: <b>{sub.status ? (sub.status === 'past_due' ? 'payment due' : sub.status) : 'active'}</b>{sub.plan ? ` (${sub.plan})` : ''}{sub.renewsAt ? ` · ${sub.ends ? 'ends' : 'renews'} ${longDate(sub.renewsAt.slice(0, 10))}` : ''}</p>
+				<p className="account-text">Subscription: <b>{sub.status ? (STATUS[sub.status] ?? sub.status) : 'active'}</b>{sub.plan ? ` (${sub.plan})` : ''}{sub.renewsAt ? ` · ${sub.ends ? 'ends' : sub.status === 'trialing' ? 'first payment' : 'renews'} ${longDate(sub.renewsAt.slice(0, 10))}` : ''}</p>
 				{pay && sub.status && form('manage', <button type="submit" className="mt-btn account-out" disabled={busy}>Manage or cancel subscription</button>, '')}
 			</>
 			: <p className="account-text">No subscription on this account. {link('subscribe', 'What subscribers get')}</p>)}

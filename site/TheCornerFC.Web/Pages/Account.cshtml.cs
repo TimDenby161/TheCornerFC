@@ -65,9 +65,9 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     // the same list, AccountBox.tsx: change the two together, and guide/paid-tier.md says what is gated)
     public static readonly (string What, string Detail)[] Benefits =
     [
+        ("Predicted line-ups", "The eleven the model expects each club to start, before the team sheets."),
         ("The projected score", "Goals for each side and the likeliest scoreline, for every match."),
         ("The key reasons", "What moved each prediction, with the model's working step by step."),
-        ("Predicted line-ups", "The eleven the model expects each club to start, before the team sheets."),
         ("Projected tables", "Where every club finishes its league, with its chance of each place."),
         ("Every player ranked", "The full 0 to 100 list in every position, not only the top 50."),
         ("Matches further ahead", "The model's chances for matches beyond the next 7 days and each league's next round."),
@@ -75,6 +75,11 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     public const string Free = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, and the top 50 players with the top 10 of each league and position.";
     // (the promise is the terms', #subscriptions: a full refund within 14 days of first subscribing)
     public const string Promise = "Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.";
+    // the free trial, for an account that has never subscribed (Payments.TrialDays; the box's script
+    // has the same words, AccountBox.tsx TRIAL)
+    public static readonly string Trial = $"New subscribers get the first {Payments.TrialDays} days free. Your card is taken now and first charged when the {Payments.TrialDays} days are up; cancel before then and you pay nothing.";
+    // what a subscription's status is called on the profile
+    public static string StatusName(string? status) => status switch { null => "active", "past_due" => "payment due", "trialing" => "free trial", _ => status };
     const string NoCheck = "Wait for the check above the button to finish, then try again.";
 
     public Visitor Who => Visitor.Of(HttpContext);
@@ -266,7 +271,12 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
                 // Stripe sells as the merchant of record and takes care of the VAT
                 ["managed_payments"] = new { enabled = true },
                 ["client_reference_id"] = userId,
-                ["subscription_data"] = new { metadata = new { user_id = userId } },
+                // a first subscription starts with a free trial (owner, 2026-12-08): the card is taken
+                // now and first charged when the trial ends; anyone who has subscribed before pays at once
+                ["subscription_data"] = kept is null
+                    ? new { metadata = new { user_id = userId }, trial_period_days = (int?)Payments.TrialDays }
+                    : new { metadata = new { user_id = userId }, trial_period_days = (int?)null },
+                ["payment_method_collection"] = "always",
                 // a returning subscriber keeps their record with Stripe
                 [kept?.ProviderCustomer is { Length: > 0 } ? "customer" : "customer_email"] = kept?.ProviderCustomer is { Length: > 0 } customer ? customer : me.Email,
                 ["success_url"] = $"{Origin}/account?paid=1",

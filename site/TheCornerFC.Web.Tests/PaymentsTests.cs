@@ -213,9 +213,31 @@ public class PaymentsTests
         Assert.Equal(Payments.ApiVersion, site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com").Headers.GetValues("Stripe-Version").Single());
         Assert.Contains("subscription_data%5Bmetadata%5D%5Buser_id%5D=user-1", form);
         Assert.Contains("customer_email=fan%40example.com", form);
+        // a first subscription starts with the free trial, the card taken now
+        Assert.Contains($"subscription_data%5Btrial_period_days%5D={Payments.TrialDays}", form);
+        Assert.Contains("payment_method_collection=always", form);
         Assert.Contains("success_url=https%3A%2F%2Fstaging.thecornerfc.com%2Faccount%3Fpaid%3D1", form);
         Assert.Equal("Bearer access-1", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/auth/v1/user").Headers.Authorization!.ToString());
         Assert.Equal("?user_id=eq.user-1&select=status,provider_customer,provider_subscription", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/rest/v1/subscriptions").RequestUri!.Query);
+    }
+
+    // Someone who has subscribed before comes back on their own Stripe record, and pays at once
+    [Fact]
+    public async Task A_returning_subscriber_gets_no_second_free_trial()
+    {
+        using var site = new SiteFactory("staging", r =>
+            r.RequestUri!.Host == "api.stripe.com" ? StubHandler.Json("""{"url":"https://checkout.stripe.com/c/pay/cs_2"}""")
+            : r.RequestUri.AbsolutePath == "/auth/v1/user" ? StubHandler.Json("""{"id":"user-1","email":"fan@example.com"}""")
+            : r.RequestUri.AbsolutePath == "/rest/v1/subscriptions" ? StubHandler.Json("""[{"status":"canceled","provider_customer":"cus_1","provider_subscription":"sub_1"}]""")
+            : StubHandler.Json("null"), All);
+        var m = new HttpRequestMessage(HttpMethod.Post, "/account?/subscribe") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["plan"] = "monthly" }) };
+        m.Headers.Add("Origin", "https://staging.thecornerfc.com");
+        m.Headers.Add("Accept", "application/json");
+        m.Headers.Add("Cookie", Cookie("user-1", "fan@example.com"));
+        await Client(site).SendAsync(m);
+        var form = site.Handler.Bodies[site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com")];
+        Assert.DoesNotContain("trial_period_days", form);
+        Assert.Contains("customer=cus_1", form);
     }
 
     static string Cookie(string userId, string email) =>

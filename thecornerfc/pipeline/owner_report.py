@@ -23,8 +23,11 @@ SENDER = "TheCorner FC <reports@thecornerfc.com>"
 
 # A subscription counts while paid up, with 3 days' grace for a failed renewal: the same test
 # as site.subscriber() in db/schema.sql
-PAID = ("b.status IN ('active', 'trialing', 'past_due') "
+LIVE = ("b.status IN ('active', 'trialing', 'past_due') "
         "AND (b.current_period_end IS NULL OR b.current_period_end + interval '3 days' > now())")
+# Of those, paying and on the free trial (T-134): a trial is a subscriber who hasn't paid yet
+PAID = f"({LIVE} AND b.status <> 'trialing')"
+TRIAL = f"({LIVE} AND b.status = 'trialing')"
 
 # The owner's own accounts are left out: every address starting timdenby161 (the owner's
 # name here, as on GitHub), and the administrator and FPL owner addresses
@@ -47,7 +50,9 @@ SELECT count(*) FILTER (WHERE {PAID}),
        count(*) FILTER (WHERE {PAID} AND b.plan = 'monthly'),
        count(*) FILTER (WHERE {PAID} AND b.plan = 'yearly'),
        count(*) FILTER (WHERE {PAID} AND b.cancel_at_period_end),
-       count(*) FILTER (WHERE {PAID} AND b.updated_at >= %(start)s AND b.updated_at < %(end)s)
+       count(*) FILTER (WHERE {PAID} AND b.updated_at >= %(start)s AND b.updated_at < %(end)s),
+       count(*) FILTER (WHERE {TRIAL}),
+       count(*) FILTER (WHERE {TRIAL} AND b.updated_at >= %(start)s AND b.updated_at < %(end)s)
 FROM public.subscriptions b
 JOIN auth.users u ON u.id = b.user_id
 WHERE NOT ({OWNER})
@@ -69,6 +74,7 @@ SELECT count(*),
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.btm_picks p WHERE p.user_id = u.id)
                            OR EXISTS (SELECT 1 FROM public.btm_xi_picks x WHERE x.user_id = u.id)),
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.btm_league_members m WHERE m.user_id = u.id)),
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.subscriptions b WHERE b.user_id = u.id AND {TRIAL})),
        count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.subscriptions b WHERE b.user_id = u.id AND {PAID}))
 FROM auth.users u
 WHERE u.created_at >= %(week_start)s AND u.created_at < %(end)s AND NOT ({OWNER})
@@ -92,16 +98,18 @@ SELECT (SELECT count(*) FROM (SELECT p.user_id FROM public.btm_picks p JOIN auth
 # The pages that lead to an account, viewed over the last 7 days (a request of its own, so that if
 # Cloudflare refuses it only this line is lost)
 # (/account: Beat the Model's "Save my picks" opens it as a page of its own, so its views are the step
-# between playing signed out and creating an account, T-132; signing in from elsewhere counts too)
-WAY_IN_PAGES = {"/beat-the-model": "Beat the Model", "/account": "Sign-up and sign-in page",
-                "/fantasy-points": "Fantasy points", "/subscribe": "Subscribe"}
+# between playing signed out and creating an account, T-132; signing in from elsewhere counts too, and
+# so does the Subscribe view, /account?view=subscribe: /subscribe only sends the browser there, so it
+# is never counted itself)
+WAY_IN_PAGES = {"/beat-the-model": "Beat the Model", "/predicted-lineups": "Predicted line-ups",
+                "/account": "Account pages (sign-up, sign-in, Subscribe)", "/fantasy-points": "Fantasy points"}
 PAGES_QUERY = """
 query ($account: String!, $site: String!, $weekStart: Time!, $end: Time!) {
   viewer {
     accounts(filter: {accountTag: $account}) {
       pages: rumPageloadEventsAdaptiveGroups(limit: 10, filter: {AND: [
         {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site},
-        {requestPath_in: ["/beat-the-model", "/account", "/fantasy-points", "/subscribe"]}]}) { count dimensions { requestPath } }
+        {requestPath_in: ["/beat-the-model", "/predicted-lineups", "/account", "/fantasy-points"]}]}) { count dimensions { requestPath } }
     }
   }
 }
@@ -153,14 +161,14 @@ def database_figures(conn, start, end):
         conn.execute("SET TRANSACTION READ ONLY")
         _, _, _, mine = conn.execute(ACCOUNTS_SQL, {**params, "count_owner": True}).fetchone()
         new, confirmed, accounts, _ = conn.execute(ACCOUNTS_SQL, {**params, "count_owner": False}).fetchone()
-        paid, monthly, yearly, cancelling, changed = conn.execute(SUBSCRIBERS_SQL, params).fetchone()
+        paid, monthly, yearly, cancelling, changed, trials, trials_changed = conn.execute(SUBSCRIBERS_SQL, params).fetchone()
         week, prev = conn.execute(ACCOUNTS_WEEK_SQL, {"end": end, "week_start": end - timedelta(days=7),
                                                       "prev_start": end - timedelta(days=14)}).fetchone()
         funnel = conn.execute(FUNNEL_SQL, {"end": end, "week_start": end - timedelta(days=7)}).fetchone()
         play = conn.execute(PLAY_SQL, params).fetchone()
     return {"new_accounts": new, "new_confirmed": confirmed, "accounts": accounts, "yours": mine,
             "paid": paid, "monthly": monthly, "yearly": yearly, "cancelling": cancelling,
-            "paid_changed": changed, "week_accounts": week, "prev_accounts": prev,
+            "paid_changed": changed, "trials": trials, "trials_changed": trials_changed, "week_accounts": week, "prev_accounts": prev,
             "funnel": tuple(funnel), "play": tuple(play)}
 
 
@@ -240,9 +248,9 @@ def _way_in_lines(figures, pages):
     and the week's views of the pages that lead to an account."""
     lines = ["The way in"]
     if "funnel" in figures:
-        new, confirmed, played, league, paying = figures["funnel"]
+        new, confirmed, played, league, trial, paying = figures["funnel"]
         lines.append(f"Last 7 days' new accounts: {new:,} > confirmed email {confirmed:,} > made a pick {played:,}"
-                     f" > in a league {league:,} > paying {paying:,}")
+                     f" > in a league {league:,} > on a free trial {trial:,} > paying {paying:,}")
     if "play" in figures:
         first, pickers, made, joins = figures["play"]
         lines.append(f"Beat the Model yesterday: {_plural(pickers, 'player')} picked ({first:,} for the first time),"
@@ -286,6 +294,8 @@ def compose(day, figures, web, week=None, pages=None):
         f"Paid subscribers now: {figures['paid']:,} ({figures['monthly']:,} monthly, {figures['yearly']:,} yearly)",
         f"Of those, set to cancel at the period end: {figures['cancelling']:,}",
         f"Subscriptions started, renewed or changed yesterday: {figures['paid_changed']:,}",
+        f"On a free trial now: {figures.get('trials', 0):,} (started or changed yesterday: {figures.get('trials_changed', 0):,});"
+        " each pays when its 7 days are up unless cancelled",
         "",
         *_week_lines(figures, week),
         "",

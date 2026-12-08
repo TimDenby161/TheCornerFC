@@ -150,14 +150,16 @@
             <div class="home-sub-copy">
                 <p class="home-sub-eye">For subscribers</p>
                 <h2 class="home-sub-title" id="home-sub-title">The whole prediction. <em>Before kick-off.</em></h2>
-                <p class="home-sub-lede">Everyone gets the model's chance of a win, a draw and a defeat for the week ahead. Subscribers get everything behind it, for every match: the score, the reasons and the line-ups.</p>
+                <p class="home-sub-lede">Everyone gets the model's chance of a win, a draw and a defeat for the week ahead. Subscribers get everything behind it, for every match: the predicted line-ups, the score and the reasons.</p>
                 @if (Model.Pay)
                 {
                     <p class="home-sub-price">@{ Price(Model.Prices.Monthly); } <i>or</i> @{ Price(Model.Prices.Yearly); }</p>
                     <p class="home-sub-note">The year works out at @Model.Prices.YearlyMonth, @Model.Prices.YearlySave less than paying by the month.@(Model.Prices.Note is { } note ? $" {note}" : "")</p>
+                    <p class="home-sub-note"><b>@AccountModel.Trial</b></p>
                 }
                 <div class="home-actions">
-                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? "Subscribe" : "What subscribers get")</a>
+                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? $"Try it free for {Payments.TrialDays} days" : "What subscribers get")</a>
+                    <a class="home-ghost" href="/predicted-lineups">This round's line-ups</a>
                     <a class="home-ghost" href="/match/example" rel="nofollow">See an example match</a>
                 </div>
                 @if (Model.Pay){<p class="home-sub-small">@AccountModel.Promise</p>}

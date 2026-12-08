@@ -1,0 +1,113 @@
+using System.Text.Json;
+using TheCornerFC.Web.Site;
+
+namespace TheCornerFC.Web.Tests;
+
+// Predicted line-ups (/predicted-lineups, T-134): the round for everyone, the elevens for subscribers
+// only, asked with their own sign-in and never kept for anyone else
+public class PredictedLineupsTests
+{
+    static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-08T10:00:00Z");
+    static readonly string[] Fields = ["fixture", "kickoff", "league", "team", "opponent", "home", "correct"];
+    static JsonElement[] Row(int fixture, string kickoff, int league, int team, int correct) =>
+        JsonSerializer.SerializeToElement(new object[] { fixture, kickoff, league, team, 1, 1, correct }).EnumerateArray().ToArray();
+
+    [Fact]
+    public void The_record_is_every_Premier_League_line_up_of_the_last_30_days_none_picked_out()
+    {
+        var d = new LiveDoc(Fields, [
+            Row(1, "2026-12-06T15:00:00Z", 39, 40, 10), Row(1, "2026-12-06T15:00:00Z", 39, 41, 7),
+            Row(2, "2026-11-20T15:00:00Z", 39, 42, 9),
+            Row(3, "2026-12-06T15:00:00Z", 140, 43, 11),   // another league: not counted
+            Row(4, "2026-10-01T15:00:00Z", 39, 44, 11),   // too long ago
+        ]);
+        var r = PredictedLineups.Record(d, Now)!;
+        Assert.Equal(3, r.LineUps);
+        Assert.Equal("8.7", r.Average);
+        Assert.Equal(2, r.NineOrMore);
+        Assert.Null(PredictedLineups.Record(new LiveDoc(Fields, []), Now));
+        Assert.Null(PredictedLineups.Record(null, Now));
+    }
+
+    [Fact]
+    public void A_locked_answer_gives_no_eleven()
+    {
+        var xi = new Dictionary<string, JsonElement[][]> { ["40"] = [JsonSerializer.SerializeToElement(new object[] { 7, "Saka", "RW", 88.1 }).EnumerateArray().ToArray()] };
+        Assert.Null(PredictedLineups.XiOf(new(true, xi), 40));
+        Assert.Null(PredictedLineups.XiOf(new(false, xi), 41));
+        Assert.Equal("Saka", PredictedLineups.XiOf(new(false, xi), 40)!.Single().Name);
+    }
+
+    static readonly Dictionary<string, string> Pay = new()
+    {
+        ["STRIPE_SECRET_KEY"] = "sk_test_1", ["STRIPE_WEBHOOK_SECRET"] = "whsec_test", ["STRIPE_PRICE_MONTHLY"] = "price_m",
+        ["STRIPE_PRICE_YEARLY"] = "price_y", ["SUPABASE_SERVICE_KEY"] = "service",
+        ["STRIPE_PRICE_FOUNDER_MONTHLY"] = "price_fm", ["STRIPE_PRICE_FOUNDER_YEARLY"] = "price_fy",
+    };
+    static string Fn(HttpRequestMessage r) => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "");
+    static SiteFactory Make(bool subscriber)
+    {
+        var day = DateTimeOffset.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
+        var rows = string.Join(",", Enumerable.Range(0, 6).Select(i =>
+            $$"""[{{100 + i}},"{{day}}T15:00:00+00:00",39,"Regular Season - 15",40,50,"NS",null,null,0.61]"""));
+        return new SiteFactory("staging", r => Fn(r) switch
+        {
+            "site_matches" => StubHandler.Json("""{"matches":[""" + rows + """],"reasons":{}}"""),
+            "site_doc" when r.RequestUri!.Query.Contains("p_key=site") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Arsenal","50":"Chelsea"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home"]}"""),
+            "site_doc" when r.RequestUri!.Query.Contains("p_key=rankings") => StubHandler.Json("""{"fields":["team"],"rankings":[]}"""),
+            "my_subscription" => StubHandler.Json($$"""{"paywall":true,"signed_in":true,"subscriber":{{(subscriber ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}"""),
+            "site_lineups" => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
+            _ => StubHandler.Json("null"),
+        }, Pay);
+    }
+    static string Cookie() =>
+        $"{Sessions.Cookie}={Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Session("access-1", "refresh-1", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com")))}";
+    static async Task<(HttpResponseMessage R, string Page)> Get(SiteFactory site, bool signedIn)
+    {
+        var client = site.CreateClient(new() { BaseAddress = new Uri("https://staging.thecornerfc.com"), HandleCookies = false });
+        var m = new HttpRequestMessage(HttpMethod.Get, "/predicted-lineups");
+        if (signedIn) m.Headers.Add("Cookie", Cookie());
+        var r = await client.SendAsync(m);
+        return (r, await r.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Signed_out_the_round_is_shown_locked_with_the_trial_and_no_eleven_is_asked_for()
+    {
+        using var site = Make(subscriber: false);
+        var (r, page) = await Get(site, signedIn: false);
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("Premier League round 15", page);
+        Assert.Contains("Arsenal <i>v</i> Chelsea", page);
+        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.Contains($"Try it free for {Payments.TrialDays} days", page);
+        Assert.DoesNotContain("Bukayo Saka", page);
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups" && x.Headers.Authorization?.Parameter == "access-1");
+        Assert.Equal("public, max-age=60", r.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task A_signed_in_visitor_who_doesnt_subscribe_sees_the_same_lock()
+    {
+        using var site = Make(subscriber: false);
+        var (r, page) = await Get(site, signedIn: true);
+        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.DoesNotContain("Bukayo Saka", page);
+        Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task A_subscriber_gets_each_eleven_asked_with_their_own_sign_in()
+    {
+        using var site = Make(subscriber: true);
+        var (r, page) = await Get(site, signedIn: true);
+        Assert.Contains("Bukayo Saka", page);
+        Assert.Contains("Cole Palmer", page);
+        Assert.DoesNotContain("Both predicted elevens are for subscribers.", page);
+        Assert.DoesNotContain("For subscribers", page);
+        var asked = site.Handler.Sent.Where(x => Fn(x) == "site_lineups").ToList();
+        Assert.Equal(6, asked.Count);
+        Assert.All(asked, x => Assert.Equal("access-1", x.Headers.Authorization!.Parameter));
+        Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
+    }
+}

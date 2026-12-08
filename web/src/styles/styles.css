@@ -1416,6 +1416,25 @@
     .home-sub-list { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (max-width: 480px) { .home-sub { margin: 0 -12px; padding-left: 12px; padding-right: 12px; } }
+  /* Predicted line-ups (/predicted-lineups): the round's elevens, the offer between the record and the list */
+  [data-tab="predictedlineups"] > * + * { margin-top: 24px; }
+  [data-tab="predictedlineups"] .home-sub { margin-left: 0; margin-right: 0; }
+  .plx-lede { margin: 6px 0 0; max-width: 64ch; font-size: 15px; line-height: 1.5; }
+  .plx-record { margin: 10px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+  .plx-record b { color: var(--good-text); }
+  .plx-matches { list-style: none; margin: 8px 0 0; padding: 0; }
+  .plx-match { padding: 12px 0; border-top: 1px solid var(--gridline); }
+  .plx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 15px; font-weight: 700; }
+  .plx-head a { color: inherit; text-decoration: none; }
+  .plx-head i { font-style: normal; font-weight: 400; color: var(--text-muted); }
+  .plx-when { font-size: 12px; font-weight: 400; color: var(--text-muted); }
+  .plx-locked, .plx-none { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); }
+  .plx-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin-top: 8px; }
+  .plx-club { margin: 0 0 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+  .plx-club a { color: inherit; text-decoration: none; }
+  .plx-xi { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.6; }
+  .plx-xi a { color: inherit; text-decoration: none; }
+  .plx-pos { display: inline-block; min-width: 3.2em; font-size: 11px; color: var(--text-muted); }
   .home-close { margin: 72px 0 8px; padding-top: 18px; border-top: 2px solid var(--text-primary); }
   .home-close-line { margin: 0 0 12px; font-size: clamp(40px, 6vw, 88px); line-height: 0.88; font-weight: 900; font-stretch: 62%; text-transform: uppercase; }
   .home-close-sub { margin: 0 0 24px; max-width: 52ch; font-size: 16px; line-height: 1.5; color: var(--text-secondary); }

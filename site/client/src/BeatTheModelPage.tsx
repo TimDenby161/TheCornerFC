@@ -23,7 +23,7 @@ async function ask<T>(path: string, body?: unknown): Promise<T | { ok: false; er
 	} catch { return { ok: false, error: UNREACHABLE }; }
 }
 
-export function BeatTheModelPage({ email }: { email: string | null }) {
+export function BeatTheModelPage({ email, offer = false }: { email: string | null; offer?: boolean }) {
 	const [round, setRound] = useState<BtmRound | null>(null);
 	const [asked, setAsked] = useState<number | null>(null);
 	const [game, pick] = useGame();
@@ -62,12 +62,23 @@ export function BeatTheModelPage({ email }: { email: string | null }) {
 				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
+			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer />}
 			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
 			{game === 'leagues' && <Leagues n={n} focus={focus} onMade={() => setJoined(true)} />}
 		</div>
 		<Remind key={game} prefs={prefs} setPrefs={setPrefs} moment={remindMoment(game, picked, joined)} n={n} />
+	</div>;
+}
+
+// ---- The predicted line-ups, offered to a player without a subscription once they have picked
+// (T-134): the model's elevens for the round are the subscribers' until picks close
+function LineupsOffer() {
+	return <div className="stats-card" id="btm-lineups-offer">
+		<div className="stats-label">Who starts?</div>
+		<div className="stats-note">The model has already predicted every starting eleven for this round. Subscribers see them now, before the team sheets: new subscribers get the first 7 days free.</div>
+		<div className="mt-lock"><a role="button" className="mt-btn" href="/predicted-lineups">See this round's line-ups</a></div>
 	</div>;
 }
 

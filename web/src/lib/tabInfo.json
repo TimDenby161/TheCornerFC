@@ -209,6 +209,11 @@
 			]
 		]
 	},
+	"predictedlineups": {
+		"intro": "The eleven the model expects every Premier League club to start this round, before the team sheets.",
+		"more": "",
+		"key": []
+	},
 	"tips": {
 		"intro": "Upcoming selections where the model and the bookmakers disagree most. A disagreement isn't a tip: so far the bookmakers have been right more often.",
 		"more": "market",

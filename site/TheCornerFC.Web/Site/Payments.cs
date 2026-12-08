@@ -32,6 +32,11 @@ public sealed record Payments(string Key, string Hook, string Monthly, string Ye
         (true, true) => FounderYearly, (true, false) => Yearly, (false, true) => FounderMonthly, (false, false) => Monthly,
     };
 
+    // A first subscription is free for this many days (owner, 2026-12-08), then charged at the price
+    // picked; anyone who has subscribed before pays at once. Stripe takes the card at the start, emails
+    // that the trial has begun, and the account counts as a subscriber while it is 'trialing'.
+    public const int TrialDays = 7;
+
     // Only the live site takes real money: anywhere else a live Stripe key is treated as no key at
     // all, so staging can be given test keys and nothing else.
     public static Payments? From(IConfiguration settings, SiteEnvironment env)

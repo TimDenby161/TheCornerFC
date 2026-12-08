@@ -19,6 +19,7 @@ public static partial class Menu
         ]),
         new("Predictions", [
             new("matches", "Matches", "/matches"),
+            new("predictedlineups", "Predicted line-ups", "/predicted-lineups"),
             new("stats", "Stats", "/stats"),
             new("record", "Prediction record", "/record"),
             new("lineups", "Line-up record", "/lineups"),

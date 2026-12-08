@@ -422,6 +422,13 @@ await run(`localStorage.removeItem('btm-vs')`);
 await open('/email/unsubscribe?t=11111111-2222-3333-4444-555555555555');
 check('Unsubscribe page: one button posting to /email/stop, nothing asked on opening', await until(`document.querySelector('#email-stop form')?.getAttribute('action') === '/email/stop?t=11111111-2222-3333-4444-555555555555' && !!document.querySelector('#email-stop-button')`)
 	&& await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/email/stop'))`));
+// predicted line-ups (T-134): signed out, the round is listed with each match locked, the offer and
+// its button lead to the Subscribe view, no eleven is in the page, and it is in the menu
+await open('/predicted-lineups');
+check('Predicted line-ups signed out: the round locked, no eleven, the offer to Subscribe', await until(`(document.querySelector('[data-tab="predictedlineups"]')?.textContent || '').includes('Who starts?') && !document.querySelector('.plx-xi') && (!document.querySelector('.plx-match') || !!document.querySelector('.plx-locked, .plx-none')) && !!document.querySelector('.plx-offer a[href="/account?view=subscribe"]')`));
+check('... in the menu', await run(`!!document.querySelector('nav a[href="/predicted-lineups"], a[href="/predicted-lineups"]')`));
+await run(`document.querySelector('.plx-offer a.mt-btn')?.click()`);
+check('... and its button opens the Subscribe view', await until(`document.querySelector('#account-title')?.textContent === 'Subscribe' || location.search.includes('view=subscribe')`, 4000));
 // ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)
 await open('/');
 check('Home: the Play free band names both, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
