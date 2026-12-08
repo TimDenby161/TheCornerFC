@@ -154,6 +154,24 @@ Never the model's projected or likely scores (they are for subscribers, and they
 play against), never a player's name, score or place, nor how many players beat the model (those
 are behind the sign-in). Only the public chances and the results.
 
+## The model's line-ups, December 2026 (owner, 2026-12-08)
+
+One fixed post each Premier League round until 31 December, offered in the three on its day
+ahead of the ranking (it is that day's Premier League post under "Variety"):
+
+- **When:** the morning after the round's busiest day (08:00 to 10:00 UK); if that is the same
+  morning as "The model's round", 12:00 to 13:00 instead.
+- **What:** how many of the 11 starters the model named right for the round's big clubs, each read
+  in this run from the match page once the match has started (the predicted XI and the real team
+  sheet are both public then), and the 30-day record at the top of `/predicted-lineups`
+  ("8.7 of 11 on average"). Lead with the figure, honest about a miss ("The model named 9 of
+  Arsenal's 11 starters, 7 of Chelsea's"). The card shows the clubs, the figure for each, and the
+  30-day record.
+- **Link line:** `Next round's line-ups: https://thecornerfc.com/predicted-lineups`.
+- **Never** a predicted XI of a Premier League match not yet started: those are for subscribers
+  now (a signed-out visitor sees them locked), so the Predicted XI posts above are for other
+  competitions only. Never the words "subscribe", "trial" or a price in the post; the page does that.
+
 ## Full cards (owner, 2026-11-06)
 
 "The full graphic filled in, not top 5 players! At minimum top 10."

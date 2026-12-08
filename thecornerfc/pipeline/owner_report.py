@@ -1,6 +1,7 @@
 """The owner's morning email: yesterday's visits, new accounts and paid subscribers, and the way
 in: how far the last 7 days' new accounts got (confirmed, played, joined a league, paid), yesterday
-in Beat the Model, and the week's views of the pages that lead to an account (T-120).
+in Beat the Model, the week's views of the pages that lead to an account (T-120), and the checkouts
+opened yesterday and in the last 7 days, finished or not (T-134).
 
     python -m thecornerfc report            # read the figures and email them
     python -m thecornerfc report --dry-run  # read them and print the email, send nothing
@@ -8,7 +9,8 @@ in Beat the Model, and the week's views of the pages that lead to an account (T-
 Runs from .github/workflows/daily-report.yml on main. The repository and its Actions logs are
 public, so the figures go only into the email: a real run prints nothing but whether it was sent.
 It reads production (one connection, read-only statements), asks Cloudflare's Web Analytics for
-yesterday's visits, and sends one email through Resend. It writes nothing and calls no feed.
+yesterday's visits and Stripe for the week's checkout sessions (a read-only key), and sends one
+email through Resend. It writes nothing and calls no feed.
 """
 import os
 from datetime import datetime, time, timedelta, timezone
@@ -19,6 +21,7 @@ import requests
 UK = ZoneInfo("Europe/London")
 CLOUDFLARE_GRAPHQL = "https://api.cloudflare.com/client/v4/graphql"
 RESEND_EMAILS = "https://api.resend.com/emails"
+STRIPE_CHECKOUTS = "https://api.stripe.com/v1/checkout/sessions"
 SENDER = "TheCorner FC <reports@thecornerfc.com>"
 
 # A subscription counts while paid up, with 3 days' grace for a failed renewal: the same test
@@ -56,6 +59,13 @@ SELECT count(*) FILTER (WHERE {PAID}),
 FROM public.subscriptions b
 JOIN auth.users u ON u.id = b.user_id
 WHERE NOT ({OWNER})
+"""
+
+# The owner's own accounts, to leave their test checkouts out (a checkout carries its account's id)
+OWNER_IDS_SQL = f"""
+SELECT u.id::text
+FROM auth.users u
+WHERE {OWNER}
 """
 
 # New accounts over the last 7 days to yesterday's end, and the 7 before, the owner's left out
@@ -172,6 +182,41 @@ def database_figures(conn, start, end):
             "funnel": tuple(funnel), "play": tuple(play)}
 
 
+def owner_ids(conn):
+    """The owner's own account ids, read-only."""
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        return {row[0] for row in conn.execute(OWNER_IDS_SQL, {}).fetchall()}
+
+
+def checkouts(start, end, *, key, owners, get=requests.get):
+    """The Stripe checkouts opened yesterday and in the last 7 days to `end`, the owner's left out:
+    {"day": (opened, finished), "week": (opened, finished, left, open)}. Finished: the trial or the
+    payment started; left: the visitor went away and the session expired; open: not yet either.
+    None when Stripe can't be read, or no key was given."""
+    if not key:
+        return None
+    week_start = end - timedelta(days=7)
+    params = {"created[gte]": int(week_start.timestamp()), "created[lt]": int(end.timestamp()), "limit": 100}
+    sessions = []
+    try:
+        for _ in range(20):  # 2,000 checkouts a week at most: far more than will ever be opened
+            response = get(STRIPE_CHECKOUTS, params=params, headers={"Authorization": f"Bearer {key}"}, timeout=30)
+            response.raise_for_status()
+            body = response.json()
+            sessions += body["data"]
+            if not body.get("has_more") or not body["data"]:
+                break
+            params = {**params, "starting_after": body["data"][-1]["id"]}
+        rows = [(s["created"], s["status"]) for s in sessions if s.get("client_reference_id") not in owners]
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return None
+    day = [status for created, status in rows if created >= start.timestamp()]
+    week = [status for _, status in rows]
+    return {"day": (len(day), day.count("complete")),
+            "week": (len(week), week.count("complete"), week.count("expired"), week.count("open"))}
+
+
 def visits(start, end, *, token, account, site, post=requests.post):
     """Yesterday's Web Analytics figures, or None when Cloudflare can't be read."""
     if not (token and account and site):
@@ -243,9 +288,9 @@ def page_views(end, *, token, account, site, post=requests.post):
     return views
 
 
-def _way_in_lines(figures, pages):
+def _way_in_lines(figures, pages, carts=None, stripe=True):
     """The way in (T-120): where the last 7 days' new accounts got to, yesterday in Beat the Model,
-    and the week's views of the pages that lead to an account."""
+    the week's views of the pages that lead to an account, and the checkouts opened (T-134)."""
     lines = ["The way in"]
     if "funnel" in figures:
         new, confirmed, played, league, trial, paying = figures["funnel"]
@@ -259,6 +304,15 @@ def _way_in_lines(figures, pages):
         lines.append("Pages viewed (last 7 days): Cloudflare couldn't be read this morning.")
     else:
         lines.append("Pages viewed (last 7 days): " + ", ".join(f"{name} {pages.get(path, 0):,}" for path, name in WAY_IN_PAGES.items()))
+    if carts is None:
+        lines.append("Checkouts: " + ("Stripe couldn't be read this morning." if stripe
+                                      else "not counted yet (the report has no Stripe key)."))
+    else:
+        opened, finished = carts["day"]
+        w_opened, w_finished, w_left, w_open = carts["week"]
+        lines.append(f"Checkouts opened yesterday: {opened:,} ({finished:,} finished)")
+        lines.append(f"Checkouts in the last 7 days: {w_opened:,} opened > {w_finished:,} finished (trial or payment started),"
+                     f" {w_left:,} left without finishing, {w_open:,} still open")
     return lines
 
 
@@ -273,7 +327,7 @@ def _plural(n, word):
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def compose(day, figures, web, week=None, pages=None):
+def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True):
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
     subject = (f"TheCorner FC, {day.day} {day:%b}: {visits_short}, "
@@ -299,7 +353,7 @@ def compose(day, figures, web, week=None, pages=None):
         "",
         *_week_lines(figures, week),
         "",
-        *_way_in_lines(figures, pages),
+        *_way_in_lines(figures, pages, carts, stripe),
         "",
         "Visits and page views are Cloudflare Web Analytics' figures (sampled). Your own visits",
         "count too. Your own accounts are left out of the account and subscriber figures.",
@@ -340,6 +394,7 @@ def run(dry_run=False):
     conn = connect()
     try:
         figures = database_figures(conn, start, end)
+        owners = owner_ids(conn)
     finally:
         conn.close()
     web = visits(start, end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
@@ -351,7 +406,9 @@ def run(dry_run=False):
     pages = page_views(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
                        account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
                        site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
-    subject, text = compose(day, figures, web, week, pages)
+    stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
+    carts = checkouts(start, end, key=stripe_key, owners=owners)
+    subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key))
     if dry_run:
         print(subject, text, sep="\n\n")
         return
@@ -359,4 +416,5 @@ def run(dry_run=False):
     # Nothing else: the logs are public
     print("Report sent" + ("" if web else " (without visits: Cloudflare couldn't be read)")
           + ("" if week else " (without the week's visits: Cloudflare couldn't be read)")
-          + ("" if pages else " (without the page views: Cloudflare couldn't be read)"))
+          + ("" if pages else " (without the page views: Cloudflare couldn't be read)")
+          + ("" if carts or not stripe_key else " (without the checkouts: Stripe couldn't be read)"))

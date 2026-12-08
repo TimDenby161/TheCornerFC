@@ -86,6 +86,9 @@ jobs:
           CLOUDFLARE_ANALYTICS_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_SITE_TAG: ${{ secrets.CLOUDFLARE_SITE_TAG }}
+          # a restricted Stripe key that can only read checkout sessions (T-134); without it the
+          # email says checkouts aren't counted yet
+          STRIPE_REPORT_KEY: ${{ secrets.STRIPE_REPORT_KEY }}
         run: python -m thecornerfc report
 
       # After the report, whether or not it was sent: the round email, when a round is due

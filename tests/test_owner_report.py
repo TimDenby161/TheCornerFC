@@ -167,6 +167,60 @@ class OwnerReportTests(unittest.TestCase):
         errors = lambda *a, **k: Response(body={"errors": [{"message": "unknown field requestPath"}], "data": None})
         self.assertIsNone(owner_report.page_views(end, token="t", account="a", site="s", post=errors))
 
+    def test_checkouts_come_from_stripe_with_the_owners_left_out(self):
+        calls = []
+        start, end = datetime(2026, 11, 23, tzinfo=timezone.utc), datetime(2026, 11, 24, tzinfo=timezone.utc)
+        day, before = int(start.timestamp()) + 60, int(start.timestamp()) - 86400
+        pages = [
+            {"data": [{"id": "cs_1", "created": day, "status": "complete", "client_reference_id": "u1"},
+                      {"id": "cs_2", "created": day, "status": "open", "client_reference_id": "u2"},
+                      {"id": "cs_3", "created": day, "status": "complete", "client_reference_id": "owner"}],
+             "has_more": True},
+            {"data": [{"id": "cs_4", "created": before, "status": "expired", "client_reference_id": "u3"},
+                      {"id": "cs_5", "created": before, "status": "complete", "client_reference_id": "u4"}],
+             "has_more": False}]
+
+        def get(url, params, headers, timeout):
+            calls.append((url, dict(params), headers["Authorization"]))
+            return Response(body=pages[len(calls) - 1])
+
+        carts = owner_report.checkouts(start, end, key="rk", owners={"owner"}, get=get)
+        self.assertEqual(carts, {"day": (2, 1), "week": (4, 2, 1, 1)})
+        self.assertEqual(calls[0][0], "https://api.stripe.com/v1/checkout/sessions")
+        self.assertEqual(calls[0][1]["created[gte]"], int(end.timestamp()) - 7 * 86400)
+        self.assertEqual(calls[0][1]["created[lt]"], int(end.timestamp()))
+        self.assertEqual(calls[1][1]["starting_after"], "cs_3")
+        self.assertEqual(calls[0][2], "Bearer rk")
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, None, None, carts)
+        self.assertIn("Checkouts opened yesterday: 2 (1 finished)", text)
+        self.assertIn("Checkouts in the last 7 days: 4 opened > 2 finished (trial or payment started),"
+                      " 1 left without finishing, 1 still open", text)
+
+    def test_no_checkouts_without_a_key_or_when_stripe_cannot_be_read(self):
+        def failing(*a, **k):
+            raise requests.ConnectionError("down")
+
+        now = datetime(2026, 11, 24, tzinfo=timezone.utc)
+        self.assertIsNone(owner_report.checkouts(now, now, key="", owners=set(), get=failing))
+        self.assertIsNone(owner_report.checkouts(now, now, key="rk", owners=set(), get=failing))
+        refused = lambda *a, **k: Response(status=401, body={"error": {}})
+        self.assertIsNone(owner_report.checkouts(now, now, key="rk", owners=set(), get=refused))
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, stripe=False)
+        self.assertIn("Checkouts: not counted yet (the report has no Stripe key).", text)
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None)
+        self.assertIn("Checkouts: Stripe couldn't be read this morning.", text)
+
+    def test_the_owners_ids_are_only_read(self):
+        class Ids(Connection):
+            def fetchall(self):
+                return [("a",), ("b",)]
+
+        conn = Ids()
+        self.assertEqual(owner_report.owner_ids(conn), {"a", "b"})
+        self.assertEqual(conn.statements[0][0], "SET TRANSACTION READ ONLY")
+        self.assertIn("LIKE 'timdenby161%%'", owner_report.OWNER_IDS_SQL)
+        self.assertTrue(conn.statements[1][0].strip().startswith("SELECT"))
+
     def test_a_refused_email_fails_the_run(self):
         sent = {}
 

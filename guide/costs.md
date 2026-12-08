@@ -42,8 +42,9 @@ relying on a number here.
 | **Azure** | The site: web apps `thecornerfc` and `thecornerfc-staging` on one B1 plan | A second instance or a bigger plan (the policy refuses both); outbound data beyond the free allowance | Memory and CPU on the one B1 (1.75 GB, one core) shared by both apps, the budget's emails |
 | **Cloudflare** | DNS, the proxy and cache in front of the site, Access, the timer Worker | Workers Paid ($5 a month) if the timer's free limits are passed | Caching that a change would turn off, Access up to 50 people |
 | **GitHub** | The scheduled jobs and the tests | Nothing while the repository is public | A new workflow or a longer schedule is free only while the repository stays public |
+| **Stripe** | The subscription checkout (live since 2026-11-03) and the daily report's read of the week's checkouts | A fee on each payment, as merchant of record; API calls cost nothing | Calls stay far under Stripe's rate limit; no new paid product (Tax, Radar extras) without the owner. [Paid tier](paid-tier.md) |
 
-Not yet in use: Stripe and AdSense (parked, [Paid tier](paid-tier.md)).
+Not yet in use: AdSense (parked, [Paid tier](paid-tier.md)).
 
 ## Before building a change
 
