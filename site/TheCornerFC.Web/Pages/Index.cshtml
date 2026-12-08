@@ -158,7 +158,7 @@
                     <p class="home-sub-note"><b>@AccountModel.Trial</b></p>
                 }
                 <div class="home-actions">
-                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? $"Try it free for {Payments.TrialDays} days" : "What subscribers get")</a>
+                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a>
                     <a class="home-ghost" href="/predicted-lineups">This round's line-ups</a>
                     <a class="home-ghost" href="/match/example" rel="nofollow">See an example match</a>
                 </div>

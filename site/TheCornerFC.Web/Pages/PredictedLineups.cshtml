@@ -50,7 +50,7 @@
                     <p class="home-sub-note">@trial New subscribers only. Cancel before the trial ends and you pay nothing. @AccountModel.Promise</p>
                 }
                 <div class="home-actions">
-                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? $"Try it free for {TheCornerFC.Web.Site.Payments.TrialDays} days" : "What subscribers get")</a>
+                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a>
                 </div>
             </div>
             @if (Model.Example is { } x)
@@ -90,7 +90,7 @@
                         }
                         else
                         {
-                            <p class="plx-locked"><span aria-hidden="true">🔒</span> Both predicted elevens are for subscribers. <a href="/account?view=subscribe">@(Model.Pay ? $"Try {TheCornerFC.Web.Site.Payments.TrialDays} days free" : "What subscribers get")</a></p>
+                            <p class="plx-locked"><span aria-hidden="true">🔒</span> Both predicted elevens are for subscribers. <a href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a></p>
                         }
                     </li>
                 }

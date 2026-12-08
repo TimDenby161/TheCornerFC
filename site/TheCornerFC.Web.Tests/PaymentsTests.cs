@@ -131,6 +131,22 @@ public class PaymentsTests
         Assert.Contains("href=\"/account?view=signin&amp;then=subscribe\"", page);
         Assert.Contains("href=\"/match/example\"", page);
         Assert.DoesNotContain("name=\"plan\"", page); // the plans are a signed-in visitor's to pick
+        Assert.Contains(AccountModel.Trial, page);    // a newcomer is offered the free trial
+    }
+
+    // Someone who has subscribed before is told the trial doesn't apply, and isn't offered it
+    [Fact]
+    public async Task A_past_subscriber_is_told_the_free_trial_doesnt_apply()
+    {
+        using var site = new SiteFactory("staging", r => r.RequestUri!.AbsolutePath.EndsWith("my_subscription")
+            ? StubHandler.Json("""{"paywall":true,"signed_in":true,"subscriber":false,"status":"canceled","plan":"monthly","renews_at":null,"ends":false}""")
+            : StubHandler.Json("null"), All);
+        var m = new HttpRequestMessage(HttpMethod.Get, "/account?view=subscribe");
+        m.Headers.Add("Cookie", Cookie("user-1", "fan@example.com"));
+        var page = await (await Client(site).SendAsync(m)).Content.ReadAsStringAsync();
+        Assert.Contains("name=\"plan\"", page);
+        Assert.DoesNotContain(AccountModel.Trial, page);
+        Assert.Contains("This account has subscribed before", page);
     }
 
     [Fact]

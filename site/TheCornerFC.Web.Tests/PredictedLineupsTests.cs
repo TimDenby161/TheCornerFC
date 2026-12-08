@@ -80,7 +80,7 @@ public class PredictedLineupsTests
         Assert.Contains("Premier League round 15", page);
         Assert.Contains("Arsenal <i>v</i> Chelsea", page);
         Assert.Contains("Both predicted elevens are for subscribers.", page);
-        Assert.Contains($"Try it free for {Payments.TrialDays} days", page);
+        Assert.Contains(TheCornerFC.Web.Pages.AccountModel.TrialButton, page);
         Assert.DoesNotContain("Bukayo Saka", page);
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups" && x.Headers.Authorization?.Parameter == "access-1");
         Assert.Equal("public, max-age=60", r.Headers.CacheControl!.ToString());

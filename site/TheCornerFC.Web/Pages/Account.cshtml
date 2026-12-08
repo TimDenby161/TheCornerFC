@@ -123,6 +123,10 @@
                     {
                         <p class="account-text sub-trial"><b>@AccountModel.Trial</b></p>
                     }
+                    else
+                    {
+                        <p class="account-text sub-trial">@AccountModel.NoTrial</p>
+                    }
                     if (user.SignedIn)
                     {
                         <form method="post" action="/account?/subscribe" class="account-plans">

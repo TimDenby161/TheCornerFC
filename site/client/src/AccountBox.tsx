@@ -27,6 +27,7 @@ const PROMISE = 'Cancel whenever you like. Change your mind in the first 14 days
 // the free trial for an account that has never subscribed (AccountModel.Trial, Payments.TrialDays)
 const TRIAL_DAYS = 7;
 const TRIAL = `New subscribers get the first ${TRIAL_DAYS} days free. Your card is taken now and first charged when the ${TRIAL_DAYS} days are up; cancel before then and you pay nothing.`;
+const NO_TRIAL = "This account has subscribed before, so the free trial doesn't apply: a new subscription is charged from the start.";
 const STATUS: Record<string, string> = { past_due: 'payment due', trialing: 'free trial' };
 
 // ---- The check that a visitor isn't a bot (Cloudflare Turnstile, BotCheck.svelte). Its script is
@@ -175,7 +176,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 			{!pay ? <p className="account-text"><b>Subscriptions are coming soon.</b> Until then, everything listed as free below is here for everyone, with no account needed.</p>
 				: sub?.subscriber ? <p className="account-text"><b>This account is subscribed.</b></p>
 				: <>
-					{!sub?.status && <p className="account-text sub-trial"><b>{TRIAL}</b></p>}
+					{!sub?.status ? <p className="account-text sub-trial"><b>{TRIAL}</b></p> : <p className="account-text sub-trial">{NO_TRIAL}</p>}
 					{who ? form('subscribe', <>{plan('yearly')}{plan('monthly')}</>, 'account-plans') : <div className="account-plans">{plan('yearly')}{plan('monthly')}</div>}
 					{prices.note && <p className="account-text sub-note">{prices.note}</p>}
 					{!who && <>

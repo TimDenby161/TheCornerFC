@@ -78,6 +78,10 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     // the free trial, for an account that has never subscribed (Payments.TrialDays; the box's script
     // has the same words, AccountBox.tsx TRIAL)
     public static readonly string Trial = $"New subscribers get the first {Payments.TrialDays} days free. Your card is taken now and first charged when the {Payments.TrialDays} days are up; cancel before then and you pay nothing.";
+    // ... and for an account that has subscribed before, which pays from the start
+    public const string NoTrial = "This account has subscribed before, so the free trial doesn't apply: a new subscription is charged from the start.";
+    // the buttons that lead to it (Home, Predicted line-ups)
+    public static readonly string TrialButton = $"{Payments.TrialDays} days free for new subscribers";
     // what a subscription's status is called on the profile
     public static string StatusName(string? status) => status switch { null => "active", "past_due" => "payment due", "trialing" => "free trial", _ => status };
     const string NoCheck = "Wait for the check above the button to finish, then try again.";
