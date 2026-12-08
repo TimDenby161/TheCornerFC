@@ -43,6 +43,24 @@ Conference League, specific line-ups (what a signed-out visitor can see), player
 positions, movers, strongest clubs, the record. The three offered come from three different
 competitions or angles; the Premier League can be one of them, never all three.
 
+## Big clubs, one fact, fast (owner, 2026-12-08)
+
+What reaches people on X's big football stats accounts is the same every time: famous clubs,
+one fact, posted within minutes of the event.
+
+- **Famous clubs and players in every post.** Keep the variety of competitions and angles, but
+  in each one pick its famous clubs (Arsenal, Chelsea, Liverpool, Man City, Man United, Spurs,
+  Newcastle, Villa, Real Madrid, Barcelona, Atlético, Bayern, Dortmund, PSG, Inter, Milan,
+  Juventus, Napoli, England); in the Championship and below, a big name or a fallen giant.
+  Never a post about two small clubs.
+- **One fact in as few words as possible.** Lead with the figure. After the title line, aim for
+  under 140 characters; one figure beats two.
+- **No selling.** No post about the site's own games, sign-ups or features as the point of the
+  post; the link line is enough.
+- **Full time is covered by a job**: the production match-day run posts each big club's result
+  at full time on its own ("Full Time" posts, `python -m thecornerfc ft-posts`). Never draft a
+  post for a single big-club result; a results post is the round's or the night's roundup.
+
 ## 1. Ideas
 
 Look at three things and list every idea worth a post:
@@ -176,7 +194,7 @@ stop a football fan scrolling and make them want to reply.
   ("Arsenal aren't the favourites on Saturday."), stakes ("One game to save his job. We give
   Forest 23%."), a striking number ("Watford: 15% at home. Fifteen."), a miss owned with
   personality ("We backed Liverpool. Fenerbahçe had other ideas.").
-- **Then the proof**: the one or two figures that back the hook, no more. One idea per post,
+- **Then the proof**: the one figure that backs the hook (two at most). One idea per post,
   with a line break between the beats.
 - **Take a side and invite the argument**: end with a question aimed at the fans involved
   ("Boro fans, are we wrong?", "Who's your number one?"), not a generic "thoughts?".
@@ -194,11 +212,12 @@ stop a football fan scrolling and make them want to reply.
 For every prediction post in the log that the owner posted and whose games have now been
 played, draft its results post for the next morning: the same games, our chances beside what
 happened, the hits and misses said plainly (a miss is reported as honestly as a hit), with a
-card in the style of `25-cl-results.png`. A results post due today always goes in the three.
+card in the style of `25-cl-results.png`. It is a roundup ("We called 6 of 9 favourites last
+night"), since the full-time job has already posted each big club's result. A results post due today always goes in the three.
 
 ## 4. Rank them
 
-Score each draft on: how gripping the hook is (the test above), whether the card is full and
+Score each draft on: whether it is about a famous club or player (above), how gripping the hook is (the test above), whether the card is full and
 clean (the two card rules above), how surprising the claim is, how timely (tonight, this weekend, today's
 news), variety (below), predictions over ranked lists (lists are fillers), and how well
 the card reads on a phone. Don't repeat a post shape the log shows in the last three days.
