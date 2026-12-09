@@ -38,7 +38,7 @@ UK = ZoneInfo("Europe/London")
 # the Buffer calls down (cost-checker, 2026-12-08: a 4-hour window could have passed the free plan's
 # limit on a busy month).
 EARLIEST, LATEST = timedelta(hours=2, minutes=45), timedelta(hours=1, minutes=40)
-PER_RUN, PER_DAY = 3, 8
+PER_RUN, PER_DAY = 5, 8
 TITLE = "Full Time"
 LINK = "Every result: https://thecornerfc.com/record"
 
@@ -49,7 +49,7 @@ BIG = {"Arsenal", "Chelsea", "Liverpool", "Manchester City", "Manchester United"
 SHORT = {"Manchester City": "Man City", "Manchester United": "Man United", "Paris Saint Germain": "PSG",
          "Nottingham Forest": "Nott'm Forest", "Tottenham": "Spurs", "Borussia Dortmund": "Dortmund",
          "Bayern München": "Bayern", "Atletico Madrid": "Atlético", "Wolverhampton Wanderers": "Wolves",
-         "Brighton & Hove Albion": "Brighton", "West Ham United": "West Ham", "RB Leipzig": "Leipzig"}
+         "Brighton & Hove Albion": "Brighton", "West Ham United": "West Ham", "RB Leipzig": "Leipzig", "Club Brugge KV": "Club Brugge"}
 FINAL = ("FT", "AET", "PEN")
 
 DUE = """
