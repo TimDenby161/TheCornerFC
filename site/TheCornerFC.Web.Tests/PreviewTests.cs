@@ -181,6 +181,18 @@ public class BtmLeagueTests
         Assert.Empty(BeatTheModel.StandRows([]));
     }
 
+    // The leagues in the game (T-136)
+    [Fact]
+    public void The_league_asked_for_is_one_of_the_four_in_the_game_or_the_Premier_League()
+    {
+        static int Of(string q) { var c = new Microsoft.AspNetCore.Http.DefaultHttpContext(); c.Request.QueryString = new(q); return BeatTheModel.Comp(c); }
+        Assert.Equal(39, Of(""));
+        Assert.Equal(40, Of("?c=40"));
+        Assert.Equal(42, Of("?c=42&r=3"));
+        Assert.Equal(39, Of("?c=61"));
+        Assert.Equal(39, Of("?c=abc"));
+    }
+
     // The line-up picker (T-135): the formations it may send, the club's usual one, its kit
     [Fact]
     public void Formations_are_checked_and_the_usual_one_is_the_most_used_lately()

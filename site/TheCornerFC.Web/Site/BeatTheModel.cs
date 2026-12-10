@@ -32,6 +32,11 @@ public static class BeatTheModel
     // a round asked for in the address (?r=13), or null for the one being played or next
     public static int? Round(HttpContext c) =>
         int.TryParse(c.Request.Query["r"], out var r) && r is >= 1 and <= 60 ? r : null;
+    // The leagues in the game (T-136): the Premier League, the Championship, League One, League Two
+    public static readonly int[] Comps = [39, 40, 41, 42];
+    // the league asked for in the address (?c=40), or the Premier League
+    public static int Comp(HttpContext c) =>
+        int.TryParse(c.Request.Query["c"], out var x) && Comps.Contains(x) ? x : League;
 
     // The round's answer with the clubs' names beside it ("teams": {"40": "Liverpool"}), so the
     // page needn't know every club
@@ -122,14 +127,14 @@ public static class BeatTheModel
             try
             {
                 var siteTask = db.KeptDoc<SiteDoc>("site");
-                var roundTask = db.SiteAsk<JsonElement>("btm_round", new { p_round = Round(c) }, token);
+                var roundTask = db.SiteAsk<JsonElement>("btm_round", new { p_round = Round(c), p_comp = Comp(c) }, token);
                 try { await Task.WhenAll(siteTask, roundTask); } catch (Exception) when (roundTask.IsCompletedSuccessfully) { }
                 return Json(WithTeams(roundTask.Result, siteTask.IsCompletedSuccessfully ? siteTask.Result : null));
             }
             catch (Exception e) when (Failed(e) || e is AggregateException) { return Json(new { ok = false, error = Unreachable }); }
         });
 
-        // The Premier League table now, for "the table if your picks come true" (drawn in the browser
+        // The league's table now (?c=40, the Premier League's without), for "the table if your picks come true" (drawn in the browser
         // from it and the player's picks): the League page's own kept copy of site_league (the same
         // type and parameters, so one copy for both), sent as the table's numbers only
         app.MapGet("/btm/standings", async (HttpContext c, Database db) =>
@@ -137,7 +142,7 @@ public static class BeatTheModel
             c.Response.Headers.CacheControl = "no-cache";
             try
             {
-                var lg = await db.AskAs<LeagueFile?>(null, "site_league", new { p_id = League });
+                var lg = await db.AskAs<LeagueFile?>(null, "site_league", new { p_id = Comp(c) });
                 return Json(new { ok = true, table = lg is null ? [] : StandRows(LeagueFiles.TableRows(lg)) });
             }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
@@ -171,7 +176,7 @@ public static class BeatTheModel
             try
             {
                 var siteTask = db.KeptDoc<SiteDoc>("site");
-                var roundTask = db.SiteAsk<JsonElement>("btm_xi_round", new { p_round = Round(c) }, token);
+                var roundTask = db.SiteAsk<JsonElement>("btm_xi_round", new { p_round = Round(c), p_comp = Comp(c) }, token);
                 try { await Task.WhenAll(siteTask, roundTask); } catch (Exception) when (roundTask.IsCompletedSuccessfully) { }
                 return Json(WithTeams(roundTask.Result, siteTask.IsCompletedSuccessfully ? siteTask.Result : null));
             }
@@ -216,7 +221,7 @@ public static class BeatTheModel
         {
             c.Response.Headers.CacheControl = NoStore;
             if (Visitor.Of(c).Token is not { } token) return SignIn();
-            try { return Json(await db.SiteAsk<JsonElement>("btm_board", new { p_round = Round(c) }, token)); }
+            try { return Json(await db.SiteAsk<JsonElement>("btm_board", new { p_round = Round(c), p_comp = Comp(c) }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
         });
 
@@ -257,7 +262,7 @@ public static class BeatTheModel
             c.Response.Headers.CacheControl = NoStore;
             if (Visitor.Of(c).Token is not { } token) return SignIn();
             if (!long.TryParse(c.Request.Query["id"], out var id) || id <= 0) return Json(new { ok = false, error = "Not a league" }, 400);
-            try { return Json(await db.SiteAsk<JsonElement>("btm_league_table", new { p_league = id, p_round = Round(c) }, token)); }
+            try { return Json(await db.SiteAsk<JsonElement>("btm_league_table", new { p_league = id, p_round = Round(c), p_comp = Comp(c) }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
         });
 

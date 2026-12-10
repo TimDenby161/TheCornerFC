@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, COMPS, compName, compOf, compRounds, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -113,6 +113,13 @@ describe('the leaderboard', () => {
 		expect(varietyBonus(1)).toBe(0);
 		expect(varietyBonus(4)).toBe(3);
 		expect(varietyBonus(20)).toBe(10);
+	});
+	it('gives +2% a league after the first, up to +6%, on top', () => {
+		expect(varietyBonus(1, 1)).toBe(0);
+		expect(varietyBonus(1, 2)).toBe(2);
+		expect(varietyBonus(4, 4)).toBe(9);
+		expect(varietyBonus(30, 4)).toBe(16);
+		expect(varietyBonus(30, 9)).toBe(16);
 	});
 });
 
@@ -262,5 +269,17 @@ describe('tableIfPicks', () => {
 	it('draws give a point each', () => {
 		const t = tableIfPicks(rows, [match({ home: 1, away: 3, pick: [1, 1] })]);
 		expect(t.rows.find((r) => r.team === 3)).toMatchObject({ pts: 9, drawn: 3 });
+	});
+});
+
+describe('the leagues in the game', () => {
+	it('are the Premier League and the three EFL leagues, the Premier League by default', () => {
+		expect(COMPS.map((c) => c[0])).toEqual([39, 40, 41, 42]);
+		expect(compOf(null)).toBe(39);
+		expect(compOf('41')).toBe(41);
+		expect(compOf('61')).toBe(39);
+		expect(compName(40)).toBe('Championship');
+		expect(compRounds(39)).toBe(38);
+		expect(compRounds(42)).toBe(46);
 	});
 });

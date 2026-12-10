@@ -10,7 +10,7 @@ export type BtmMatch = {
 	model: string | null; model_points: number | null;
 };
 export type BtmRound = {
-	ok: boolean; error?: string; season?: number; round?: number | null; name?: string | null;
+	ok: boolean; error?: string; season?: number; round?: number | null; comp?: number; name?: string | null;
 	matches?: BtmMatch[]; teams?: Record<string, string>;
 };
 // [position, name, points, exact, results, played, is it me]
@@ -88,7 +88,7 @@ export type XiMatch = {
 	sides?: Record<string, XiSide>;
 };
 export type XiRound = {
-	ok: boolean; error?: string; season?: number; round?: number | null; name?: string | null;
+	ok: boolean; error?: string; season?: number; round?: number | null; comp?: number; name?: string | null;
 	matches?: XiMatch[]; teams?: Record<string, string>;
 };
 // [id, name, group: G, D, M or F]
@@ -151,18 +151,18 @@ export function xiRoundScore(ms: XiMatch[]): { you: number; model: number; xis: 
 // ---- The leaderboard (db/migrations/20261130_btm_board.sql): the most accurate guesser ----
 
 // [position, name, rating, starters right, XIs, the model's starters on them, exact, right results,
-//  score picks, the model's exact, the model's results, teams, is it me]
-export type BoardRow = [number, string, number, number, number, number, number, number, number, number, number, number, boolean];
+//  score picks, the model's exact, the model's results, teams, is it me, leagues played]
+export type BoardRow = [number, string, number, number, number, number, number, number, number, number, number, number, boolean, number?];
 export type Board = {
 	ok: boolean; error?: string; season?: number; round?: number | null; players?: number;
 	top?: BoardRow[]; me?: BoardRow | null;
-	// [starters right, XIs, exact, right results, matches, teams, rating (once the database gives it)]
-	model?: [number, number, number, number, number, number, number?] | null;
+	// [starters right, XIs, exact, right results, matches, teams, rating (once the database gives it), leagues]
+	model?: [number, number, number, number, number, number, number?, number?] | null;
 	// [name, line, rating, starters right, XIs, the model's starters, exact, results, matches,
-	//  the model's exact, the model's results, teams]: rated as players are, never numbered
+	//  the model's exact, the model's results, teams, leagues]: rated as players are, never numbered
 	bots?: BotRow[];
 };
-export type BotRow = [string, string, number, number, number, number, number, number, number, number, number, number];
+export type BotRow = [string, string, number, number, number, number, number, number, number, number, number, number, number?];
 
 // Everyone on the board in one ranked list: players, bots and The Model (once it has a rating), by
 // rating, each numbered 1, 2, 3 ... (a shared number on a tie: 1, 2, 2, 4). On a tie a player is
@@ -187,8 +187,23 @@ export function frac(n: number, d: number): string {
 	return d > 0 ? `${n}/${d} · ${Math.round((100 * n) / d)}%` : `${n}/${d}`;
 }
 
-// The variety bonus a player has earned: +1% a team after the first, up to +10%
-export const varietyBonus = (teams: number) => Math.min(10, Math.max(0, teams - 1));
+// The variety bonus a player has earned (as btm_rating): +1% a team picked an XI for after the
+// first, up to +10%, and +2% a league played after the first, up to +6% (T-136)
+export const varietyBonus = (teams: number, leagues = 1) =>
+	Math.min(10, Math.max(0, teams - 1)) + Math.min(6, 2 * Math.max(0, leagues - 1));
+
+// ---- The leagues in the game (T-136) ----
+// Each with its own rounds; one leaderboard over them all. Kept in the address as ?c=40 (none for
+// the Premier League)
+export const COMPS: [number, string, number][] = [
+	[39, 'Premier League', 38], [40, 'Championship', 46], [41, 'League One', 46], [42, 'League Two', 46],
+];
+export const compName = (c: number) => COMPS.find((x) => x[0] === c)?.[1] ?? 'Premier League';
+export const compRounds = (c: number) => COMPS.find((x) => x[0] === c)?.[2] ?? 38;
+export const compOf = (v: string | null): number => {
+	const n = Number(v);
+	return COMPS.some((x) => x[0] === n) ? n : 39;
+};
 
 // ---- Trying it before signing up (T-120) ----
 // A signed-out visitor sees the round's fixtures (/btm/preview) and types scores; they are kept in
@@ -227,7 +242,7 @@ export function draftToSave(draft: Draft, ms: BtmMatch[], now: number): { m: Btm
 // [id, name, invite code, members, made by me]
 export type LeagueRef = [number, string, string, number, boolean];
 // as a BoardRow, but the position and rating are null for a member with no picks yet
-export type LeagueRow = [number | null, string, number | null, number, number, number, number, number, number, number, number, number, boolean];
+export type LeagueRow = [number | null, string, number | null, number, number, number, number, number, number, number, number, number, boolean, number?];
 export type LeagueTable = {
 	ok: boolean; error?: string; season?: number; round?: number | null; league?: number; name?: string; code?: string;
 	mine?: boolean; members?: number; top?: LeagueRow[];
@@ -244,7 +259,7 @@ export const leagueNameOk = (name: string) => /^[A-Za-z0-9][A-Za-z0-9 .'&!?_-]{1
 
 // The message a player shares: an invite to a league, or their picks for the round as a challenge
 export function inviteText(league: string): string {
-	return `Join my league "${league}" on Beat the Model: predict every Premier League score and see who beats the model.`;
+	return `Join my league "${league}" on Beat the Model: predict the scores and see who beats the model.`;
 }
 // A challenge link carries the sender's own code (T-124): a friend who opens it and saves a pick
 // becomes their rival. Kept in this browser until then, so it survives signing up.

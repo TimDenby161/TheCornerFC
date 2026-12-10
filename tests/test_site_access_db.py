@@ -71,20 +71,20 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.unlock_fpl_transfers(p_entry integer, p_season integer, p_event integer)",
     # free with an account (T-095, T-104): Beat the Model and Fantasy points
     "public.btm_pick(p_fixture integer, p_home integer, p_away integer)",
-    "public.btm_round(p_round integer)",
+    "public.btm_round(p_round integer, p_comp integer)",
     "public.btm_set_name(p_name text)",
     "public.btm_table(p_round integer)",
     # Beat the Model line-ups (T-117) and the round email's answer and switch (T-116)
     "public.btm_xi_pick(p_fixture integer, p_team integer, p_players integer[], p_formation text)",
-    "public.btm_xi_round(p_round integer)",
+    "public.btm_xi_round(p_round integer, p_comp integer)",
     "public.btm_xi_table(p_round integer)",
-    "public.btm_board(p_round integer)",
+    "public.btm_board(p_round integer, p_comp integer)",
     # Beat the Model's private leagues (T-121), each checking the caller
     "public.btm_league_create(p_name text)",
     "public.btm_league_join(p_code text)",
     "public.btm_league_leave(p_league bigint)",
     "public.btm_leagues_mine()",
-    "public.btm_league_table(p_league bigint, p_round integer)",
+    "public.btm_league_table(p_league bigint, p_round integer, p_comp integer)",
     # Beat the Model's challenges (T-124), each checking the caller
     "public.btm_challenge_code()",
     "public.btm_challenge_take(p_code text)",

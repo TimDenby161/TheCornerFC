@@ -921,6 +921,11 @@
   .xi-names li.xi-miss { color: var(--text-muted); }
   .btm-vs { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .btm-board td { vertical-align: top; }
+  .btm-rules { margin: 6px 0 8px; }
+  .btm-rules summary { cursor: pointer; }
+  .btm-rules ul { margin: 4px 0 0; padding-left: 18px; }
+  .btm-rules li { margin: 2px 0; }
+  #btm-comp { margin-bottom: 8px; }
   .btm-bot { margin-left: 3px; font-size: 11px; font-weight: 400; color: var(--text-muted); }
   .btm-bot-name { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
   .btm-bot-name:focus-visible { outline: 2px solid var(--text-muted); outline-offset: 2px; }

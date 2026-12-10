@@ -6,6 +6,14 @@ signed-out visitor with what they are and a way to sign in.
 
 ## Beat the Model (`/beat-the-model`)
 
+Four leagues since T-136 (owner, 2026-12-10): the Premier League (39), the Championship (40),
+League One (41) and League Two (42), each with its own rounds, chosen with a switch on the page
+(`?c=40`; none for the Premier League). The three count from 12 December 2026 (nothing earlier is filled in). Every round table and the frozen model rows carry `comp`,
+the league, in their key (`20261210_btm_efl.sql`); the season tables add every league together,
+so there is one leaderboard for the season. Nobody has to play every match, team or league: the
+rating is accuracy, with a small bonus for breadth (below). The round, results and season emails
+and the rivals' head-to-heads still count Premier League rounds only (`comp = 39`).
+
 Players predict the score of every Premier League match of a round before kick-off: 3 points for
 the exact score, 1 for the right result. The model plays too, with its most likely score (the
 `likely` field of the match row). Once a player has picked a match they see the model's score for
@@ -94,7 +102,8 @@ One table for both games, on the **Leaderboard** tab: the most accurate guesser,
   and exact scores (each / picks). Each is pulled toward everyone's average while there are few picks,
   as if the player also had 3 average XIs and 10 average score picks, so one lucky guess can't top
   it; a part never played counts as average. The average is the players' figures blended with the model's in the same season or round, the model counting as 10 XIs and 50 score picks (`btm_board_avg`, `20261130_btm_rating_prior.sql`): it decides the average while few have played, and fades as players pick more. Then a variety bonus: +1% a different team picked an
-  XI for, after the first, up to +10%. More picks only make the accuracy more the player's own.
+  XI for, after the first, up to +10%, and +2% a league played after the first, up to +6% (T-136:
+  "accuracy over a greater number of leagues and teams will get a higher score"). More picks only make the accuracy more the player's own.
 - The Model's row at the top is rated the same way, from everything it played, and takes no place.
 - Ties split by correct starters, then right results. The round email's "Season so far" place uses
   the same ranking.

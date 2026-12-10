@@ -36,9 +36,9 @@ DUE_FOR = timedelta(days=10)
 SEASON_ROW = 0          # email_results_sends.round for the season email
 
 PLAYED = """played as (
-    select user_id from public.btm_rounds where season = %(season)s and played > 0
+    select user_id from public.btm_rounds where season = %(season)s and comp = 39 and played > 0
     union
-    select user_id from public.btm_xi_rounds where season = %(season)s and played > 0)"""
+    select user_id from public.btm_xi_rounds where season = %(season)s and comp = 39 and played > 0)"""
 TOKENS = f"""
 with {PLAYED}
 insert into public.email_results (user_id)
@@ -64,11 +64,11 @@ left join lateral (
            max(r.points) as best,
            (array_agg(r.round order by r.points desc, r.round desc))[1] as best_round
     from public.btm_rounds r
-    where r.user_id = p.user_id and r.season = %(season)s and r.played > 0) s on true
+    where r.user_id = p.user_id and r.season = %(season)s and r.comp = 39 and r.played > 0) s on true
 left join lateral (
     select sum(x.played) as xis, sum(x.correct) as correct, sum(x.model) as model
     from public.btm_xi_rounds x
-    where x.user_id = p.user_id and x.season = %(season)s and x.played > 0) x on true
+    where x.user_id = p.user_id and x.season = %(season)s and x.comp = 39 and x.played > 0) x on true
 left join named n on n.user_id = p.user_id
 where u.email is not null and u.email_confirmed_at is not null and not coalesce(u.is_anonymous, false)
   and not exists (select 1 from public.email_results_sends e

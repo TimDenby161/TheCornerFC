@@ -59,14 +59,14 @@ RECIPIENTS = """
 with {named}
 select u.id, u.email, e.token, p.display_name,
        r.points, (select coalesce(sum(b.points), 0) from public.btm_model b
-                  where b.season = %(season)s and b.round = %(last)s) as model_points,
+                  where b.season = %(season)s and b.comp = 39 and b.round = %(last)s) as model_points,
        x.margin, x.played,
        n.pos, (select count(*) from named) as players
 from public.email_prefs e
 join auth.users u on u.id = e.user_id
 left join public.btm_players p on p.user_id = e.user_id
-left join public.btm_rounds r on r.user_id = e.user_id and r.season = %(season)s and r.round = %(last)s
-left join public.btm_xi_rounds x on x.user_id = e.user_id and x.season = %(season)s and x.round = %(last)s
+left join public.btm_rounds r on r.user_id = e.user_id and r.season = %(season)s and r.comp = 39 and r.round = %(last)s
+left join public.btm_xi_rounds x on x.user_id = e.user_id and x.season = %(season)s and x.comp = 39 and x.round = %(last)s
 left join named n on n.user_id = e.user_id
 where e.weekly and u.email is not null and u.email_confirmed_at is not null
   and not coalesce(u.is_anonymous, false)

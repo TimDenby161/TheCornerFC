@@ -7,7 +7,7 @@
 // RoundCard.tsx). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useState } from 'react';
-import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, varietyBonus, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, xiNames, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, xiNames, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -28,6 +28,8 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 	const [round, setRound] = useState<BtmRound | null>(null);
 	const [asked, setAsked] = useState<number | null>(null);
 	const [game, pick] = useGame();
+	const [comp, setCompRaw] = useComp();
+	const setComp = (c: number) => { if (c !== comp) { setAsked(null); setCompRaw(c); } };
 	const [focus, setFocus] = useState<number | null>(null);   // a league just joined or made
 	const [prefs, setPrefs] = useState<EmailPrefs | null>(null);
 	const [picked, setPicked] = useState(false);               // a pick saved on this visit
@@ -35,11 +37,11 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 	useEffect(() => {
 		if (email) void ask<{ ok: boolean } & EmailPrefs>('/email/prefs').then((r) => { if (r.ok) setPrefs(r as EmailPrefs); });
 	}, [email]);
-	const load = useCallback(async (r: number | null) => {
+	const load = useCallback(async (r: number | null, c: number) => {
 		setRound(null);
-		setRound(await ask<BtmRound>(`/btm/round${r ? `?r=${r}` : ''}`));
+		setRound(await ask<BtmRound>(`/btm/round?c=${c}${r ? `&r=${r}` : ''}`));
 	}, []);
-	useEffect(() => { if (email) void load(asked); }, [email, asked, load]);
+	useEffect(() => { if (email) void load(asked, comp); }, [email, asked, comp, load]);
 
 	if (!email) return <div id="btm-body"><InviteBanner /><ChallengeBanner /><Preview /></div>;
 	if (!round) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div><div className="stats-note">Loading…</div></div></div>;
@@ -51,7 +53,7 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 		setPicked(true);
 		setRound((x) => x && { ...x, matches: (x.matches || []).map((y) => (y.id === m.id ? m : y)) });
 	};
-	const step = (by: number) => n && setAsked(Math.max(1, Math.min(38, n + by)));
+	const step = (by: number) => n && setAsked(Math.max(1, Math.min(compRounds(comp), n + by)));
 	return <div id="btm-body">
 		<EmailAsk prefs={prefs} setPrefs={setPrefs} n={n} />
 		<JoinCard onJoined={(id) => { setFocus(id); setJoined(true); pick('leagues'); }} />
@@ -63,11 +65,12 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
+			{game !== 'leagues' && <CompSwitch comp={comp} setComp={setComp} />}
 			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer />}
-			{game === 'scores' && <><Round round={round} n={n} step={step} put={put} /><PickedTable round={round} n={n} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
-			{game === 'xi' && <XiRoundCard asked={asked} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
-			{game === 'table' && <Leaderboard n={n} key={`board-${round.season}-${n}`} />}
-			{game === 'leagues' && <Leagues n={n} focus={focus} onMade={() => setJoined(true)} />}
+			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
+			{game === 'xi' && <XiRoundCard asked={asked} comp={comp} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
+			{game === 'table' && <Leaderboard n={n} comp={comp} key={`board-${round.season}-${comp}-${n}`} />}
+			{game === 'leagues' && <Leagues n={n} comp={comp} focus={focus} onMade={() => setJoined(true)} />}
 		</div>
 		<Remind key={game} prefs={prefs} setPrefs={setPrefs} moment={remindMoment(game, picked, joined)} n={n} />
 	</div>;
@@ -75,16 +78,19 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 
 // ---- The table if your picks come true: the league now with the player's picks in the round
 // shown added as results, asked once a visit (one copy kept for everyone) once there is a pick ----
-let standAsked: Promise<StandRow[] | null> | null = null;
-function PickedTable({ round, n }: { round: BtmRound; n: number | null }) {
+const standAsked = new Map<number, Promise<StandRow[] | null>>();
+function PickedTable({ round, n, comp }: { round: BtmRound; n: number | null; comp: number }) {
 	const ms = round.matches || [];
 	const [rows, setRows] = useState<StandRow[] | null>(null);
 	const any = ms.some((m) => m.pick);
 	useEffect(() => {
 		if (!any) return;
-		standAsked ??= ask<{ ok: boolean; table?: StandRow[] }>('/btm/standings').then((r) => (r.ok ? (r as { table?: StandRow[] }).table ?? null : null));
-		void standAsked.then(setRows);
-	}, [any]);
+		if (!standAsked.has(comp)) standAsked.set(comp, ask<{ ok: boolean; table?: StandRow[] }>(`/btm/standings?c=${comp}`)
+			.then((r) => (r.ok ? (r as { table?: StandRow[] }).table ?? null : null)));
+		let gone = false;
+		void standAsked.get(comp)!.then((x) => { if (!gone) setRows(x); });
+		return () => { gone = true; };
+	}, [any, comp]);
 	if (!any || !rows?.length) return null;
 	const t = tableIfPicks(rows, ms);
 	if (!t.used) return null;
@@ -93,7 +99,7 @@ function PickedTable({ round, n }: { round: BtmRound; n: number | null }) {
 		: by < 0 ? <span className="btm-down" aria-label={`down ${-by}`}>▼{-by}</span> : <span className="btm-same" aria-label="no change">–</span>;
 	return <div className="stats-card" id="btm-picked-table">
 		<div className="stats-label">{n ? `The table if your round ${n} picks come true` : 'The table if your picks come true'}</div>
-		<div className="stats-note">The Premier League table now, with your {t.used} {t.used === 1 ? 'pick' : 'picks'} for matches not yet played added as results. Arrows show each club's move.</div>
+		<div className="stats-note">The {compName(comp)} table now, with your {t.used} {t.used === 1 ? 'pick' : 'picks'} for matches not yet played added as results. Arrows show each club's move.</div>
 		<div className="fpl-scroll"><table className="calib-table btm-table btm-league">
 			<thead><tr><th>#</th><th>Club</th><th title="Places moved">+/–</th><th title="Played">P</th><th className="btm-wide" title="Won">W</th><th className="btm-wide" title="Drawn">D</th>
 				<th className="btm-wide" title="Lost">L</th><th title="Goal difference">GD</th><th title="Points">Pts</th></tr></thead>
@@ -407,7 +413,7 @@ function Challenge({ round, n, toLeagues }: { round: BtmRound; n: number | null;
 	</div>;
 }
 
-function Leagues({ n, focus, onMade }: { n: number | null; focus: number | null; onMade: () => void }) {
+function Leagues({ n, comp, focus, onMade }: { n: number | null; comp: number; focus: number | null; onMade: () => void }) {
 	const [list, setList] = useState<LeagueRef[] | null>(null);
 	const [err, setErr] = useState('');
 	const [chosen, setChosen] = useState<number | null>(focus);
@@ -430,7 +436,7 @@ function Leagues({ n, focus, onMade }: { n: number | null; focus: number | null;
 			</div>}
 			<NewLeague onMade={(id) => { setChosen(id); onMade(); void load(); }} />
 		</div>
-		{chosen != null && <LeagueCard key={chosen} id={chosen} n={n} onLeft={() => { setChosen(null); void load(); }} />}
+		{chosen != null && <LeagueCard key={chosen} id={chosen} n={n} comp={comp} onLeft={() => { setChosen(null); void load(); }} />}
 	</div>;
 }
 
@@ -453,16 +459,16 @@ function NewLeague({ onMade }: { onMade: (id: number) => void }) {
 	</form>;
 }
 
-function LeagueCard({ id, n, onLeft }: { id: number; n: number | null; onLeft: () => void }) {
+function LeagueCard({ id, n, comp, onLeft }: { id: number; n: number | null; comp: number; onLeft: () => void }) {
 	const [which, setWhich] = useState<'season' | 'round'>('season');
 	const [t, setT] = useState<LeagueTable | null>(null);
 	const [leaving, setLeaving] = useState(false);
 	useEffect(() => {
 		let gone = false;
 		setT(null);
-		void ask<LeagueTable>(`/btm/league?id=${id}${which === 'round' && n ? `&r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
+		void ask<LeagueTable>(`/btm/league?id=${id}${which === 'round' && n ? `&r=${n}&c=${comp}` : ''}`).then((x) => { if (!gone) setT(x); });
 		return () => { gone = true; };
-	}, [id, which, n]);
+	}, [id, which, n, comp]);
 	const leave = async () => {
 		const r = await ask<{ ok: boolean }>('/btm/league/leave', { league: id });
 		if (r.ok) onLeft();
@@ -477,7 +483,7 @@ function LeagueCard({ id, n, onLeft }: { id: number; n: number | null; onLeft: (
 	return <div className="stats-card" id="btm-league">
 		<div className="fpl-filters"><span className="stats-label">{t.name}</span>
 			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
-			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
+			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>{compName(comp)} round {n}</button>}
 		</div>
 		<div className="fpl-scroll"><table className="calib-table btm-table btm-board">
 			<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
@@ -599,16 +605,16 @@ function Name({ name, onSaved }: { name: string | null; onSaved: (name: string) 
 	</div>;
 }
 
-function Round({ round, n, step, put }: { round: BtmRound; n: number | null; step: (by: number) => void; put: (m: BtmMatch) => void }) {
+function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | null; comp: number; step: (by: number) => void; put: (m: BtmMatch) => void }) {
 	const ms = round.matches || [];
 	const score = roundScore(ms);
 	const team = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
 	return <div className="stats-card" id="btm-round">
 		<div className="fpl-filters">
-			<span className="stats-label">{n ? `Round ${n}` : 'No round to play yet'}</span>
+			<span className="stats-label">{n ? `${compName(comp)} round ${n}` : 'No round to play yet'}</span>
 			{n && <span className="fpl-pager">
 				<button type="button" className="filter-chip" aria-label="Previous round" disabled={n <= 1} onClick={() => step(-1)}>◀</button>
-				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= 38} onClick={() => step(1)}>▶</button></span>}
+				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= compRounds(comp)} onClick={() => step(1)}>▶</button></span>}
 		</div>
 		{score.marked > 0 && <div className={`btm-total${score.you > score.model ? ' ahead' : ''}`}>
 			<div className="btm-head">{scoreHeadline(score)}</div>
@@ -616,7 +622,7 @@ function Round({ round, n, step, put }: { round: BtmRound; n: number | null; ste
 		<div className="stats-note">A pick is final once saved, and you'll see the model's score straight away. Picks close at kick-off.</div>
 		<div className="btm-list">
 			{ms.length ? ms.map((m) => <MatchRow key={m.id} m={m} home={team(m.home)} away={team(m.away)} put={put} />)
-				: <div className="stats-note">No Premier League matches listed for this round yet.</div>}
+				: <div className="stats-note">No {compName(comp)} matches listed for this round yet.</div>}
 		</div>
 	</div>;
 }
@@ -667,15 +673,15 @@ function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: str
 
 // ---- Line-ups (T-117) ----
 
-function XiRoundCard({ asked, step, onPicked }: { asked: number | null; step: (by: number) => void; onPicked: () => void }) {
+function XiRoundCard({ asked, comp, step, onPicked }: { asked: number | null; comp: number; step: (by: number) => void; onPicked: () => void }) {
 	const [round, setRound] = useState<XiRound | null>(null);
 	const [open, setOpen] = useState<string | null>(null);   // "fixture-team" being picked
 	useEffect(() => {
 		let gone = false;
 		setRound(null);
-		void ask<XiRound>(`/btm/xi/round${asked ? `?r=${asked}` : ''}`).then((r) => { if (!gone) setRound(xiRoundNames(r)); });
+		void ask<XiRound>(`/btm/xi/round?c=${comp}${asked ? `&r=${asked}` : ''}`).then((r) => { if (!gone) setRound(xiRoundNames(r)); });
 		return () => { gone = true; };
-	}, [asked]);
+	}, [asked, comp]);
 	if (!round) return <div className="stats-card" id="btm-xi"><div className="stats-label">Line-ups</div><div className="stats-note">Loading…</div></div>;
 	if (!round.ok) return <div className="stats-card" id="btm-xi"><div className="stats-label">Line-ups</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div>;
@@ -691,10 +697,10 @@ function XiRoundCard({ asked, step, onPicked }: { asked: number | null; step: (b
 	const score = xiRoundScore(ms);
 	return <div className="stats-card" id="btm-xi">
 		<div className="fpl-filters">
-			<span className="stats-label">{n ? `Round ${n} line-ups` : 'No round to play yet'}</span>
+			<span className="stats-label">{n ? `${compName(comp)} round ${n} line-ups` : 'No round to play yet'}</span>
 			{n && <span className="fpl-pager">
 				<button type="button" className="filter-chip" aria-label="Previous round" disabled={n <= 1} onClick={() => step(-1)}>◀</button>
-				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= 38} onClick={() => step(1)}>▶</button></span>}
+				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= compRounds(comp)} onClick={() => step(1)}>▶</button></span>}
 		</div>
 		{score.xis > 0 && <div className={`btm-total${score.you > score.model ? ' ahead' : ''}`}>
 			<div className="btm-head">{score.you > score.model ? `You've beaten the model by ${score.you - score.model}` : score.you === score.model ? 'Level with the model' : `The model leads you by ${score.model - score.you}`}</div>
@@ -705,7 +711,7 @@ function XiRoundCard({ asked, step, onPicked }: { asked: number | null; step: (b
 				<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
 				{[m.home, m.away].map((t) => <XiTeam key={t} m={m} teamId={t} name={team(t)} open={open === `${m.id}-${t}`}
 					onOpen={() => setOpen(open === `${m.id}-${t}` ? null : `${m.id}-${t}`)} onSaved={(p, f) => saved(m, t, p, f)} />)}
-			</div>) : <div className="stats-note">No Premier League matches listed for this round yet.</div>}
+			</div>) : <div className="stats-note">No {compName(comp)} matches listed for this round yet.</div>}
 		</div>
 	</div>;
 }
@@ -737,44 +743,46 @@ function XiTeam({ m, teamId, name, open, onOpen, onSaved }: { m: XiMatch; teamId
 }
 
 // The one leaderboard: the most accurate guesser, not the busiest (owner, 2026-11-30)
-function Leaderboard({ n }: { n: number | null }) {
+function Leaderboard({ n, comp }: { n: number | null; comp: number }) {
 	const [which, setWhich] = useState<'season' | 'round'>('season');
 	const [t, setT] = useState<Board | null>(null);
 	useEffect(() => {
 		let gone = false;
 		setT(null);
-		void ask<Board>(`/btm/board${which === 'round' && n ? `?r=${n}` : ''}`).then((x) => { if (!gone) setT(x); });
+		void ask<Board>(`/btm/board${which === 'round' && n ? `?r=${n}&c=${comp}` : ''}`).then((x) => { if (!gone) setT(x); });
 		return () => { gone = true; };
-	}, [which, n]);
+	}, [which, n, comp]);
+	const bonus = (teams: number, leagues?: number) => varietyBonus(teams, leagues ?? 1) > 0 && <div className="btm-vs">+{varietyBonus(teams, leagues ?? 1)}%</div>;
 	const row = (r: BoardRow, rank: number | null) => <tr key={`${r[0]}-${r[1]}`} className={r[12] ? 'me' : undefined}>
 		<td>{rank ?? '–'}</td><td className="fpl-player">{r[1]}</td><td><b>{r[2].toFixed(1)}</b></td>
 		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td>
-		<td className="btm-wide">{r[11]}{varietyBonus(r[11]) > 0 && <div className="btm-vs">+{varietyBonus(r[11])}%</div>}</td>
+		<td className="btm-wide">{r[11]}</td><td className="btm-wide">{r[13] ?? 1}{bonus(r[11], r[13])}</td>
 	</tr>;
 	// a bot: rated and ranked as a player, quietly tagged; its rule shows on a tap
 	const bot = (r: BotRow, rank: number) => <BotLine key={`bot-${r[0]}`} r={r} rank={rank} />;
 	const model = (mm: NonNullable<Board['model']>, rank: number | null) => <tr className="model" key="model"><td>{rank ?? ''}</td><td className="fpl-player">The Model</td>
 		<td>{mm[6] != null && <b>{mm[6].toFixed(1)}</b>}</td>
-		<td>{frac(mm[0], mm[1] * 11)}</td><td>{frac(mm[2], mm[4])}</td><td>{frac(mm[3], mm[4])}</td><td className="btm-wide">{mm[5]}</td></tr>;
+		<td>{frac(mm[0], mm[1] * 11)}</td><td>{frac(mm[2], mm[4])}</td><td>{frac(mm[3], mm[4])}</td><td className="btm-wide">{mm[5]}</td>
+		<td className="btm-wide">{mm[7] ?? 1}{bonus(mm[5], mm[7])}</td></tr>;
 	const shown = t?.top || [];
 	const m = t?.model;
 	return <div className="stats-card" id="btm-board">
 		<div className="fpl-filters"><span className="stats-label">Leaderboard</span>
 			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
-			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>Round {n}</button>}
+			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>{compName(comp)} round {n}</button>}
 		</div>
-		<div className="stats-note">The most accurate guesser, not the one who guesses most. Your rating is the average of your three accuracies (starters, exact scores, results) out of 100. With only a few picks it is pulled toward everyone's average, so one lucky guess can't top it. +1% for each different team you pick an XI for, up to +10%.</div>
+		<Rules />
 		{!t ? <div className="stats-note">Loading…</div>
 			: !t.ok ? <div className="stats-note mt-warn" role="alert">{t.error || UNREACHABLE}</div>
 			: <div className="fpl-scroll"><table className="calib-table btm-table btm-board">
 				<thead><tr><th>#</th><th>Player</th><th title="Out of 100">Rating</th><th title="Correct starters out of 11 a XI">Starters</th>
-					<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th><th className="btm-wide" title="Different teams picked an XI for">Teams</th></tr></thead>
+					<th title="Exact scores out of matches picked">Exact</th><th title="Right results out of matches picked">Results</th><th className="btm-wide" title="Different teams picked an XI for">Teams</th><th className="btm-wide" title="Leagues played, and the bonus for breadth">Leagues</th></tr></thead>
 				<tbody>
 					{/* The Model at the top, unnumbered, until it has a rating to be ranked by */}
 					{m && m[6] == null && model(m, null)}
 					{shown.length || t.bots?.length
 						? boardRanks(shown, t.bots || [], m).map((x) => (x.kind === 'bot' ? bot(x.row, x.rank) : x.kind === 'model' ? model(x.row, x.rank) : row(x.row, x.rank)))
-						: <tr><td colSpan={7}>No picks scored yet: the table fills as matches are played.</td></tr>}
+						: <tr><td colSpan={8}>No picks scored yet: the table fills as matches are played.</td></tr>}
 					{t.me && !shown.some((r) => r[12]) && row(t.me, null)}
 				</tbody></table></div>}
 		{t?.ok && !!t.players && <div className="stats-note">{t.players} {t.players === 1 ? 'player' : 'players'} with a name. Ties split by correct starters, then results. Everyone is ranked by rating: players, The Model and the bots, which play every match by a fixed rule (tap one to see it).</div>}
@@ -792,5 +800,39 @@ function BotLine({ r, rank }: { r: BotRow; rank: number }) {
 		</td>
 		<td><b>{r[2].toFixed(1)}</b></td>
 		<td>{frac(r[3], r[4] * 11)}</td><td>{frac(r[6], r[8])}</td><td>{frac(r[7], r[8])}</td><td className="btm-wide">{r[11]}</td>
+		<td className="btm-wide">{r[12] ?? 1}{varietyBonus(r[11], r[12] ?? 1) > 0 && <div className="btm-vs">+{varietyBonus(r[11], r[12] ?? 1)}%</div>}</td>
 	</tr>;
+}
+
+// The rules, on the leaderboard (owner, 2026-12-10): nobody has to play everything; the rating is
+// accuracy, with a little more for accuracy over more teams and leagues
+function Rules() {
+	return <details className="btm-rules" open>
+		<summary className="stats-label">Rules</summary>
+		<ul className="stats-note">
+			<li>Play as much or as little as you like: you don't have to predict every match, every team or every league. You're rated on how accurate your picks are, not on how many you make.</li>
+			<li>Scores: 3 points for the exact score, 1 for the right result. Line-ups: a point for each correct starter.</li>
+			<li>Your rating is the average of your three accuracies (correct starters, exact scores, right results), out of 100. With only a few picks it is pulled toward everyone's average, so one lucky guess can't top the table.</li>
+			<li>Accuracy over more teams and leagues scores higher: +1% for each different team you pick an XI for after the first (up to +10%), and +2% for each league you play after the first (up to +6%).</li>
+			<li>One table for the season across all four leagues: {COMPS.map((c) => c[1]).join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each league has its own rounds.</li>
+		</ul>
+	</details>;
+}
+
+// The league being played, kept in the address (?c=40; none for the Premier League)
+function useComp(): [number, (c: number) => void] {
+	const [comp, setC] = useState<number>(() => compOf(new URLSearchParams(window.location.search).get('c')));
+	return [comp, (c) => {
+		setC(c);
+		const u = new URL(window.location.href);
+		if (c === 39) u.searchParams.delete('c'); else u.searchParams.set('c', String(c));
+		window.history.replaceState(null, '', u);
+	}];
+}
+
+function CompSwitch({ comp, setComp }: { comp: number; setComp: (c: number) => void }) {
+	return <div className="fpl-filters" id="btm-comp" role="group" aria-label="League">
+		<span className="stats-label">League</span>
+		{COMPS.map(([c, name]) => <button type="button" key={c} className="filter-chip" aria-pressed={comp === c} onClick={() => setComp(c)}>{name}</button>)}
+	</div>;
 }

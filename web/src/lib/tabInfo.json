@@ -369,7 +369,7 @@
 		"key": []
 	},
 	"btm": {
-		"intro": "Predict the score of every Premier League match before kick-off and see if you can beat our model. 3 points for the exact score, 1 for the right result. Free with an account.",
+		"intro": "Predict scores and starting XIs in the Premier League, Championship, League One and League Two, and see if you can beat our model. Play as many or as few as you like: you're rated on accuracy. Free with an account.",
 		"more": "",
 		"key": []
 	}

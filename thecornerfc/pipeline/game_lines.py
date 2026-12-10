@@ -42,8 +42,8 @@ with pairs as (
 select p.me, bp.display_name, mine.points, theirs.points
 from pairs p
 join public.btm_players bp on bp.user_id = p.them and bp.display_name is not null
-join public.btm_rounds mine on mine.user_id = p.me and mine.season = %s and mine.round = %s and mine.played > 0
-join public.btm_rounds theirs on theirs.user_id = p.them and theirs.season = %s and theirs.round = %s and theirs.played > 0
+join public.btm_rounds mine on mine.user_id = p.me and mine.season = %s and mine.comp = 39 and mine.round = %s and mine.played > 0
+join public.btm_rounds theirs on theirs.user_id = p.them and theirs.season = %s and theirs.comp = 39 and theirs.round = %s and theirs.played > 0
 order by p.me, bp.display_name"""
 
 
@@ -56,7 +56,7 @@ scored as (
            rank() over (partition by m.league_id order by r.points desc) as pos,
            count(*) over (partition by m.league_id) as players
     from public.btm_league_members m
-    join public.btm_rounds r on r.user_id = m.user_id and r.season = %s and r.round = %s and r.played > 0
+    join public.btm_rounds r on r.user_id = m.user_id and r.season = %s and r.comp = 39 and r.round = %s and r.played > 0
     left join public.btm_players p on p.user_id = m.user_id
     where m.league_id in (select league_id from mine))
 select mine.user_id, l.name, s.user_id, s.display_name, s.points
@@ -70,7 +70,7 @@ order by mine.user_id, l.name, s.display_name"""
 HISTORY = """
 select r.user_id, r.round, r.points, 2 * r.model_exact + r.model_results
 from public.btm_rounds r
-where r.user_id = any(%s::uuid[]) and r.season = %s and r.round <= %s and r.played > 0
+where r.user_id = any(%s::uuid[]) and r.season = %s and r.comp = 39 and r.round <= %s and r.played > 0
 order by r.user_id, r.round"""
 STREAK_FROM = 2     # "beaten the model N rounds running" from 2
 BEST_AFTER = 3      # "your best round yet" once 3 rounds came before
@@ -131,9 +131,9 @@ select p.me, bp.display_name,
        count(*) filter (where mine.points < theirs.points)
 from pairs p
 join public.btm_players bp on bp.user_id = p.them and bp.display_name is not null
-join public.btm_rounds mine on mine.user_id = p.me and mine.season = %s and mine.played > 0
+join public.btm_rounds mine on mine.user_id = p.me and mine.season = %s and mine.comp = 39 and mine.played > 0
 join public.btm_rounds theirs on theirs.user_id = p.them and theirs.season = mine.season
-     and theirs.round = mine.round and theirs.played > 0
+     and theirs.comp = mine.comp and theirs.round = mine.round and theirs.played > 0
 group by p.me, bp.display_name
 order by p.me, bp.display_name"""
 

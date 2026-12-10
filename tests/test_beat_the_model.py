@@ -290,3 +290,64 @@ class LeaguesMigrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+EFL = ROOT / "db/migrations/20261210_btm_efl.sql"
+
+
+class EflMigrationTest(unittest.TestCase):
+    """The Championship, League One and League Two in the game (T-136)."""
+
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(EFL.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_every_round_table_is_keyed_by_league(self):
+        sql = EFL.read_text()
+        for table in ("btm_model", "btm_xi_model", "btm_rounds", "btm_xi_rounds", "btm_bot_rounds"):
+            self.assertIn(f"ALTER TABLE public.{table} ADD COLUMN IF NOT EXISTS comp smallint NOT NULL DEFAULT 39;", sql)
+        self.assertIn("PRIMARY KEY (season, comp, round, user_id)", sql)
+        self.assertIn("PRIMARY KEY (bot, season, comp, round)", sql)
+        for target in ("(season, comp, round, user_id) DO UPDATE", "(bot, season, comp, round) DO UPDATE"):
+            self.assertIn(target, sql)
+        self.assertNotIn("ON CONFLICT (season, round, user_id)", sql)
+        self.assertNotIn("ON CONFLICT (bot, season, round)", sql)
+
+    def test_the_four_leagues_and_no_other(self):
+        sql = EFL.read_text()
+        self.assertNotIn("WHERE m.league_id = 39", sql)
+        self.assertNotIn("x.league_id = 39", sql)
+        self.assertIn("p_comp IN (39, 40, 41, 42)", sql)
+        self.assertEqual(sql.count("league_id IN (39, 40, 41, 42)"), 4)
+        # nothing of the new leagues from before they joined the game (no XI known only afterwards)
+        self.assertEqual(sql.count("AND (m.league_id = 39 OR m.kickoff >= '2026-12-12 00:00+00'::timestamptz)"), 2)
+
+    def test_the_site_calls_keep_working_before_the_new_page(self):
+        sql = EFL.read_text()
+        for fn in ("btm_round(p_round integer DEFAULT NULL, p_comp integer DEFAULT 39)",
+                   "btm_xi_round(p_round integer DEFAULT NULL, p_comp integer DEFAULT 39)",
+                   "btm_board(p_round integer DEFAULT NULL, p_comp integer DEFAULT 39)",
+                   "btm_league_table(p_league bigint, p_round integer DEFAULT NULL, p_comp integer DEFAULT 39)"):
+            self.assertIn(fn, sql)
+        # the old one-argument functions go, so a call is never ambiguous
+        for old in ("btm_round(integer)", "btm_xi_round(integer)", "btm_board(integer)", "btm_league_table(bigint, integer)"):
+            self.assertIn(f"DROP FUNCTION IF EXISTS public.{old};", sql)
+        # the emails' two-argument board stays, as the Premier League's
+        self.assertIn("SELECT * FROM public.btm_board_rows(p_season, p_round, 39);", sql)
+
+    def test_the_bonus_counts_leagues(self):
+        sql = EFL.read_text()
+        self.assertIn("LEAST(0.10, 0.01 * GREATEST(coalesce(p_teams, 0) - 1, 0))", sql)
+        self.assertIn("LEAST(0.06, 0.02 * GREATEST(coalesce(p_leagues, 0) - 1, 0))", sql)
+
+    def test_only_signed_in_players_reach_it(self):
+        sql = EFL.read_text()
+        self.assertNotIn("TO anon", sql)
+        self.assertNotIn("TO PUBLIC", sql)
+        self.assertEqual(re.findall(r"GRANT EXECUTE ON FUNCTION ([^;]*?) TO authenticated;", sql, re.S),
+                         ["public.btm_round(integer, integer), public.btm_xi_round(integer, integer),\n"
+                          "            public.btm_board(integer, integer), public.btm_league_table(bigint, integer, integer)"])
+
+    def test_every_function_pins_its_search_path(self):
+        sql = EFL.read_text()
+        for body in re.split(r"CREATE OR REPLACE FUNCTION ", sql)[1:]:
+            self.assertIn("SET search_path = ''", body.split("AS $$")[0], body[:60])
