@@ -1,4 +1,4 @@
--- Repeatable. Applied 2026-12-10 to staging; not yet to production.
+-- Repeatable. Applied 2026-12-10, to staging and to production.
 -- Beat the Model line-ups (T-135, owner's decision 2026-12-10: "save it with the XI"): a player
 -- picks an XI on a pitch in a formation of their choice (the club's usual one first) and drags each
 -- player into a position. The formation is saved with the XI ('4-3-3', back to front, the keeper
