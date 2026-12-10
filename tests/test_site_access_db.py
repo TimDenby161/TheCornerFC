@@ -51,12 +51,14 @@ ANON_FUNCTIONS = {
     "public.email_results_stop(p_token uuid)",
     # a Beat the Model league invite's name and size, for the page its link opens (T-121)
     "public.btm_league_peek(p_code text)",
+    # the posting run's private figures, with the secret word (20261210_social_docs.sql): the public key only
+    "public.social_doc(p_key text)",
     # a Beat the Model challenge's sender's name, for the page its link opens (T-124)
     "public.btm_challenge_peek(p_code text)",
     # the site news's one-click unsubscribe (T-127: the token is the key)
     "public.email_site_news_stop(p_token uuid)",
 }
-SIGNED_IN_FUNCTIONS = ANON_FUNCTIONS | {
+SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.admin_doc(p_name text)",
     "public.admin_match_model()",
     "public.admin_match_model_compare()",
