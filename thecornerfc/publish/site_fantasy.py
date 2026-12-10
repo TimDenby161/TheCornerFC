@@ -177,7 +177,8 @@ def export_fantasy_predictions(conn, doc=None):
     """fpl_predictions: every player's expected points for the next PREDICTION_GWS gameweeks
     (FPL's gameweeks once FPL is captured, else API-Football rounds), with FPL position and price.
     Same code as the fantasy snapshots, with v1.6's frozen parameters (the version the site shows)
-    unless doc is given. Owner only (store_owner_doc). Not critical: a failure skips it."""
+    unless doc is given. Owner only (store_owner_doc). Returns the document (None when skipped), for
+    the social doc's fantasy lists. Not critical: a failure skips it."""
     try:
         from ..fantasy_games import fantasy_snapshots
         now = datetime.now(timezone.utc)
@@ -204,8 +205,10 @@ def export_fantasy_predictions(conn, doc=None):
         team_ids = sorted({t for v in fixtures.values() for t in v[1:3]})
         team_info = {t: [n, c] for t, n, c in conn.execute(
             "select team_id, name, code from teams where team_id = any(%s)", [team_ids])}
-        store_owner_doc(conn, "fpl_predictions", fantasy_prediction_payload(
-            fixtures, teams_out, doc, fpl_players, names, team_info, source=source, captured=captured))
+        payload = fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info,
+                                             source=source, captured=captured)
+        store_owner_doc(conn, "fpl_predictions", payload)
+        return payload
     except Exception:
         conn.rollback()
         log.exception("Fantasy predictions export skipped")

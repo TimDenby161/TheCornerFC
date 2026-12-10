@@ -19,7 +19,9 @@ ALLOWED = {
     "site_players": {"site_files"},
     "site_clubs": {"site_files", "tables"},
     "site_fantasy": {"site_files"},
-    "export": {"tables", "site_files", "site_matches", "site_record", "site_players", "site_clubs", "site_fantasy"},
+    "site_social": {"site_files"},
+    "export": {"tables", "site_files", "site_matches", "site_record", "site_players", "site_clubs", "site_fantasy",
+               "site_social"},
 }
 
 

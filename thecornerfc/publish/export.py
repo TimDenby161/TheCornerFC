@@ -155,6 +155,7 @@ from .site_clubs import (
     export_nations,
     headline_projection,
 )
+from .site_social import export_social  # noqa: F401 (re-exported)
 from .site_fantasy import (
     FANTASY_RESULTS,
     FPL_POSITIONS,
@@ -335,6 +336,12 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     export_leagues(conn, out_dir)
     export_player_pages(conn, out_dir, detail, listed["free"])
     export_fantasy(conn, out_dir)
-    export_fantasy_predictions(conn)
+    fantasy = export_fantasy_predictions(conn)
+    # the figures for the Instagram and X posts, read by the posting run with a secret word
+    # (site_social, owner's decision 2026-12-10)
+    from ..models.positions import GROUPS
+    export_social(conn, player_rows=listed["rows"], future_seasons=listed["future_seasons"], groups=GROUPS,
+                  teams=site["teams"], matches=matches, match_fields=SITE_MATCH_FIELDS,
+                  competitions=competitions, fantasy=fantasy, now=now)
     export_efl_fantasy(conn, out_dir)
     export_nations(conn, out_dir)

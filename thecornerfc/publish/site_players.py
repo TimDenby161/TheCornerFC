@@ -159,7 +159,7 @@ def export_players(conn, out_dir=OUT_DIR, rankings=()):
     predicted XI (site_next_xi). rankings: the rows of rankings.json, for each club's world
     rank. Returns ({player: his club}, {"stored": whether the table was written,
     "future_seasons", "teams": the names of the players' clubs, "free": the players in the paid
-    tier's free slice})."""
+    tier's free slice, "rows": site_player_rows' rows, for the social doc})."""
     # Listed: 450+ minutes in his last 20 appearances, a 1,500+ minute season in the seasons
     # shown (an established player back from injury, e.g. John Stones), or in a current squad
     # (a new signing). His club: the squad he's in now (team_squads), else the club the weekly
@@ -264,7 +264,8 @@ def export_players(conn, out_dir=OUT_DIR, rankings=()):
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions
     return {r[0]: r[5] for r in players}, {"stored": stored, "future_seasons": future_seasons, "teams": teams,
-                                           "free": {p["player_id"] for p in site_rows if p["free"]}}
+                                           "free": {p["player_id"] for p in site_rows if p["free"]},
+                                           "rows": site_rows}
 
 
 def shown_position_ranks(position, ability, ranks):

@@ -181,6 +181,18 @@ def store_owner_doc(conn, name, payload):
     conn.commit()
 
 
+def store_social_doc(conn, payload):
+    """The figures for the Instagram and X posts (site_social, owner's decision 2026-12-10) go to
+    social_docs, never .export or site.docs: the posting run reads them with a secret word
+    through social_doc() (db/migrations/20261210_social_docs.sql). Raises if the table is missing
+    or the connection is read-only: the caller treats that as a skipped export."""
+    config.require_db_write("store the social doc")
+    conn.execute("""insert into social_docs (name, doc, updated_at) values ('social', %s::jsonb, now())
+                    on conflict (name) do update set doc = excluded.doc, updated_at = excluded.updated_at""",
+                 [json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":"))])
+    conn.commit()
+
+
 ADMIN_DOCS = ("bets", "model_changes", "live_tracking")
 
 
