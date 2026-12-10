@@ -75,7 +75,7 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.btm_set_name(p_name text)",
     "public.btm_table(p_round integer)",
     # Beat the Model line-ups (T-117) and the round email's answer and switch (T-116)
-    "public.btm_xi_pick(p_fixture integer, p_team integer, p_players integer[])",
+    "public.btm_xi_pick(p_fixture integer, p_team integer, p_players integer[], p_formation text)",
     "public.btm_xi_round(p_round integer)",
     "public.btm_xi_table(p_round integer)",
     "public.btm_board(p_round integer)",

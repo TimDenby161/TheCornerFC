@@ -90,6 +90,38 @@ class LineupsMigrationTest(unittest.TestCase):
 
 
 
+FORMATION = ROOT / "db/migrations/20261210_btm_xi_formation.sql"
+
+
+class FormationMigrationTest(unittest.TestCase):
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(FORMATION.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_only_signed_in_players_reach_the_new_pick_and_the_old_one_is_gone(self):
+        sql = FORMATION.read_text()
+        self.assertNotIn("TO anon", sql)
+        self.assertIn("DROP FUNCTION IF EXISTS public.btm_xi_pick(integer, integer, integer[]);", sql)
+        self.assertIn("REVOKE ALL ON FUNCTION public.btm_xi_pick(integer, integer, integer[], text) FROM PUBLIC;", sql)
+        # the site's call with three arguments goes on working until the new page is deployed
+        self.assertIn("p_formation text DEFAULT NULL", sql)
+
+    def test_the_xi_keeps_its_order_and_the_formation_is_checked(self):
+        sql = FORMATION.read_text()
+        self.assertNotIn("array_agg(DISTINCT", sql)   # the old pick sorted the ids, losing their places
+        self.assertIn("VALUES (v_me, p_fixture, p_team, p_players, p_formation)", sql)
+        self.assertIn("regexp_split_to_table(p_formation, '-') x) <> 10", sql)
+
+    def test_the_round_still_shows_the_model_xi_only_once_picks_close(self):
+        sql = FORMATION.read_text()
+        self.assertIn("'model', CASE WHEN public.btm_xi_close(m.kickoff) <= pg_catalog.now()", sql)
+        self.assertIn("'formation', k.formation,", sql)
+
+    def test_every_function_pins_its_search_path(self):
+        sql = FORMATION.read_text()
+        functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
+        self.assertEqual(len(re.findall(r"SET search_path = ''", sql)), len(functions))
+
+
 BOARD = ROOT / "db/migrations/20261130_btm_board.sql"
 
 

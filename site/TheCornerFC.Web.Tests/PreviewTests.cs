@@ -169,4 +169,30 @@ public class BtmLeagueTests
             Assert.Equal("Bearer access-9", site.Handler.Sent.Single(x => Fn(x) == fn).Headers.Authorization!.ToString());
         Assert.Contains("\"p_code\":\"QWERTY1234\"", site.Handler.Bodies[site.Handler.Sent.Single(x => Fn(x) == "btm_challenge_take")]);
     }
+
+    // The table if your picks come true: the standings sent as numbers only, in rank order, first group
+    [Fact]
+    public void The_standings_are_sent_as_the_tables_numbers_only()
+    {
+        static TableRow R(string? g, int rank, int team, int pts) => new(g, rank, team, 10, 3, 1, 6, 12, 15, -3, pts, "WWLDL", "Relegation", 1.2, 1.4, 5);
+        var rows = BeatTheModel.StandRows([R(null, 2, 50, 10), R(null, 1, 40, 22)]);
+        Assert.Equal([[40, 10, 3, 1, 6, 12, 15, 22], [50, 10, 3, 1, 6, 12, 15, 10]], rows);
+        Assert.Single(BeatTheModel.StandRows([R("A", 1, 40, 9), R("B", 1, 50, 9)]));
+        Assert.Empty(BeatTheModel.StandRows([]));
+    }
+
+    // The line-up picker (T-135): the formations it may send, the club's usual one, its kit
+    [Fact]
+    public void Formations_are_checked_and_the_usual_one_is_the_most_used_lately()
+    {
+        Assert.Equal("4-2-3-1", BeatTheModel.Formation("4-2-3-1"));
+        foreach (var bad in new[] { null, "", "4-4-3", "4-4", "10", "4-4-2 ", "0-5-5", "4-a-2", "1-1-1-1-1-5" }) Assert.Null(BeatTheModel.Formation(bad));
+        Assert.Null(BeatTheModel.UsualFormation(null));
+        Assert.Equal("4-3-3", BeatTheModel.UsualFormation(["4-4-2", "4-4-2", "4-4-2", "4-3-3", "4-3-3", null, "3-5-2", "4-3-3", "4-3-3"]));
+        // a tie goes to the shape used last; only the last ten count
+        Assert.Equal("3-5-2", BeatTheModel.UsualFormation(["4-3-3", "3-5-2"]));
+        Assert.Equal("5-4-1", BeatTheModel.UsualFormation([.. Enumerable.Repeat("4-4-2", 5), .. Enumerable.Repeat("5-4-1", 10)]));
+        Assert.Equal(["c8102e", "ffffff"], BeatTheModel.Kit(["c8102e"]));
+        Assert.Null(BeatTheModel.Kit(["red"]));
+    }
 }

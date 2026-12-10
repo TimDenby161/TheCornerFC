@@ -825,17 +825,66 @@
   .account-check input { width: 20px; height: 20px; margin: 0; flex: none; }
   /* Beat the Model line-ups (T-117): each match's two teams, a squad picker, your XI beside the model's */
   #btm-game { margin: 4px 0 8px; }
-  .xi-match { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-  .xi-team { display: grid; gap: 8px; }
+  /* each match a block: its two teams side by side on a wide screen, one above the other on a
+     phone; a team being picked takes the whole width (T-135) */
+  #btm-xi { container-type: inline-size; }
+  .xi-match { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .xi-match > .btm-when { text-align: left; font-size: 12px; }
+  .xi-team { display: grid; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); background: var(--surface-1); }
   .xi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
   .xi-head .btm-side { flex: 1 1 auto; }
   .xi-open { min-height: 44px; }
-  .xi-picker { display: grid; gap: 10px; padding: 8px 0 4px; }
+  @container (min-width: 640px) {
+    .xi-match { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
+    .xi-match > .btm-when, .xi-team.open { grid-column: 1 / -1; }
+  }
+  /* the picker: formation and count, then the pitch beside the squad (under it on a phone) */
+  .xi-picker { display: grid; gap: 12px; padding: 6px 0 2px; }
+  .xi-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .xi-shape { display: flex; align-items: center; gap: 8px; margin: 0; }
+  .xi-shape .stats-label { margin: 0; }
+  .xi-select { min-height: 44px; padding: 0 10px; font: inherit; font-weight: 700; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--text-muted); border-radius: 0; background: var(--surface-1); color: var(--text-primary); }
+  .xi-count { margin-left: auto; font-size: 13px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .xi-count b { color: var(--text-primary); }
+  .xi-board { display: grid; gap: 14px; align-items: start; }
+  @container (min-width: 640px) { .xi-board { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); }
+    .xi-board .xi-slot { max-width: 90px; } .xi-board .xi-slot-name { max-width: 84px; } }
+  .pitch.xi-pick-pitch { max-width: 400px; overflow: visible; user-select: none; -webkit-user-select: none; }
+  .xi-slot { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; min-width: 56px; max-width: 78px; min-height: 40px; padding: 3px 5px; margin: 0; font: inherit; color: #fff;
+    border: 1.5px dashed rgba(255,255,255,0.5); border-radius: 0; background: rgba(0,0,0,0.2); cursor: pointer;
+    -webkit-touch-callout: none; touch-action: manipulation; transition: box-shadow .1s, background-color .1s; }
+  button.xi-slot.full { cursor: grab; }
+  .xi-slot.full { border-style: solid; border-color: rgba(255,255,255,0.9); background: rgba(0,0,0,0.6); }
+  .xi-slot.over, .xi-slot.sel { border-color: #f0c43a; border-style: solid; box-shadow: 0 0 0 2px #f0c43a; }
+  .xi-slot.lifted { opacity: 0.35; }
+  .xi-slot-name { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; line-height: 1.2; }
+  .xi-slot-plus { font-size: 16px; font-weight: 800; line-height: 1; color: rgba(255,255,255,0.85); }
+  .xi-slot-role { font-size: 9px; font-weight: 700; letter-spacing: .04em; line-height: 1.1; color: rgba(255,255,255,0.72); }
+  .xi-slot.hit { border-color: #3ecf5a; background: #1f7a35; }
+  .xi-slot.miss { border-color: rgba(255,255,255,0.35); background: rgba(0,0,0,0.45); }
+  .xi-slot.miss .xi-slot-name { color: rgba(255,255,255,0.7); }
+  .xi-bench { display: grid; gap: 10px; min-width: 0; padding: 6px; margin: -6px; border: 1.5px dashed transparent; }
+  .xi-bench.over { border-color: var(--text-muted); }
+  @container (min-width: 640px) { .xi-bench { max-height: 540px; overflow-y: auto; } }
+  .xi-hint { margin: 0; }
   .xi-group { display: grid; gap: 4px; }
   .xi-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .xi-chips .filter-chip { min-height: 44px; }
-  .xi-save { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .xi-chip { min-height: 40px; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  .xi-chip[aria-pressed="true"]::before { content: "✓ "; }
+  .xi-chip.sel { outline: 2px solid #f0c43a; outline-offset: 1px; }
+  .xi-chip.lifted { opacity: 0.4; }
+  .xi-picker.dragging, .xi-picker.dragging * { cursor: grabbing; }
+  .xi-ghost { position: fixed; left: 0; top: 0; z-index: 1000; margin: -22px 0 0 -36px; padding: 7px 12px; pointer-events: none;
+    font-size: 13px; font-weight: 700; color: #fff; background: #151515; border: 2px solid #f0c43a; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+  /* Lock in stays in reach at the foot of the screen while the squad is scrolled */
+  .xi-save { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 8px 0; border-top: 1px solid var(--border); background: var(--surface-1); }
   .xi-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .xi-shape-note { margin-left: 4px; font-weight: 400; color: var(--text-muted); }
+  .pitch.xi-read { max-width: 320px; margin: 6px 0 0; }
+  @container (max-width: 559px) { .xi-cols { grid-template-columns: 1fr; } .pitch.xi-read { margin: 6px auto 0; } }
   .xi-names { margin: 4px 0 0; padding-left: 20px; font-size: 13px; }
   .xi-names li.xi-hit { color: var(--good-text); font-weight: 700; }
   .xi-names li.xi-hit::after { content: " ✓"; }
@@ -850,6 +899,16 @@
   .btm-table th:nth-child(2), .btm-table td:nth-child(2) { text-align: left; }
   .btm-table tr.me td { font-weight: 700; }
   .btm-table tr.model td { font-style: italic; }
+  /* the table if your picks come true: clubs with a pick added shaded, each club's move */
+  #btm-picked-table { margin-top: 12px; container-type: inline-size; }
+  .btm-league td { vertical-align: middle; font-variant-numeric: tabular-nums; }
+  .btm-league tr.picked td { background: var(--chip-bg, rgba(127,127,127,0.10)); }
+  .btm-league .btm-side { font-weight: 600; }
+  .btm-up { color: var(--good-text); font-size: 11px; }
+  .btm-down { color: var(--bad-text, #c0392b); font-size: 11px; }
+  .btm-same { color: var(--text-muted); }
+  @container (max-width: 559px) { #btm-picked-table .btm-side .nm-full { display: none; } #btm-picked-table .btm-side .nm-short { display: inline; } }
+  @container (max-width: 479px) { #btm-picked-table .btm-wide { display: none; } }
   /* a phone: short club names, and the table keeps #, Player, Pts and Exact */
   .nm-short { display: none; }
   #btm-round, #btm-table { container-type: inline-size; }

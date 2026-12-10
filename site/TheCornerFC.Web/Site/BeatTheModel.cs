@@ -129,6 +129,20 @@ public static class BeatTheModel
             catch (Exception e) when (Failed(e) || e is AggregateException) { return Json(new { ok = false, error = Unreachable }); }
         });
 
+        // The Premier League table now, for "the table if your picks come true" (drawn in the browser
+        // from it and the player's picks): the League page's own kept copy of site_league (the same
+        // type and parameters, so one copy for both), sent as the table's numbers only
+        app.MapGet("/btm/standings", async (HttpContext c, Database db) =>
+        {
+            c.Response.Headers.CacheControl = "no-cache";
+            try
+            {
+                var lg = await db.AskAs<LeagueFile?>(null, "site_league", new { p_id = League });
+                return Json(new { ok = true, table = lg is null ? [] : StandRows(LeagueFiles.TableRows(lg)) });
+            }
+            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+        });
+
         app.MapGet("/btm/table", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;
@@ -165,16 +179,26 @@ public static class BeatTheModel
         });
 
         // A club's squad: the same for everyone and nothing paid in it (no ranks), so one copy is
-        // kept for half an hour (the squads change nightly at most)
+        // kept for half an hour (the squads change nightly at most). With the club's usual formation
+        // (the picker's first shape, T-135) and kit colours, from the club's own file as the club
+        // page keeps it: no question of its own.
         app.MapGet("/btm/xi/squad", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;
             if (!int.TryParse(c.Request.Query["team"], out var team) || team <= 0) return Json(new { ok = false, error = "Not a club" }, 400);
-            try { return Json(new { ok = true, players = await db.KeptAsk<JsonElement>("btm_xi_squad", new { p_team = team }, TimeSpan.FromMinutes(30)) }); }
-            catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
+            try
+            {
+                var squadTask = db.KeptAsk<JsonElement>("btm_xi_squad", new { p_team = team }, TimeSpan.FromMinutes(30));
+                var docTask = db.KeptDocOrNull<ClubDoc>($"clubs/{team}");
+                try { await Task.WhenAll(squadTask, docTask); } catch (Exception) when (squadTask.IsCompletedSuccessfully) { }
+                var doc = docTask.IsCompletedSuccessfully ? docTask.Result : null;
+                return Json(new { ok = true, players = squadTask.Result, formation = UsualFormation(doc?.Starts?.XiFormation), kit = Kit(doc?.Colors) });
+            }
+            catch (Exception e) when (Failed(e) || e is AggregateException) { return Json(new { ok = false, error = Unreachable }); }
         });
 
-        // An XI: {"fixture": 1, "team": 40, "players": [11 ids]}. Can be changed until picks close
+        // An XI: {"fixture": 1, "team": 40, "players": [11 ids], "formation": "4-3-3"}, the ids in
+        // their places (keeper, then each line from the back). Can be changed until picks close
         app.MapPost("/btm/xi/pick", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;
@@ -182,7 +206,8 @@ public static class BeatTheModel
             var b = await Body(c.Request);
             if (Whole(b, "fixture") is not { } fixture || Whole(b, "team") is not { } team) return Json(new { ok = false, error = "Not a team in the game" }, 400);
             if (Eleven(b, "players") is not { } players) return Json(new { ok = false, error = "Pick 11 different players" }, 400);
-            try { return Json(await db.SiteAsk<JsonElement>("btm_xi_pick", new { p_fixture = fixture, p_team = team, p_players = players }, token)); }
+            var formation = Formation(Text(b, "formation"));
+            try { return Json(await db.SiteAsk<JsonElement>("btm_xi_pick", new { p_fixture = fixture, p_team = team, p_players = players, p_formation = formation }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = "Couldn't reach the database: the XI wasn't saved." }); }
         });
 
@@ -319,6 +344,39 @@ public static class BeatTheModel
             try { return Json(await db.SiteAsk<JsonElement>("btm_challenge_take", new { p_code = code }, token)); }
             catch (Exception e) when (Failed(e)) { return Json(new { ok = false, error = Unreachable }); }
         });
+    }
+
+    // The league table as [team, played, won, drawn, lost, for, against, points], in its own order;
+    // the first group only, where a competition has several
+    public static int[][] StandRows(List<TableRow> table)
+    {
+        var group = table.FirstOrDefault()?.Group;
+        return table.Where(r => r.Group == group).OrderBy(r => r.Rank)
+            .Select(r => new[] { r.Team, r.Played ?? 0, r.Win ?? 0, r.Draw ?? 0, r.Lose ?? 0, r.Gf ?? 0, r.Ga ?? 0, r.Points ?? 0 }).ToArray();
+    }
+
+    // A formation as the picker sends it ("4-2-3-1": two to five lines of 1 to 6, ten outfield
+    // players), or null
+    public static string? Formation(string? text)
+    {
+        if (text is null || !System.Text.RegularExpressions.Regex.IsMatch(text, "^[1-6](-[1-6]){1,4}$")) return null;
+        return text.Split('-').Sum(int.Parse) == 10 ? text : null;
+    }
+
+    // The club's usual formation: the most used in its last ten line-ups this season (oldest first
+    // in its file), the latest of those tied; null with none
+    public static string? UsualFormation(string?[]? formations)
+    {
+        var last = (formations ?? []).Select(Formation).Where(f => f is not null).TakeLast(10).ToList();
+        return last.Count == 0 ? null : last.Select((f, i) => (f, i)).GroupBy(x => x.f)
+            .OrderByDescending(g => g.Count()).ThenByDescending(g => g.Max(x => x.i)).First().Key;
+    }
+
+    // The club's home kit for the pitch: [shirt, second] as six-figure hex, or null
+    public static string[]? Kit(string[]? colors)
+    {
+        static bool Hex(string? h) => h is not null && System.Text.RegularExpressions.Regex.IsMatch(h, "^[0-9a-fA-F]{6}$");
+        return colors is { Length: > 0 } && Hex(colors[0]) ? [colors[0], colors.Length > 1 && Hex(colors[1]) ? colors[1] : "ffffff"] : null;
     }
 
     // a text field of a body, or null

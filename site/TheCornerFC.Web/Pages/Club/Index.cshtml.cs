@@ -67,7 +67,7 @@ public sealed class IndexModel(Database db) : ClubPageModel(db)
                     var type = x.Row[2].GetString();
                     var ban = x.Row[3].ValueKind == System.Text.Json.JsonValueKind.String ? x.Row[3].GetString() : null;
                     var banned = ban is not null && BanReasons.Contains(ban);
-                    return new InjuredPlayer(x.Row[0].GetInt32(), x.Row[1].GetString() ?? "", x.Row[4].GetInt32(), x.Rank,
+                    return new InjuredPlayer(x.Row[0].GetInt32(), ClubData.Decode(x.Row[1].GetString() ?? ""), x.Row[4].GetInt32(), x.Rank,
                         type == "Questionable" ? "doubt" : type == "Suspended" || banned ? "susp" : null, banned && ban != "Suspended" ? ban : null,
                         byId.ContainsKey(x.Row[0].GetInt32()));
                 }).ToList());

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -233,5 +233,34 @@ describe('the round card (T-130)', () => {
 	});
 	it('the X post link carries the text and the challenge link', () => {
 		expect(xPostUrl('a b', 'https://thecornerfc.com/beat-the-model?vs=AB')).toBe('https://x.com/intent/tweet?text=a%20b&url=https%3A%2F%2Fthecornerfc.com%2Fbeat-the-model%3Fvs%3DAB');
+	});
+});
+
+describe('player names', () => {
+	it("decodes API-Football's HTML-encoded names in a squad and in both XIs", () => {
+		expect(squadNames([[1, 'O&apos;Shea', 'D'], [2, 'Saka', 'F']])).toEqual([[1, "O'Shea", 'D'], [2, 'Saka', 'F']]);
+		const r = xiRoundNames({ ok: true, matches: [{ id: 1, kickoff: '', close: '', home: 40, away: 50, status: 'NS',
+			sides: { 40: { pick: [[1, 'N&apos;Golo']], model: [[2, 'D&#39;Arcy']], started: null, mine: null, model_points: null } } }] });
+		expect(r.matches?.[0].sides?.['40'].pick).toEqual([[1, "N'Golo"]]);
+		expect(r.matches?.[0].sides?.['40'].model).toEqual([[2, "D'Arcy"]]);
+	});
+});
+
+describe('tableIfPicks', () => {
+	const rows: StandRow[] = [[1, 10, 7, 1, 2, 20, 10, 22], [2, 10, 7, 0, 3, 18, 12, 21], [3, 10, 2, 2, 6, 8, 16, 8]];
+	it('adds the picks of unplayed matches and re-sorts, keeping where each was', () => {
+		const t = tableIfPicks(rows, [match({ id: 1, home: 2, away: 1, pick: [2, 0] }), match({ id: 2, home: 3, away: 9, pick: [1, 0] })]);
+		expect(t.used).toBe(1);   // club 9 isn't in the table
+		expect(t.rows.map((r) => [r.team, r.pts, r.rank, r.was])).toEqual([[2, 24, 1, 2], [1, 22, 2, 1], [3, 8, 3, 3]]);
+		expect(t.rows[0]).toMatchObject({ played: 11, won: 8, gf: 20, ga: 12, added: true });
+	});
+	it('leaves out finished and postponed matches and matches without a pick', () => {
+		const t = tableIfPicks(rows, [match({ home: 2, away: 1, pick: [2, 0], status: 'FT' }), match({ home: 2, away: 1, pick: [2, 0], status: 'PST' }), match({ home: 2, away: 1 })]);
+		expect(t.used).toBe(0);
+		expect(t.rows.map((r) => r.team)).toEqual([1, 2, 3]);
+	});
+	it('draws give a point each', () => {
+		const t = tableIfPicks(rows, [match({ home: 1, away: 3, pick: [1, 1] })]);
+		expect(t.rows.find((r) => r.team === 3)).toMatchObject({ pts: 9, drawn: 3 });
 	});
 });

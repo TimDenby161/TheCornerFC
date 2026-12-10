@@ -1,6 +1,7 @@
 // Beat the Model (T-095): what the game page needs to decide about each match of a round
 // (site/client/src/BeatTheModelPage.tsx). The database holds the rules
 // (db/migrations/20261123_beat_the_model.sql); this only draws them.
+import { decodeEntities } from './players.ts';
 
 export type BtmMatch = {
 	id: number; kickoff: string; home: number; away: number; status: string | null;
@@ -79,7 +80,7 @@ export const pointsText = (n: number) => (n > 0 ? `+${n}` : '0');
 // [player id, name]
 export type XiPlayer = [number, string];
 export type XiSide = {
-	pick: XiPlayer[] | null; model: XiPlayer[] | null; started: number[] | null;
+	pick: XiPlayer[] | null; formation?: string | null; model: XiPlayer[] | null; started: number[] | null;
 	mine: number | null; model_points: number | null;
 };
 export type XiMatch = {
@@ -97,6 +98,16 @@ export type XiRow = [number, string, number, number, number, number, boolean];
 export type XiTable = { ok: boolean; error?: string; season?: number; round?: number | null; players?: number; top?: XiRow[]; me?: XiRow | null };
 
 export const GROUPS: Record<SquadPlayer[2], string> = { G: 'Goalkeepers', D: 'Defenders', M: 'Midfielders', F: 'Forwards' };
+
+// Players' names as the database keeps them, some HTML-encoded by API-Football ("O&apos;Shea"):
+// decoded before they are shown, as everywhere else on the site
+export const squadNames = (ps: SquadPlayer[]): SquadPlayer[] => ps.map(([id, nm, g]) => [id, decodeEntities(nm), g]);
+export const xiNames = (xi: XiPlayer[] | null): XiPlayer[] | null => xi && xi.map(([id, nm]) => [id, decodeEntities(nm)]);
+export function xiRoundNames(r: XiRound): XiRound {
+	if (!r.ok || !r.matches) return r;
+	return { ...r, matches: r.matches.map((m) => ({ ...m, sides: m.sides && Object.fromEntries(Object.entries(m.sides)
+		.map(([t, s]) => [t, { ...s, pick: xiNames(s.pick), model: xiNames(s.model) }])) })) };
+}
 
 // open: picks can be made or changed; closed: picks closed, not finished; done: finished; off: called off
 export type XiState = 'open' | 'closed' | 'done' | 'off';
@@ -306,3 +317,31 @@ export const REMIND_TEXT: Record<RemindMoment, (round: number | null) => [string
 	table: () => ['Want this before each round?',
 		"We'll email you before each round with your score against the model, your place and your leagues. One email a round, unsubscribe in one click."],
 };
+
+// ---- The table if your picks come true ----
+// The league table now (/btm/standings: [team, played, won, drawn, lost, for, against, points]),
+// with each of the player's picks in the round shown added as if it were the result. Finished
+// matches are already in the table; postponed ones are left out.
+export type StandRow = [number, number, number, number, number, number, number, number];
+export type PickedRow = { team: number; played: number; won: number; drawn: number; lost: number; gf: number; ga: number; pts: number; rank: number; was: number; added: boolean };
+export function tableIfPicks(rows: StandRow[], ms: BtmMatch[]): { rows: PickedRow[]; used: number } {
+	const by = new Map<number, PickedRow>();
+	rows.forEach(([team, played, won, drawn, lost, gf, ga, pts], i) =>
+		by.set(team, { team, played, won, drawn, lost, gf, ga, pts, rank: 0, was: i + 1, added: false }));
+	let used = 0;
+	for (const m of ms) {
+		if (!m.pick || (m.status && (FINISHED.has(m.status) || OFF.has(m.status)))) continue;
+		const h = by.get(m.home), a = by.get(m.away);
+		if (!h || !a) continue;
+		const [hg, ag] = m.pick;
+		used++;
+		for (const [t, f, g] of [[h, hg, ag], [a, ag, hg]] as [PickedRow, number, number][]) {
+			t.played++; t.gf += f; t.ga += g; t.added = true;
+			if (f > g) { t.won++; t.pts += 3; } else if (f === g) { t.drawn++; t.pts += 1; } else t.lost++;
+		}
+	}
+	// points, then goal difference, then goals scored; the table's own order after that
+	const out = [...by.values()].sort((x, y) => y.pts - x.pts || (y.gf - y.ga) - (x.gf - x.ga) || y.gf - x.gf || x.was - y.was);
+	out.forEach((r, i) => { r.rank = i + 1; });
+	return { rows: out, used };
+}

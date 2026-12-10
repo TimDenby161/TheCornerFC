@@ -33,6 +33,14 @@ friends: see [Private leagues](#private-leagues-t-121).
 - **Cost.** About 150 bytes a pick, 380 picks a player a season: about 57 MB a season at 1,000
   players. No API-Football calls: the results are already stored.
 
+## The table if your picks come true (T-135)
+
+On Scores, once a player has a pick for a match not yet played, the Premier League table is shown with
+their picks for the round in view added as results, re-sorted (points, goal difference, goals), each
+club's move marked. The table comes from `/btm/standings`: the League page's own kept copy of
+`site_league` (one copy for both, asked about every 10 minutes at most), sent as numbers only; the
+sums are done in the browser (`tableIfPicks` in `web/src/lib/beatTheModel.ts`).
+
 ## Line-ups (T-117, owner's decisions 2026-11-30)
 
 The page has three tabs: **Scores**, **Line-ups** (`?game=xi`) and **Leaderboard** (`?game=table`, the one table below, by season or round). On Line-ups: predict the starting XI of as many of the round's
@@ -46,7 +54,8 @@ sees the model's XI. Each XI scores 1 point per correct starter; the table ranks
 | Tables and functions | `db/migrations/20261130_btm_lineups.sql` |
 | Scoring | `public.btm_xi_score()`, after `btm_score()` in every match-day run (`beat_the_model.score_lineups_safely`) |
 | Site endpoints | `Site/BeatTheModel.cs`: `/btm/xi/round`, `/btm/xi/squad`, `/btm/xi/pick`, `/btm/xi/table` |
-| Page | `site/client/src/BeatTheModelPage.tsx` (`XiRoundCard`, `XiPicker`), logic in `web/src/lib/beatTheModel.ts` |
+| Page | `site/client/src/BeatTheModelPage.tsx` (`XiRoundCard`), the picker in `site/client/src/XiPicker.tsx`, logic in `web/src/lib/beatTheModel.ts` and `web/src/lib/xiPicker.ts` |
+| Formation | `db/migrations/20261210_btm_xi_formation.sql` (T-135, owner's decision 2026-12-10) |
 
 - **The model's XI** is frozen at the first match-day run after the close: its last prospective
   capture before the close (`lineup_prediction_snapshots`), else the current predicted XI. Between
@@ -57,6 +66,17 @@ sees the model's XI. Each XI scores 1 point per correct starter; the table ranks
   read. Each team is marked and its picks added in one statement, so a rerun adds nothing twice.
 - **The squad list** (`btm_xi_squad`) is public and holds no ranks; the site keeps one copy per club
   for 30 minutes, so the database is asked about once per club per half hour.
+- **The picker** (T-135): a pitch in a formation, the club's usual one first (the most used in its
+  last ten line-ups this season, from the club's own file as the club page keeps it, sent with the
+  squad), changeable from a list. Players are dragged from the squad onto places, between places
+  (they swap) and off the pitch, or tapped then placed; on a phone a finger rests on a player a
+  moment before he moves, so the squad still scrolls, and holding near the screen's top or foot
+  scrolls the page. Lock in needs every place filled with a goalkeeper in goal and only there.
+- **The formation is saved with the XI** (`btm_xi_picks.formation`, '4-2-3-1': lines from the back,
+  ten outfield players), and the 11 ids in the places' order: the keeper, then each line from the
+  back, left to right. After picks close the player's XI is drawn on a pitch in that shape, ringed
+  green where each started. Scoring ignores the places. An XI saved without a formation is placed
+  by squad position.
 - **Cost.** About 200 bytes a pick; 15 MB a season at 100 players who pick every XI, 150 MB at
   1,000. No API-Football calls: the line-ups are already captured.
 
