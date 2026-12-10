@@ -12,7 +12,8 @@ class UsageTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         for name, value in dict(API_LEDGER_PATH=str(Path(self.temp.name) / 'ledger.db'),
-                                NO_API=False, GITHUB_ACTIONS=True, API_RUN_BUDGET=0).items():
+                                NO_API=False, GITHUB_ACTIONS=True, API_RUN_BUDGET=0,
+                                API_DAILY_RESERVE=200).items():   # the default: staging's pipeline sets 3000
             patcher = patch.object(config, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
