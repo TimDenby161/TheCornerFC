@@ -112,6 +112,6 @@ export function placedProblem(placed: Placed, squadGroup: (id: number) => Group)
 export function shortName(name: string): string {
 	const parts = name.trim().split(/\s+/);
 	if (parts.length <= 1) return name.trim();
-	const lower = parts.findIndex((p, i) => i > 0 && /^(van|von|de|da|di|del|der|dos|le|la|el|al|ten|ter)$/i.test(p));
+	const lower = parts.findIndex((p, i) => i > 0 && /^(van|von|de|da|di|del|der|dos|le|la|el|al|ten|ter|mac)$/i.test(p));
 	return lower > 0 ? parts.slice(lower).join(' ') : parts[parts.length - 1];
 }

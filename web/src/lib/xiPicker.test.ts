@@ -76,5 +76,6 @@ describe('shortName', () => {
 		expect(shortName('M. Salah')).toBe('Salah');
 		expect(shortName('Alisson')).toBe('Alisson');
 		expect(shortName("Dara O'Shea")).toBe("O'Shea");
+		expect(shortName('Alexis Mac Allister')).toBe('Mac Allister');
 	});
 });

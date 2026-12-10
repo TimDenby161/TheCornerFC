@@ -68,10 +68,13 @@ sees the model's XI. Each XI scores 1 point per correct starter; the table ranks
   for 30 minutes, so the database is asked about once per club per half hour.
 - **The picker** (T-135): a pitch in a formation, the club's usual one first (the most used in its
   last ten line-ups this season, from the club's own file as the club page keeps it, sent with the
-  squad), changeable from a list. Players are dragged from the squad onto places, between places
-  (they swap) and off the pitch, or tapped then placed; on a phone a finger rests on a player a
-  moment before he moves, so the squad still scrolls, and holding near the screen's top or foot
-  scrolls the page. Lock in needs every place filled with a goalkeeper in goal and only there.
+  squad), changeable from a list. On a wide screen the squad sits beside the pitch: players are
+  dragged onto places, between places (they swap) and off the pitch, or tapped then placed. On a
+  phone (owner, 2026-12-10: no room for both) only the pitch shows, sized to fit the screen, and a
+  tapped place opens a list sliding up from the foot of the screen: that position's players first,
+  each marked with where he stands if already on the pitch (picking him swaps the two), and the
+  player there can be taken off. Lock in needs every place filled with a goalkeeper in goal and
+  only there.
 - **The formation is saved with the XI** (`btm_xi_picks.formation`, '4-2-3-1': lines from the back,
   ten outfield players), and the 11 ids in the places' order: the keeper, then each line from the
   back, left to right. After picks close the player's XI is drawn on a pitch in that shape, ringed

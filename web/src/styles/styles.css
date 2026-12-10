@@ -881,6 +881,36 @@
   /* Lock in stays in reach at the foot of the screen while the squad is scrolled */
   .xi-save { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
     padding: 8px 0; border-top: 1px solid var(--border); background: var(--surface-1); }
+  /* a phone (T-135): the pitch alone, sized to fit the screen; a tapped place opens its list, which
+     slides up from the foot of the screen */
+  .xi-tip-phone { display: none; margin: 0; }
+  @container (max-width: 639px) {
+    .xi-bench { display: none; }
+    .xi-tip-phone { display: block; }
+    .pitch.xi-pick-pitch { max-width: min(400px, calc((100dvh - 230px) * 68 / 88)); }
+  }
+  .xi-sheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.4); }
+  .xi-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0 14px 16px; background: var(--surface-1); border-top: 2px solid var(--text-primary); box-shadow: 0 -8px 24px rgba(0,0,0,0.25);
+    animation: xi-sheet-up .16s ease-out; }
+  .xi-sheet:focus { outline: none; }
+  @keyframes xi-sheet-up { from { transform: translateY(24px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .xi-sheet { animation: none; } }
+  .xi-sheet-head { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 12px 0 10px; background: var(--surface-1);
+    border-bottom: 1px solid var(--border); }
+  .xi-sheet-role { font-size: 20px; font-weight: 900; }
+  .xi-sheet-now { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+  .xi-sheet-head .filter-chip { min-height: 44px; }
+  .xi-sheet-off { display: block; width: 100%; min-height: 44px; margin: 10px 0 0; font: inherit; font-weight: 700; color: var(--critical-text);
+    background: none; border: 1px solid var(--border); cursor: pointer; }
+  .xi-sheet-group { display: grid; margin-top: 12px; }
+  .xi-sheet-group .stats-label { margin-bottom: 2px; }
+  .xi-sheet-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; padding: 0 4px; font: inherit;
+    font-size: 16px; text-align: left; color: var(--text-primary); background: none; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .xi-sheet-row:active { background: var(--chip-bg, rgba(127,127,127,0.15)); }
+  .xi-sheet-row.here { font-weight: 800; cursor: default; }
+  .xi-sheet-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .xi-sheet-at { flex: none; font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .03em; }
   .xi-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .xi-shape-note { margin-left: 4px; font-weight: 400; color: var(--text-muted); }
   .pitch.xi-read { max-width: 320px; margin: 6px 0 0; }
