@@ -103,7 +103,9 @@ def gql(key, query, variables, post=requests.post):
 
 
 ORG = "{ account { organizations { id } } }"
-CHANNELS = "query($o: OrganizationId!) { channels(input: {organizationId: $o}) { id service isDisconnected isQueuePaused } }"
+CHANNELS = "query($o: OrganizationId!) { channels(input: {organizationId: $o}) { id name displayName service isDisconnected isQueuePaused } }"
+# Buffer holds other accounts too (@TheCorner_World): FC's X channel is picked by its handle.
+X_HANDLE = os.getenv("BUFFER_X_HANDLE", "TheCorner_FC")
 # Every channel's recent posts, newest first: X's give its channel id and what went out already.
 RECENT = """query($o: OrganizationId!) { posts(input: {organizationId: $o,
   filter: {status: [scheduled, sent]}, sort: [{field: dueAt, direction: desc}]}, first: 100)
@@ -153,20 +155,21 @@ def is_x(service):
     return str(service).lower() in ("twitter", "x")
 
 
+def _plain(text):
+    return "".join(ch for ch in str(text or "").lower() if ch.isalnum())
+
+
 def _send(key, texts, now, post):
     org = gql(key, ORG, {}, post)["account"]["organizations"][0]["id"]
     every = [n["node"] for n in gql(key, RECENT, {"o": org}, post)["posts"]["edges"]]
-    recent = [p for p in every if is_x(p.get("channelService"))]
-    ids = {p["channelId"] for p in recent}
-    if len(ids) != 1:   # no recent X post to read the id from (or two X channels): ask for the channels
-        xs = [c for c in gql(key, CHANNELS, {"o": org}, post)["channels"]
-              if is_x(c["service"]) and not c["isDisconnected"] and not c["isQueuePaused"]]
-        if len(xs) != 1:
-            print(f"Full-time posts: expected one live X channel in Buffer, found {len(xs)}; nothing sent")
-            return 0
-        ids = {xs[0]["id"]}
-        recent = [p for p in recent if p["channelId"] in ids]
-    channel = ids.pop()
+    xs = [c for c in gql(key, CHANNELS, {"o": org}, post)["channels"]
+          if is_x(c["service"]) and not c["isDisconnected"] and not c["isQueuePaused"]
+          and _plain(X_HANDLE) in (_plain(c.get("name")), _plain(c.get("displayName")))]
+    if len(xs) != 1:
+        print(f"Full-time posts: expected one live X channel named {X_HANDLE} in Buffer, found {len(xs)}; nothing sent")
+        return 0
+    channel = xs[0]["id"]
+    recent = [p for p in every if p.get("channelId") == channel]
     day_start = now.astimezone(UK).replace(hour=0, minute=0, second=0, microsecond=0)
     done_today = sum(1 for p in recent if p["text"].startswith(TITLE) and p.get("dueAt")
                      and datetime.fromisoformat(p["dueAt"].replace("Z", "+00:00")) >= day_start)

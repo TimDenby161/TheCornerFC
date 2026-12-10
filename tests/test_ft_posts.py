@@ -38,7 +38,10 @@ class Buffer:
         if "organizations" in q:
             data = {"account": {"organizations": [{"id": "o"}]}}
         elif "channels(" in q:
-            data = {"channels": [{"id": "c", "service": self.service, "isDisconnected": False, "isQueuePaused": False}]}
+            data = {"channels": [{"id": "w", "name": "TheCorner_World", "service": "twitter",
+                                  "isDisconnected": False, "isQueuePaused": False},
+                                 {"id": "c", "name": "TheCorner_FC", "service": self.service,
+                                  "isDisconnected": False, "isQueuePaused": False}]}
         elif "posts(" in q:
             data = {"posts": {"edges": [{"node": {"channelId": "c", "channelService": "twitter", **p}}
                                         for p in self.recent]}}
@@ -98,14 +101,15 @@ class Run(unittest.TestCase):
         # only matches that kicked off 1h40 to 2h45 ago are looked at
         self.assertEqual(conn.args["since"], NOW - ft_posts.EARLIEST)
         self.assertEqual(conn.args["until"], NOW - ft_posts.LATEST)
-        self.assertEqual(buf.calls, 4)   # nothing recent on X yet: organization, posts, channels, the post
+        self.assertEqual(buf.calls, 4)   # organization, posts, channels, the post
 
-    def test_two_lookups_once_x_has_posts(self):
-        buf = Buffer(recent=[{"text": "Something else", "dueAt": "2026-12-06T08:30:00Z"},
+    def test_never_posts_to_another_accounts_x(self):
+        # World's X posts are the only recent ones: FC's result still goes to FC's channel
+        buf = Buffer(recent=[{"text": "Where to go in January", "dueAt": "2026-12-06T08:30:00Z", "channelId": "w"},
                              {"text": "A reel", "dueAt": "2026-12-06T09:00:00Z", "channelId": "i",
                               "channelService": "instagram"}])
         ft_posts.run(now=NOW, conn=Conn([(row(), "Tottenham", "Arsenal")]), post=buf)
-        self.assertEqual(buf.calls, 3)   # organization, posts, the post
+        self.assertEqual(buf.calls, 4)
         self.assertEqual(buf.created[0]["channelId"], "c")
 
     def test_a_refusal_keeps_the_run_green(self):
