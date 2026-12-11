@@ -174,7 +174,9 @@ class TimerTests(unittest.TestCase):
     def test_the_half_hour_tick_starts_each_daily_job_at_its_scheduled_time(self):
         timer = (ROOT / "timer/src/index.js").read_text()
         block = timer.split("export const DAILY")[1].split("};")[0]
-        pairs = {name: (h, m) for h, m, name in re.findall(r"'(\d\d):(\d\d)': '([a-z-]+\.yml)'", block)}
+        # this repository's daily jobs; another repository's ('id:file.yml') check their own times
+        pairs = {name: (h, m) for h, m, names in re.findall(r"'(\d\d):(\d\d)': \[([^\]]*)\]", block)
+                 for name in re.findall(r"'([a-z-]+\.yml)'", names)}
         self.assertEqual(set(pairs), self.DAILY)
         for name, (hour, minute) in pairs.items():
             with self.subTest(workflow=name):

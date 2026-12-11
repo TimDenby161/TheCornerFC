@@ -20,19 +20,24 @@ export const JOBS = {
 
 // jobs started by the half-hour tick at one time of day (UTC), so they need no Cron Trigger of
 // their own (the free plan allows five an account). The owner's morning email ran on GitHub's
-// schedule alone until 2026-11-25, when GitHub hadn't started it by 10:30
+// schedule alone until 2026-11-25, when GitHub hadn't started it by 10:30. World's morning email
+// joined it on 2026-12-11, after GitHub started it 17 hours late: it lives in the owner's private
+// repository, written 'id:workflow' with GitHub's number for that repository, and the token must
+// cover that repository too (Actions read and write)
 export const DAILY = {
-	'06:30': 'daily-report.yml'
+	'06:30': ['daily-report.yml', '1432676313:daily-reports.yml']
 };
 
 // the workflows a tick starts: its own job, and any daily job due at that minute
 export function workflowsFor(cron, when) {
 	const due = `${String(when.getUTCHours()).padStart(2, '0')}:${String(when.getUTCMinutes()).padStart(2, '0')}`;
-	return [JOBS[cron], cron === '*/30 * * * *' ? DAILY[due] : undefined].filter(Boolean);
+	return [JOBS[cron], ...(cron === '*/30 * * * *' ? DAILY[due] ?? [] : [])].filter(Boolean);
 }
 
-export function dispatchRequest(workflow, token) {
-	return new Request(`https://api.github.com/repos/${REPO}/actions/workflows/${workflow}/dispatches`, {
+// 'nightly.yml' is this repository's; '123:file.yml' is in the repository GitHub numbers 123
+export function dispatchRequest(job, token) {
+	const [base, workflow] = job.includes(':') ? [`repositories/${job.split(':')[0]}`, job.split(':')[1]] : [`repos/${REPO}`, job];
+	return new Request(`https://api.github.com/${base}/actions/workflows/${workflow}/dispatches`, {
 		method: 'POST',
 		headers: {
 			authorization: `Bearer ${token}`,

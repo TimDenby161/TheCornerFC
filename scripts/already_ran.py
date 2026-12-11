@@ -25,8 +25,10 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-SLOTS = {"nightly.yml": "day", "matchday.yml": "half-hour", "fpl.yml": (7, 13, 19), "daily-report.yml": "day"}
-WORK_JOB = {"nightly.yml": "sync", "matchday.yml": "matchday", "fpl.yml": "fpl", "daily-report.yml": "report"}
+SLOTS = {"nightly.yml": "day", "matchday.yml": "half-hour", "fpl.yml": (7, 13, 19), "daily-report.yml": "day",
+         "daily-reports.yml": "day"}   # World's morning email, in the owner's private repository
+WORK_JOB = {"nightly.yml": "sync", "matchday.yml": "matchday", "fpl.yml": "fpl", "daily-report.yml": "report",
+            "daily-reports.yml": "report"}
 
 
 def slot_start(workflow, now):

@@ -34,21 +34,25 @@ test('each tick sends one request for its own job, and nothing for an unknown on
 	assert.deepEqual(sent, ['https://api.github.com/repos/TimDenby161/TheCornerFC/actions/workflows/nightly.yml/dispatches']);
 });
 
-test('the 06:30 UTC half-hour tick also starts the morning email, and only that tick', async () => {
-	assert.deepEqual(DAILY, { '06:30': 'daily-report.yml' });
-	assert.deepEqual(workflowsFor('*/30 * * * *', new Date('2026-11-26T06:30:00Z')), ['matchday.yml', 'daily-report.yml']);
+test('the 06:30 UTC half-hour tick also starts the morning emails, and only that tick', async () => {
+	assert.deepEqual(DAILY, { '06:30': ['daily-report.yml', '1432676313:daily-reports.yml'] });
+	assert.deepEqual(workflowsFor('*/30 * * * *', new Date('2026-11-26T06:30:00Z')), ['matchday.yml', 'daily-report.yml', '1432676313:daily-reports.yml']);
 	assert.deepEqual(workflowsFor('*/30 * * * *', new Date('2026-11-26T07:00:00Z')), ['matchday.yml']);
 	assert.deepEqual(workflowsFor('0 7,13,19 * * *', new Date('2026-11-26T06:30:00Z')), ['fpl.yml']);
 
 	const sent = [];
 	const real = globalThis.fetch;
-	globalThis.fetch = async (request) => { sent.push(request.url.split('/workflows/')[1]); return new Response(null, { status: 204 }); };
+	globalThis.fetch = async (request) => { sent.push(request.url.replace('https://api.github.com/', '')); return new Response(null, { status: 204 }); };
 	try {
 		await timer.scheduled({ cron: '*/30 * * * *', scheduledTime: Date.parse('2026-11-26T06:30:00Z') }, { GITHUB_TOKEN: 't' });
 	} finally {
 		globalThis.fetch = real;
 	}
-	assert.deepEqual(sent, ['matchday.yml/dispatches', 'daily-report.yml/dispatches']);
+	assert.deepEqual(sent, [
+		'repos/TimDenby161/TheCornerFC/actions/workflows/matchday.yml/dispatches',
+		'repos/TimDenby161/TheCornerFC/actions/workflows/daily-report.yml/dispatches',
+		'repositories/1432676313/actions/workflows/daily-reports.yml/dispatches'
+	]);
 });
 
 test('it has nothing to visit', async () => {
