@@ -8,7 +8,7 @@ namespace TheCornerFC.Web.Pages.AdminArea;
 // The Model Change Tracker (web/src/routes/(app)/admin/changes): the figures at the top, the model
 // comparison with the switch, and the changes not yet in production against the current version.
 // The administrator's only (the gate, Site/Admin.cs, and the database again for the documents).
-// (its switch is a form: posts are checked by where they come from, Site/Sessions.cs)
+// (its switch is a form: posts are checked by where they come from, Core's Sessions.cs, site/lib/Core)
 [IgnoreAntiforgeryToken]
 public sealed class ChangesModel(Database db) : PageModel
 {

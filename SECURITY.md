@@ -45,7 +45,7 @@ refuse database writes and API calls in code as well.
 
 ### The Supabase publishable key
 
-`site/TheCornerFC.Web/Site/SiteEnvironment.cs` (and `web/src/lib/environments.ts`) contains each
+`site/TheCornerFC.Web/Site/FcSite.cs` (and `web/src/lib/environments.ts`) contains each
 Supabase project's id and a key starting `sb_publishable_`. It is
 public on purpose and is not a secret: it only identifies the project to Supabase's API, and the
 database decides what it may do. Secret scanners flag it (see below); that match is expected.
@@ -167,8 +167,8 @@ GitHub secret scanning and push protection (repo settings) catch new leaks as th
 
 ## Website controls
 
-The site sends the controls as response headers (`site/TheCornerFC.Web/Site/Gate.cs`), and checks
-who is asking in `Site/Sessions.cs`:
+The site sends the controls as response headers (Core's `Gate.cs` in `site/lib/Core`, with FC's allowances in `Site/FcSite.cs`), and checks
+who is asking in Core's `Sessions.cs` (`site/lib/Core`, with FC's own in `Site/FcSite.cs`):
 
 - A Content-Security-Policy header on every page, with a one-off nonce for the scripts the
   server writes into the page. Scripts only from the site itself, Cloudflare's bot check and, on

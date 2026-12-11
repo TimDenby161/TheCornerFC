@@ -48,7 +48,7 @@ public static class Admin
             context.Response.StatusCode = 404;
             return false;
         }
-        context.Items[nameof(Visitor)] = visitor with { Admin = true };
+        context.Items[Visitor.Key] = visitor with { Admin = true };
         return true;
     }
 

@@ -17,7 +17,7 @@ logic in `web/src/lib` that the React parts import, so a change there changes th
   the rank chart, the fantasy pages); small touches are plain JavaScript in `Assets/` (edit
   there, never `wwwroot/`).
 - A page's choices live in its address, through GET forms. No inline styles: computed positions
-  are classes from `placed.css` (the security policy in `Site/Gate.cs` forbids inline styles).
+  are classes from `placed.css` (the security policy in Core's `Gate.cs` (FC's allowances in `Site/FcSite.cs`) forbids inline styles).
 - Each page's intro and key come from `tabInfo.json` (`TabHead.For`). Kick-off times go through
   `Markup.LocalTime` (`LocalTime.tsx` in React).
 - Keep `#ad-top` and `#ad-rail` free when laying out a page. Adverts never go on Home, the two

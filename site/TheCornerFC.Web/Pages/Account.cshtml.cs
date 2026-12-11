@@ -34,7 +34,7 @@ public sealed record Subscription(bool Paywall, [property: JsonPropertyName("sig
 // reset, comes back to. Each form posts here; the box's script asks for its answer as JSON and shows
 // it without leaving the page.
 // (Forms here are checked as SvelteKit checks them, before any page runs: a post must come from
-// this site's own pages, Site/Sessions.cs)
+// this site's own pages, Core's Sessions.cs, site/lib/Core)
 [IgnoreAntiforgeryToken]
 public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient payments, IConfiguration settings, SiteEnvironment env, TimeProvider clock) : PageModel
 {
@@ -212,7 +212,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
             var a = await auth.SignOut(token);
             if (!a.Ok) return await Fail(AuthClient.ErrorText(a), "account");
         }
-        Sessions.Forget(HttpContext);
+        FcSite.Forget(HttpContext);
         return await Done("signout");
     }
 
@@ -250,7 +250,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         try { await db.SiteCall("delete_my_account", new { }, token); }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException) { return await Fail("Something went wrong. Try again in a moment.", "delete"); }
         await auth.SignOut(token);
-        Sessions.Forget(HttpContext);
+        FcSite.Forget(HttpContext);
         return await Done("erased", message: "Your account has been deleted.");
     }
 

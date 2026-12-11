@@ -22,7 +22,7 @@ builder.Services.AddHttpClient<Database>(c => c.Timeout = TimeSpan.FromSeconds(1
 // one Database for the server, so the kept documents are shared between requests
 builder.Services.AddSingleton(sp => new Database(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(Database)), env, sp.GetRequiredService<TimeProvider>()));
-// sign-in: Supabase Auth's web addresses, asked from here (Site/Auth.cs)
+// sign-in: Supabase Auth's web addresses, asked from here (Core's AuthClient.cs, site/lib/Core)
 builder.Services.AddHttpClient<AuthClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
 // payments: Stripe and the subscriptions table, with the server's own keys (Site/Payments.cs)
 builder.Services.AddHttpClient<PaymentsClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
@@ -48,7 +48,7 @@ app.UseGate(env);
 // A page that fails: the fault goes to the server's log, never onto the page
 app.UseExceptionHandler("/error/500");
 app.UseStatusCodePagesWithReExecute("/error/{0}");
-// who is signed in, before any page runs (Site/Sessions.cs); after the error pages, so the Admin
+// who is signed in, before any page runs (Core's Sessions.cs, site/lib/Core); after the error pages, so the Admin
 // gate's "no such page" is the site's own not-found page
 app.UseSessions();
 app.UseRouting();

@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="TheCorner.Core" />
+    <Using Include="TheCornerFC.Web.Site.Visitor" Alias="Visitor" />
   </ItemGroup>
 
   <ItemGroup>

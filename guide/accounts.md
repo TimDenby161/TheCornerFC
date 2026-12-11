@@ -6,7 +6,7 @@ subscription unlocks the paid parts ([Paid tier](paid-tier.md)). The owner's pag
 owner's: the FPL planner and My FPL team answer only the sign-in named in `fpl_team_owners`
 ([My FPL team](my-fpl-team.md)), and the Admin area answers only an address in `site_admins`
 ([The Admin area](admin-area.md)). The code is
-`site/TheCornerFC.Web/Site/Auth.cs` (Supabase Auth: signing in, finishing a sign-in from an
+Core's `AuthClient.cs` (`site/lib/Core`; FC's sign-up details in `Site/FcSite.cs`) (Supabase Auth: signing in, finishing a sign-in from an
 emailed link or from Google, and reading who is signed in) and the account page,
 `site/TheCornerFC.Web/Pages/Account.cshtml`.
 
@@ -57,7 +57,7 @@ emailed link or from Google, and reading who is signed in) and the account page,
   in this order:
   1. Cloudflare dashboard → Turnstile → add a widget for `thecornerfc.com` (and `localhost` for
      the local preview), mode Managed. It gives a site key (public) and a secret key.
-  2. Put the site key in `Site/SiteEnvironment.cs` (production's `BotCheck`). The security policy in `Site/Gate.cs` must
+  2. Put the site key in `Site/FcSite.cs` (production's `BotCheck`). The security policy in Core's `Gate.cs` (FC's allowances in `Site/FcSite.cs`) must
      allow `https://challenges.cloudflare.com` in `script-src` and `frame-src` (it does). The
      privacy page (`web/src/text/privacy.html`) says that the account forms load Cloudflare
      Turnstile, which sees the visitor's IP address and browser details. Deploy.
@@ -90,7 +90,7 @@ Before each Premier League round, one email to every account that asked for it
 - **Unsubscribing.** The email's link (`/email/unsubscribe?t=`) opens a page with one button, so a
   mail scanner opening the link changes nothing. The button and mail apps' one-click unsubscribe
   (`List-Unsubscribe-Post`) post to `/email/stop?t=`, the one address besides Stripe's webhook that
-  takes a post from outside the site (`Site/Sessions.cs`); it can only turn the email off, for the
+  takes a post from outside the site (Core's `Sessions.cs` (`site/lib/Core`, with FC's own in `Site/FcSite.cs`)); it can only turn the email off, for the
   account whose random token it is given.
 - **Cost.** Free while fewer than about 600 accounts have opted in (Resend's 3,000 a month); past
   that, Resend's paid plan (about $20 a month) or an email every other round: the owner's

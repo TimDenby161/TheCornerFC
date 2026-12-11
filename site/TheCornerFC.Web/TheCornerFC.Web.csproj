@@ -52,4 +52,12 @@
     </ItemGroup>
   </Target>
 
+  <!-- The family's shared security core (TimDenby161/Core, a git submodule): headers and the page
+       policy, the origin check, Supabase sign-in and sessions. FC's own settings for it are in
+       Site/FcSite.cs. -->
+  <ItemGroup>
+    <ProjectReference Include="../lib/Core/src/TheCorner.Core/TheCorner.Core.csproj" />
+    <Using Include="TheCorner.Core" />
+    <Using Include="TheCornerFC.Web.Site.Visitor" Alias="Visitor" />
+  </ItemGroup>
 </Project>

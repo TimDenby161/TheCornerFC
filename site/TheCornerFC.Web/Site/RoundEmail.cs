@@ -12,7 +12,7 @@ namespace TheCornerFC.Web.Site;
 // (/email/unsubscribe, Pages/EmailUnsubscribe.cshtml), so a mail scanner that opens links can't turn
 // it off. The button, and mail apps' one-click unsubscribe (the List-Unsubscribe-Post header, sent
 // from the mail provider's servers with no Origin), post to /email/stop: the one address besides
-// Stripe's webhook that takes a post from outside the site (Site/Sessions.cs). It can only turn the
+// Stripe's webhook that takes a post from outside the site (Core's Sessions.cs, site/lib/Core). It can only turn the
 // email off, and only for the account whose random token it is given.
 public static class RoundEmail
 {

@@ -30,7 +30,7 @@ Nothing trusts a name on its own.
   and nowhere else; this machine holds only a production role that can read.
 - **The site.** Each web app says which it is in its Azure settings (`SITE_ENV`, set by
   `site/azure/setup.sh`); one that names neither fails to start, and the projects it may read are
-  fixed in `site/TheCornerFC.Web/Site/SiteEnvironment.cs`. Run locally, it reads the name
+  fixed in `site/TheCornerFC.Web/Site/FcSite.cs`. Run locally, it reads the name
   `scripts/environment.py` writes beside the solution (`site/environment.local`). `/version` on
   either site answers its environment, commit, database project and `"site":"csharp"`.
 - **GitHub.** Production's secrets are in the `production` environment, which only `main` may

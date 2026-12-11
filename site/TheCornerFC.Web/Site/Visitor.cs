@@ -5,6 +5,8 @@ namespace TheCornerFC.Web.Site;
 public sealed record Visitor(ZoneChoice Zone, string? Email = null, string? Token = null, bool Admin = false, bool Owner = false, string? UserId = null)
 {
     public bool SignedIn => Email is not null;
+    // where a request keeps it (not Core's own Visitor's key: FC's says more)
+    public const string Key = "fc-visitor";
 
     // (a session with no email to it, as a phone sign-in would have, isn't counted as signed in;
     // the owner cookie, which only puts the Fantasy links in the menu, counts only while signed in)
@@ -16,7 +18,7 @@ public sealed record Visitor(ZoneChoice Zone, string? Email = null, string? Toke
 
     // (signed out where nothing has said otherwise: a request that never passed through Sessions)
     public static Visitor Of(HttpContext context) =>
-        context.Items.TryGetValue(nameof(Visitor), out var v) && v is Visitor visitor
+        context.Items.TryGetValue(Key, out var v) && v is Visitor visitor
             ? visitor
-            : (Visitor)(context.Items[nameof(Visitor)] = For(context, null));
+            : (Visitor)(context.Items[Key] = For(context, null));
 }

@@ -1,0 +1,3 @@
+[submodule "site/lib/Core"]
+	path = site/lib/Core
+	url = https://github.com/TimDenby161/Core.git
