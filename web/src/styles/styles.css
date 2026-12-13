@@ -272,7 +272,7 @@
   .not-found { padding: clamp(40px, 12vh, 120px) 16px; }
   .not-found h2 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 44px); line-height: 1; font-weight: 900; font-stretch: 62%; text-transform: uppercase; color: var(--text-primary); }
   .not-found p { margin: 0 0 20px; font-size: 15px; color: var(--text-secondary); }
-  .not-found .mt-btn { display: inline-block; text-decoration: none; }
+  .not-found .mt-btn { display: inline-flex; text-decoration: none; }
   .error-links { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
   /* a wide table's row under the pointer: the name and its numbers can be a window's width apart.
      A wash over the cell's own colour, so pinned columns keep theirs */
@@ -467,6 +467,40 @@
   .badge-2 { background: var(--series-orange); border-color: var(--series-orange); color: #fff; }
   .badge-1 { background: var(--status-critical); border-color: var(--status-critical); color: #fff; }
   .card-top-right { display: flex; align-items: center; gap: 6px; }
+  /* Matches on a phone: each match one short row (kick-off, the clubs and the score or projected
+     goals, and the model's chances under them) so a whole round fits on a screen. A tap opens the
+     full card (table.js adds .open); the links in a closed row give way to that tap */
+  @media (max-width: 600px) {
+    #matches-list .comp-group { margin-top: 14px; }
+    #matches-list .comp-group:first-child { margin-top: 0; }
+    #matches-list .comp-group-header { font-size: 13px; padding: 4px 0; }
+    #matches-list .match-card:not(.open) { display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 8px; row-gap: 3px;
+      align-items: center; padding-top: 7px; padding-bottom: 7px; cursor: pointer; }
+    #matches-list .match-card:not(.open), #matches-list .match-card:not(.open):is([class*="acc-"], [class*="club-res-"]) { padding-left: 8px; padding-right: 8px; }
+    #matches-list .match-card:not(.open) > :not(.match-card-top, .match-teams, .match-probs),
+    #matches-list .match-card:not(.open) > .match-probs ~ .match-probs,
+    #matches-list .match-card:not(.open) :is(.meta-round, .rating-badge, .score-badges, .score-sub, .team-squad-badges, .prob-name) { display: none; }
+    #matches-list .match-card:not(.open) .match-card-top { display: contents; }
+    #matches-list .match-card:not(.open) .match-meta { grid-column: 1; grid-row: 1; font-size: 11px; font-variant-numeric: tabular-nums; }
+    #matches-list .match-card:not(.open) .card-top-right { grid-column: 1; grid-row: 2; }
+    #matches-list .match-card:not(.open) .status-tag { font-size: 9px; padding: 1px 4px; }
+    #matches-list .match-card:not(.open) .match-teams { grid-column: 2; grid-row: 1; margin-top: 0; gap: 6px;
+      display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+    #matches-list .match-card:not(.open) .match-team { font-size: 13px; }
+    #matches-list .match-card:not(.open) .mt-name,
+    #matches-list .match-card:not(.open) .match-team.away .mt-name { flex-direction: row; align-items: center; gap: 5px; }
+    #matches-list .match-card:not(.open) .match-team.away .mt-name { flex-direction: row-reverse; }
+    #matches-list .match-card:not(.open) .mt-name .club-logo { width: 16px; height: 16px; }
+    #matches-list .match-card:not(.open) .team-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
+    #matches-list .match-card:not(.open) :is(a, .team-link) { pointer-events: none; }
+    #matches-list .match-card:not(.open) .score-row { gap: 3px; font-size: 11px; }
+    #matches-list .match-card:not(.open) :is(.final-box, .proj-box) { min-width: 22px; padding: 1px 4px; font-size: 13px; }
+    #matches-list .match-card:not(.open) .match-probs { grid-column: 2; grid-row: 2; margin-top: 0; display: block; }
+    #matches-list .match-card:not(.open) .prob-bar { height: 4px; }
+    #matches-list .match-card:not(.open) .prob-labels { height: 12px; margin-top: 2px; font-size: 10px; }
+  }
+  /* an open row closes from its top (table.js) */
+  @media (max-width: 600px) { #matches-list .match-card.open :is(.match-card-top, .match-teams) { cursor: pointer; } }
   .rating-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
   .rating-detail[hidden] { display: none; }
@@ -1056,6 +1090,8 @@
   .mt-locked > span { color: var(--good-text); font-weight: 700; }
   .mt-btn { font: inherit; font-stretch: 76%; font-weight: 800; font-size: 15px; letter-spacing: 0.06em; text-transform: uppercase; padding: 9px 16px; border: 0; cursor: pointer;
     background: var(--text-primary); color: var(--page-plane); }
+  /* A link styled as a button: its words centred in the button's height (touch screens give it 44px) and no underline */
+  a.mt-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .mt-btn:disabled { opacity: 0.6; cursor: default; }
   .mt-btn:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 2px; }
   .mt-pitch { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; padding: 12px 6px; background: var(--pitch); }
