@@ -63,9 +63,17 @@ test('a match to come shows its chances and locks the paid parts', async ({ page
 		await next.click();
 		await page.waitForLoadState('domcontentloaded');
 	}
-	// on a phone each match is a short row: a tap opens it into the card that says what is locked
-	if (!(await locked.first().isVisible())) await page.locator('#matches-list .match-card:has(.paid-lock) .match-teams').first().click();
-	await expect(locked.first()).toBeVisible();
+	// each match is a short row: a tap on a locked one opens its line-ups, which say they are for
+	// subscribers; one with no line-ups goes to its own page, which shows what is locked
+	const withXi = page.locator('#matches-list .match-card[data-lineups="1"]:has(.paid-lock) .match-teams');
+	if (await withXi.count()) {
+		await withXi.first().click();
+		await expect(page.locator('#matches-list .fixture-lineup-panel').first()).toContainText('for subscribers');
+	} else {
+		await page.locator('#matches-list .match-card:has(.paid-lock) .match-teams').first().click();
+		await expect(page).toHaveURL(/\/match\/\d+/);
+		await expect(page.locator('.paid-lock').first()).toBeVisible();
+	}
 });
 
 test('the Admin area sends a signed-out visitor to sign in', async ({ page, faults }) => {
