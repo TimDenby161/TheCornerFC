@@ -1,0 +1,30 @@
+{
+ "id": "MC-0043",
+ "registration": {
+  "recorded": "2026-12-13",
+  "retrospective": false,
+  "date": "2026-12-13",
+  "title": "Predicted XIs picked by a learned chance of starting, and re-picked on late team news",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "Each candidate from the team's last 20 matches gets a logistic chance of starting (recent starts, minutes, substitute appearances, early substitutions, injury returns, days since his last start) and the XI is picked by it instead of minutes over the last 5. The match-day run re-picks a team's XI when its injury list changes in the 3 hours before kick-off.",
+  "why": "About 8.7 of 11 starters right in the live record. Minutes over the last 5 count a player dropped last week as fully as one who started, and leave out a regular back from injury (Chelsea's keeper on 1 December). Late injury news reached the XI only at the next nightly rebuild.",
+  "how": "player_ratings.start_features, start_probability, LINEUP_RULE, START_FORMATION and repick_lineups; lineup_snapshots stores the chance as start_probability; matchday calls repick_lineups before re-projecting. experiments/lineup_accuracy/run.py.",
+  "hypothesis": "More correct starters per predicted XI than the current rule on identical team-matches.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Test period (2024-07-01 to 2026-12-12): mean correct starters of the chosen rule above the current rule's, with the 95% week-bootstrap interval of the difference above zero (DESIGN.md). Then the live line-up record.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_accuracy",
+   "model_version": null
+  }
+ },
+ "events": []
+}
