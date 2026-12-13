@@ -1,7 +1,7 @@
 // A visitor with no account: every page opens, the lists fill, and the paid parts stay locked.
 import { test, expect, fitsTheWidth } from './visitor.js';
 
-for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/matches', '/stats', '/record', '/lineups', '/model', '/methodology', '/terms', '/privacy', '/beat-the-model', '/fantasy-points']) {
+for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/matches', '/stats', '/record', '/lineups', '/model', '/methodology', '/terms', '/privacy', '/beat-the-model', '/fantasy-points', '/who-starts']) {
 	test(`${path} opens and fits the width`, async ({ page, faults }) => {
 		const response = await page.goto(path);
 		expect(response.status()).toBe(200);
@@ -10,9 +10,15 @@ for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/matches
 	});
 }
 
-test('the home page sends a visitor to the ratings', async ({ page, faults }) => {
+// Home leads with Who starts (owner, 2026-12-13: FC becomes a fantasy team helper); the ratings
+// are the first slide's button under it
+test('the home page sends a visitor to Who starts, and to the ratings', async ({ page, faults }) => {
 	await page.goto('/');
-	await page.locator('.home-go').first().click();
+	await page.locator('.home-lead .home-go').click();
+	await expect(page).toHaveURL(/\/who-starts/);
+	await expect(page.locator('#starts-body a.owner-signin')).toBeVisible();
+	await page.goto('/');
+	await page.locator('.home-slide .home-go[href="/clubs"]').first().click();
 	await expect(page).toHaveURL(/\/clubs/);
 	await expect(page.locator('table.clubs tbody tr').first()).toBeVisible();
 });
