@@ -1471,6 +1471,12 @@
   .home-play-item .mt-btn { align-self: flex-start; }
   /* an even outline (a thick left edge curved into a bracket on the rounded box) */
   .play-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border); }
+  .play-banner { position: relative; padding-right: 40px; }
+  .play-banner-close { position: absolute; top: 4px; right: 4px; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+    color: var(--text-muted); font: inherit; font-size: 22px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+  .play-banner-close:hover { color: var(--text-primary); }
+  .play-banner-close:focus-visible { outline: 2px solid var(--series-blue); outline-offset: -2px; }
+  html[data-no-banner] .play-banner { display: none; }
   .play-banner-eye { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
   .play-banner-text { flex: 1 1 260px; font-size: 14px; color: var(--text-primary); }
   .play-banner .mt-btn { padding: 6px 12px; font-size: 13px; }

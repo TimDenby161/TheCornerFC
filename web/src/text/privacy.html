@@ -16,7 +16,7 @@
 <main>
 <p class="back"><a href="./">The Corner FC</a></p>
 <h1>Privacy, corrections and security</h1>
-<p class="updated">Last updated 7 December 2026</p>
+<p class="updated">Last updated 13 December 2026</p>
 
 <h2 id="privacy">Privacy</h2>
 <p>The Corner FC has no advertising, and it counts visits without cookies (below). You can use the
@@ -44,14 +44,16 @@ below.</p>
     initials stand in for them, so no images load from API-Football.</li>
   <li><strong>Settings kept in your browser.</strong> A Light or Dark theme, if you pick one in the
     menu, is saved in your browser's local storage (<code>fc.theme</code>) so it's still there next
-    time; it never leaves your device. Your browser's time zone (for example
+    time; it never leaves your device. If you close the free-account banner on Matches or Players
+    with its &times;, the time it may show again (12 hours later) is saved there too
+    (<code>fc.bannerHiddenUntil</code>), and also never leaves your device. Your browser's time zone (for example
     <code>Europe/London</code>) is kept in a cookie (<code>tz</code>, for a year) and sent with each
     page you load, so that match days and kick-off times are written in your own time; it is used
     for nothing else and isn't stored on the server. You don't have to accept it: choose
     <strong>UK time</strong> at the foot of the menu and the site stops keeping your time zone and
     shows every time in UK time. The cookie then holds only that choice (<code>off</code>), and
     <strong>My time</strong> turns it back on. Clearing this site's data in your browser removes
-    both settings.</li>
+    all of these settings.</li>
   <li><strong>FPL predictions and My FPL team.</strong> These are for the site owner only, and
     are shown once the owner has signed in. Visitors who don't sign in connect to nothing for
     them. In the owner's browser only, a cookie (<code>owner</code>) remembers to list those pages

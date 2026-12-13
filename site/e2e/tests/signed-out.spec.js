@@ -87,6 +87,16 @@ test('on a phone, a tap on a country in the league menu opens it, and a league i
 	await expect(page).toHaveURL(/[?&]c=42\b/);
 });
 
+test('the free-account banner closes with its ×, and stays closed on the next page', async ({ page }) => {
+	await page.goto('/matches?c=39');
+	const banner = page.locator('.play-banner');
+	test.skip(!(await banner.count()), 'no Premier League match to come on this round');
+	await page.locator('.play-banner-close').click();
+	await expect(banner).toBeHidden();
+	await page.reload();
+	await expect(banner).toBeHidden();
+});
+
 test('the Admin area sends a signed-out visitor to sign in', async ({ page, faults }) => {
 	await page.goto('/admin');
 	await expect(page).toHaveURL(/\/account/);

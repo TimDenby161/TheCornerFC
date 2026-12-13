@@ -9,4 +9,6 @@
     <span class="play-banner-eye">Free with an account</span>
     <span class="play-banner-text">@Model.Text</span>
     <a class="mt-btn play-banner-go" href="@Model.Href">@(signedIn ? Model.SignedInGo : Model.Go)</a>
+    @* hides it for 12 hours (site.js, theme.js) *@
+    <button type="button" class="play-banner-close" aria-label="Hide this for now" data-banner-close>&times;</button>
 </aside>

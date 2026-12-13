@@ -30,6 +30,13 @@
 		showTheme(to);
 	}));
 
+	// The free-account banner's ×: hides it for 12 hours on this device (theme.js keeps it hidden
+	// on the pages after); then it shows again
+	document.querySelectorAll('[data-banner-close]').forEach((b) => b.addEventListener('click', () => {
+		document.documentElement.dataset.noBanner = '1';
+		try { localStorage.setItem('fc.bannerHiddenUntil', String(Date.now() + 12 * 3600e3)); } catch { /* hidden for this page only */ }
+	}));
+
 	// The time zone cookie: the browser's own zone, or "off" for a visitor who chose UK time (then
 	// only the choice is kept). The server writes days and times in it.
 	const keepZone = (value) => {
