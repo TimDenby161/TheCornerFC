@@ -468,8 +468,7 @@
   .badge-1 { background: var(--status-critical); border-color: var(--status-critical); color: #fff; }
   .card-top-right { display: flex; align-items: center; gap: 6px; }
   /* Matches: each match one short row (kick-off, the clubs and the score or projected goals, and
-     the model's chances) so a whole round fits on a screen: two lines on a phone, one on a wider
-     screen. A tap opens the full card (table.js adds .open), and a tap on an open card's top
+     the model's chances under them) so a whole round fits on a screen. A tap opens the full card (table.js adds .open), and a tap on an open card's top
      closes it; the links in a closed row give way to that tap */
   #matches-list .comp-group { margin-top: 14px; }
   #matches-list .comp-group:first-child { margin-top: 0; }
@@ -504,11 +503,10 @@
     #matches-list .match-card:not(.open) .team-link[data-short]:not([data-short=""]) { font-size: 0; }
     #matches-list .match-card:not(.open) .team-link[data-short]:not([data-short=""])::after { content: attr(data-short); font-size: 13px; }
   }
-  /* a wider screen: one line, the chances beside the clubs and the rating at the end */
+  /* a wider screen: the same two lines, with the rating and the match's state at the end */
   @media (min-width: 761px) {
-    #matches-list .match-card:not(.open) { grid-template-columns: 44px minmax(0, 440px) minmax(0, 1fr) 84px; column-gap: 16px; padding-top: 6px; padding-bottom: 6px; }
-    #matches-list .match-card:not(.open) .match-probs { grid-column: 3; grid-row: 1; }
-    #matches-list .match-card:not(.open) .card-top-right { grid-column: 4; grid-row: 1; justify-content: flex-end; }
+    #matches-list .match-card:not(.open) { grid-template-columns: 44px minmax(0, 1fr) 84px; column-gap: 16px; }
+    #matches-list .match-card:not(.open) .card-top-right { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; }
     #matches-list .match-card:not(.open) .card-top-right .rating-badge { display: inline-block; }
   }
   .rating-detail { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);

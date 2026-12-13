@@ -187,7 +187,7 @@ check('the next day has its own address', (await run('location.search')) === `?d
 await open(`/matches?c=39&d=${matchDay}`);
 check('one competition goes a round at a time', /^Round \d+/.test(await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`)) && (await run(`document.querySelectorAll('#matches-list .match-card').length`)) === 10, await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`));
 // a phone: the round's ten matches are short rows on one screen; a tap opens one into its whole
-// card (not its line-ups), and a tap on its top closes it (the same rows on a laptop, one line each)
+// card (not its line-ups), and a tap on its top closes it (the same rows on a laptop)
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await open(`/matches?c=39&d=${matchDay}`);
 const roundSpan = await run(`(() => { const c = [...document.querySelectorAll('#matches-list .match-card')]; return Math.round(c.at(-1).getBoundingClientRect().bottom - c[0].getBoundingClientRect().top); })()`);
@@ -199,7 +199,7 @@ check('... and a tap on its top closes it', await until(`!document.querySelector
 await send('Emulation.clearDeviceMetricsOverride');
 await open(`/matches?c=39&d=${matchDay}`);
 const wideSpan = await run(`(() => { const c = [...document.querySelectorAll('#matches-list .match-card')]; return Math.round(c.at(-1).getBoundingClientRect().bottom - c[0].getBoundingClientRect().top); })()`);
-check('a laptop: the round\'s ten matches one line each', wideSpan < 450, `${wideSpan}px`);
+check('a laptop: the round\'s ten matches as short rows', wideSpan < 600, `${wideSpan}px`);
 // a finished match's card opens its line-ups (on a click anywhere on it) and its model detail: the
 // latest round already played, in the first of these competitions to have one on the site (a
 // round to come is no use: its line-ups are for subscribers)
