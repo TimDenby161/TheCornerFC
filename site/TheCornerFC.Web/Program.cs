@@ -135,6 +135,7 @@ MatchEndpoints.Map(app);
 ShareCards.Map(app);
 FantasyEndpoints.Map(app);
 FantasyPointsCache.Map(app);
+WhoStarts.Map(app);
 BeatTheModel.Map(app);
 RoundEmail.Map(app);
 // Stripe's webhook: off until the server has payments' secrets

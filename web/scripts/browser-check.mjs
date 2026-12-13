@@ -116,8 +116,8 @@ await run(`[...document.querySelectorAll('.home-turn-list button')].find((b) => 
 await until(`document.querySelector('.home-turn-list button[aria-current]')?.textContent === 'Players'`);
 check('Home on a phone: the hero is as tall as the slide that\'s up, under its rules', fitStats && (await until(fits, 3000)));
 // ... and the way into a free account (Play free) stands under the slides whichever is up (here Players), not only on the first
-const joinUnder = await run(`(() => { const j = document.querySelector('.home-join'), box = document.querySelector('.home-slides'); if (!j) return 'no button'; const r = j.getBoundingClientRect(); return { shown: getComputedStyle(j).display !== 'none' && r.height > 40, under: r.top >= box.getBoundingClientRect().bottom - 5, onSlide: [...document.querySelectorAll('.home-slide .home-actions .home-ghost')].filter((a) => getComputedStyle(a).display !== 'none').length }; })()`);
-check('Home on a phone: "Play free" under the slides, on every one, and no strip above the hero', joinUnder.shown && joinUnder.under && joinUnder.onSlide === 0 && (await run(`document.querySelector('.home-join')?.textContent`)) === 'Play free' && (await run(`document.querySelector('.home-join')?.getAttribute('href')`)) === '/beat-the-model' && (await run(`getComputedStyle(document.querySelector('.home-free')).display`)) === 'none', JSON.stringify(joinUnder));
+const joinUnder = await run(`(() => { const j = document.querySelector('.home-join'), box = document.querySelector('.home-slides'); if (!j) return 'no button'; document.querySelector('.home-hero').scrollIntoView(); /* the fantasy lead (2026-12-13) stands above the hero */ const r = j.getBoundingClientRect(); return { shown: getComputedStyle(j).display !== 'none' && r.height > 40, under: r.top >= box.getBoundingClientRect().bottom - 5, onSlide: [...document.querySelectorAll('.home-slide .home-actions .home-ghost')].filter((a) => getComputedStyle(a).display !== 'none').length }; })()`);
+check('Home on a phone: "Play free" under the slides, on every one, and no strip above the hero', joinUnder.shown && joinUnder.under && joinUnder.onSlide === 0 && (await run(`document.querySelector('.home-join')?.textContent`)) === 'Play free' && (await run(`document.querySelector('.home-join')?.getAttribute('href')`)) === '/beat-the-model', JSON.stringify(joinUnder));
 // ... and it doesn't move as the slides turn: on a phone each is as tall as the tallest
 const joinTop = `Math.round(document.querySelector('.home-join').getBoundingClientRect().top - document.querySelector('.home-hero').getBoundingClientRect().top)`;
 const joinAt = [await run(joinTop)];
@@ -132,13 +132,13 @@ check('Home on a tablet: the same', await until(fits, 3000));
 await send('Emulation.clearDeviceMetricsOverride');
 // under the hero, the subscription: a played match as subscribers saw it, what it adds, and the
 // way to the Subscribe box (the prices only where the checkout is on)
-const offer = await run(`(() => { const s = document.querySelector('.home-sub'); if (!s) return null; const nums = [...s.querySelectorAll('.home-sub-nums dt')].map((d) => d.textContent);
+const offer = await run(`(() => { const s = document.querySelector('.home-sub:not(.home-lead)'); if (!s) return null; const nums = [...s.querySelectorAll('.home-sub-nums dt')].map((d) => d.textContent);
 	return { nums, reasons: s.querySelectorAll('.home-sub-sample .why-list li').length, match: s.querySelector('.home-sub-sample .home-board-more')?.getAttribute('href') || '', adds: s.querySelectorAll('.home-sub-list li').length,
 		wide: s.scrollWidth <= s.clientWidth + 1, go: s.querySelector('.home-go')?.getAttribute('href') }; })()`);
-check('Home: the subscription under the hero, with a played match as subscribers saw it', !!offer && offer.adds === 6 && offer.go === '/account?view=subscribe' && offer.wide
+check('Home: the subscription under the hero, with a played match as subscribers saw it', !!offer && offer.adds === 7 && offer.go === '/account?view=subscribe' && offer.wide
 	&& (!offer.match || (offer.nums.length >= 2 && offer.nums.every((n) => /^\d+(\.\d)?–\d+(\.\d)?$/.test(n)) && offer.reasons >= 2 && /^\/match\/\d+$/.test(offer.match))), JSON.stringify(offer));
-await run(`document.querySelector('.home-sub .home-go')?.click()`);
-check('... and its button opens the Subscribe box, with what a subscription adds', (await until(`document.querySelector('#account-title')?.textContent === 'Subscribe'`, 3000)) && (await run(`document.querySelectorAll('#account-body .sub-list li').length`)) === 6);
+await run(`document.querySelector('.home-sub:not(.home-lead) .home-go')?.click()`);
+check('... and its button opens the Subscribe box, with what a subscription adds', (await until(`document.querySelector('#account-title')?.textContent === 'Subscribe'`, 3000)) && (await run(`document.querySelectorAll('#account-body .sub-list li').length`)) === 7);
 if (await run(`!/coming soon/.test(document.querySelector('#account-body')?.textContent || '')`))
 	check('the Subscribe box: both plans, the year first with what it saves, and nothing to press before there is an account', (await run(`[...document.querySelectorAll('#account-body .account-plans .sub-plan')].map((p) => p.tagName + ':' + p.querySelector('.sub-plan-name').textContent.replace(/£[0-9]+/, '£')).join()`)) === 'DIV:YearlySave £,DIV:Monthly' && (await run(`document.querySelectorAll('.home-sub-price b').length`)) === 2);
 await run(`document.querySelector('#account-modal .modal-close')?.click()`); await until(`!document.querySelector('#account-modal')`, 2000);
@@ -382,11 +382,11 @@ await send('Emulation.setTimezoneOverride', { timezoneId: '' });
 
 // free with an account (T-095, T-104): signed out, each page says what it is and offers the way
 // in, its React part draws without a fault, and its sign-in button opens the account box
-for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'free account'], ['/fantasy-points', '#points-body', 'expected fantasy points']]) {
+for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'free account'], ['/fantasy-points', '#points-body', 'expected fantasy points'], ['/who-starts', '#starts-body', 'chance of starting']]) {
 	await open(path);
 	check(`${path}: says what it is and offers a sign-in`, await until(`(document.querySelector('${body}')?.textContent || '').includes('${words}') && !!document.querySelector('${body} a.owner-signin')`));
 	check(`${path}: in the menu`, await run(`!!document.querySelector('a[href="${path}"]')`));
-	if (path === '/fantasy-points') check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
+	if (path !== '/beat-the-model') check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
 }
 // trying it before signing up (T-120): signed out, Beat the Model shows the round's fixtures (or says
 // there are none), asks only /btm/preview, keeps typed scores in the browser, and its button opens
@@ -432,7 +432,7 @@ check('... and its button opens the Subscribe view', await until(`document.query
 // ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)
 await open('/');
 check('Home: the Play free band names both, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
-check('Home: the free-account strip comes before the hero, with Play free and Fantasy points', await until(`(() => { const b = document.querySelector('.home-free'), h = document.querySelector('.home-hero'); return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!b.querySelector('a[href="/beat-the-model"]') && !!b.querySelector('a[href="/fantasy-points"]'); })()`));
+check('Home: the fantasy lead comes before the hero, with Who starts and Predicted line-ups', await until(`(() => { const b = document.querySelector('.home-lead'), h = document.querySelector('.home-hero'); return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!b.querySelector('a[href="/who-starts"]') && !!b.querySelector('a[href="/predicted-lineups"]'); })()`));
 await open('/players');
 check('Players: the Fantasy points banner', await until(`!!document.querySelector('.play-banner a[href="/fantasy-points"]')`));
 await open('/matches?c=39');

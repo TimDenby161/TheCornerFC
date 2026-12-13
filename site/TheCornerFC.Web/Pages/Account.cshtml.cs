@@ -65,6 +65,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     // the same list, AccountBox.tsx: change the two together, and guide/paid-tier.md says what is gated)
     public static readonly (string What, string Detail)[] Benefits =
     [
+        ("Who starts", "Every Premier League player's chance of starting this round, with his expected minutes and fantasy points."),
         ("Predicted line-ups", "The eleven the model expects each club to start, before the team sheets."),
         ("The projected score", "Goals for each side and the likeliest scoreline, for every match."),
         ("The key reasons", "What moved each prediction, with the model's working step by step."),

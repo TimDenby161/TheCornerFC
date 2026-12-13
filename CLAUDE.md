@@ -126,7 +126,11 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   the browser, never written into a page, and without FPL's name or logo. The second (owner's
   decision 2026-12-10): fantasy points may be posted on Instagram and X, without FPL's name,
   logo or prices, so their top tens go in the private social doc (`social_docs`, read with a
-  secret word through `social_doc`), never with a price.
+  secret word through `social_doc`), never with a price. The third (owner's decision 2026-12-13):
+  Who starts (`/who-starts`, `/fantasy/starts`): each player's chance of starting and of playing
+  an hour, expected minutes and points from `fpl_predictions`, for signed-in accounts (every
+  figure for subscribers, the top three for free accounts, the list kept whole), asked for by the
+  browser, never written into a page, without prices or FPL's name.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

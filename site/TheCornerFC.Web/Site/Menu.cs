@@ -11,24 +11,26 @@ public static partial class Menu
 {
     public static readonly IReadOnlyList<MenuGroup> Main =
     [
-        new("Ratings", [
-            new("table", "Clubs", "/clubs"),
-            new("table", "Players", "/players"),
-            new("leagues", "Leagues", "/leagues"),
-            new("nations", "Nations", "/nations"),
+        // the fantasy team helper first (owner, 2026-12-13: FC's focus); Who starts is paid, the
+        // rest free with an account (T-095, T-104)
+        new("Fantasy", [
+            new("whostarts", "Who starts", WhoStarts.Path),
+            new("predictedlineups", "Predicted line-ups", "/predicted-lineups"),
+            new("fantasypoints", "Fantasy points", "/fantasy-points"),
+            new("btm", "Beat the Model", "/beat-the-model"),
         ]),
         new("Predictions", [
             new("matches", "Matches", "/matches"),
-            new("predictedlineups", "Predicted line-ups", "/predicted-lineups"),
             new("stats", "Stats", "/stats"),
             new("record", "Prediction record", "/record"),
             new("lineups", "Line-up record", "/lineups"),
             new("model", "The Model", "/model"),
         ]),
-        // free with an account: the reasons to sign in (T-095, T-104)
-        new("Play", [
-            new("btm", "Beat the Model", "/beat-the-model"),
-            new("fantasypoints", "Fantasy points", "/fantasy-points"),
+        new("Ratings", [
+            new("table", "Clubs", "/clubs"),
+            new("table", "Players", "/players"),
+            new("leagues", "Leagues", "/leagues"),
+            new("nations", "Nations", "/nations"),
         ]),
     ];
 

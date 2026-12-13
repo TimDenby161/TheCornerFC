@@ -363,6 +363,11 @@
 		"more": "",
 		"key": []
 	},
+	"whostarts": {
+		"intro": "Every Premier League player's chance of starting this round, his chance of playing an hour or more, and his expected minutes and fantasy points, from our model and the latest team news. Subscribers see every player; free accounts see the top three.",
+		"more": "",
+		"key": []
+	},
 	"fantasypoints": {
 		"intro": "Every Premier League player's expected fantasy points for each of the next 10 rounds, from our match predictions, expected minutes and injury news. Free with an account.",
 		"more": "",

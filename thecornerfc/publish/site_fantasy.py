@@ -90,6 +90,8 @@ PREDICTION_GWS = 10                     # gameweeks ahead on the FPL tab
 PUBLISHED_FANTASY_PARAMS = Path(__file__).resolve().parent.parent / "fantasy_games" / "fantasy_params_v1_6.json"   # the FPL tab shows v1.6
 FPL_POSITIONS = {"GKP": "G", "DEF": "D", "MID": "M", "FWD": "F"}
 # v1.5's figures behind the goal / penalty / FPL assist lines of the breakdown
+# The chance of starting and of playing 60 minutes or more, last in each cell: Who starts reads them
+START_CELLS = ("p_start", "p60")
 PENALTY_CELLS = ("exp_np_goals", "exp_pen_goals", "exp_pen_misses", "exp_fpl_pen_assists", "exp_fpl_other_assists")
 
 
@@ -160,7 +162,8 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
                                               _r(p["expected_points"]), round(p["exp_minutes"]),
                                               _r(p["exp_goals"]), _r(p["exp_assists"]), _r(p["p_clean_sheet"]),
                                               [_r(p[k]) for k in parts],
-                                              *([_r(p[k]) for k in PENALTY_CELLS] if pens else [])])
+                                              *([_r(p[k]) for k in PENALTY_CELLS] if pens else []),
+                                              *[_r(p[k]) for k in START_CELLS]])
     order = sorted(players, key=lambda pid: -sum(c[3] for c in cells[pid]))
     return {"generated_at": datetime.now(timezone.utc).isoformat(), "model": doc["version_name"], "source": source,
             "fpl_captured_at": captured.isoformat() if captured else None,
@@ -168,7 +171,7 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
             "teams": {str(t): v for t, v in team_info.items()},
             "fields": ["player", "name", "team", "position", "fpl_position", "price", "fpl_status", "fpl_chance", "availability"],
             "cell_fields": ["gw", "opponent", "home", "xp", "minutes", "goals", "assists", "p_clean_sheet", "parts",
-                            *([k.removeprefix("exp_") for k in PENALTY_CELLS] if pens else [])],
+                            *([k.removeprefix("exp_") for k in PENALTY_CELLS] if pens else []), *START_CELLS],
             "part_fields": [k.removesuffix("_points") for k in parts],
             "players": [players[pid] for pid in order], "cells": [sorted(cells[pid]) for pid in order]}
 

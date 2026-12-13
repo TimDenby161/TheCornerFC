@@ -32,17 +32,22 @@
     }
 }
 <section class="panel" data-tab="home" data-active="true">
-    @* The first thing a newcomer sees (T-115): what a free account gives, above the hero, on a wide screen.
-       A phone or a tablet has Play free pinned under the slides instead (.home-join). Signed out only. *@
-    @if (!Model.SignedIn)
-    {
-        <aside class="play-banner home-free" aria-label="Free with an account">
-            <span class="play-banner-eye">Free with an account</span>
-            <span class="play-banner-text">Predict every Premier League score this weekend and try to beat our model. Plus every player's fantasy points.</span>
-            <a class="mt-btn play-banner-go" href="/beat-the-model">Play free</a>
-            <a class="home-ghost" href="/fantasy-points">Fantasy points</a>
-        </aside>
-    }
+    @* The lead (owner, 2026-12-13: FC becomes a fantasy team helper): who starts, before the
+       deadline. Its figures are never written here (fantasy data stays out of server-drawn pages):
+       it links to Who starts, which the browser fills. *@
+    <section class="home-sub home-lead" aria-labelledby="home-lead-title">
+        <div class="home-sub-copy">
+            <p class="home-sub-eye">For fantasy managers</p>
+            <h2 class="home-sub-title" id="home-lead-title">Know who starts. <em>Before the deadline.</em></h2>
+            <p class="home-sub-lede">Every Premier League player's chance of starting this round, his chance of playing an hour or more, and his expected minutes and points. Plus the predicted line-ups for every match.</p>
+            <div class="home-actions">
+                <a class="mt-btn home-go" href="/who-starts">See who starts</a>
+                @if (Model.Offer && Model.Pay){<a class="home-ghost" href="/account?view=subscribe">@AccountModel.TrialButton</a>}
+                <a class="home-ghost" href="/predicted-lineups">Predicted line-ups</a>
+            </div>
+            @if (!Model.SignedIn){<p class="home-sub-small">Free with an account: the top three starters, every player's fantasy points and Beat the Model.</p>}
+        </div>
+    </section>
     <div class="home-hero" role="region" aria-roledescription="carousel" aria-label="What's on the site">
         <!-- the corner of a pitch: the touchline and goal line, the corner arc and the flag (the site's mark) -->
         <svg class="home-pitch" viewBox="0 0 420 300" aria-hidden="true" focusable="false">

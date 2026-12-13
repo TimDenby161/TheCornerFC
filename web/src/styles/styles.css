@@ -2266,3 +2266,7 @@
   @media (min-width: 760px) and (min-height: 1140px) { .ad-rail { width: 160px; height: 600px; } }
   .ads-preview .ad-slot { outline: 1px dashed var(--text-muted); outline-offset: -1px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
   .ads-preview .ad-slot::before { content: "Advert space"; }
+
+/* Who starts (/who-starts): the table scrolls sideways on a phone; locked rows read quieter */
+.ws-scroll { overflow-x: auto; }
+.ws-locked td { color: var(--text-secondary); }
