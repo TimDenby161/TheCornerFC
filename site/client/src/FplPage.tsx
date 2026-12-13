@@ -22,7 +22,8 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const one = v.mode === 'gw';
 	const span = d ? fplSpan(d, v) : [];
 	// ownership, copied into the points document from the FPL job's team doc (owner's decision 2026-12-13)
-	const owned = d?.owned;
+	// (none yet, as where the FPL job hasn't run: no column)
+	const owned = d?.owned && Object.keys(d.owned).length ? d.owned : undefined;
 	// My team: the visitor's squad, by the team ID they typed (kept in this browser), asked of /fantasy/squad
 	const [entry, setEntry] = useState<number | null>(() => { try { return entryOf(localStorage.getItem(FPL_ENTRY_KEY) ?? ''); } catch { return null; } });
 	const [squad, setSquad] = useState<{ name: string; ids: number[] } | null>(null);
