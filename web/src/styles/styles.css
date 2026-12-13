@@ -1469,7 +1469,8 @@
   .home-play-name { font-size: 22px; font-weight: 800; color: var(--text-primary); }
   .home-play-text { flex: 1; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
   .home-play-item .mt-btn { align-self: flex-start; }
-  .play-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border); border-left: 4px solid var(--text-primary); }
+  /* an even outline (a thick left edge curved into a bracket on the rounded box) */
+  .play-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--border); }
   .play-banner-eye { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
   .play-banner-text { flex: 1 1 260px; font-size: 14px; color: var(--text-primary); }
   .play-banner .mt-btn { padding: 6px 12px; font-size: 13px; }
