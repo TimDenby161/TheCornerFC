@@ -187,7 +187,7 @@ check('the next day has its own address', (await run('location.search')) === `?d
 await open(`/matches?c=39&d=${matchDay}`);
 check('one competition goes a round at a time', /^Round \d+/.test(await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`)) && (await run(`document.querySelectorAll('#matches-list .match-card').length`)) === 10, await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`));
 // a phone: the round's ten matches are short rows on one screen; a tap opens one into its whole
-// card (not its line-ups), and a tap on its top closes it
+// card (not its line-ups), and a tap on its top closes it (the same rows on a laptop, one line each)
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await open(`/matches?c=39&d=${matchDay}`);
 const roundSpan = await run(`(() => { const c = [...document.querySelectorAll('#matches-list .match-card')]; return Math.round(c.at(-1).getBoundingClientRect().bottom - c[0].getBoundingClientRect().top); })()`);
@@ -197,6 +197,9 @@ check('a phone: a tap opens a match into its whole card', await until(`document.
 await run(`document.querySelector('#matches-list .match-card .match-teams')?.click()`);
 check('... and a tap on its top closes it', await until(`!document.querySelector('#matches-list .match-card')?.classList.contains('open')`, 3000));
 await send('Emulation.clearDeviceMetricsOverride');
+await open(`/matches?c=39&d=${matchDay}`);
+const wideSpan = await run(`(() => { const c = [...document.querySelectorAll('#matches-list .match-card')]; return Math.round(c.at(-1).getBoundingClientRect().bottom - c[0].getBoundingClientRect().top); })()`);
+check('a laptop: the round\'s ten matches one line each', wideSpan < 450, `${wideSpan}px`);
 // a finished match's card opens its line-ups (on a click anywhere on it) and its model detail: the
 // latest round already played, in the first of these competitions to have one on the site (a
 // round to come is no use: its line-ups are for subscribers)
@@ -205,8 +208,11 @@ for (const comp of [39, 40, 140, 78]) {
 	const played = await run(`[...(document.querySelector('.secondary-filters select')?.options || [])].map((o) => o.value).filter((v) => v < new Date().toISOString().slice(0, 10)).pop() || null`);
 	if (played) { await open(`/matches?c=${comp}&d=${played}`); break; }
 }
-await run(`document.querySelector('#matches-list .match-card .match-score')?.click()`); await sleep(2500);
+// (each match is a short row: a click opens it into its card first)
+await run(`document.querySelector('#matches-list .match-card .match-score')?.click()`);
+await run(`document.querySelector('#matches-list .match-card .lineup-toggle')?.click()`); await sleep(2500);
 check('a card opens its line-ups: two elevens on pitches', (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .pp-pitch').length`)) === 2 && (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .xi-spot').length`)) === 22, `${await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .xi-spot').length`)} players`);
+await run(`document.querySelectorAll('#matches-list .match-card')[1]?.querySelector('.match-score')?.click()`);
 await run(`document.querySelectorAll('#matches-list .match-card')[1]?.querySelector('.why-toggle')?.click()`); await sleep(1800);
 check('opening another card\'s model detail closes the first card', (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel').length`)) === 0 && (await run(`document.querySelectorAll('#matches-list .why-detail .why-sec').length`)) >= 2, `${await run(`document.querySelectorAll('#matches-list .why-detail .why-sec').length`)} sections`);
 // its detail works through the steps to the chances (written by the nightly export from 2026-10-18)
@@ -218,6 +224,7 @@ check('opening another card\'s model detail closes the first card', (await run(`
 const matchHref = await run(`document.querySelector('#matches-list .match-card .match-page-link')?.getAttribute('href') || ''`);
 await run(`document.querySelector('.secondary-filters a.today-btn')?.click()`); await sleep(1800);
 check('Next goes to the round to come, where the paid parts are locked', (await run('location.search')) === '?c=39' && (await run(`document.querySelectorAll('#matches-list .paid-lock').length`)) > 0);
+await run(`document.querySelector('#matches-list .match-card:has(.paid-lock) .match-score')?.click()`);
 await run(`document.querySelector('#matches-list .paid-lock a[href="/account?view=subscribe"]')?.click()`);
 check('"What subscribers get" opens the account box there', (await until(`document.querySelector('#account-title')?.textContent === 'Subscribe'`, 3000)));
 // signed out, with the checkout on: the price, Google coming back to the plans, and an account by

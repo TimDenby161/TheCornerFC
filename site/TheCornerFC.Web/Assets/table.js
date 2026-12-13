@@ -268,14 +268,13 @@
 		h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fold(); } });
 	});
 
-	// ---- Matches on a phone: each match is a short row (styles.css); a tap opens it into the
-	// whole card, and a tap on an open card's top closes it again. Caught on the way down, so the
-	// tap that opens a row doesn't also open its line-ups
+	// ---- Matches: each match is a short row (styles.css); a tap opens it into the whole card, and
+	// a tap on an open card's top closes it again. Caught on the way down, so the tap that opens a
+	// row doesn't also open its line-ups or its rating
 	const list = document.getElementById('matches-list');
-	const phone = matchMedia('(max-width: 600px)');
 	if (list) list.addEventListener('click', (e) => {
 		const card = e.target.closest('.match-card');
-		if (!phone.matches || !card) return;
+		if (!card) return;
 		if (!card.classList.contains('open')) { card.classList.add('open'); e.preventDefault(); e.stopPropagation(); return; }
 		if (e.target.closest('a, button') || !e.target.closest('.match-card-top, .match-teams')) return;
 		card.classList.remove('open'); e.stopPropagation();
