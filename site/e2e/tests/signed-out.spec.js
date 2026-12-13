@@ -63,6 +63,8 @@ test('a match to come shows its chances and locks the paid parts', async ({ page
 		await next.click();
 		await page.waitForLoadState('domcontentloaded');
 	}
+	// on a phone each match is a short row: a tap opens it into the card that says what is locked
+	if (!(await locked.first().isVisible())) await page.locator('#matches-list .match-card:has(.paid-lock) .match-teams').first().click();
 	await expect(locked.first()).toBeVisible();
 });
 
