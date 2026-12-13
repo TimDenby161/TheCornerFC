@@ -76,6 +76,17 @@ test('a match to come shows its chances and locks the paid parts', async ({ page
 	}
 });
 
+test('on a phone, a tap on a country in the league menu opens it, and a league in it is one tap away', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'touch screens only: a mouse opens a country by hovering');
+	await page.goto('/matches');
+	await page.locator('#match-filters .menu-trigger').tap();
+	const england = page.locator('#match-filters .cgroup > button[data-group]', { hasText: 'England' }).first();
+	await england.tap();
+	await expect(page).toHaveURL(/\/matches$/);
+	await page.locator('#match-filters .league-list button', { hasText: 'League Two' }).first().tap();
+	await expect(page).toHaveURL(/[?&]c=42\b/);
+});
+
 test('the Admin area sends a signed-out visitor to sign in', async ({ page, faults }) => {
 	await page.goto('/admin');
 	await expect(page).toHaveURL(/\/account/);

@@ -130,6 +130,15 @@
 		trigger.addEventListener('click', () => setOpen(!wrap.classList.contains('menu-open')));
 		document.addEventListener('click', (e) => { if (wrap.classList.contains('menu-open') && !wrap.contains(e.target)) setOpen(false); });
 		wrap.querySelectorAll('button[name]').forEach((b) => b.addEventListener('click', () => { if (!b.dataset.group) setOpen(false); }));
+		// a touch screen has no hover to open a group (England): its first tap opens it to show its
+		// leagues, closing the others beside it, and a tap on it once open chooses the whole group
+		wrap.querySelectorAll('.cgroup > button[data-group]').forEach((b) => b.addEventListener('click', (e) => {
+			const g = b.parentElement;
+			if (canHover.matches || g.classList.contains('open')) return;
+			e.preventDefault();
+			for (const s of g.parentElement.children) if (s !== g) s.classList?.remove('open');
+			g.classList.add('open');
+		}));
 		let timer;
 		wrap.querySelectorAll('.cgroup').forEach((g) => g.addEventListener('mouseenter', () => {
 			if (!canHover.matches) return;
