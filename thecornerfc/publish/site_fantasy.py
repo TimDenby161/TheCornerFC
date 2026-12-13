@@ -136,7 +136,16 @@ def _kits(conn, team_ids):
         "select team_id, shirt, number from team_colors where team_id = any(%s)", [team_ids]) if ok(s)}
 
 
-def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info, *, source, captured=None, kits=None):
+def _owned(conn):
+    """{player: FPL ownership %} from the fpl_team doc the FPL job writes just before the export,
+    for the Own column on Fantasy points (owner's decision 2026-12-13). {} when there is none."""
+    row = conn.execute("select doc->'owned' from fpl_owner_docs where name = 'fpl_team'").fetchone()
+    got = row[0] if row else None
+    return {str(k): v for k, v in got.items() if isinstance(v, (int, float))} if isinstance(got, dict) else {}
+
+
+def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info, *, source, captured=None, kits=None,
+                               owned=None):
     """fpl_predictions.json from fantasy_snapshots.build output. fixtures: {fixture: (gameweek,
     home, away, kickoff)}; fpl_players: fpl_state()'s players. Points are rescored with the FPL
     position where one is known, since FPL scores by its own position."""
@@ -183,6 +192,7 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
             "gameweeks": [{"id": g, "first_kickoff": first[g].isoformat()} for g in gws],
             "teams": {str(t): v for t, v in team_info.items()},
             "kits": {str(t): v for t, v in (kits or {}).items()},
+            "owned": {str(k): v for k, v in (owned or {}).items()},
             "fields": ["player", "name", "team", "position", "fpl_position", "price", "fpl_status", "fpl_chance", "availability",
                        "fpl_id"],
             "cell_fields": ["gw", "opponent", "home", "xp", "minutes", "goals", "assists", "p_clean_sheet", "parts",
@@ -224,7 +234,8 @@ def export_fantasy_predictions(conn, doc=None):
         team_info = {t: [n, c] for t, n, c in conn.execute(
             "select team_id, name, code from teams where team_id = any(%s)", [team_ids])}
         payload = fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info,
-                                             source=source, captured=captured, kits=_kits(conn, team_ids))
+                                             source=source, captured=captured, kits=_kits(conn, team_ids),
+                                             owned=_owned(conn))
         store_owner_doc(conn, "fpl_predictions", payload)
         return payload
     except Exception:

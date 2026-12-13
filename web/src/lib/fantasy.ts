@@ -36,6 +36,8 @@ export type PredDoc = {
 	source?: string; model: string; gameweeks: Gameweek[]; teams: Record<string, [string, string, number?]>;
 	// each club's home kit: [shirt, number] colours, hex without # (the club circle beside each player)
 	kits?: Record<string, [string, string | null]>;
+	// FPL ownership %, by player (the Own column on Fantasy points)
+	owned?: Record<string, number>;
 	fields: string[]; cell_fields: string[]; part_fields?: string[]; players: unknown[][]; cells: unknown[][][];
 	// EFL Fantasy only: the divisions' names, and each club's own points by match
 	leagues?: Record<string, string>; clubs?: Record<string, unknown[][]>; club_fields?: string[]; club_part_fields?: string[];

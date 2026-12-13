@@ -43,21 +43,28 @@ public class FantasyTests
     public async Task The_pages_carry_no_fantasy_data_and_show_anyone_signed_out_the_way_in()
     {
         using var site = Make();
-        foreach (var path in new[] { "/fpl", "/my-fpl-team", "/efl-fantasy" })
+        foreach (var path in new[] { "/my-fpl-team", "/efl-fantasy" })
         {
             var html = await (await Client(site).SendAsync(Ask(HttpMethod.Get, path, signedIn: false))).Content.ReadAsStringAsync();
             Assert.Contains("Shown to the site owner only", html);
             Assert.Contains("class=\"mt-btn owner-signin\" href=\"/account?view=signin\"", html);
             Assert.Contains("<meta name=\"robots\" content=\"noindex\"", html);
         }
-        var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, "/fpl"));
+        var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, "/my-fpl-team"));
         Assert.True(signedIn.Headers.CacheControl is { Private: true, NoStore: true });
         var page = await signedIn.Content.ReadAsStringAsync();
         Assert.Contains("Loading…", page);
-        // the findings (the model's own test results) for a signed-in visitor; the predictions never
-        Assert.Contains("own test results", page);
         Assert.DoesNotContain("Secret Player", page);
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "fpl_owner_data");
+    }
+
+    [Fact]
+    public async Task The_old_FPL_page_sends_visitors_to_Fantasy_points()
+    {
+        using var site = Make();
+        var r = await Client(site).SendAsync(Ask(HttpMethod.Get, "/fpl"));
+        Assert.Equal(System.Net.HttpStatusCode.MovedPermanently, r.StatusCode);
+        Assert.Equal("/fantasy-points", r.Headers.Location?.OriginalString);
     }
 
     [Fact]

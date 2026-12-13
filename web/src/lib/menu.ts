@@ -28,7 +28,6 @@ export const ADMIN_MENU = { label: 'Admin', sections: [
 // The fantasy pages are the site owner's: in the menu for the owner only (the pages themselves
 // show anyone else a line saying so).
 export const OWNER_MENU = { label: 'Fantasy', sections: [
-	{ tab: 'fpl', label: 'FPL', path: '/fpl' },
 	{ tab: 'myteam', label: 'My FPL team', path: '/my-fpl-team' },
 	{ tab: 'efl', label: 'EFL Fantasy', path: '/efl-fantasy' }
 ] as Section[] };

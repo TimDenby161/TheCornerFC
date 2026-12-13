@@ -134,8 +134,9 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   browser, never written into a page, without prices or FPL's name. The fourth (owner's decision 2026-12-13):
   My team on the FPL and Fantasy points pages: any signed-in visitor gives their FPL team ID (kept
   in their browser) and the server asks FPL for that squad, sending back FPL's player ids only; the
-  points document carries each player's FPL id (`fpl_id`) to match them. The owner's FPL page also
-  shows FPL ownership (`owned` in the owner-only `fpl_team` doc).
+  points document carries each player's FPL id (`fpl_id`) to match them. The same day the owner's FPL
+  page joined Fantasy points (`/fpl` redirects there): its FPL ownership (`owned`, from the `fpl_team`
+  doc, which the FPL job now writes before the export) is copied into the points document for any signed-in account.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

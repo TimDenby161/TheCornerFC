@@ -226,8 +226,9 @@ class PredictionPayloadTests(unittest.TestCase):
         # 9 isn't in FPL at the club (he has left it), so he's dropped
         out = export.fantasy_prediction_payload(fixtures, teams_out, doc, {7: ('M', 85, 'a', None, 301), 8: ('M', 50, 'd', 75)},
                                                 {7: 'Striker', 8: 'Mid', 9: 'Gone'}, {10: ['Home FC', 'HOM']}, source='fpl',
-                                                kits={10: ['ef0107', 'ffffff']})
+                                                kits={10: ['ef0107', 'ffffff']}, owned={301: 12.5})
         self.assertEqual(out['kits'], {'10': ['ef0107', 'ffffff']})      # the club circle's colours
+        self.assertEqual(out['owned'], {'301': 12.5})                     # FPL ownership, for the Own column
         self.assertEqual([g['id'] for g in out['gameweeks']], [6, 7])
         players = [dict(zip(out['fields'], r)) for r in out['players']]
         self.assertEqual([p['player'] for p in players], [7, 8])      # most total points first
@@ -266,6 +267,16 @@ class PredictionPayloadTests(unittest.TestCase):
         conn = MagicMock()
         conn.execute.return_value = [(10, 'EF0107', 'FFFFFF'), (20, 'red', '000000'), (30, '6cabdd', None)]
         self.assertEqual(site_fantasy._kits(conn, [10, 20, 30]), {10: ['ef0107', 'ffffff'], 30: ['6cabdd', None]})
+
+    def test_owned_comes_from_the_team_doc(self):
+        from thecornerfc.publish import site_fantasy
+        conn = MagicMock()
+        conn.execute.return_value.fetchone.return_value = ({'1460': 40.1, '9': 'x'},)
+        self.assertEqual(site_fantasy._owned(conn), {'1460': 40.1})
+        conn.execute.return_value.fetchone.return_value = None
+        self.assertEqual(site_fantasy._owned(conn), {})
+        conn.execute.return_value.fetchone.return_value = (None,)
+        self.assertEqual(site_fantasy._owned(conn), {})
 
     def test_prediction_export_failure_is_skipped(self):
         conn = MagicMock()

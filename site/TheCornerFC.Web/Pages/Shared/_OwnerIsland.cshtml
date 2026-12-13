@@ -1,7 +1,7 @@
 @model TheCornerFC.Web.Site.OwnerIslandModel
 @using System.Text.Json
 @{
-    // A fantasy page's body (site/client: FplPage, MyTeamPage, EflPage). Its data is the owner's
+    // A fantasy page's body (site/client: MyTeamPage, EflPage). Its data is the owner's
     // and FPL's, so the server never writes it: drawn here is only what anyone sees before the
     // owner's browser has asked for it (OwnerGate.svelte), and the page's React part takes over.
     var signedIn = Visitor.Of(Context).SignedIn;

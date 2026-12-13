@@ -1,6 +1,6 @@
 // The Fantasy points page (/fantasy-points, T-104): every Premier League player's expected points
-// by round, for any signed-in account. The same table as the owner's FPL page, with My team (the
-// visitor's own squad by their team ID), without ownership and the game's name (owner's decision 2026-11-23).
+// by round, for any signed-in account (the owner's FPL page joined it 2026-12-13), with My team (the
+// visitor's own squad by their team ID) and ownership, without the game's name (owner's decisions 2026-11-23, 2026-12-13).
 import { Predictions } from './FplPage.tsx';
 import { usePoints } from './owner.ts';
 
@@ -18,7 +18,7 @@ export function FantasyPointsPage({ email }: { email: string | null }) {
 					</>}
 			</div>
 			: <>
-				<Predictions owner={owner} marking={false} />
+				<Predictions owner={owner} />
 				<div className="stats-card">
 					<div className="stats-label">How the points are worked out</div>
 					<div className="stats-note">Each player's points are our model's prediction for his position under the usual fantasy scoring: minutes, goals, assists,

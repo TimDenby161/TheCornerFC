@@ -46,7 +46,6 @@ public static partial class Menu
 
     // The fantasy pages are the site owner's: in the menu for the owner only.
     public static readonly MenuGroup Owner = new("Fantasy", [
-        new("fpl", "FPL", "/fpl"),
         new("myteam", "My FPL team", "/my-fpl-team"),
         new("efl", "EFL Fantasy", "/efl-fantasy"),
     ]);

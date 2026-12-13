@@ -32,6 +32,10 @@ by JavaScript and was not retrievable for review. Consequences here:
   (`fpl.json`) uses no FPL data and is still published, but since 2026-10-04 the FPL and My FPL
   team tabs are in the menu for the signed-in owner only. Fetching FPL still breaches cl. 28(d); the
   `FPL_CAPTURE_ENABLED` kill switch remains.
+  - Since 2026-11-23 the predictions are also on Fantasy points for any signed-in account. On
+    2026-12-13 the owner's FPL page joined it (`/fpl` redirects there), and FPL's ownership figures
+    went with it: `fpl team` now runs before the export, which copies `owned` from the `fpl_team`
+    doc into `fpl_predictions` (owner's decision).
   - The nightly workflow sets `FPL_CAPTURE_ENABLED=true` for its "Capture FPL state" step
     (`fpl capture` then `fpl results`). That step may fail without stopping the export.
   - The FPL tab shows each player's FPL position, price and status, and FPL's gameweeks,

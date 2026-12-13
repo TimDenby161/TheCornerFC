@@ -44,6 +44,8 @@ const efl_predictions = { model: 'efl fantasy v1', gameweeks: [11, 12, 13].map((
 	teams: eTeams, leagues: { 40: 'Championship', 41: 'League One', 42: 'League Two' }, fields: ['player', 'name', 'team', 'position', 'corrected', 'availability'],
 	cell_fields: ['gw', 'opponent', 'home', 'xp', 'minutes', 'goals', 'assists', 'p_clean_sheet', 'parts'], part_fields: ['appearance', 'goal', 'assist', 'clean_sheet'], players: ePlayers, cells: eCells,
 	clubs, club_fields: ['gw', 'opponent', 'home', 'xp', 'p_win', 'p_clean_sheet', 'parts'], club_part_fields: ['win', 'draw', 'away_win', 'clean_sheet', 'goals_2', 'goals_4'] };
+// the points document every signed-in account gets (/fantasy/points), with the ownership the export copies in
+const points = { ok: true, updated_at: '2026-10-08T10:00:00Z', doc: { ...fpl_predictions, owned: fpl_team.owned } };
 const answer = { ok: true, docs: { fpl_predictions, fpl_team, efl_predictions }, locks: [], marks: [[201, true, false], [302, false, true]] };
 
 const posted = [];
@@ -54,7 +56,7 @@ ws.onmessage = (e) => {
 	if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console: ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
 	if (m.method === 'Fetch.requestPaused') {
 		const u = new URL(m.params.request.url);
-		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
+		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/points' ? points : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
 		if (m.params.request.method === 'POST') posted.push(u.pathname + ' ' + m.params.request.postData?.slice(0, 120));
 		send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
 	}
@@ -76,28 +78,33 @@ const text = (sel) => run(`document.querySelector(${JSON.stringify(sel)})?.textC
 const setValue = (sel, v, ev, i = 0) => run(`(() => { const el = document.querySelectorAll(${JSON.stringify(sel)})[${i}]; Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(v)}); el.dispatchEvent(new Event('${ev}', { bubbles: true })); })()`);
 const click = (sel) => run(`document.querySelector(${JSON.stringify(sel)})?.click()`);
 try {
+	// the old FPL page is now Fantasy points
 	await send('Page.navigate', { url: base + '/fpl' });
-	check('FPL: the table draws', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
+	check('the old FPL address opens Fantasy points', await until(`location.pathname === '/fantasy-points'`), await run('location.pathname'));
+	check('Fantasy points: the table draws', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
 	// (the C# site's menu, drawn by the server, has the group from the next page on)
-	if (!(await run(`[...document.querySelectorAll('nav .menu-link')].some((a) => a.textContent === 'FPL')`))) await send('Page.reload');
-	check('menu has the Fantasy group', await until(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join().includes('FPL,My FPL team,EFL Fantasy')`));
+	// (the owner's browser remembers it is the owner's from My FPL team: Fantasy points never asks)
+	await send('Network.setCookie', { name: 'owner', value: '1', url: base }); await send('Page.reload');
+	check('menu has the Fantasy group, without FPL', await until(`(() => { const t = [...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent); return t.join().includes('My FPL team,EFL Fantasy') && !t.includes('FPL'); })()`));
 	check('the table again', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`));
 	check('no Model status card', !(await run(`!!document.querySelector('.fpl-verdict') || document.body.textContent.includes('Model status')`)));
 	check('first row', true, await text('#fpl-list tbody tr'));
 	check('club circle: the club\'s initials (Club K: CK) in its shirt colour', await run(`(() => { const c = document.querySelector('#fpl-list .fpl-club'); return !!c && /^C[A-Z]$/.test(c.textContent) && !document.querySelector('#fpl-list .person-chip'); })()`), await text('#fpl-list .fpl-club'));
 	check('position and price on the line under the name', await run(`(() => { const r = document.querySelector('#fpl-list tbody tr'); return !!r.querySelector('.fpl-match .fpl-meta') && !r.querySelector('.fpl-line .fpl-meta'); })()`), await text('#fpl-list tbody tr .fpl-match'));
 	check('My team without a count, no Targets', await run(`(() => { const t = [...document.querySelectorAll('#fpl-next .filter-chip')].map((b) => b.textContent); return t.includes('My team') && !t.some((x) => x.startsWith('Targets')); })()`));
-	await click('#fpl-myteam'); await until(`!!document.querySelector('#fpl-team-line')`);
-	check('My team: the owner\'s own squad, no ID asked', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) === 15 && !(await run(`!!document.querySelector('#fpl-team-id')`)), await text('#fpl-team-line'));
-	await run(`[...document.querySelectorAll('#fpl-team-line button')].find((b) => b.textContent === 'Change team ID').click()`); await sleep(200);
+	await click('#fpl-myteam');
+	check('My team asks for the team ID', await until(`!!document.querySelector('#fpl-team-id #fpl-entry')`));
 	await setValue('#fpl-entry', '404', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
 	check('an unknown team ID says so', (await text('#fpl-next [role=alert]')) === 'No team with that ID.', await text('#fpl-next [role=alert]'));
 	await setValue('#fpl-entry', '42', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
 	check('a new team ID shows its squad and is kept', (await text('#fpl-team-line'))?.startsWith('Made Up XI: 15 of 15') && (await run(`localStorage.getItem('fpl-entry')`)) === '42', await text('#fpl-team-line'));
+	await run(`[...document.querySelectorAll('#fpl-team-line button')].find((b) => b.textContent === 'Change team ID').click()`);
+	check('Change team ID asks again', await until(`!!document.querySelector('#fpl-team-id')`));
+	await run(`[...document.querySelectorAll('#fpl-team-id button')].find((b) => b.textContent === 'Cancel').click()`); await sleep(200);
 	await click('#fpl-myteam'); await sleep(300);
 	check('My team off: the whole list again', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) === 30);
 	check('a known player is a link', (await run(`document.querySelectorAll('#fpl-list a.player-link').length`)) >= 0, `${await run(`document.querySelectorAll('#fpl-list a.player-link').length`)} links`);
-	check('Own column from the team doc', /^\d+(\.\d)?%$|^–$/.test(await text('#fpl-list tbody tr td.fpl-own')), await text('#fpl-list thead tr'));
+	check('Own column from the points document', /^\d+(\.\d)?%$|^–$/.test(await text('#fpl-list tbody tr td.fpl-own')), await text('#fpl-list thead tr'));
 	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Own').click()`); await sleep(300);
 	check('sorted by ownership', await run(`(() => { const v = [...document.querySelectorAll('#fpl-list tbody td.fpl-own')].map((td) => parseFloat(td.textContent) || -1); return v.every((x, i) => !i || v[i - 1] >= x); })()`));
 	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Pts').click()`); await sleep(300);
@@ -169,9 +176,9 @@ try {
 
 	// signed out: the gate
 	await send('Network.clearBrowserCookies');
-	await send('Page.navigate', { url: base + '/fpl' }); await sleep(1500);
-	check('signed out: only the gate', (await text('#fpl-body'))?.includes('Shown to the site owner only') && !!(await run(`!!document.querySelector('.owner-signin')`)) && !(await run(`document.body.textContent.includes('Average error')`)), await text('#fpl-body'));
-	check('signed out: no Fantasy in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('FPL'));
+	await send('Page.navigate', { url: base + '/fantasy-points' }); await sleep(1500);
+	check('signed out: only the way in', (await text('#points-body'))?.includes('Free with an account') && !!(await run(`!!document.querySelector('.owner-signin')`)) && !(await run(`!!document.querySelector('#fpl-list')`)), await text('#points-body'));
+	check('signed out: no Fantasy group in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('My FPL team'));
 	await click('.owner-signin'); await sleep(300);
 	check('Sign in opens the account box', await run(`!!document.querySelector('#account-modal')`));
 } catch (err) { out.push('FAIL threw: ' + err.message); }

@@ -139,6 +139,9 @@ app.MapGet("/subscribe", (HttpContext c) =>
     return Results.Redirect("/account?view=subscribe");
 });
 
+// The owner's FPL page joined Fantasy points (owner's decision 2026-12-13): one fantasy points page
+app.MapGet("/fpl", () => Results.Redirect("/fantasy-points", permanent: true));
+
 // What a match card asks for as it is opened or comes into view
 MatchEndpoints.Map(app);
 ShareCards.Map(app);
