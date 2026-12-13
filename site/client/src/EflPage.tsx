@@ -111,7 +111,7 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 					<tbody>
 						{list.length ? list.map((r, i) => <Fragment key={r.p.player}>
 							<tr><td>{i + 1}</td>
-								<FantasyWho owner={owner} id={r.p.player} name={r.p.name} team={r.p.team} teamName={teamOf(d, r.p.team)} tag={statusTag(r.p)} line={one ? versus(d, r.cells) : teamOf(d, r.p.team)}
+								<FantasyWho owner={owner} id={r.p.player} name={r.p.name} team={r.p.team} teamName={teamOf(d, r.p.team)} kit={d.kits?.[r.p.team]} tag={statusTag(r.p)} line={one ? versus(d, r.cells) : teamOf(d, r.p.team)}
 									meta={<span className="fpl-meta"><span title={posTitle(r.p)}>{r.p.position}{r.p.corrected ? '' : '*'}</span> · {EFL_LEAGUE_SHORT[r.p.league ?? 0] || ''}</span>} />
 								<td><button type="button" className="fpl-pts" aria-expanded={open === r.p.player} title="Where the points come from" onClick={() => setOpen(open === r.p.player ? null : r.p.player)}><b>{r.xp.toFixed(1)}</b></button></td>
 								{one

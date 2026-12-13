@@ -39,7 +39,8 @@ fresh clone or a cloud session), carry on from this file and `guide/`.
 | `.claude/brain/` | Claude's working knowledge of the project (start at `index.md`). Gitignored, like `audit/`. |
 
 The site reads only the database, through functions with fixed SQL that the public key is
-allowed to call. `.export/` is a local export folder and is not in git.
+allowed to call. `.export/` is a local export folder and is not in git. The one exception is My team (`/fantasy/squad`, `Site/FplSquad.cs`), which asks FPL's
+public API for a signed-in visitor's squad (owner's decision 2026-12-13).
 
 ## Commands
 
@@ -130,7 +131,11 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   Who starts (`/who-starts`, `/fantasy/starts`): each player's chance of starting and of playing
   an hour, expected minutes and points from `fpl_predictions`, for signed-in accounts (every
   figure for subscribers, the top three for free accounts, the list kept whole), asked for by the
-  browser, never written into a page, without prices or FPL's name.
+  browser, never written into a page, without prices or FPL's name. The fourth (owner's decision 2026-12-13):
+  My team on the FPL and Fantasy points pages: any signed-in visitor gives their FPL team ID (kept
+  in their browser) and the server asks FPL for that squad, sending back FPL's player ids only; the
+  points document carries each player's FPL id (`fpl_id`) to match them. The owner's FPL page also
+  shows FPL ownership (`owned` in the owner-only `fpl_team` doc).
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

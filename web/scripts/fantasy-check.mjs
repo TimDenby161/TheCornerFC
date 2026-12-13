@@ -19,21 +19,23 @@ const send = (method, params = {}) => new Promise((r) => { const n = ++id; waiti
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
 const GW = [8, 9, 10, 11, 12, 13, 14, 15];
 const teams = {}; for (let t = 1; t <= 20; t++) teams[t] = [`Club ${String.fromCharCode(64 + t)}`, `C${String.fromCharCode(64 + t)}${String.fromCharCode(64 + t)}`];
-const fields = ['player', 'name', 'team', 'position', 'fpl_position', 'price', 'fpl_status', 'fpl_chance', 'availability'];
+const fields = ['player', 'name', 'team', 'position', 'fpl_position', 'price', 'fpl_status', 'fpl_chance', 'availability', 'fpl_id'];
 const cell_fields = ['gw', 'opponent', 'home', 'xp', 'minutes', 'goals', 'assists', 'p_clean_sheet', 'np_goals', 'pen_goals', 'pen_misses', 'fpl_pen_assists', 'fpl_other_assists', 'parts'];
 const part_fields = ['appearance', 'goal', 'penalty', 'assist', 'fpl_assist', 'clean_sheet', 'goals_conceded', 'save', 'penalty_save', 'card', 'bonus', 'dc'];
 const players = [], cells = [];
 for (let t = 1; t <= 20; t++) [...'GGDDDDDMMMMMFFF'].forEach((pos, i) => {
 	const pid = t * 100 + i, price = 40 + Math.round(rnd() * 90);
-	players.push([pid, `A. Player${pid}`, t, pos, pid % 37 === 0 ? null : pos, pid % 37 === 0 ? null : price, pid % 11 === 0 ? 'd' : pid % 29 === 0 ? 'i' : 'a', pid % 11 === 0 ? 75 : null, null]);
+	players.push([pid, `A. Player${pid}`, t, pos, pid % 37 === 0 ? null : pos, pid % 37 === 0 ? null : price, pid % 11 === 0 ? 'd' : pid % 29 === 0 ? 'i' : 'a', pid % 11 === 0 ? 75 : null, null, pid + 70000]);
 	const cs = [];
 	GW.forEach((_, g) => { const n = g === 3 && t < 4 ? 2 : g === 5 && t === 7 ? 0 : 1; for (let j = 0; j < n; j++) { const xp = +(1 + rnd() * (price / 15)).toFixed(2); cs.push([g, ((t + g + j) % 20) + 1, (g + j) % 2 === 0, xp, 80, 0.3, 0.2, 0.35, 0.25, 0.05, 0.01, 0.02, 0.03, [2, 1.2, 0.2, 0.6, 0.1, 0.5, -0.3, 0, 0, -0.15, 0.4, xp - 4.55]]); } });
 	cells.push(cs);
 });
-const fpl_predictions = { source: 'fpl', model: 'fantasy v1.6', gameweeks: GW.map((g, i) => ({ id: g, first_kickoff: `2026-10-${10 + i * 2}T11:30:00Z` })), teams, fields, cell_fields, part_fields, players, cells };
+const kits = { 1: ['ef0107', 'ffffff'], 2: ['034694', 'ffffff'], 3: ['ffffff', 'ffffff'], 4: ['fde100', '000000'], 5: ['6cabdd', 'ffffff'], 6: ['132257', 'ffffff'], 7: ['7a263a', 'ffffff'], 8: ['000000', 'ffffff'], 12: ['c8102e', 'ffffff'], 13: ['ffffff', '132257'], 14: ['95bfe5', '670e36'], 18: ['dd0000', 'ffffff'] };
+const fpl_predictions = { source: 'fpl', kits, model: 'fantasy v1.6', gameweeks: GW.map((g, i) => ({ id: g, first_kickoff: `2026-10-${10 + i * 2}T11:30:00Z` })), teams, fields, cell_fields, part_fields, players, cells };
 const squadIdx = [100, 201, 302, 403, 504, 605, 706, 807, 908, 1009, 1110, 1211, 1312, 1413, 1514];
 const fpl_team = { entry: 3996593, season: 2026, name: 'Made Up XI', next_event: 8, next_deadline: '2099-10-10T10:00:00Z', bank: 15, free_transfers: 2, overall_points: 412, overall_rank: 123456,
 	made: [], chips: [{ name: 'wildcard', start: 2, stop: 19, played: 4 }, { name: 'wildcard', start: 20, stop: 38, played: null }, { name: 'freehit', start: 2, stop: 19, played: null }, { name: 'bboost', start: 1, stop: 19, played: null }, { name: '3xc', start: 1, stop: 19, played: null }],
+	owned: Object.fromEntries(players.filter((p) => p[0] % 13 !== 0).map((p) => [p[0], +((p[0] * 7) % 600 / 10).toFixed(1)])),
 	squad: squadIdx.map((pid, i) => { const p = players.find((r) => r[0] === pid); return { fpl: 900 + i, api: i === 14 ? null : pid, name: `Player${pid}`, pos: p[3], team: p[2], fpl_team: p[2], price: p[5] ?? 50, sell: (p[5] ?? 50) - 1, status: p[6], chance: p[7] }; }) };
 const eTeams = {}; for (let t = 1; t <= 12; t++) eTeams[t] = [`Town ${t}`, `T${t}`, 40 + (t % 3)];
 const ePlayers = [], eCells = [], clubs = {};
@@ -52,7 +54,7 @@ ws.onmessage = (e) => {
 	if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console: ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
 	if (m.method === 'Fetch.requestPaused') {
 		const u = new URL(m.params.request.url);
-		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
+		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
 		if (m.params.request.method === 'POST') posted.push(u.pathname + ' ' + m.params.request.postData?.slice(0, 120));
 		send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
 	}
@@ -80,10 +82,25 @@ try {
 	if (!(await run(`[...document.querySelectorAll('nav .menu-link')].some((a) => a.textContent === 'FPL')`))) await send('Page.reload');
 	check('menu has the Fantasy group', await until(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join().includes('FPL,My FPL team,EFL Fantasy')`));
 	check('the table again', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`));
-	check('findings below', (await text('.fpl-verdict-line'))?.includes('checks pass'), await text('.fpl-verdict-line'));
+	check('no Model status card', !(await run(`!!document.querySelector('.fpl-verdict') || document.body.textContent.includes('Model status')`)));
 	check('first row', true, await text('#fpl-list tbody tr'));
-	check('marks from the account', (await text('#fpl-next .fpl-filters:nth-of-type(3)'))?.includes('My team 1') || (await run(`document.querySelector('#fpl-next').textContent.includes('My team 1')`)));
+	check('club circle: the club\'s initials (Club K: CK) in its shirt colour', await run(`(() => { const c = document.querySelector('#fpl-list .fpl-club'); return !!c && /^C[A-Z]$/.test(c.textContent) && !document.querySelector('#fpl-list .person-chip'); })()`), await text('#fpl-list .fpl-club'));
+	check('position and price on the line under the name', await run(`(() => { const r = document.querySelector('#fpl-list tbody tr'); return !!r.querySelector('.fpl-match .fpl-meta') && !r.querySelector('.fpl-line .fpl-meta'); })()`), await text('#fpl-list tbody tr .fpl-match'));
+	check('My team without a count, no Targets', await run(`(() => { const t = [...document.querySelectorAll('#fpl-next .filter-chip')].map((b) => b.textContent); return t.includes('My team') && !t.some((x) => x.startsWith('Targets')); })()`));
+	await click('#fpl-myteam'); await until(`!!document.querySelector('#fpl-team-line')`);
+	check('My team: the owner\'s own squad, no ID asked', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) === 15 && !(await run(`!!document.querySelector('#fpl-team-id')`)), await text('#fpl-team-line'));
+	await run(`[...document.querySelectorAll('#fpl-team-line button')].find((b) => b.textContent === 'Change team ID').click()`); await sleep(200);
+	await setValue('#fpl-entry', '404', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
+	check('an unknown team ID says so', (await text('#fpl-next [role=alert]')) === 'No team with that ID.', await text('#fpl-next [role=alert]'));
+	await setValue('#fpl-entry', '42', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
+	check('a new team ID shows its squad and is kept', (await text('#fpl-team-line'))?.startsWith('Made Up XI: 15 of 15') && (await run(`localStorage.getItem('fpl-entry')`)) === '42', await text('#fpl-team-line'));
+	await click('#fpl-myteam'); await sleep(300);
+	check('My team off: the whole list again', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) === 30);
 	check('a known player is a link', (await run(`document.querySelectorAll('#fpl-list a.player-link').length`)) >= 0, `${await run(`document.querySelectorAll('#fpl-list a.player-link').length`)} links`);
+	check('Own column from the team doc', /^\d+(\.\d)?%$|^–$/.test(await text('#fpl-list tbody tr td.fpl-own')), await text('#fpl-list thead tr'));
+	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Own').click()`); await sleep(300);
+	check('sorted by ownership', await run(`(() => { const v = [...document.querySelectorAll('#fpl-list tbody td.fpl-own')].map((td) => parseFloat(td.textContent) || -1); return v.every((x, i) => !i || v[i - 1] >= x); })()`));
+	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Pts').click()`); await sleep(300);
 	await shot('fpl-gw');
 	await click('#fpl-list .fpl-pts'); await sleep(200);
 	check('points open their parts', (await run(`document.querySelectorAll('.fpl-part').length`)) > 3, await text('.fpl-parts'));
@@ -91,14 +108,32 @@ try {
 	check('a tap on the row shuts them again', await until(`!document.querySelector('#fpl-list .fpl-parts')`));
 	await run(`document.querySelectorAll('#fpl-list tbody tr:not(.fpl-break) .fpl-match')[1].click()`);
 	check('a tap anywhere on another row opens its parts', await until(`document.querySelectorAll('#fpl-list tbody tr')[2]?.classList.contains('fpl-break')`));
-	await run(`(() => { const el = document.querySelector('#fpl-list input[type=checkbox]'); el.click(); })()`); await sleep(400);
-	check('a tick is saved', posted.some((p) => p.startsWith('/fantasy/mark')), posted.join(' | '));
-	await setValue('#fpl-price input', '4', 'input', 1); await sleep(300);
-	check('price slider', (await text('#fpl-price .rng-val'))?.startsWith('Up to'), await text('#fpl-price .rng-val'));
+	check('no Mine or Target boxes', !(await run(`!!document.querySelector('#fpl-list input[type=checkbox]')`)));
+	check('one handle: the maximum only', (await run(`document.querySelectorAll('#fpl-price input[type=range]').length`)) === 1);
+	await setValue('#fpl-price input', '20', 'input'); await sleep(300);
+	check('price slider, £0.1m a stop', (await text('#fpl-price .rng-val')) === 'Up to £6.0m', await text('#fpl-price .rng-val'));
+	await click('#fpl-price [aria-label="Maximum price: £0.1m more"]'); await sleep(200);
+	check('+ raises the maximum £0.1m', (await text('#fpl-price .rng-val')) === 'Up to £6.1m', await text('#fpl-price .rng-val'));
+	await click('#fpl-price [aria-label="Maximum price: £0.1m less"]'); await sleep(200);
+	await click('#fpl-price [aria-label="Maximum price: £0.1m less"]'); await sleep(200);
+	check('− lowers it £0.1m', (await text('#fpl-price .rng-val')) === 'Up to £5.9m', await text('#fpl-price .rng-val'));
 	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Next 5').click()`); await sleep(400);
-	check('Next 5: gameweek columns', (await run(`document.querySelectorAll('#fpl-list thead th').length`)) === 11, await text('#fpl-list thead tr'));
+	check('Next 5: gameweek columns', (await run(`document.querySelectorAll('#fpl-list thead th').length`)) === 10, await text('#fpl-list thead tr'));
 	check('frozen column measured', (await run(`document.querySelector('.fpl-table.multi')?.style.getPropertyValue('--fz2')`))?.endsWith('px'));
 	await shot('fpl-multi');
+	// a phone: the Own column is there in both views, and only the table scrolls sideways, not the page
+	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);
+	check('phone, Next 5: Own shown, page not wider than the screen', (await run(`!!document.querySelector('#fpl-list td.fpl-own')?.offsetWidth && document.documentElement.scrollWidth <= 390`)), `${await run('document.documentElement.scrollWidth')}px`);
+	await run(`window.scrollTo(0, 0)`); await sleep(200);
+	if (shots) writeFileSync(`${shots}/fpl-phone-multi.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Gameweek').click()`); await sleep(400);
+	check('phone, Gameweek: Own shown, page not wider than the screen', (await run(`!!document.querySelector('#fpl-list td.fpl-own')?.offsetWidth && document.documentElement.scrollWidth <= 390`)), `${await run('document.documentElement.scrollWidth')}px`);
+	check('phone, Gameweek: the pager on the line with the view buttons', await run(`(() => { const r = (el) => el.getBoundingClientRect(), b = [...document.querySelectorAll('#fpl-next .filter-chip')].find((x) => x.textContent === 'Next 10'), p = document.querySelector('.fpl-pager'); return Math.abs((r(b).top + r(b).bottom) / 2 - (r(p).top + r(p).bottom) / 2) < 6; })()`));
+	await run(`window.scrollTo(0, 0)`); await sleep(200);   // from the top, as the page opens
+	if (shots) writeFileSync(`${shots}/fpl-phone-gw.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+	if (shots) { const h = await run('document.documentElement.scrollHeight'); writeFileSync(`${shots}/fpl-phone-full.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: 390, height: h, scale: 1 } })).result.data, 'base64')); }
+	await send('Emulation.clearDeviceMetricsOverride'); await sleep(300);
+	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Next 5').click()`); await sleep(300);
 	await setValue('#fpl-q', 'club c', 'input'); await sleep(300);
 	check('search', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) > 0 && (await run(`document.activeElement?.id !== 'nope'`)), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
 

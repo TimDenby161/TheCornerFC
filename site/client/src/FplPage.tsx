@@ -1,13 +1,13 @@
 // The FPL page (web/src/routes/(app)/fpl): each Premier League player's predicted points by
 // gameweek, for the site owner only, and the model's own test results under it
-import { Fragment, useEffect, useMemo, useState, type ChangeEvent } from 'react';
-import { FPL_PARTS, FPL_POS, FPL_SHOWN, fplList, fplSpan, oppCode, partLines, predRows, priceLabel, priceStops, signed, statusTag, teamOf, versus,
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { entryOf, FPL_ENTRY_KEY, FPL_PARTS, FPL_POS, FPL_SHOWN, fplList, squadMarks, fplSpan, oppCode, ownedLabel, partLines, predRows, priceLabel, priceStops, signed, statusTag, teamOf, versus,
 	type FplView, type Gameweek, type ListRow, type SortKey } from '../../../web/src/lib/fantasy.ts';
 import { findingsView, type FindingsView, type FplFindings } from '../../../web/src/lib/fplFindings.ts';
 import { stopIndex } from '../../../web/src/lib/playerFilters.ts';
 import { day, FantasyWho, OwnerGate, Scroll, useFrozenColumns } from './FantasyParts.tsx';
 import { LocalTime } from './LocalTime.tsx';
-import { askKnown, markPlayer, useOwner, type Owner } from './owner.ts';
+import { askKnown, useOwner, type Owner } from './owner.ts';
 
 const SORTS: Record<string, [SortKey, string, string][]> = {
 	gw: [['xp', 'Pts', ''], ['minutes', 'Mins', ''], ['goals', 'G', 'Expected goals'], ['assists', 'A', 'Expected assists']],
@@ -33,34 +33,60 @@ export function FplPage({ email, findings }: { email: string | null; findings: F
 		{owner.status !== 'ok'
 			? <div className="stats-card"><OwnerGate owner={owner} label="Predictions" signedIn={!!email} /></div>
 			: <>
-				{f && <details className={`stats-card fpl-verdict${f.ok ? ' ok' : ''}`}>
-					<summary><span className="stats-label">Model status</span>{' '}
-						<span className="fpl-verdict-line">{f.verdict}</span></summary>
-					<p className="fpl-text">Our model predicts each Premier League player's fantasy points per match from expected minutes, our match predictions,
-						each player's shots and chances, and clean-sheet odds. Tested on {f.testRows} player-matches since July 2024 that it had never seen,
-						it beats the usual shortcuts clearly and its probabilities are well calibrated. It fails one check: goalkeepers come out too low because save points were left out.
-						The predictions below use a later version (v1.4), which adds saves, injury news, bonus, cards, penalty saves and defensive contributions.
-						It was designed after seeing these results, so it is now being tested on upcoming gameweeks before anyone should rely on it.</p>
-				</details>}
 				<Predictions owner={owner} />
 				{!f ? <div className="empty-state">No FPL findings yet.</div> : <Findings f={f} />}
 			</>}
 	</div>;
 }
 
-// marking: the owner's own ticks (Mine, Target); the Fantasy points page has none
+// marking: the owner's page (My team and Targets filters, ownership, FPL's name); the Fantasy points page has none
 export function Predictions({ owner, marking = true }: { owner: Owner; marking?: boolean }) {
 	const d = owner.fpl;
 	const [v, setV] = useState<FplView>({ pos: 'all', q: '', sort: 'xp', mode: 'gw', gw: 0, price: [null, null], mine: false, target: false });
-	const [all, setAll] = useState(false), [open, setOpen] = useState<number | null>(null), [markMsg, setMarkMsg] = useState('');
+	const [all, setAll] = useState(false), [open, setOpen] = useState<number | null>(null);
 	const change = (c: Partial<FplView>, keepAll = false) => { setV((x) => ({ ...x, ...c })); if (!keepAll) setAll(false); };
 	const players = useMemo(() => (d ? predRows(d) : []), [d]);
 	const gws = d?.gameweeks ?? [];
 	const one = v.mode === 'gw';
 	const span = d ? fplSpan(d, v) : [];
-	const rows = useMemo(() => (d ? fplList(d, players, v, owner.marks) : []), [d, players, v, owner.marks]);
+	// FPL ownership, from the owner's team doc: the owner's page only (marking)
+	const owned = marking ? owner.team?.owned : undefined;
+	// My team: the visitor's squad, by the team ID they typed (kept in this browser), asked of /fantasy/squad
+	const [entry, setEntry] = useState<number | null>(() => { try { return entryOf(localStorage.getItem(FPL_ENTRY_KEY) ?? ''); } catch { return null; } });
+	const [squad, setSquad] = useState<{ name: string; ids: number[] } | null>(null);
+	const [asking, setAsking] = useState(false), [typed, setTyped] = useState(''), [teamMsg, setTeamMsg] = useState(''), [busy, setBusy] = useState(false);
+	const mine = useMemo(() => (squad ? squadMarks(players, squad.ids) : null), [players, squad]);
+	const loadSquad = async (id: number) => {
+		setBusy(true); setTeamMsg('');
+		try {
+			const r = await fetch(`/fantasy/squad?entry=${id}`);
+			const a = await r.json() as { ok: boolean; error?: string; name?: string; players?: number[] };
+			if (!a.ok) { setTeamMsg(a.error || "Couldn't find that team."); setAsking(true); return; }
+			setSquad({ name: a.name || '', ids: a.players || [] });
+			setEntry(id); setAsking(false);
+			try { localStorage.setItem(FPL_ENTRY_KEY, String(id)); } catch { /* private mode: kept for this visit */ }
+			change({ mine: true });
+		} catch { setTeamMsg("Couldn't reach the site just now. Try again in a minute."); }
+		finally { setBusy(false); }
+	};
+	const myTeam = () => {
+		if (v.mine) return change({ mine: false });
+		if (squad) return change({ mine: true });
+		// the owner's page knows the owner's own team
+		const known = entry ?? (marking ? owner.team?.entry ?? null : null);
+		if (known) return void loadSquad(known);
+		setTyped(''); setTeamMsg(''); setAsking(true);
+	};
+	const saveId = (e: FormEvent) => {
+		e.preventDefault();
+		const id = entryOf(typed);
+		if (id) void loadSquad(id); else setTeamMsg("That isn't a team ID: it's a number, up to 8 digits.");
+	};
+	const rows = useMemo(() => (d ? fplList(d, players, v, mine?.marks ?? { get: () => undefined }, owned) : []), [d, players, v, mine, owned]);
+	const sorts: [SortKey, string, string][] = [...SORTS[one ? 'gw' : 'multi']];
+	if (owned) sorts.splice(1, 0, ['owned', 'Own', '% of FPL managers who own him']);
 	const list = all ? rows : rows.slice(0, FPL_SHOWN);
-	const cols = (one ? 8 : 6 + span.length) - (marking ? 0 : 2);
+	const cols = (one ? 6 : 4 + span.length) + (owned ? 1 : 0);
 	const ids = list.map((r) => r.p.player).join();
 	useEffect(() => { void askKnown(list.map((r) => r.p.player)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 	const frozen = useFrozenColumns();
@@ -68,23 +94,16 @@ export function Predictions({ owner, marking = true }: { owner: Owner; marking?:
 	const plain = (t: ReturnType<typeof statusTag>) => (t && !marking ? { ...t, title: 'Injury news' } : t);
 
 	const gwLabel = (g: Gameweek) => (d?.source === 'fpl' ? `GW${g.id}` : `Round ${g.id}`);
-	const count = (j: 0 | 1) => [...owner.marks.values()].filter((m) => m[j]).length;
-	const setMode = (mode: string) => change({ mode, ...(mode !== 'gw' && (v.sort === 'minutes' || v.sort === 'goals' || v.sort === 'assists') ? { sort: 'xp' as const } : {}) });
+	const setMode = (mode: string) => change({ mode, ...(!SORTS[mode === 'gw' ? 'gw' : 'multi'].some(([k]) => k === v.sort) && v.sort !== 'owned' ? { sort: 'xp' as const } : {}) });
 	const step = (by: number) => change({ gw: Math.max(0, Math.min(v.gw + by, gws.length - 1)) }, true);
 
-	// the price slider: a handle at either end leaves that end open, and the handles can't cross
+	// the price slider: one handle, the most to pay (the least is always the cheapest player);
+	// − and + beside it move it £0.1m a press, and at the top end it is open
 	const stops = useMemo(() => priceStops(players), [players]);
 	const top = stops.length - 1;
-	const a = stopIndex(stops, v.price[0], 0), b = stopIndex(stops, v.price[1], 1);
+	const b = stopIndex(stops, v.price[1], 1);
 	const at = (i: number) => Math.round((i / (top || 1)) * 100);
-	const priced = (end: 0 | 1, e: ChangeEvent<HTMLInputElement>) => {
-		const lo = end === 0 ? Math.min(+e.currentTarget.value, b) : a, hi = end === 1 ? Math.max(+e.currentTarget.value, a) : b;
-		change({ price: [lo === 0 ? null : stops[lo], hi === top ? null : stops[hi]] });
-	};
-	const mark = async (r: ListRow, which: 0 | 1, e: ChangeEvent<HTMLInputElement>) => {
-		setMarkMsg('');
-		setMarkMsg(await markPlayer(r.p.player, which, e.currentTarget.checked));
-	};
+	const setMax = (hi: number) => change({ price: [null, hi >= top ? null : stops[Math.max(0, hi)]] });
 
 	if (!d || !d.players.length)
 		return <div className="stats-card" id="fpl-next"><div className="stats-label">Predictions</div><div className="stats-note">No upcoming Premier League gameweeks yet.</div></div>;
@@ -95,32 +114,45 @@ export function Predictions({ owner, marking = true }: { owner: Owner; marking?:
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.mode === k} onClick={() => setMode(k)}>{label}</button>)}
 			{one
 				? <span className="fpl-pager"><button type="button" className="filter-chip" aria-label="Previous gameweek" disabled={v.gw === 0} onClick={() => step(-1)}>◀</button>
-					<span className="fpl-span">{gwLabel(gws[v.gw])} · {day(gws[v.gw].first_kickoff)}</span>
+					<span className="fpl-span">{gwLabel(gws[v.gw])}<span className="fpl-gw-day"> · {day(gws[v.gw].first_kickoff)}</span></span>
 					<button type="button" className="filter-chip" aria-label="Next gameweek" disabled={v.gw === gws.length - 1} onClick={() => step(1)}>▶</button></span>
 				: <span className="fpl-span">{gwLabel(gws[0])}–{gwLabel(gws[span.length - 1]).replace(/^\D+/, '')}</span>}
 		</div>
 		<div className="fpl-filters">
 			{[['all', 'All'], ['G', 'GK'], ['D', 'DEF'], ['M', 'MID'], ['F', 'FWD']].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.pos === k} onClick={() => change({ pos: k })}>{label}</button>)}
-			{marking && <>
-				<button type="button" className="filter-chip" aria-pressed={v.mine} onClick={() => change({ mine: !v.mine })}>My team {count(0)}</button>
-				<button type="button" className="filter-chip" aria-pressed={v.target} onClick={() => change({ target: !v.target })}>Targets {count(1)}</button></>}
+			<button type="button" className="filter-chip" id="fpl-myteam" aria-pressed={v.mine} disabled={busy} onClick={myTeam}>{busy ? 'Finding…' : 'My team'}</button>
 			<input type="search" className="table-search fpl-search" id="fpl-q" placeholder="Search players or clubs" aria-label="Search players or clubs"
 				value={v.q} onChange={(e) => change({ q: e.currentTarget.value })} />
 		</div>
-		{top >= 1 && <div className="fpl-price" id="fpl-price">
-			<div className="age-head"><span>Price</span><span className="rng-val">{priceLabel(stops, a, b)}</span></div>
-			<div className="age-slider"><div className="age-track"><div className={`age-fill sx-${at(a)} sr-${100 - at(b)}`}></div></div>
-				<input type="range" min="0" max={top} step="1" value={a} aria-label="Price: from" onChange={(e) => priced(0, e)} />
-				<input type="range" min="0" max={top} step="1" value={b} aria-label="Price: to" onChange={(e) => priced(1, e)} /></div>
+		{asking && <form className="fpl-team-id" id="fpl-team-id" onSubmit={saveId}>
+			<label htmlFor="fpl-entry">{marking ? 'Your FPL team ID' : 'Your fantasy team ID'}</label>
+			<div className="fpl-team-id-row">
+				<input id="fpl-entry" className="table-search" inputMode="numeric" autoComplete="off" placeholder="e.g. 1234567" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} />
+				<button type="submit" className="filter-chip" disabled={busy}>Show</button>
+				<button type="button" className="filter-chip" onClick={() => { setAsking(false); setTeamMsg(''); }}>Cancel</button>
+			</div>
+			<div className="stats-note">It's the number after /entry/ in the address of your team's Points page. Kept in this browser only.</div>
+		</form>}
+		{teamMsg && <div className="stats-note mt-warn" role="alert">{teamMsg}</div>}
+		{v.mine && squad && mine && <div className="stats-note fpl-team-line" id="fpl-team-line">
+			{!mine.ready ? 'Your players will show after tonight\'s update.' : `${squad.name || 'Your team'}: ${mine.matched} of ${squad.ids.length} players shown.`}
+			{' '}<button type="button" className="show-all" onClick={() => { setTyped(String(entry ?? '')); setTeamMsg(''); setAsking(true); }}>Change team ID</button>
 		</div>}
-		{markMsg && <div className="stats-note mt-warn" id="fpl-mark-msg" role="alert">{markMsg}</div>}
+		{top >= 1 && <div className="fpl-price" id="fpl-price">
+			<div className="age-head"><span>Price</span><span className="rng-val">{priceLabel(stops, 0, b)}</span></div>
+			<div className="fpl-price-row">
+				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m less" disabled={b === 0} onClick={() => setMax(b - 1)}>−</button>
+				<div className="age-slider"><div className="age-track"><div className={`age-fill sx-0 sr-${100 - at(b)}`}></div></div>
+					<input type="range" min="0" max={top} step="1" value={b} aria-label="Maximum price" onChange={(e) => setMax(+e.currentTarget.value)} /></div>
+				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m more" disabled={b === top} onClick={() => setMax(b + 1)}>+</button></div>
+		</div>}
 		<div id="fpl-list">
 			<Scroll>
 				<table key={String(one)} className={`calib-table fpl-table${one ? '' : ' multi'}`} ref={frozen}>
-					<thead><tr><th>#</th><th>Player</th>{marking && <><th title="In my team">Mine</th><th title="A player I want">Target</th></>}
-						{SORTS[one ? 'gw' : 'multi'].map(([k, label, title]) =>
-							<th key={k} title={title || undefined} className={k === 'value' ? 'fpl-value' : undefined}><button type="button" className={`fpl-sort${v.sort === k ? ' on' : ''}`} aria-pressed={v.sort === k} aria-label={title || undefined} onClick={() => change({ sort: k }, true)}>{label}</button></th>)}
+					<thead><tr><th>#</th><th>Player</th>
+						{sorts.map(([k, label, title]) =>
+							<th key={k} title={title || undefined} className={k === 'value' ? 'fpl-value' : k === 'owned' ? 'fpl-own' : undefined}><button type="button" className={`fpl-sort${v.sort === k ? ' on' : ''}`} aria-pressed={v.sort === k} aria-label={title || undefined} onClick={() => change({ sort: k }, true)}>{label}</button></th>)}
 						{!one && span.map((i) => <th key={i} title={day(gws[i].first_kickoff)}>{gwLabel(gws[i])}</th>)}
 					</tr></thead>
 					<tbody>
@@ -149,14 +181,13 @@ export function Predictions({ owner, marking = true }: { owner: Owner; marking?:
 			<tr className={pd.part_fields ? 'fpl-openable' : undefined} onClick={pd.part_fields ? (e) => {
 				if (!(e.target as HTMLElement).closest('a, button, input')) setOpen(open === r.p.player ? null : r.p.player);
 			} : undefined}><td>{i + 1}</td>
-				<FantasyWho owner={owner} id={r.p.player} name={r.p.name} team={r.p.team} teamName={teamOf(pd, r.p.team)} tag={plain(statusTag(r.p))}
+				<FantasyWho owner={owner} id={r.p.player} name={r.p.name} team={r.p.team} teamName={teamOf(pd, r.p.team)} kit={pd.kits?.[r.p.team]} tag={plain(statusTag(r.p))}
 					line={one ? versus(pd, r.cells) : teamOf(pd, r.p.team)}
 					meta={<span className="fpl-meta"><span title={FPL_POS[r.p.pos]}>{r.p.pos}{!r.p.fpl_position && <span title={marking ? 'Not matched to FPL yet: our position' : 'Our own position'}>*</span>}</span>{r.price > 0 ? ` · £${r.price.toFixed(1)}` : ''}</span>} />
-				{marking && ([0, 1] as const).map((j) =>
-					<td key={j} className="fpl-mark"><input type="checkbox" checked={!!owner.marks.get(r.p.player)?.[j]} aria-label={`${r.p.name}: ${j ? 'a target' : 'in my team'}`} onChange={(e) => mark(r, j, e)} /></td>)}
 				<td>{pd.part_fields
 					? <button type="button" className="fpl-pts" aria-expanded={open === r.p.player} title="Where the points come from" onClick={() => setOpen(open === r.p.player ? null : r.p.player)}><b>{r.xp.toFixed(1)}</b></button>
 					: <b>{r.xp.toFixed(1)}</b>}</td>
+				{owned && <td className="fpl-own">{ownedLabel(r.owned)}</td>}
 				{one
 					? <><td>{r.minutes}</td><td>{r.goals.toFixed(2)}</td><td>{r.assists.toFixed(2)}</td></>
 					: <><td className="fpl-value">{r.value > 0 ? r.value.toFixed(2) : '–'}</td>

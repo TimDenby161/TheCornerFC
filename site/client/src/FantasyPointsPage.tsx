@@ -1,6 +1,6 @@
 // The Fantasy points page (/fantasy-points, T-104): every Premier League player's expected points
-// by round, for any signed-in account. The same table as the owner's FPL page without the owner's
-// ticks (Mine, Target), and without the game's name (owner's decision 2026-11-23).
+// by round, for any signed-in account. The same table as the owner's FPL page, with My team (the
+// visitor's own squad by their team ID), without ownership and the game's name (owner's decision 2026-11-23).
 import { Predictions } from './FplPage.tsx';
 import { usePoints } from './owner.ts';
 

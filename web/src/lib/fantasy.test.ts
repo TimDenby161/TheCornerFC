@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { eflBestTeam, eflClubRows, eflList, eflNext, eflSpan, fplList, fplSpan, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
+import { eflBestTeam, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
 	type EflView, type FplView, type PredDoc } from './fantasy';
 
 // Three players over two gameweeks: [player, name, team, position, fpl_position, price, fpl_status, fpl_chance, availability]
@@ -47,15 +47,39 @@ describe('FPL predictions', () => {
 		expect(fplList(FPL, rows, view({ mine: true, target: true }), marks).map((r) => r.p.player)).toEqual([11, 12]);
 		expect(fplList(FPL, rows, view({ sort: 'minutes' }), none).map((r) => r.p.player)).toEqual([11, 10, 12]);
 	});
-	test('price stops every £0.5m, and what the slider says', () => {
+	test('club circle: shirt colour, the number colour when it reads, else white or black', () => {
+		expect(kitColours(['ef0107', 'ffffff'])).toEqual({ shirt: '#ef0107', text: '#ffffff' });   // red shirt, white number
+		expect(kitColours(['ffffff', 'ffffff'])).toEqual({ shirt: '#ffffff', text: '#161616' });   // white on white can't be read
+		expect(kitColours(['FDE100', null])).toEqual({ shirt: '#fde100', text: '#161616' });       // yellow, no number colour
+		expect(kitColours(['034694', 'zzz'])).toEqual({ shirt: '#034694', text: '#ffffff' });
+		expect([kitColours(null), kitColours(['red', null])]).toEqual([null, null]);
+	});
+	test('My team: a squad of FPL ids marks our rows, and a typed team ID is checked', () => {
+		const withIds = rows.map((p, i) => ({ ...p, fpl_id: [301, 302, null][i] }));
+		const s = squadMarks(withIds, [302, 999]);
+		expect([s.matched, s.ready]).toEqual([1, true]);
+		expect(fplList(FPL, withIds, view({ mine: true }), s.marks).map((r) => r.p.player)).toEqual([11]);
+		expect(squadMarks(rows, [302]).ready).toBe(false);          // a document from before FPL's ids
+		expect(['3996593', ' 42 ', '0', '123456789', 'abc', ''].map(entryOf)).toEqual([3996593, 42, null, null, null, null]);
+	});
+	test('ownership: on each row from the team doc, sortable, unknown last', () => {
+		const owned = { 10: 3.25, 12: 41.6 };
+		const list = fplList(FPL, rows, view({ sort: 'owned' }), none, owned);
+		expect(list.map((r) => [r.p.player, r.owned])).toEqual([[12, 41.6], [10, 3.25], [11, -1]]);
+		expect(fplList(FPL, rows, view(), none).every((r) => r.owned === -1)).toBe(true);
+		expect([41.6, 3.25, 0, -1].map(ownedLabel)).toEqual(['42%', '3.3%', '0.0%', '–']);
+	});
+	test('price stops every £0.1m, and what the slider says', () => {
 		const stops = priceStops(rows);
 		expect(stops[0]).toBe(4.5);
 		expect(stops[stops.length - 1]).toBe(9.5);
-		expect(stops.length).toBe(11);
-		expect(priceLabel(stops, 0, 10)).toBe('Any price');
-		expect(priceLabel(stops, 0, 3)).toBe('Up to £6.0m');
-		expect(priceLabel(stops, 2, 10)).toBe('£5.5m and over');
-		expect(priceLabel(stops, 1, 2)).toBe('£5.0m to £5.5m');
+		expect(stops.length).toBe(51);
+		expect(stops[3]).toBe(4.8);
+		expect(priceLabel(stops, 0, 50)).toBe('Any price');
+		expect(priceLabel(stops, 0, 15)).toBe('Up to £6.0m');
+		expect(priceLabel(stops, 10, 50)).toBe('£5.5m and over');
+		expect(priceLabel(stops, 5, 6)).toBe('£5.0m to £5.1m');
+
 	});
 	test("a doubt: FPL's status first, then the injury list", () => {
 		expect(statusTag(rows[0])).toBeNull();

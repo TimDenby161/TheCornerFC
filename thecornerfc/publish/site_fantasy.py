@@ -3,6 +3,7 @@ goes to the database for the owner's sign-in (store_owner_doc), never into a pub
 """
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -96,7 +97,7 @@ PENALTY_CELLS = ("exp_np_goals", "exp_pen_goals", "exp_pen_misses", "exp_fpl_pen
 
 
 def _fpl_state(conn):
-    """From the latest FPL capture: ({api player: (position letter, price tenths, status, chance)},
+    """From the latest FPL capture: ({api player: (position letter, price tenths, status, chance, FPL id)},
     {(api home, api away): gameweek}, captured_at). Empty without a capture."""
     cap = conn.execute("""select capture_id, season, fixtures, captured_at from fpl_captures
                           order by captured_at desc, capture_id desc limit 1""").fetchone()
@@ -104,12 +105,12 @@ def _fpl_state(conn):
         return {}, {}, None
     capture_id, season, fixtures, captured = cap
     players = {}
-    for api, pos, price, status, chance in conn.execute(
-            """select m.api_id, s.position, s.price_tenths, s.status, s.chance_next_round
+    for api, pos, price, status, chance, fpl_id in conn.execute(
+            """select m.api_id, s.position, s.price_tenths, s.status, s.chance_next_round, s.fpl_player_id
                from fpl_player_states s join fpl_id_map_current m
                  on m.kind = 'player' and m.season = %s and m.fpl_id = s.fpl_player_id
                where s.capture_id = %s and m.api_id is not null order by s.fpl_player_id""", [season, capture_id]):
-        players.setdefault(api, (FPL_POSITIONS.get(pos), price, status, chance))
+        players.setdefault(api, (FPL_POSITIONS.get(pos), price, status, chance, fpl_id))
     teams = dict(conn.execute("""select fpl_id, api_id from fpl_id_map_current
                                  where kind = 'team' and season = %s and api_id is not null""", [season]).fetchall())
     gws = {(teams[f["fpl_team_h"]], teams[f["fpl_team_a"]]): f["event_id"] for f in fixtures
@@ -124,7 +125,18 @@ def _round_number(name):
         return None
 
 
-def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info, *, source, captured=None):
+HEX = re.compile(r"[0-9a-fA-F]{6}")
+
+
+def _kits(conn, team_ids):
+    """{team: [shirt, number]}: each club's home kit colours (hex, no #) from team_colors, for the
+    club circle beside each player. A bad shirt colour leaves the club out, a bad number colour is None."""
+    ok = lambda v: v.lower() if isinstance(v, str) and HEX.fullmatch(v) else None
+    return {t: [ok(s), ok(n)] for t, s, n in conn.execute(
+        "select team_id, shirt, number from team_colors where team_id = any(%s)", [team_ids]) if ok(s)}
+
+
+def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info, *, source, captured=None, kits=None):
     """fpl_predictions.json from fantasy_snapshots.build output. fixtures: {fixture: (gameweek,
     home, away, kickoff)}; fpl_players: fpl_state()'s players. Points are rescored with the FPL
     position where one is known, since FPL scores by its own position."""
@@ -157,7 +169,8 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
             if pid not in players:
                 players[pid] = [pid, names.get(pid, str(pid)), team, p["position"], fpl[0] if fpl else None,
                                 fpl[1] if fpl else None, fpl[2] if fpl else None, fpl[3] if fpl else None,
-                                inputs["availability"].get(str(pid))]
+                                inputs["availability"].get(str(pid)),
+                                fpl[4] if fpl and len(fpl) > 4 else None]   # FPL's own id: My team matches a visitor's squad by it
             cells.setdefault(pid, []).append([index[gw], away if team == home else home, team == home,
                                               _r(p["expected_points"]), round(p["exp_minutes"]),
                                               _r(p["exp_goals"]), _r(p["exp_assists"]), _r(p["p_clean_sheet"]),
@@ -169,7 +182,9 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
             "fpl_captured_at": captured.isoformat() if captured else None,
             "gameweeks": [{"id": g, "first_kickoff": first[g].isoformat()} for g in gws],
             "teams": {str(t): v for t, v in team_info.items()},
-            "fields": ["player", "name", "team", "position", "fpl_position", "price", "fpl_status", "fpl_chance", "availability"],
+            "kits": {str(t): v for t, v in (kits or {}).items()},
+            "fields": ["player", "name", "team", "position", "fpl_position", "price", "fpl_status", "fpl_chance", "availability",
+                       "fpl_id"],
             "cell_fields": ["gw", "opponent", "home", "xp", "minutes", "goals", "assists", "p_clean_sheet", "parts",
                             *([k.removeprefix("exp_") for k in PENALTY_CELLS] if pens else []), *START_CELLS],
             "part_fields": [k.removesuffix("_points") for k in parts],
@@ -209,7 +224,7 @@ def export_fantasy_predictions(conn, doc=None):
         team_info = {t: [n, c] for t, n, c in conn.execute(
             "select team_id, name, code from teams where team_id = any(%s)", [team_ids])}
         payload = fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info,
-                                             source=source, captured=captured)
+                                             source=source, captured=captured, kits=_kits(conn, team_ids))
         store_owner_doc(conn, "fpl_predictions", payload)
         return payload
     except Exception:

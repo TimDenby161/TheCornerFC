@@ -85,10 +85,13 @@
 <main id="main" tabindex="-1">
     @if (head is not null)
     {
-        <div class="tab-head" id="tab-head">
+        <div class="tab-head@(head.Info.Intro == "" ? " no-intro" : "")" id="tab-head">
             <p class="tab-title" id="tab-title" aria-hidden="true">@head.Title</p>
-            <p class="tab-intro" id="tab-intro">@head.Info.Intro@if (head.Info.More != "")
-                {<text> <a href="@Menu.MethodologyHref(head.Info.More)">How it works</a></text>}</p>
+            @if (head.Info.Intro != "")
+            {
+                <p class="tab-intro" id="tab-intro">@head.Info.Intro@if (head.Info.More != "")
+                    {<text> <a href="@Menu.MethodologyHref(head.Info.More)">How it works</a></text>}</p>
+            }
         </div>
     }
     <div class="ad-slot ad-top" id="ad-top" aria-hidden="true"></div>

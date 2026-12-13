@@ -24,9 +24,10 @@ BOOTSTRAP = {
     'elements': [
         {'id': 1, 'web_name': 'Raya', 'team': 1, 'element_type': 1, 'now_cost': 61, 'cost_change_start': 1, 'status': 'a'},
         {'id': 12, 'web_name': 'Saka', 'team': 1, 'element_type': 3, 'now_cost': 98, 'cost_change_start': 3, 'status': 'd',
-         'chance_of_playing_next_round': 75, 'news': 'Knock'},
+         'chance_of_playing_next_round': 75, 'news': 'Knock', 'selected_by_percent': '40.1'},
         {'id': 95, 'web_name': 'Dango', 'team': 4, 'element_type': 3, 'now_cost': 63, 'cost_change_start': -2, 'status': 'a'},
-        {'id': 300, 'web_name': 'Stach', 'team': 11, 'element_type': 3, 'now_cost': 60, 'cost_change_start': 0, 'status': 'a'}]}
+        {'id': 300, 'web_name': 'Stach', 'team': 11, 'element_type': 3, 'now_cost': 60, 'cost_change_start': 0, 'status': 'a',
+         'selected_by_percent': '0.3'}]}
 ENTRY = {'id': 3996593, 'name': 'AI XI', 'started_event': 1, 'current_event': 5,
          'summary_overall_points': 277, 'summary_overall_rank': 6522593}
 # The owner's own season so far: two transfers (a hit) in GW2 and GW3, none in GW4, two free in GW5
@@ -79,6 +80,7 @@ class TeamTests(unittest.TestCase):
         self.assertNotIn('news', saka)             # FPL's free-text injury news isn't published
         self.assertEqual((stach['api'], stach['team'], stach['sell']), (177665, 63, 60))
         self.assertEqual(p['made'], [{'out': 95, 'in': 300, 'out_cost': 63, 'in_cost': 60, 'out_name': 'Dango', 'in_name': 'Stach'}])
+        self.assertEqual(p['owned'], {'1460': 40.1, '177665': 0.3})   # mapped players with a figure only
         self.assertEqual(p['history'][1], {'event': 2, 'points': 65, 'rank': None, 'transfers': 2, 'hits': 4, 'bench': None})
         json.dumps(p, allow_nan=False)
 

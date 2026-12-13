@@ -34,6 +34,8 @@ export type Gameweek = { id: number; first_kickoff: string; started?: boolean; s
 // Players and their matches come as rows of values, named by `fields` and `cell_fields`
 export type PredDoc = {
 	source?: string; model: string; gameweeks: Gameweek[]; teams: Record<string, [string, string, number?]>;
+	// each club's home kit: [shirt, number] colours, hex without # (the club circle beside each player)
+	kits?: Record<string, [string, string | null]>;
 	fields: string[]; cell_fields: string[]; part_fields?: string[]; players: unknown[][]; cells: unknown[][][];
 	// EFL Fantasy only: the divisions' names, and each club's own points by match
 	leagues?: Record<string, string>; clubs?: Record<string, unknown[][]>; club_fields?: string[]; club_part_fields?: string[];
@@ -42,6 +44,8 @@ export type Chip = { name: string; start: number; stop: number; played: number |
 export type TeamDoc = {
 	entry: number; season: number | string; name: string; next_event: number; next_deadline: string; bank: number; free_transfers: number;
 	overall_points?: number | null; overall_rank?: number | null; chips: Chip[];
+	// % of FPL managers who own each player, by our player id (refreshed with the team, three times a day)
+	owned?: Record<string, number>;
 	made: { out_name: string; in_name: string }[];
 	squad: { fpl: number; api: number | null; name: string; pos: string; team?: number | null; fpl_team?: number; price: number; sell: number; status?: string | null; chance?: number | null }[];
 };
@@ -60,6 +64,7 @@ export type Cell = {
 export type FantasyPlayer = {
 	player: number; name: string; team: number; position: string; pos: string; fpl_position?: string | null; price?: number | null;
 	fpl_status?: string | null; fpl_chance?: number | null; availability?: string | null; corrected?: boolean; league?: number; cells: Cell[];
+	fpl_id?: number | null;   // FPL's own id, for My team (from the export of 2026-12-13 on)
 };
 const named = <T>(fields: string[], r: unknown[]) => Object.fromEntries(fields.map((k, j) => [k, r[j]])) as T;
 
@@ -80,12 +85,27 @@ export const oppCode = (d: PredDoc, c: { opponent: number; home: boolean }) => (
 export const versus = (d: PredDoc, cells: { opponent: number; home: boolean }[]) =>
 	cells.length ? cells.map((c) => `v ${teamOf(d, c.opponent)} ${c.home ? 'H' : 'A'}`).join(' · ') : 'No match (blank)';
 
-// ---- the price slider: every £0.5m from the cheapest player to the dearest
+// ---- the club circle: the club's shirt colour, its code in the shirt number's colour, or white or
+// near-black when that colour is missing or hard to read on the shirt (contrast under 3:1)
+const luminance = (hex: string) => {
+	const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+	return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+};
+const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+export function kitColours(kit: [string, string | null] | null | undefined): { shirt: string; text: string } | null {
+	const hex = /^[0-9a-f]{6}$/i;
+	if (!kit || !hex.test(kit[0])) return null;
+	const shirt = kit[0].toLowerCase(), num = kit[1] && hex.test(kit[1]) ? kit[1].toLowerCase() : null;
+	const text = num && contrast(shirt, num) >= 3 ? num : contrast(shirt, 'ffffff') >= contrast(shirt, '161616') ? 'ffffff' : '161616';
+	return { shirt: `#${shirt}`, text: `#${text}` };
+}
+
+// ---- the price slider: every £0.1m (FPL's own step) from the cheapest player to the dearest
 export function priceStops(rows: FantasyPlayer[]): number[] {
-	const prices = rows.map((p) => p.price).filter((v): v is number => v != null);
+	const prices = rows.map((p) => p.price).filter((v): v is number => v != null);   // in tenths
 	if (!prices.length) return [];
-	const lo = Math.floor(Math.min(...prices) / 5), hi = Math.ceil(Math.max(...prices) / 5);
-	return Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) / 2);
+	const lo = Math.min(...prices), hi = Math.max(...prices);
+	return Array.from({ length: hi - lo + 1 }, (_, i) => (lo + i) / 10);
 }
 export function priceLabel(stops: number[], a: number, b: number): string {
 	const n = stops.length - 1, m = (v: number) => `£${v.toFixed(1)}m`;
@@ -93,8 +113,8 @@ export function priceLabel(stops: number[], a: number, b: number): string {
 }
 
 // ---- the list
-export type ListRow = { p: FantasyPlayer; cells: Cell[]; xp: number; minutes: number; goals: number; assists: number; price: number; value: number };
-export type SortKey = 'xp' | 'minutes' | 'goals' | 'assists' | 'value';
+export type ListRow = { p: FantasyPlayer; cells: Cell[]; xp: number; minutes: number; goals: number; assists: number; price: number; value: number; owned: number };
+export type SortKey = 'xp' | 'minutes' | 'goals' | 'assists' | 'value' | 'owned';
 export type FplView = {
 	pos: string; q: string; sort: SortKey; mode: string; gw: number;
 	price: [number | null, number | null]; mine: boolean; target: boolean;
@@ -104,14 +124,15 @@ export type Marks = { get(id: number): [boolean, boolean] | undefined };
 // their gameweek by its place in the list.
 export const fplSpan = (d: PredDoc, v: FplView) =>
 	v.mode === 'gw' ? [v.gw] : d.gameweeks.slice(0, Math.min(+v.mode, d.gameweeks.length)).map((_, i) => i);
-const summed = (p: FantasyPlayer, cells: Cell[]): ListRow => {
+const summed = (p: FantasyPlayer, cells: Cell[], owned?: Record<string, number>): ListRow => {
 	const sum = (k: 'xp' | 'minutes' | 'goals' | 'assists') => cells.reduce((a, c) => a + c[k], 0);
 	const xp = sum('xp'), price = p.price == null ? null : p.price / 10;
-	return { p, cells, xp, minutes: sum('minutes'), goals: sum('goals'), assists: sum('assists'), price: price ?? -1, value: price ? xp / price : -1 };
+	return { p, cells, xp, minutes: sum('minutes'), goals: sum('goals'), assists: sum('assists'), price: price ?? -1, value: price ? xp / price : -1, owned: owned?.[p.player] ?? -1 };
 };
-export function fplList(d: PredDoc, rows: FantasyPlayer[], v: FplView, marks: Marks): ListRow[] {
+// owned: FPL ownership by player (the owner's team doc), for the Own column and its sort
+export function fplList(d: PredDoc, rows: FantasyPlayer[], v: FplView, marks: Marks, owned?: Record<string, number>): ListRow[] {
 	const span = fplSpan(d, v), q = v.q.trim().toLowerCase(), [lo, hi] = v.price;
-	return rows.map((p) => summed(p, p.cells.filter((c) => span.includes(c.gw))))
+	return rows.map((p) => summed(p, p.cells.filter((c) => span.includes(c.gw)), owned))
 		.filter((r) => (v.pos === 'all' || r.p.pos === v.pos)
 			&& ((lo == null && hi == null) || (r.price > 0 && (lo == null || r.price >= lo) && (hi == null || r.price <= hi)))
 			// both boxes on: either
@@ -119,6 +140,16 @@ export function fplList(d: PredDoc, rows: FantasyPlayer[], v: FplView, marks: Ma
 			&& (!q || r.p.name.toLowerCase().includes(q) || teamOf(d, r.p.team).toLowerCase().includes(q)))
 		.sort((a, b) => b[v.sort] - a[v.sort] || b.xp - a.xp);
 }
+// My team: a visitor's squad (FPL's player ids, from /fantasy/squad) as marks on the table's rows.
+// matched: how many of the squad are in the table; ready: whether the document carries FPL's ids
+// yet (it does from the first export after 2026-12-13)
+export const FPL_ENTRY_KEY = 'fpl-entry';
+export function squadMarks(rows: FantasyPlayer[], fplIds: number[]): { marks: Marks; matched: number; ready: boolean } {
+	const want = new Set(fplIds), ours = new Set(rows.filter((p) => p.fpl_id != null && want.has(p.fpl_id)).map((p) => p.player));
+	return { marks: { get: (id) => (ours.has(id) ? [true, false] : undefined) }, matched: ours.size, ready: rows.some((p) => p.fpl_id != null) };
+}
+// A team ID as typed: digits only, 1 to 99,999,999 (FplSquad.cs MaxEntry), else null
+export const entryOf = (typed: string) => (/^\d{1,8}$/.test(typed.trim()) && +typed.trim() > 0 ? +typed.trim() : null);
 // A doubt over him: FPL's status first, the club's injury list otherwise
 export function statusTag(p: { fpl_status?: string | null; fpl_chance?: number | null; availability?: string | null }): { text: string; title: string } | null {
 	if (p.fpl_status && p.fpl_status !== 'a')
@@ -144,6 +175,8 @@ export function partLines(d: PredDoc, r: ListRow, labels: Record<string, string>
 	return (d.part_fields || []).map((k, j) => ({ label: names[k] || k, figure: stat[k] ?? '', value: r.cells.reduce((a, c) => a + (c.parts?.[j] || 0), 0) }))
 		.filter((x) => Math.abs(x.value) >= 0.005);
 }
+// An ownership figure as the Own column shows it: whole numbers from 10%, a decimal below, – unknown
+export const ownedLabel = (pct: number) => (pct < 0 ? '–' : pct >= 10 ? `${Math.round(pct)}%` : `${pct.toFixed(1)}%`);
 export const signed = (v: number, places = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(places)}`;
 
 // ---- EFL Fantasy

@@ -224,13 +224,16 @@ class PredictionPayloadTests(unittest.TestCase):
                       {'availability': {'8': fm.DOUBTFUL}}) for fid in (1, 2, 3)]
         doc = fs.load_params()
         # 9 isn't in FPL at the club (he has left it), so he's dropped
-        out = export.fantasy_prediction_payload(fixtures, teams_out, doc, {7: ('M', 85, 'a', None), 8: ('M', 50, 'd', 75)},
-                                                {7: 'Striker', 8: 'Mid', 9: 'Gone'}, {10: ['Home FC', 'HOM']}, source='fpl')
+        out = export.fantasy_prediction_payload(fixtures, teams_out, doc, {7: ('M', 85, 'a', None, 301), 8: ('M', 50, 'd', 75)},
+                                                {7: 'Striker', 8: 'Mid', 9: 'Gone'}, {10: ['Home FC', 'HOM']}, source='fpl',
+                                                kits={10: ['ef0107', 'ffffff']})
+        self.assertEqual(out['kits'], {'10': ['ef0107', 'ffffff']})      # the club circle's colours
         self.assertEqual([g['id'] for g in out['gameweeks']], [6, 7])
         players = [dict(zip(out['fields'], r)) for r in out['players']]
         self.assertEqual([p['player'] for p in players], [7, 8])      # most total points first
         self.assertEqual((players[0]['fpl_position'], players[0]['price']), ('M', 85))
         self.assertEqual(players[1]['availability'], fm.DOUBTFUL)
+        self.assertEqual((players[0]['fpl_id'], players[1]['fpl_id']), (301, None))   # FPL's id, for My team
         cells = [dict(zip(out['cell_fields'], c)) for c in out['cells'][0]]
         self.assertEqual([c['gw'] for c in cells], [0, 1, 1])         # a double gameweek keeps both matches
         self.assertEqual([c['opponent'] for c in cells], [20, 30, 40])
@@ -257,6 +260,12 @@ class PredictionPayloadTests(unittest.TestCase):
         parts = dict(zip(out['part_fields'], cell['parts']))
         self.assertAlmostEqual(parts['penalty'], 5 * 0.08 - 2 * 0.02, places=2)       # rescored as FPL's MID
         self.assertAlmostEqual(sum(cell['parts']), cell['xp'], places=1)
+
+    def test_kits_keep_valid_shirts_only(self):
+        from thecornerfc.publish import site_fantasy
+        conn = MagicMock()
+        conn.execute.return_value = [(10, 'EF0107', 'FFFFFF'), (20, 'red', '000000'), (30, '6cabdd', None)]
+        self.assertEqual(site_fantasy._kits(conn, [10, 20, 30]), {10: ['ef0107', 'ffffff'], 30: ['6cabdd', None]})
 
     def test_prediction_export_failure_is_skipped(self):
         conn = MagicMock()

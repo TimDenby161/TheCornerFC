@@ -26,6 +26,15 @@ builder.Services.AddSingleton(sp => new Database(
 builder.Services.AddHttpClient<AuthClient>(c => c.Timeout = TimeSpan.FromSeconds(10));
 // payments: Stripe and the subscriptions table, with the server's own keys (Site/Payments.cs)
 builder.Services.AddHttpClient<PaymentsClient>(c => c.Timeout = TimeSpan.FromSeconds(20));
+// My team: a signed-in visitor's FPL squad, asked of FPL's public API (Site/FplSquad.cs); one
+// client for the server, so the hour each team is kept is shared between requests
+builder.Services.AddHttpClient(nameof(FplSquadClient), c =>
+{
+    c.BaseAddress = new Uri("https://fantasy.premierleague.com/api/");
+    c.Timeout = TimeSpan.FromSeconds(10);
+    c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (compatible; site)");
+});
+builder.Services.AddSingleton(sp => new FplSquadClient(sp.GetRequiredService<IHttpClientFactory>().CreateClient(nameof(FplSquadClient))));
 builder.Services.AddRazorPages();
 // pages written in UTF-8 as they read (·, é, ’), not as character codes: only <, >, &, quotes are escaped
 builder.Services.Configure<WebEncoderOptions>(o => o.TextEncoderSettings = new TextEncoderSettings(UnicodeRanges.All));
@@ -135,6 +144,7 @@ MatchEndpoints.Map(app);
 ShareCards.Map(app);
 FantasyEndpoints.Map(app);
 FantasyPointsCache.Map(app);
+FplSquadClient.Map(app);
 WhoStarts.Map(app);
 BeatTheModel.Map(app);
 RoundEmail.Map(app);

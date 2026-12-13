@@ -98,7 +98,23 @@ def team_payload(bootstrap, entry, history, transfers, picks, api_players, api_t
         'history': [{'event': w['event'], 'points': w['points'], 'rank': w.get('overall_rank'),
                      'transfers': w.get('event_transfers', 0), 'hits': w.get('event_transfers_cost', 0),
                      'bench': w.get('points_on_bench')} for w in history.get('current') or []],
+        'owned': owned(bootstrap, api_players),
     }
+
+
+def owned(bootstrap, api_players):
+    """{API-Football player: % of FPL managers who own him} for the FPL page's Own column. Kept
+    here, not in fpl_player_states: it moves every hour, so a capture would never stay unchanged."""
+    out = {}
+    for e in bootstrap.get('elements') or []:
+        api = api_players.get(e.get('id'))
+        try:
+            pct = float(e.get('selected_by_percent'))
+        except (TypeError, ValueError):
+            continue
+        if api is not None:
+            out.setdefault(str(api), pct)
+    return out
 
 
 def _mapping(conn, season, kind):

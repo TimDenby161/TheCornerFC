@@ -1,9 +1,10 @@
 // What the three fantasy pages share: the note anyone but the owner sees, a player's cell in their
 // tables, and the first column that stays put as a table scrolls sideways
 import { useCallback, type ReactNode } from 'react';
-import { personInitials, shortName } from '../../../web/src/lib/club.ts';
+import { shortName } from '../../../web/src/lib/club.ts';
+import { kitColours } from '../../../web/src/lib/fantasy.ts';
+import { crestHue, crestInitials } from '../../../web/src/lib/site.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
-import { Crest } from './Crest.tsx';
 import type { Owner } from './owner.ts';
 
 // What an owner-only part shows anyone else: a short why, and a way to sign in (OwnerGate.svelte).
@@ -22,15 +23,21 @@ export function OwnerGate({ owner, label, signedIn, why = "it's built on FPL's o
 	</>;
 }
 
-// A player's cell in a fantasy table (FantasyWho.svelte): initials with his club's chip on the
-// corner; surname (full name on hover, a link where he has a page here), then `meta` (position,
-// price), any doubt over him, and a line below (his match, or his club).
-export function FantasyWho({ owner, id, name, team, teamName, tag, line, meta }:
-	{ owner: Owner; id: number; name: string; team: number; teamName: string; tag: { text: string; title: string } | null; line: string; meta: ReactNode }) {
-	return <td className="fpl-player"><div className="fpl-who"><span className="fpl-face"><span className="player-photo person-chip" aria-hidden="true"><b>{personInitials(name)}</b></span>
-		{' '}<Crest id={team} name={teamName} href={pageHref('club', team)} /></span>
-		<div className="fpl-name"><div className="fpl-line"><span className="fpl-nm" title={name}>{owner.known.get(id) ? <a className="player-link" href={pageHref('player', id)}>{shortName(name)}</a> : shortName(name)}</span>{meta}{tag && <>{' '}<span className="bet-tag warn" title={tag.title}>{tag.text}</span></>}</div>
-			<div className="fpl-match">{line}</div></div></div></td>;
+// A player's cell in a fantasy table (FantasyWho.svelte): a circle in his club's home shirt colour
+// with the club's initials as on its badge across the site (MU, NF; ARS for a one-word name) (a link to the club's page), then his surname (full name on hover, a link
+// where he has a page here) and any doubt over him; below, `meta` (position, price) then his
+// match, or his club. Without kit colours the circle takes the club's own shade.
+export function FantasyWho({ owner, id, name, team, teamName, kit, tag, line, meta }:
+	{ owner: Owner; id: number; name: string; team: number; teamName: string; kit?: [string, string | null] | null; tag: { text: string; title: string } | null; line: string; meta: ReactNode }) {
+	const colours = kitColours(kit);
+	// colours as custom properties set from script: the security policy forbids inline styles (XiPitch.tsx does the same)
+	const paint = useCallback((el: HTMLElement | null) => {
+		if (el && colours) { el.style.setProperty('--kit', colours.shirt); el.style.setProperty('--kit2', colours.text); }
+	}, [colours?.shirt, colours?.text]); // eslint-disable-line react-hooks/exhaustive-deps
+	return <td className="fpl-player"><div className="fpl-who"><span className="fpl-face">
+		<a ref={paint} className={`fpl-club crest-h${crestHue(team)}${colours ? ' kit' : ''}`} href={pageHref('club', team)} title={teamName} aria-label={teamName}><b>{crestInitials(teamName, true)}</b></a></span>
+		<div className="fpl-name"><div className="fpl-line"><span className="fpl-nm" title={name}>{owner.known.get(id) ? <a className="player-link" href={pageHref('player', id)}>{shortName(name)}</a> : shortName(name)}</span>{tag && <>{' '}<span className="bet-tag warn" title={tag.title}>{tag.text}</span></>}</div>
+			<div className="fpl-match">{meta}{' · '}{line}</div></div></div></td>;
 }
 
 // The first column's width, for the second to stick beside it (frozenColumns in actions.ts)
