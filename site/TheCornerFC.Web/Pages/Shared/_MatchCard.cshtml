@@ -12,7 +12,9 @@
     var round = m.Round is null ? "" : $" · {(Model.When == "day" ? Cards.RoundName(m.Round) : System.Text.RegularExpressions.Regex.Replace(m.Round, "^Regular Season - ", "Round "))}";
     var meta = new HtmlContentBuilder();
     if (Model.When == "day") meta.AppendHtml(Markup.LocalTime(kickoff, "day", visitor)).Append(" · ");
-    meta.AppendHtml(Markup.LocalTime(kickoff, "time", visitor)).Append(round);
+    meta.AppendHtml(Markup.LocalTime(kickoff, "time", visitor));
+    // (the round in its own span: a phone's short row on Matches leaves it out)
+    if (round != "") meta.AppendHtml("<span class=\"meta-round\">").Append(round).AppendHtml("</span>");
     var right = new HtmlContentBuilder();
     if (m.Rating is { } rt) right.AppendHtml($"<button type=\"button\" class=\"rating-badge badge-{rt.Score}\" title=\"{rt.Score}/5 {rt.Label}\" aria-expanded=\"false\">{rt.Score}/5</button>");
     var ratingJson = m.Rating is { } rd

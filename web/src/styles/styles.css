@@ -476,7 +476,7 @@
     #matches-list .comp-group-header { font-size: 13px; padding: 4px 0; }
     #matches-list .match-card:not(.open) { display: grid; grid-template-columns: 38px minmax(0, 1fr); column-gap: 8px; row-gap: 3px;
       align-items: center; padding-top: 7px; padding-bottom: 7px; cursor: pointer; }
-    #matches-list .match-card:not(.open), #matches-list .match-card:not(.open):is([class*="acc-"], [class*="club-res-"]) { padding-left: 8px; padding-right: 8px; }
+    #matches-list .match-card, #matches-list .match-card:is([class*="acc-"], [class*="club-res-"]) { padding-left: 8px; padding-right: 8px; }
     #matches-list .match-card:not(.open) > :not(.match-card-top, .match-teams, .match-probs),
     #matches-list .match-card:not(.open) > .match-probs ~ .match-probs,
     #matches-list .match-card:not(.open) :is(.meta-round, .rating-badge, .score-badges, .score-sub, .team-squad-badges, .prob-name) { display: none; }
@@ -493,6 +493,8 @@
     #matches-list .match-card:not(.open) .mt-name .club-logo { width: 16px; height: 16px; }
     #matches-list .match-card:not(.open) .team-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
     #matches-list .match-card:not(.open) :is(a, .team-link) { pointer-events: none; }
+    #matches-list .match-card:not(.open) .team-link[data-short]:not([data-short=""]) { font-size: 0; }
+    #matches-list .match-card:not(.open) .team-link[data-short]:not([data-short=""])::after { content: attr(data-short); font-size: 13px; }
     #matches-list .match-card:not(.open) .score-row { gap: 3px; font-size: 11px; }
     #matches-list .match-card:not(.open) :is(.final-box, .proj-box) { min-width: 22px; padding: 1px 4px; font-size: 13px; }
     #matches-list .match-card:not(.open) .match-probs { grid-column: 2; grid-row: 2; margin-top: 0; display: block; }

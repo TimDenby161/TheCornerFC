@@ -12,7 +12,12 @@
     void SideOf(TheCornerFC.Web.Site.Cards.Side s)
     {
         if (s.Nation) { @Markup.Crest(s.Id, s.Name)<a class="team-link" href="@s.Href">@s.Name</a> }
-        else { @Markup.Crest(s.Id, s.Name, href: Menu.PageHref("club", s.Id.ToString()))<a class="team-link" href="@Menu.PageHref("club", s.Id.ToString())">@s.Name</a> }
+        else
+        {
+            // the club's short form (Man City), for a phone's short row on Matches (styles.css)
+            var shortName = Names.ClubShort.TryGetValue(s.Id, out var sn) && sn != s.Name ? sn : null;
+            @Markup.Crest(s.Id, s.Name, href: Menu.PageHref("club", s.Id.ToString()))<a class="team-link" href="@Menu.PageHref("club", s.Id.ToString())" data-short="@shortName">@s.Name</a>
+        }
     }
 }
 <div class="match-card-top">

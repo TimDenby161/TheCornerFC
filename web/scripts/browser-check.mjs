@@ -186,6 +186,17 @@ await run(`document.querySelector('.secondary-filters a[aria-label="Next day"]')
 check('the next day has its own address', (await run('location.search')) === `?d=${dayAfter}`, await run('location.search'));
 await open(`/matches?c=39&d=${matchDay}`);
 check('one competition goes a round at a time', /^Round \d+/.test(await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`)) && (await run(`document.querySelectorAll('#matches-list .match-card').length`)) === 10, await run(`document.querySelector('.secondary-filters select')?.selectedOptions[0]?.textContent`));
+// a phone: the round's ten matches are short rows on one screen; a tap opens one into its whole
+// card (not its line-ups), and a tap on its top closes it
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+await open(`/matches?c=39&d=${matchDay}`);
+const roundSpan = await run(`(() => { const c = [...document.querySelectorAll('#matches-list .match-card')]; return Math.round(c.at(-1).getBoundingClientRect().bottom - c[0].getBoundingClientRect().top); })()`);
+check('a phone: the round\'s ten matches fit on one screen', roundSpan < 700, `${roundSpan}px`);
+await run(`document.querySelector('#matches-list .match-card .match-teams')?.click()`);
+check('a phone: a tap opens a match into its whole card', await until(`document.querySelector('#matches-list .match-card')?.classList.contains('open') && !document.querySelector('#matches-list .fixture-lineup-panel')`, 3000));
+await run(`document.querySelector('#matches-list .match-card .match-teams')?.click()`);
+check('... and a tap on its top closes it', await until(`!document.querySelector('#matches-list .match-card')?.classList.contains('open')`, 3000));
+await send('Emulation.clearDeviceMetricsOverride');
 // a finished match's card opens its line-ups (on a click anywhere on it) and its model detail: the
 // latest round already played, in the first of these competitions to have one on the site (a
 // round to come is no use: its line-ups are for subscribers)
