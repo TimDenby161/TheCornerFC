@@ -68,7 +68,9 @@ class WorkflowIsolationTests(unittest.TestCase):
         pipeline = code(WORKFLOWS["staging-pipeline.yml"])
         self.assertRegex(pipeline, r"(?m)^    if: github\.ref == 'refs/heads/staging'$")
         self.assertIn("THECORNERFC_ENV: staging", pipeline)
-        self.assertNotIn("FPL_CAPTURE_ENABLED", pipeline)       # fantasy data is the owner's question, not staging's default
+        # FPL into staging only in its own step, chosen by hand (owner's decision 2026-12-13)
+        self.assertEqual(pipeline.count("FPL_CAPTURE_ENABLED"), 1)
+        self.assertRegex(pipeline, r"if: inputs\.steps == 'FPL and export'\n        env:\n          DATABASE_URL: \$\{\{ secrets\.STAGING_DATABASE_URL \}\}\n          FPL_CAPTURE_ENABLED: \"true\"")
 
     def test_no_workflow_passes_every_secret_on(self):
         for name, text in WORKFLOWS.items():

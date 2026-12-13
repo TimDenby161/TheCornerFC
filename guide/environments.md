@@ -70,7 +70,9 @@ SvelteKit site). It prints no value and never touches git.
    staging database, and is closed to anyone without the Access token.
 3. If the change needs the pipeline: Actions → **Staging pipeline** → Run workflow, on the
    `staging` branch. "models and export" rebuilds ranks, predictions and the site's data from
-   what staging holds. A call budget of 0, the default, makes no API-Football request.
+   what staging holds. "FPL and export" fetches FPL's prices, gameweeks and the owner's team
+   (with ownership) into staging, then exports, for the fantasy pages (owner's decision
+   2026-12-13). A call budget of 0, the default, makes no API-Football request.
 4. Look at staging.thecornerfc.com.
 5. Promote (`/promote-production`): `git push origin origin/staging:main`. `main` moves forward
    to the very commit staging tested. GitHub refuses the push unless that commit passed

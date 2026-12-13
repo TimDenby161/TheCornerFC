@@ -14,6 +14,7 @@ on:
         options:
           - "export"
           - "models and export"
+          - "FPL and export"
           - "nightly (needs a call budget)"
       call_budget:
         description: "Maximum API-Football attempts for this run. 0 = no API calls"
@@ -107,6 +108,19 @@ jobs:
           python -m thecornerfc rank
           python -m thecornerfc player-ratings
           python -m thecornerfc predict
+
+      # FPL's prices, positions, gameweeks and the owner's team (with ownership), as production's
+      # FPL job fetches them, so staging's Fantasy points has them too. FPL only: the call budget
+      # still keeps API-Football at nothing.
+      - name: FPL into staging
+        if: inputs.steps == 'FPL and export'
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          FPL_CAPTURE_ENABLED: "true"
+          THECORNERFC_NO_API: "false"     # FPL requests are external; API-Football is not called
+        run: |
+          python -m thecornerfc fpl capture
+          python -m thecornerfc fpl team
 
       - name: Export website data
         env:
