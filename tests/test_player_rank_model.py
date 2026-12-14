@@ -123,7 +123,8 @@ class PositionLevels(unittest.TestCase):
         self.assertNotEqual(ranks[30]["W"], level[30]["W"])
 
     def test_every_outfield_position_played_or_not(self):
-        rows, ranks = self.model()
+        with patch.object(pr, "FAMILIARITY_PENALTY", 10.0):      # the mechanism, at its old setting
+            rows, ranks = self.model()
         self.assertEqual(set(ranks), set(range(1, 41)))          # no keeper
         for player in (5, 30):
             self.assertEqual(set(ranks[player]), set(pr.OUTFIELD_GROUPS))
@@ -131,7 +132,7 @@ class PositionLevels(unittest.TestCase):
         # winger is nearer an attacking mid than a centre-back
         with patch.object(pr, "FAMILIARITY_PENALTY", 0.0):
             _, free = self.model()
-        full = lambda a, b: pr.FAMILIARITY_PENALTY * min(2 * (1 - pr.GROUP_FIT.get(frozenset((a, b)), pr.OFF_ROLE_FIT)), pr.UNRELATED_MAX)
+        full = lambda a, b: 10.0 * min(2 * (1 - pr.GROUP_FIT.get(frozenset((a, b)), pr.OFF_ROLE_FIT)), pr.UNRELATED_MAX)
         self.assertAlmostEqual(free[30]["AM"] - ranks[30]["AM"], full("W", "AM"), delta=0.11)
         self.assertAlmostEqual(free[30]["CB"] - ranks[30]["CB"], full("W", "CB"), delta=0.11)
         self.assertLess(ranks[30]["CB"], ranks[30]["AM"])
@@ -139,16 +140,24 @@ class PositionLevels(unittest.TestCase):
     def test_a_position_he_rarely_plays_is_marked_down(self):
         # player 30, a winger, with one start in central midfield
         one = [app(999, 30, "CM", 2025, goals=1, key_passes=0, passes=60)]
-        _, ranks = self.model(one)
+        with patch.object(pr, "FAMILIARITY_PENALTY", 10.0):      # the mechanism, at its old setting
+            _, ranks = self.model(one)
         self.assertEqual(set(ranks[30]), set(pr.OUTFIELD_GROUPS))
         with patch.object(pr, "FAMILIARITY_PENALTY", 0.0):
             _, free = self.model(one)
         # a winger in central midfield (fit 0.4) pays 1.2 times the penalty, less the little he has played there
-        self.assertAlmostEqual(free[30]["CM"] - ranks[30]["CM"], 1.2 * pr.FAMILIARITY_PENALTY, delta=1.0)
+        self.assertAlmostEqual(free[30]["CM"] - ranks[30]["CM"], 1.2 * 10.0, delta=1.0)
         self.assertEqual(free[30]["W"], ranks[30]["W"])          # nothing off his own position
 
+    def test_there_is_no_extra_penalty_out_of_position(self):
+        # MC-0051: his stats scored as that position's and his seasons counted by fit already mark
+        # him down; the extra penalty made out-of-position ranks 4.6 points too low
+        self.assertEqual(pr.FAMILIARITY_PENALTY, 0.0)
+        _, ranks = self.model()
+        self.assertLess(ranks[30]["CB"], ranks[30]["W"])          # a winger is still lower at centre-back
+
     def test_related_positions_pay_less(self):
-        full = pr.FAMILIARITY_PENALTY
+        full = 10.0
         fit = lambda a, b: min(2 * (1 - pr.GROUP_FIT.get(frozenset((a, b)), pr.OFF_ROLE_FIT)), pr.UNRELATED_MAX)
         self.assertAlmostEqual(full * fit("FB", "WB"), 3.0)
         self.assertAlmostEqual(full * fit("W", "WB"), 10.0)

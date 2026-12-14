@@ -142,7 +142,10 @@ METRIC_INPUTS = {"goals": {"goals"}, "assists": {"assists"}, "shots_on": {"shots
 REFERENCE = set(config.RATING_REFERENCE_LEAGUES)   # the players everyone is compared with
 OUTFIELD_GROUPS = ("CB", "FB", "WB", "DM", "CM", "AM", "W", "ST")
 POSITION_RANK_SEASONS = 3  # how familiar a position is: his starts over his last this-many seasons
-FAMILIARITY_PENALTY = 10.0 # rank points off in a position he's never started in, ...
+FAMILIARITY_PENALTY = 0.0  # rank points off in a position he's never started in (10 until 2026-12-14: players who
+                           # started out of position played 4.6 points better than that rank; at 0, 0.6 better.
+                           # His stats scored as that position's and his seasons counted by fit already mark him
+                           # down: experiments/position_penalty, MC-0051), ...
 FAMILIAR_SHARE = 0.4       # ... none once it's this share of his starting minutes, ...
 UNRELATED_MAX = 1.4        # ... x 2 (1 - fit of his usual position to it, GROUP_FIT), at most this
 BACKUP_GAMES = 5           # a keeper with no minutes once his club has played this many is a backup

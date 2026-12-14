@@ -47,6 +47,12 @@
    "source": "experiments/position_penalty/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-14",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked whether playing out of position should still lower a player's rank there; it does, through his stats scored as that position's and his seasons counted by fit, which the test shows are about the right size (0.6 points low). The owner then asked to remove the extra penalty and push to staging."
   }
  ]
 }
