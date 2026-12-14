@@ -4,7 +4,7 @@ import type { Spot } from '../../../web/src/lib/lineups.ts';
 
 // An eleven on a pitch (XiPitch.svelte): keeper at the top, attacking down. Each spot is the
 // player's rank over his name, then his chance of starting and expected minutes (a predicted XI)
-// or his position (the XI that started). A started XI marked against the prediction is ringed
+// or his position (the XI that started), and his expected fantasy points where given. A started XI marked against the prediction is ringed
 // green where he was predicted and red where not, with the model's pick instead under a miss. An
 // arrow beside a rank: his Ability rose or fell by TREND_MIN+ over 30 days (lineups.ts). In
 // the club's home kit colours where its file has them.
@@ -32,6 +32,7 @@ export function XiPitch({ spots, kit = null, ranks = true }: { spots: Spot[]; ki
 					{s.chance != null || s.mins != null
 						? <span className="pp-meta">{s.chance != null && <span className={`sc-${startTier(s.chance)}`}>{s.chance}%</span>}{s.chance != null && s.mins != null ? ' · ' : ''}{s.mins != null ? `${s.mins}′` : ''}</span>
 						: <span className="pp-meta">{s.label}</span>}
+					{s.pts != null && <span className="pp-meta pp-pts">{s.pts.toFixed(1)} pts</span>}
 					{s.instead && <span className="pp-instead"><span className="pp-instead-name">{s.instead.name}</span><span className={`pp-instead-rank rk-${rankTier(s.instead.rank ?? 0)}`}>{s.instead.rank == null ? '–' : Math.round(s.instead.rank)}</span></span>}
 				</a>
 			))}

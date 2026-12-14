@@ -1,5 +1,6 @@
 @page "/predicted-lineups"
 @model PredictedLineupsModel
+@using System.Text.Json
 @{
     ViewData["Title"] = "Predicted line-ups · The Corner FC";
     ViewData["Description"] = "The eleven the model expects every Premier League club to start this round, before the team sheets, with its record at naming starters.";
@@ -7,18 +8,20 @@
     var trial = $"Free for {TheCornerFC.Web.Site.Payments.TrialDays} days, then {Model.Prices.Monthly} or {Model.Prices.Yearly}.";
 }
 @functions {
-    void Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side)
+    // Each predicted eleven on a pitch. The server draws it bare (the line-up is the model's own); the
+    // browser asks /fantasy/starts and redraws it with each player's chance of starting, minutes and
+    // points, and the club's players who could start instead (XiStarts.tsx). Fantasy figures are
+    // never written here.
+    async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side)
     {
         <div class="plx-side">
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a></p>
             @if (side.Xi is { } xi)
             {
-                <ol class="plx-xi">
-                    @foreach (var p in xi)
-                    {
-                        <li><span class="plx-pos">@(p.Role ?? "")</span><a href="/player/@p.Pid">@p.Name</a></li>
-                    }
-                </ol>
+                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }) };
+                <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
+                    <div class="club-section pp-section">@await Html.PartialAsync("_XiPitch", new TheCornerFC.Web.Site.Lineups.Pitch(TheCornerFC.Web.Site.Lineups.Spots(xi.Select(p => new TheCornerFC.Web.Site.Lineups.Starter(p.Pid, p.Name, p.Role ?? "", p.Rank)).ToList()), null))</div>
+                </div>
             }
             else
             {
@@ -31,7 +34,7 @@
     @* What it is and how good it has been: the same for everyone *@
     <div class="stats-card plx-intro">
         <div class="stats-label">Who starts?</div>
-        <p class="plx-lede">Every Premier League club's predicted starting eleven for this round, before the team sheets come out, updated as injury and team news arrives. Through the Christmas fixtures, that's who to captain, who to bench and who gets rested.</p>
+        <p class="plx-lede">Every Premier League club's predicted starting eleven for this round, before the team sheets come out, updated as injury and team news arrives. Each player shows his chance of starting, expected minutes and fantasy points, and every player is listed below. Through the Christmas fixtures, that's who to captain, who to bench and who gets rested.</p>
         @if (Model.Record is { } r)
         {
             <p class="plx-record"><b>@r.Average of 11</b> Premier League starters named correctly on average over the last @TheCornerFC.Web.Site.PredictedLineups.RecordDays days, across @r.LineUps line-ups, with 9 or more right in @r.NineOrMore. Every prediction is saved before kick-off: <a href="/lineups?c=39">see the line-up record</a>.</p>
@@ -86,7 +89,7 @@
                         }
                         else if (Model.Subscriber)
                         {
-                            <div class="plx-sides">@{ Eleven(m.Home); Eleven(m.Away); }</div>
+                            <div class="plx-sides">@{ await Eleven(m.Home); await Eleven(m.Away); }</div>
                         }
                         else
                         {
@@ -96,5 +99,20 @@
                 }
             </ul>
         }
+    </div>
+
+    @* Every Premier League player's chance of starting, minutes and points (Who starts until
+       2026-12-14): the shell only, the browser asks /fantasy/starts (WhoStartsPage.tsx) *@
+    <div id="every-player" data-island="who-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = visitor.Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
+        <div class="stats-card"><div class="stats-label">Every player</div>
+            @if (visitor.SignedIn)
+            {
+                <div class="stats-note">Loading…</div>
+            }
+            else
+            {
+                <div class="mt-lock"><a role="button" class="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>
+            }
+        </div>
     </div>
 </section>

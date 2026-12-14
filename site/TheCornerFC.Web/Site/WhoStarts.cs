@@ -3,7 +3,8 @@ using TheCornerFC.Web.Data;
 
 namespace TheCornerFC.Web.Site;
 
-// Who starts (/who-starts, owner 2026-12-13: FC becomes a fantasy team helper): every Premier League
+// Who starts (owner 2026-12-13: FC becomes a fantasy team helper; one page with Predicted line-ups
+// since 2026-12-14, on its pitches and in its every-player list): every Premier League
 // player's chance of starting and of playing 60 minutes or more in the next round, with expected
 // minutes and points, from the fantasy model (fpl_predictions, the owner's decision). Never written
 // into a page: the visitor's browser
@@ -12,11 +13,13 @@ namespace TheCornerFC.Web.Site;
 // Fantasy points). The document is the one Fantasy points keeps (FantasyPointsCache).
 public static class WhoStarts
 {
+    // the old address, sent on to the every-player list on Predicted line-ups
     public const string Path = "/who-starts";
     public const int FreeRows = 3;
 
     public sealed record Row(string Name, string Team, string Short, string Opponent, bool Home, string Position,
-                             double? Start, double? Sixty, int? Minutes, double? Points, string? News);
+                             double? Start, double? Sixty, int? Minutes, double? Points, string? News,
+                             int? Pid = null, int? TeamId = null);
     public sealed record Answer(bool Ok, int? Round, string? Kickoff, bool Entitled, int Total, List<Row> Rows);
 
     // The rows for the first round in the document, best expected points first; a player with two
@@ -45,7 +48,8 @@ public static class WhoStarts
                 rows.Add(new Row(Str(p, f, "name") ?? "", TeamName(teams, team, 0), TeamName(teams, team, 1),
                                  TeamName(teams, opp, 0), c[cf["home"]].ValueKind == JsonValueKind.True,
                                  Str(p, f, "position") ?? "", Num(c, cf, "p_start"), Num(c, cf, "p60"),
-                                 Int(c, cf, "minutes"), Num(c, cf, "xp"), News(p, f)));
+                                 Int(c, cf, "minutes"), Num(c, cf, "xp"), News(p, f),
+                                 Int(p, f, "player"), int.TryParse(team, out var tid) ? tid : null));
             }
         }
         rows.Sort((a, b) => (b.Points ?? 0).CompareTo(a.Points ?? 0));
@@ -77,6 +81,7 @@ public static class WhoStarts
 
     public static void Map(WebApplication app)
     {
+        app.MapGet(Path, () => Results.Redirect(PredictedLineups.Path + "#every-player"));
         app.MapGet("/fantasy/starts", async (HttpContext c, Database db, FantasyPointsCache cache) =>
         {
             c.Response.Headers.CacheControl = "private, no-store";

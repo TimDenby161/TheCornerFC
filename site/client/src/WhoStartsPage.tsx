@@ -1,5 +1,6 @@
-// Who starts (/who-starts, owner 2026-12-13): every Premier League player's chance of starting the
-// next round, of playing an hour or more, and his expected minutes and points. The server answers
+// Who starts (owner 2026-12-13), the every-player list on Predicted line-ups since 2026-12-14: every
+// Premier League player's chance of starting the next round, of playing an hour or more, and his
+// expected minutes and points. The same answer fills the pitches above it (XiStarts.tsx). The server answers
 // /fantasy/starts with every player in order; a free account gets the figures for the top three
 // only (the rest locked, never reordered or dropped), a subscriber all of them.
 import { useEffect, useMemo, useState } from 'react';
@@ -7,12 +8,21 @@ import { useEffect, useMemo, useState } from 'react';
 export type StartRow = {
 	name: string; team: string; short: string; opponent: string; home: boolean; position: string;
 	start: number | null; sixty: number | null; minutes: number | null; points: number | null; news: string | null;
+	pid?: number | null; teamId?: number | null;
 };
 export type StartsAnswer = { ok: boolean; error?: string; round: number | null; kickoff: string | null; entitled: boolean; total: number; rows: StartRow[] };
 
 export const POSITIONS: [string, string][] = [['', 'All'], ['G', 'Goalkeepers'], ['D', 'Defenders'], ['M', 'Midfielders'], ['F', 'Forwards']];
 // below this chance of starting a player counts as a doubt
 export const DOUBT = 0.75;
+
+const FAILED: StartsAnswer = { ok: false, error: "Couldn't load the figures just now.", round: null, kickoff: null, entitled: false, total: 0, rows: [] };
+// One question a page: the pitches and the list share it
+let asked: Promise<StartsAnswer> | null = null;
+export function loadStarts(): Promise<StartsAnswer> {
+	asked ??= fetch('/fantasy/starts', { credentials: 'same-origin' }).then((r) => r.json() as Promise<StartsAnswer>).catch(() => FAILED);
+	return asked;
+}
 
 export const pct = (p: number | null) => (p == null ? '' : `${Math.round(p * 100)}%`);
 export const verdict = (p: number | null) => (p == null ? '' : p >= 0.85 ? 'Likely' : p >= DOUBT ? 'Probably' : p >= 0.4 ? 'Rotation risk' : 'Unlikely');
@@ -33,23 +43,20 @@ export function WhoStartsPage({ email }: { email: string | null }) {
 	const [search, setSearch] = useState('');
 	useEffect(() => {
 		if (!email) return;
-		fetch('/fantasy/starts', { credentials: 'same-origin' })
-			.then((r) => r.json() as Promise<StartsAnswer>)
-			.then(setAnswer)
-			.catch(() => setAnswer({ ok: false, error: "Couldn't load the figures just now.", round: null, kickoff: null, entitled: false, total: 0, rows: [] }));
+		void loadStarts().then(setAnswer);
 	}, [email]);
 	const rows = useMemo(() => (answer && answer !== 'busy' && answer.ok ? shown(answer.rows, pos, doubts, search) : []), [answer, pos, doubts, search]);
 
-	if (!email) return <div className="stats-card"><div className="stats-label">Who starts this round</div>
+	if (!email) return <div className="stats-card"><div className="stats-label">Every player</div>
 		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>
 	</div>;
-	if (answer === 'busy' || answer === null) return <div className="stats-card"><div className="stats-label">Who starts this round</div><div className="stats-note">Loading…</div></div>;
-	if (!answer.ok) return <div className="stats-card"><div className="stats-label">Who starts this round</div>
+	if (answer === 'busy' || answer === null) return <div className="stats-card"><div className="stats-label">Every player</div><div className="stats-note">Loading…</div></div>;
+	if (!answer.ok) return <div className="stats-card"><div className="stats-label">Every player</div>
 		<div className="stats-note mt-warn" role="alert">{answer.error || "Couldn't load the figures just now."}</div></div>;
 
 	return <>
 		<div className="stats-card">
-			<div className="stats-label">Who starts{answer.round ? ` · round ${answer.round}` : ''}</div>
+			<div className="stats-label">Every player{answer.round ? ` · round ${answer.round}` : ''}</div>
 			{!answer.entitled && <div className="stats-note">Free accounts see the top three. <a href="/account?view=subscribe">Subscribe</a> to see all {answer.total} players' chances, minutes and points.</div>}
 			<div className="fpl-filters">
 				{POSITIONS.map(([key, label]) => <button key={key || 'all'} type="button" className="filter-chip" aria-pressed={pos === key} onClick={() => setPos(key)}>{label}</button>)}

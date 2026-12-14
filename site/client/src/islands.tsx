@@ -25,6 +25,7 @@ const LATER: Record<string, () => Promise<FunctionComponent<any>>> = {
 	efl: () => import('./EflPage.tsx').then((m) => m.EflPage),
 	'fantasy-points': () => import('./FantasyPointsPage.tsx').then((m) => m.FantasyPointsPage),
 	'who-starts': () => import('./WhoStartsPage.tsx').then((m) => m.WhoStartsPage),
+	'xi-starts': () => import('./XiStarts.tsx').then((m) => m.XiStarts),
 	btm: () => import('./BeatTheModelPage.tsx').then((m) => m.BeatTheModelPage)
 };
 

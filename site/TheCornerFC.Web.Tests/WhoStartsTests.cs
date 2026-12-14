@@ -28,6 +28,7 @@ public class WhoStartsTests
         Assert.Equal(("Manchester City", "MCI", "Hull City", true), (h.Team, h.Short, h.Opponent, h.Home));
         Assert.Equal((0.93, 0.88, 77, 6.53), (h.Start, h.Sixty, h.Minutes, h.Points));
         Assert.Equal("DOUBTFUL", rows[2].News);
+        Assert.Equal((1, 50), (h.Pid, h.TeamId));      // to match the predicted elevens' players and clubs
     }
 
     [Fact]

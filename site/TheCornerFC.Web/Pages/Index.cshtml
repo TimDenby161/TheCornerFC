@@ -34,15 +34,14 @@
 <section class="panel" data-tab="home" data-active="true">
     @* The lead (owner, 2026-12-13: FC becomes a fantasy team helper): who starts, before the
        deadline. Its figures are never written here (fantasy data stays out of server-drawn pages):
-       it links to Who starts, which the browser fills. *@
+       it links to Predicted line-ups, whose figures the browser fills. *@
     <section class="home-sub home-lead" aria-labelledby="home-lead-title">
         <div class="home-sub-copy">
             <p class="home-sub-eye">For fantasy managers</p>
             <h2 class="home-sub-title" id="home-lead-title">Know who starts. <em>Before the deadline.</em></h2>
             <div class="home-actions">
-                <a class="mt-btn home-go" href="/who-starts">See who starts</a>
+                <a class="mt-btn home-go" href="/predicted-lineups">See who starts</a>
                 @if (Model.Offer && Model.Pay){<a class="home-ghost" href="/account?view=subscribe">@AccountModel.TrialButton</a>}
-                <a class="home-ghost" href="/predicted-lineups">Predicted line-ups</a>
             </div>
             @if (!Model.SignedIn){<p class="home-sub-small">Free with an account: the top three starters, every player's fantasy points and Beat the Model.</p>}
         </div>

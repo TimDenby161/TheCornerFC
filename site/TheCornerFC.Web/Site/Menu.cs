@@ -11,11 +11,10 @@ public static partial class Menu
 {
     public static readonly IReadOnlyList<MenuGroup> Main =
     [
-        // the fantasy team helper first (owner, 2026-12-13: FC's focus); Who starts is paid, the
-        // rest free with an account (T-095, T-104)
+        // the fantasy team helper first (owner, 2026-12-13: FC's focus); Predicted line-ups (with
+        // Who starts on it since 2026-12-14) is paid, the rest free with an account (T-095, T-104)
         new("Fantasy", [
-            new("whostarts", "Who starts", WhoStarts.Path),
-            new("predictedlineups", "Predicted line-ups", "/predicted-lineups"),
+            new("predictedlineups", "Predicted line-ups", PredictedLineups.Path),
             new("fantasypoints", "Fantasy points", "/fantasy-points"),
             new("btm", "Beat the Model", "/beat-the-model"),
         ]),

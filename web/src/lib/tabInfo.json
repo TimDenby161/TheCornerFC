@@ -210,7 +210,7 @@
 		]
 	},
 	"predictedlineups": {
-		"intro": "The eleven the model expects every Premier League club to start this round, before the team sheets.",
+		"intro": "The eleven the model expects every Premier League club to start this round, before the team sheets, with every player's chance of starting, minutes and fantasy points.",
 		"more": "",
 		"key": []
 	},
@@ -355,11 +355,6 @@
 	},
 	"myteam": {
 		"intro": "The site owner's own Fantasy Premier League team and transfer plan.",
-		"more": "",
-		"key": []
-	},
-	"whostarts": {
-		"intro": "",
 		"more": "",
 		"key": []
 	},
