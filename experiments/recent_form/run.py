@@ -45,6 +45,35 @@ WORKERS = 3
 D = {}                                   # the inputs, loaded once before the workers fork
 
 
+def norms_at(rows):
+    """pr._norms as known from rows; a stat with no 900+ minute seasons yet (team xG conceded
+    before xG began) takes its norm from all the data (amendment 2026-12-14, DESIGN.md)."""
+    seasons = defaultdict(lambda: {"sums": dict.fromkeys(pr.SUMS, 0.0), "roles": Counter(), "broad": Counter()})
+    for row in rows:
+        if row[9] in pr.REFERENCE:
+            pr._add_season(seasons[(row[2], row[8])], row)
+    groups = defaultdict(list)
+    for entry in seasons.values():
+        if entry["sums"]["minutes"] < 900:
+            continue
+        pos = pr.season_group(entry)
+        m = pr.metrics(entry["sums"])
+        if pos in pr.WEIGHTS and m:
+            groups[pos].append(m)
+    norms = {}
+    for pos, ms in groups.items():
+        norms[pos] = {}
+        for k in pr.WEIGHTS[pos]:
+            vals = [r[k] for r in ms if r[k] is not None]
+            if not vals:
+                norms[pos][k] = D["norms_all"][pos][k]
+                continue
+            mean = sum(vals) / len(vals)
+            sd = (sum((v - mean) ** 2 for v in vals) / len(vals)) ** .5 or 1
+            norms[pos][k] = (mean, sd)
+    return norms
+
+
 def cutoffs(seasons):
     return [(s, datetime(s + (m < 7), m, 1, tzinfo=timezone.utc)) for s in seasons for m in CUTOFF_MONTHS]
 
@@ -62,6 +91,7 @@ def load():
     data["rank_rows"] = [(fx[f][1], fx[f][2], t, lt) for (f, t), lt in data["team_rank"].items()
                          if f in fx and lt is not None]
     D.update(data)
+    D["norms_all"] = pr._norms(D["apps"])
 
 
 def team_games(fixtures):
@@ -119,7 +149,7 @@ def one_cutoff(args):
     for the players in the population at this cut-off, and their keeper flag."""
     season, cutoff, arms = args
     before = [r for r in D["apps"] if D["kickoff"][r[0]] < cutoff]
-    D["norms"] = pr._norms(before)       # stat norms as known at the cut-off, unweighted, for every run
+    D["norms"] = norms_at(before)        # stat norms as known at the cut-off, unweighted, for every run
     fx_before = [f for f in D["league_fixtures"] if f[1] < cutoff]
     mins_before = Counter()
     keeper = {}

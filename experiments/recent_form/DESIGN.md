@@ -53,6 +53,13 @@ Arms: base (no weighting) and H = 30, 60, 120, 240 days.
   player careers and birth dates are as they are now. These are the same for every arm.
 - A pass here would still be a model release through `/model-experiment`, with its own version.
 
+## Amendments
+
+- **2026-12-14, before any score was read.** The first run stopped with a division by zero:
+  at the early cut-offs (2021/22) a stat has no 900+ minute seasons yet, so it has no norm
+  "as known at the cut-off". Such a stat now takes its norm from all the data (`norms_at` in
+  `run.py`), the same for every arm. Nothing else changed.
+
 ## Cost
 
 None: one read-only extract from production (`extract.py`, 2026-12-14, 1,003,046
