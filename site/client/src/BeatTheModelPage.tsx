@@ -158,7 +158,6 @@ function Preview() {
 	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
 	return <div className="stats-card" id="btm-try">
 		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round}: have a go` : 'This round'}</div>
-		<div className="stats-note">Type your scores below, then create a free account to save them. You'll see the model's score for each match as soon as yours is saved.</div>
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
 			: <div className="btm-list">
