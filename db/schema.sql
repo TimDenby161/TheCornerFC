@@ -8803,7 +8803,7 @@ WHERE l.snapshot_id = gone.snapshot_id;
 ALTER TABLE lineup_prediction_snapshots ENABLE TRIGGER lineup_prediction_guard;
 
 COMMIT;
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-14, to production.
 -- One snapshot a month, not a week, for predictions made more than 60 days before kickoff
 -- (T-142, owner's decision 2026-12-14). After the two thinning passes a fixture still kept about
 -- 50 snapshots, one a week from up to a year ahead, and nothing reads those weeks: P7 takes the
