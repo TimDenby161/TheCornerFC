@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { accountBox, type AccountProps } from './AccountBox.tsx';
 import { draftOf, DRAFT_KEY } from '../../../web/src/lib/beatTheModel.ts';
 import { DualRange, PlayerRanges } from './DualRange.tsx';
+import { fitDrawnPitches } from './fit.ts';
 import { matchCards } from './MatchCards.tsx';
 import { RankChart } from './RankChart.tsx';
 import { WhoPicker } from './WhoPicker.tsx';
@@ -24,7 +25,6 @@ const LATER: Record<string, () => Promise<FunctionComponent<any>>> = {
 	myteam: () => import('./MyTeamPage.tsx').then((m) => m.MyTeamPage),
 	efl: () => import('./EflPage.tsx').then((m) => m.EflPage),
 	'fantasy-points': () => import('./FantasyPointsPage.tsx').then((m) => m.FantasyPointsPage),
-	'who-starts': () => import('./WhoStartsPage.tsx').then((m) => m.WhoStartsPage),
 	'xi-starts': () => import('./XiStarts.tsx').then((m) => m.XiStarts),
 	btm: () => import('./BeatTheModelPage.tsx').then((m) => m.BeatTheModelPage)
 };
@@ -40,6 +40,9 @@ async function mount(el: HTMLElement) {
 	el.addEventListener('island-props', (e) => draw((e as CustomEvent<Record<string, unknown>>).detail));
 }
 for (const el of document.querySelectorAll<HTMLElement>('[data-island]')) void mount(el);
+
+// Predicted line-ups' finished matches: every name on their pitches in full
+fitDrawnPitches();
 
 // Match cards: their line-ups, model detail and squads, wherever a page has them
 matchCards();

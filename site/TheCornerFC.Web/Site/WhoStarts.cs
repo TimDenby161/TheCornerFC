@@ -4,7 +4,7 @@ using TheCornerFC.Web.Data;
 namespace TheCornerFC.Web.Site;
 
 // Who starts (owner 2026-12-13: FC becomes a fantasy team helper; one page with Predicted line-ups
-// since 2026-12-14, on its pitches and in its every-player list): every Premier League
+// since 2026-12-14, under its pitches): every Premier League
 // player's chance of starting and of playing 60 minutes or more in the next round, with expected
 // minutes and points, from the fantasy model (fpl_predictions, the owner's decision). Never written
 // into a page: the visitor's browser
@@ -13,7 +13,7 @@ namespace TheCornerFC.Web.Site;
 // Fantasy points). The document is the one Fantasy points keeps (FantasyPointsCache).
 public static class WhoStarts
 {
-    // the old address, sent on to the every-player list on Predicted line-ups
+    // the old address, sent on to Predicted line-ups
     public const string Path = "/who-starts";
     public const int FreeRows = 3;
 
@@ -81,7 +81,7 @@ public static class WhoStarts
 
     public static void Map(WebApplication app)
     {
-        app.MapGet(Path, () => Results.Redirect(PredictedLineups.Path + "#every-player"));
+        app.MapGet(Path, () => Results.Redirect(PredictedLineups.Path));
         app.MapGet("/fantasy/starts", async (HttpContext c, Database db, FantasyPointsCache cache) =>
         {
             c.Response.Headers.CacheControl = "private, no-store";

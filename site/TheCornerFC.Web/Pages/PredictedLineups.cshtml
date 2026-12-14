@@ -39,9 +39,46 @@
             }
         </div>
     }
+
+    static string Ab(double? rank) => rank is { } ab ? TheCornerFC.Web.Site.Js.RoundInt(ab).ToString() : "–";
+    static string Tier(double? rank) => $"sp-ab rk-{TheCornerFC.Web.Site.ClubPage.RankTier(rank ?? 0)}";
+
+    // A match already kicked off: the eleven that started, each box green where the model named him
+    // and red where it didn't, with the model's pick for that place under each red one (only once
+    // it has finished: until then the predicted eleven's ranks are for subscribers)
+    async Task Played(TheCornerFC.Web.Site.PredictedLineups.Side side)
+    {
+        await Task.CompletedTask;
+        <div class="plx-side">
+            <p class="plx-club"><a href="/club/@side.Team">@side.Name</a>@if (side.Hits is { } h && side.Started is { } s){<span class="xi-score xi-score-@(h >= 9 ? "good" : h >= 7 ? "ok" : "poor")" title="Starters the model predicted">@h/@s.Count</span>}</p>
+            @if (side.Started is { } started)
+            {
+                <div class="sp-pitch" data-fit>
+                    @foreach (var line in TheCornerFC.Web.Site.PredictedLineups.Lines(started))
+                    {
+                        <div class="sp-line">
+                            @foreach (var p in line)
+                            {
+                                <div class="sp-spot"><a class="sp-box@(p.Predicted switch { true => " sp-hit", false => " sp-miss", _ => "" })" href="/player/@p.Id" title="@p.Name · @p.Label@(p.Predicted switch { true => " · predicted", false => " · not predicted", _ => "" })"><span class="sp-top"><span class="@Tier(p.Rank)">@Ab(p.Rank)</span><span class="sp-name">@TheCornerFC.Web.Site.ClubPage.ShortName(p.Name)</span></span></a>
+                                    @if (p.Instead is { } i)
+                                    {
+                                        <a class="sp-alt sp-pick" href="/player/@i.Id" title="The model picked @i.Name here"><span class="@Tier(i.Rank)">@Ab(i.Rank)</span><span class="sp-name">@TheCornerFC.Web.Site.ClubPage.ShortName(i.Name)</span></a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <p class="plx-none">No line-up</p>
+            }
+        </div>
+    }
 }
 <section class="panel" data-tab="predictedlineups" data-active="true">
-    @* How good it has been: the same for everyone (no description of the page: owner 2026-12-14) *@
+    @* How good it has been, for those deciding whether to subscribe (no description of the page: owner 2026-12-14) *@
     @if (Model.Record is { } r)
     {
         <div class="stats-card plx-intro">
@@ -85,13 +122,21 @@
         }
         else
         {
+            @if (Model.Matches.Any(m => m.Home.Hits is not null || m.Away.Hits is not null))
+            {
+                <div class="xi-legend plx-legend"><span><i class="xi-key xi-hit"></i>Predicted to start</span><span><i class="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>
+            }
             <ul class="plx-matches">
                 @foreach (var m in Model.Matches)
                 {
                     <li class="plx-match">
                         <p class="plx-head"><a href="/match/@m.Id">@m.Home.Name <i>v</i> @m.Away.Name</a>
                             <span class="plx-when">@if (DateTimeOffset.TryParse(m.Kickoff, out var at)) {@Markup.LocalTime(at, "day", visitor) <text>· </text>@Markup.LocalTime(at, "time", visitor)}</span></p>
-                        @if (m.Started)
+                        @if (m.Started && (m.Home.Started is not null || m.Away.Started is not null))
+                        {
+                            <div class="plx-sides">@{ await Played(m.Home); await Played(m.Away); }</div>
+                        }
+                        else if (m.Started)
                         {
                             <p class="plx-none">Kicked off: <a href="/match/@m.Id/lineups">see the team sheets against the prediction</a>.</p>
                         }
@@ -109,18 +154,4 @@
         }
     </div>
 
-    @* Every Premier League player's chance of starting, minutes and points (Who starts until
-       2026-12-14): the shell only, the browser asks /fantasy/starts (WhoStartsPage.tsx) *@
-    <div id="every-player" data-island="who-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = visitor.Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-        <div class="stats-card"><div class="stats-label">Every player</div>
-            @if (visitor.SignedIn)
-            {
-                <div class="stats-note">Loading…</div>
-            }
-            else
-            {
-                <div class="mt-lock"><a role="button" class="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>
-            }
-        </div>
-    </div>
 </section>

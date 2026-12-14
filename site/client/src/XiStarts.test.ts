@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fit, startRows, type SquadEntry } from './XiStarts.tsx';
-import type { StartRow } from './WhoStartsPage.tsx';
+import type { StartRow } from './starts.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
 const row = (pid: number, name: string, start: number | null, teamId = 42): StartRow =>

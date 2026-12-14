@@ -10,7 +10,8 @@ import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import { xiSpots } from '../../../web/src/lib/depth.ts';
 import { GROUP_OF } from '../../../web/src/lib/playerFilters.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
-import { loadStarts, type StartRow, type StartsAnswer } from './WhoStartsPage.tsx';
+import { fitNames } from './fit.ts';
+import { loadStarts, type StartRow, type StartsAnswer } from './starts.ts';
 
 // A squad player as the page gives him: [Ability, main position, positions he has started in for
 // a quarter of his minutes over 12 months]
@@ -82,18 +83,6 @@ export function lines<T>(xi: T[], role: (t: T) => string): T[][] {
 }
 
 const Ab = ({ v }: { v: number | null }) => <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span>;
-
-// A name that doesn't fit its box shrinks half a pixel at a time, to FIT_MIN at the least, so every
-// name shows in full (owner 2026-12-14); sizes set through the style object, which the page's
-// security policy allows (no style attributes in the markup)
-export const FIT_MIN = 7;
-function fitNames(root: HTMLElement) {
-	for (const el of root.querySelectorAll<HTMLElement>('.sp-name')) {
-		el.style.removeProperty('font-size');
-		let size = parseFloat(getComputedStyle(el).fontSize);
-		while (el.scrollWidth > el.clientWidth + 0.5 && size > FIT_MIN) { size -= 0.5; el.style.fontSize = `${size}px`; }
-	}
-}
 
 export function XiStarts({ email, team, xi, squad }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, SquadEntry> | null }) {
 	const [answer, setAnswer] = useState<StartsAnswer | null>(null);

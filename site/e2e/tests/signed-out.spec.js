@@ -16,7 +16,7 @@ test('the home page sends a visitor to Predicted line-ups, and to the ratings', 
 	await page.goto('/');
 	await page.locator('.home-lead .home-go').click();
 	await expect(page).toHaveURL(/\/predicted-lineups/);
-	await expect(page.locator('#every-player a.owner-signin')).toBeVisible();
+	await expect(page.locator('.plx-offer')).toBeVisible();
 	await page.goto('/');
 	await page.locator('.home-slide .home-go[href="/clubs"]').first().click();
 	await expect(page).toHaveURL(/\/clubs/);

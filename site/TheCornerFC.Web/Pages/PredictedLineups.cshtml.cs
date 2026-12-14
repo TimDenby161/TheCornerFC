@@ -40,7 +40,8 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
         await Task.WhenAll(siteTask, docTask, answerTask, recTask, subTask);
         var site = siteTask.Result;
         Subscriber = subTask.Result?.Subscriber == true;
-        Record = PredictedLineups.Record(recTask.Result, now);
+        // the record is for those deciding whether to subscribe: a subscriber has the elevens
+        Record = Subscriber ? null : PredictedLineups.Record(recTask.Result, now);
         if (!Subscriber)
         {
             try { Example = await Home.Xi(db, site, Data.Clubs.From(docTask.Result), visitor.Zone.Tz, now); }
@@ -50,18 +51,24 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
         {
             RoundNo = round;
             var answers = new Dictionary<int, PredictedLineups.Answer?>();
+            bool Kicked(Match m) => DateTimeOffset.TryParse(m.Kickoff, out var k) && k <= now;
+            // a finished match: the elevens that started against the prediction, free for
+            // everyone (the record is free): signed out, the kept answer they all share; signed in,
+            // asked with the visitor's own sign-in
+            var played = ms.Where(m => Kicked(m) && ClubData.Finished.Contains(m.Status))
+                .Select(async m => (m.Id, A: await Quiet(db.AskAs<PredictedLineups.Answer>(visitor.Token, "site_lineups", new { p_fixture = m.Id }, TimeSpan.FromMinutes(10)))))
+                .ToList();
             // a subscriber's elevens, one question a match not yet started, asked with their own sign-in
-            if (Subscriber && visitor.Token is { } token)
-            {
-                var asked = ms.Where(m => !(DateTimeOffset.TryParse(m.Kickoff, out var k) && k <= now))
+            var asked = Subscriber && visitor.Token is { } token
+                ? ms.Where(m => !Kicked(m))
                     .Select(async m => (m.Id, A: await Quiet(db.SiteAsk<PredictedLineups.Answer>("site_lineups", new { p_fixture = m.Id }, token))))
-                    .ToList();
-                foreach (var (id, a) in await Task.WhenAll(asked)) answers[id] = a;
-            }
-            // the squads of the clubs whose eleven is shown, with each player's Ability, for the
+                    .ToList()
+                : [];
+            foreach (var (id, a) in await Task.WhenAll(played.Concat(asked))) answers[id] = a;
+            // the squads of the clubs whose eleven to come is shown, with each player's Ability, for the
             // elevens and who could stand in: one question, asked with the subscriber's own sign-in
             Dictionary<int, Player>? players = null;
-            var teams = ms.Where(m => answers.GetValueOrDefault(m.Id)?.Xi is { Count: > 0 }).SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
+            var teams = ms.Where(m => !Kicked(m) && answers.GetValueOrDefault(m.Id)?.Xi is { Count: > 0 }).SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
             if (Subscriber && visitor.Token is { } t2 && teams.Length > 0)
             {
                 if (await Quiet(db.AskAs<PlayersAnswer>(t2, "site_players", new { p_teams = teams, p_limit = 2000 })) is { } pa)

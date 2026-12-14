@@ -444,11 +444,13 @@ check('Unsubscribe page: one button posting to /email/stop, nothing asked on ope
 await open('/predicted-lineups');
 check('Predicted line-ups signed out: the round locked, no eleven, the offer to Subscribe', await until(`(document.querySelector('[data-tab="predictedlineups"]')?.textContent || '').includes('Premier League') && !document.querySelector('.plx-xi') && (!document.querySelector('.plx-match') || !!document.querySelector('.plx-locked, .plx-none')) && !!document.querySelector('.plx-offer a[href="/account?view=subscribe"]')`));
 check('... in the menu', await run(`!!document.querySelector('nav a[href="/predicted-lineups"], a[href="/predicted-lineups"]')`));
-// Who starts on the same page (2026-12-14): signed out, the every-player list offers a sign-in and
-// nothing asks for the fantasy figures; the old address comes here
-check('Predicted line-ups signed out: the every-player list offers a sign-in, no figures asked', await until(`!!document.querySelector('#every-player a.owner-signin') && !performance.getEntriesByType('resource').some((e) => e.name.includes('/fantasy/'))`));
+// Who starts on the same page (2026-12-14): signed out nothing asks for the fantasy figures; the
+// old address comes here; a finished match shows the eleven that started, marked against the prediction
+check('Predicted line-ups signed out: no fantasy figures asked, header at the very top', await until(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/fantasy/')) && !document.querySelector('#every-player') && Math.round(document.querySelector('header').getBoundingClientRect().top) === 0`));
+check('... a finished match: its elevens that started, each box marked', await run(`[...document.querySelectorAll('.plx-match')].every((m) => !m.querySelector('.sp-pitch .sp-box') || !!m.querySelector('.sp-pitch .sp-box:is(.sp-hit, .sp-miss)') || !m.querySelector('.xi-score'))`));
 await open('/who-starts');
-check('/who-starts: sent on to the every-player list on Predicted line-ups', await until(`location.pathname === '/predicted-lineups' && !!document.querySelector('#every-player')`));
+check('/who-starts: sent on to Predicted line-ups', await until(`location.pathname === '/predicted-lineups'`));
+await open('/predicted-lineups');
 await run(`document.querySelector('.plx-offer a.mt-btn')?.click()`);
 check('... and its button opens the Subscribe view', await until(`document.querySelector('#account-title')?.textContent === 'Subscribe' || location.search.includes('view=subscribe')`, 4000));
 // ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)

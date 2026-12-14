@@ -45,17 +45,25 @@ public class PredictedLineupsTests
         ["STRIPE_PRICE_FOUNDER_MONTHLY"] = "price_fm", ["STRIPE_PRICE_FOUNDER_YEARLY"] = "price_fy",
     };
     static string Fn(HttpRequestMessage r) => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "");
-    static SiteFactory Make(bool subscriber)
+    // played: how many of the round's six matches have finished (yesterday), their elevens that
+    // started and the ones predicted before the team sheet in the answer
+    // inPlay: how many after those have kicked off and aren't finished
+    static SiteFactory Make(bool subscriber, int played = 0, int inPlay = 0)
     {
         var day = DateTimeOffset.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
-        var rows = string.Join(",", Enumerable.Range(0, 6).Select(i =>
-            $$"""[{{100 + i}},"{{day}}T15:00:00+00:00",39,"Regular Season - 15",40,50,"NS",null,null,0.61]"""));
+        var past = DateTimeOffset.UtcNow.AddDays(-1).ToString("yyyy-MM-dd");
+        var now = DateTimeOffset.UtcNow.AddMinutes(-30).ToString("yyyy-MM-ddTHH:mm:ss");
+        var rows = string.Join(",", Enumerable.Range(0, 6).Select(i => i < played
+            ? $$"""[{{100 + i}},"{{past}}T15:00:00+00:00",39,"Regular Season - 15",40,50,"FT",2,1,0.61]"""
+            : i < played + inPlay ? $$"""[{{100 + i}},"{{now}}+00:00",39,"Regular Season - 15",40,50,"1H",0,0,0.61]"""
+            : $$"""[{{100 + i}},"{{day}}T15:00:00+00:00",39,"Regular Season - 15",40,50,"NS",null,null,0.61]"""));
         return new SiteFactory("staging", r => Fn(r) switch
         {
             "site_matches" => StubHandler.Json("""{"matches":[""" + rows + """],"reasons":{}}"""),
             "site_doc" when r.RequestUri!.Query.Contains("p_key=site") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Arsenal","50":"Chelsea"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home"]}"""),
             "site_doc" when r.RequestUri!.Query.Contains("p_key=rankings") => StubHandler.Json("""{"fields":["team"],"rankings":[]}"""),
             "my_subscription" => StubHandler.Json($$"""{"paywall":true,"signed_in":true,"subscriber":{{(subscriber ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}"""),
+            "site_lineups" when played > 0 => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]},"actual":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[11,"Pedro Neto","AM",80.4]]},"prematch":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
             "site_lineups" => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
             _ => StubHandler.Json("null"),
         }, Pay);
@@ -105,6 +113,8 @@ public class PredictedLineupsTests
         Assert.Contains("Cole Palmer", page);
         Assert.DoesNotContain("Both predicted elevens are for subscribers.", page);
         Assert.DoesNotContain("For subscribers", page);
+        Assert.DoesNotContain("plx-record", page);
+        Assert.DoesNotContain("every-player", page);
         var asked = site.Handler.Sent.Where(x => Fn(x) == "site_lineups").ToList();
         Assert.Equal(6, asked.Count);
         Assert.All(asked, x => Assert.Equal("access-1", x.Headers.Authorization!.Parameter));
@@ -123,5 +133,33 @@ public class PredictedLineupsTests
         // a 4-3-3: keeper, back four, the three midfielders, the wide forwards with the No. 10, the striker
         Assert.Equal([1, 4, 2, 3, 1], lines.Select(l => l.Count));
         Assert.Equal([3, 4], lines[1].Where(p => p.Role == "CB").Select(p => p.Pid).Order());
+    }
+
+    [Fact]
+    public async Task A_finished_match_shows_the_elevens_that_started_against_the_prediction_to_everyone()
+    {
+        using var site = Make(subscriber: false, played: 1);
+        var (r, page) = await Get(site, signedIn: false);
+        // Saka started and was predicted; Neto started where the model picked Palmer
+        Assert.Contains("sp-box sp-hit\" href=\"/player/7\"", page);
+        Assert.Contains("sp-box sp-miss\" href=\"/player/11\"", page);
+        Assert.Contains("sp-alt sp-pick\" href=\"/player/9\"", page);
+        Assert.Contains(">1/1</span>", page);
+        // the shared answer, one for the match played, none asked with a sign-in; the matches to come stay locked
+        Assert.Single(site.Handler.Sent, x => Fn(x) == "site_lineups");
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups" && x.Headers.Authorization?.Parameter == "access-1");
+        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.Equal("public, max-age=60", r.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task A_match_in_play_shows_no_predicted_eleven_or_rank_to_a_visitor_who_hasnt_paid()
+    {
+        using var site = Make(subscriber: false, inPlay: 1);
+        var (_, page) = await Get(site, signedIn: false);
+        Assert.DoesNotContain("Bukayo Saka", page);
+        Assert.DoesNotContain("sp-pitch", page);
+        Assert.Contains("see the team sheets against the prediction", page);
+        Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups");
     }
 }

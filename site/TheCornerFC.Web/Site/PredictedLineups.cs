@@ -14,12 +14,18 @@ public static class PredictedLineups
     // the record shown: the live line-ups of the Premier League over this many days
     public const int RecordDays = 30;
 
-    // What site_lineups answers for a match: the predicted elevens by club, or locked
-    public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi);
+    // What site_lineups answers for a match: the predicted elevens by club, or locked; for a
+    // finished match also the elevens that started (Actual) and the ones predicted before the team
+    // sheet (Prematch)
+    public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi,
+        Dictionary<string, JsonElement[][]>? Actual = null, Dictionary<string, JsonElement[][]>? Prematch = null);
 
     // Squad: the club's players by id (a subscriber's), for who could stand in: [Ability, main
-    // position, positions he has started in over 12 months]
-    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, object?[]>? Squad = null);
+    // position, positions he has started in over 12 months]. Started: a finished match's eleven
+    // that started, each marked predicted or not with the model's pick beside each miss; Hits: how
+    // many it named (null: no prediction to mark against)
+    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, object?[]>? Squad = null,
+        List<Lineups.Starter>? Started = null, int? Hits = null);
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
@@ -49,10 +55,12 @@ public static class PredictedLineups
         ["GK"] = 0, ["CB"] = 1, ["LB"] = 1, ["RB"] = 1, ["LWB"] = 1, ["RWB"] = 1, ["DM"] = 2, ["CM"] = 3, ["LM"] = 3, ["RM"] = 3,
         ["AM"] = 4, ["LW"] = 4, ["RW"] = 4, ["ST"] = 5,
     };
-    public static List<List<Lineups.XiRow>> Lines(List<Lineups.XiRow> xi)
+    public static List<List<Lineups.XiRow>> Lines(List<Lineups.XiRow> xi) => Lines(xi, r => r.Role ?? "CM");
+    public static List<List<Lineups.Starter>> Lines(List<Lineups.Starter> xi) => Lines(xi, s => s.Label);
+    static List<List<T>> Lines<T>(List<T> xi, Func<T, string> role)
     {
-        var rows = Enumerable.Range(0, 6).Select(_ => new List<(Lineups.XiRow C, double X)>()).ToList();
-        foreach (var p in Depth.XiSpots(xi, r => r.Role ?? "CM")) rows[LineOf.GetValueOrDefault(p.C.Role ?? "CM", 3)].Add((p.C, p.X));
+        var rows = Enumerable.Range(0, 6).Select(_ => new List<(T C, double X)>()).ToList();
+        foreach (var p in Depth.XiSpots(xi, role)) rows[LineOf.GetValueOrDefault(role(p.C), 3)].Add((p.C, p.X));
         if (rows[2].Count + rows[3].Count <= 3) { rows[3].AddRange(rows[2]); rows[2].Clear(); }
         return rows.Where(r => r.Count > 0).Select(r => r.OrderBy(p => p.X).Select(p => p.C).ToList()).ToList();
     }
@@ -68,6 +76,14 @@ public static class PredictedLineups
             var started = DateTimeOffset.TryParse(m.Kickoff, CultureInfo.InvariantCulture, DateTimeStyles.None, out var k) && k <= now;
             Side SideOf(int team)
             {
+                var key = team.ToString(CultureInfo.InvariantCulture);
+                if (started && a?.Actual?.GetValueOrDefault(key) is { Length: > 0 } sheet)
+                {
+                    var xiStarted = sheet.Select(Lineups.ReadRow).Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank)).ToList();
+                    if (a.Prematch?.GetValueOrDefault(key) is not { Length: > 0 } pre) return new(team, site.TeamName(team), null, Started: xiStarted);
+                    var (marked, hits) = Lineups.MarkPredicted(xiStarted, pre.Select(Lineups.ReadRow).ToList());
+                    return new(team, site.TeamName(team), null, Started: marked, Hits: hits);
+                }
                 var xi = XiOf(a, team);
                 if (players is null || xi is null) return new(team, site.TeamName(team), xi);
                 var squad = players.Values.Where(p => p.Team == team).ToDictionary(p => p.Id, p => new object?[] { p.Rank, p.Position, p.Positions12m });
