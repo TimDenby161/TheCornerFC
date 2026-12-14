@@ -58,11 +58,7 @@
                     <td>@if (l.Score is { } sc){<span class="mc-progress"><span class="mc-bar"><span class="mc-fill sw-@l.Bar"></span></span><b>@Js.ToFixed(sc, 0)</b></span>}else{<text>–</text>}</td>
                     <td>@(l.Weight > 0 ? $"{l.Weight}%" : "–")</td></tr>
             }</tbody></table></div>
-        @if (sk.Locked)
-        {
-            <div class="pl-callout">Skill scores are for subscribers. The mix is the same for every @sk.GroupName. <partial name="_SubscriberLink" /></div>
-        }
-        else if (!sk.Scored)
+        @if (!sk.Locked && !sk.Scored)
         {
             <div class="page-note">No skill scores yet: they need enough recent minutes in a league with match-by-match player data.</div>
         }

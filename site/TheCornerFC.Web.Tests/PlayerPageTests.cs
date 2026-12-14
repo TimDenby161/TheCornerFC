@@ -107,7 +107,8 @@ public class PlayerPageTests
         Assert.Contains("Skills · as a centre-back", html);
         Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
         Assert.DoesNotContain("mc-fill sw-", html);
-        Assert.Contains("Skill scores are for subscribers.", html);
+        Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
+        Assert.DoesNotContain("No skill scores yet", html);
     }
 
     [Fact]
@@ -117,7 +118,8 @@ public class PlayerPageTests
         const string free = """{"total":1,"paywall":true,"rows":[[129033,"J. Gvardiol","D",92.6,50,39,"Croatia",24,[92.6,91.1,96.0],[],3,600,{"FB":92.6,"CB":90.1},[459,1,3],null]]}""";
         var html = await Skills(free);
         Assert.Contains("<span class=\"val\">93</span><span class=\"lbl\">Ability</span>", html);
-        Assert.Contains("Skill scores are for subscribers.", html);
+        Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
+        Assert.DoesNotContain("No skill scores yet", html);
         Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
         Assert.DoesNotContain("No skill scores yet", html);
     }
