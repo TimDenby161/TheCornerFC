@@ -86,7 +86,6 @@ public class ListPageTests
         Assert.Contains("<a class=\"team-link\" href=\"/nation/Spain\">Spain</a>", html);
         Assert.Contains("<span class=\"team-link\">Brazil</span>", html);
         Assert.Contains("World #1 · Last 12 months: 8W 2D 1L · Last match: 2–1 v Italy (Friendly, 14 Oct 2026)", html);
-        Assert.Contains("49,000 matches, the latest on 14 Oct 2026", html);
-        Assert.Contains(" and API-Football (12 recent matches)", html);
+        Assert.DoesNotContain("Elo ratings from every men", html);                             // no footnote (owner, 2026-12-14)
     }
 }

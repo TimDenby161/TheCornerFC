@@ -13,7 +13,6 @@ public sealed partial class NationsModel(Database db) : PageModel
     public string Sort { get; private set; } = "current";
     public string Confed { get; private set; } = "all";
     public NationsDoc Doc { get; private set; } = null!;
-    public string Latest { get; private set; } = "";
     public List<Row> Rows { get; private set; } = [];
 
     public sealed record Row(string Name, string? Page, string? Flag, string? Confed, int Current, int Tier, int? Change, string Tip);
@@ -36,7 +35,6 @@ public sealed partial class NationsModel(Database db) : PageModel
         string? PageName(string name) => new[] { name }.Concat(d.Aliases?.GetValueOrDefault(name) ?? []).FirstOrDefault(nats.Contains);
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Nations", "nations");
-        Latest = $"{NationsDoc.ShortDate(d.LatestMatch)} {d.LatestMatch[..4]}";
         double Key((NationsDoc.Nation N, double? Change) n) => Sort == "change" ? n.Change ?? double.NegativeInfinity : n.N.Current;
         Rows = nations.Where(n => Confed == "all" || n.N.Confed == Confed)
             .OrderByDescending(Key).ThenByDescending(n => n.N.Current)
