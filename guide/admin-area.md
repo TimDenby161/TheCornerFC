@@ -1,17 +1,20 @@
 # The Admin area and the model change record
 
-Five pages under `/admin` are the site administrator's only: **Model Change Tracker**,
-**Research**, **Model vs Market**, **Paper Simulation** and **X posts**. The two betting pages were
-public until 2026-10-13 (owner's decision). Nothing here changes a model, a bet or a stored
-prediction.
+One page under `/admin` is the site administrator's only: the **Model Change Tracker**
+(`/admin/changes`), with each change's own page. Since 2026-12-14 it also holds what was the
+Research page (every challenger's running score, and accuracy month by month, reliability and the
+bookmakers for a competition picked with `?c=`). The same day the owner retired **Model vs
+Market**, **Paper Simulation** and **X posts**: the paper bets lose and the site gives no tips,
+and X posts are made on the X Desk and scheduled through Buffer. Nothing here changes a model, a
+bet or a stored prediction.
 
-**The record is public too (owner's decision 2026-10-16, the most transparent model).** The
-public page **The Model** (`/model`) shows the tracker's eight figures and every change as a card
-with its past and live results, from `model.json`: the nightly export writes it beside the Admin copy
-(`site_record.public_model`), leaving out which database wrote it and the register's internal
-mismatch notes. What stays here only: the model switch, where the two models part on matches to
-come (both database functions, not documents), the paper bets and the Model vs Market tips. The
-model against the bookmakers, market by market, was already public on the Stats page.
+**The change record is public too (owner's decision 2026-10-16, the most transparent model).**
+Every change with its past and live results is on How the models work (`/methodology#changes`;
+The Model, `/model`, until 2026-12-14, now redirects there), from `model.json`: the nightly
+export writes it beside the Admin copy (`site_record.public_model`), leaving out which database
+wrote it and the register's internal mismatch notes. What stays here only: the model switch,
+where the two models part on matches to come (both database functions, not documents), and the
+accuracy month by month. The model against the bookmakers, market by market, is public on Stats.
 
 ## Who gets in
 
@@ -41,24 +44,12 @@ insert into site_admins (email) values ('name@example.com') on conflict do nothi
 delete from site_admins where email = 'name@example.com';
 ```
 
-## X posts
-
-`/admin/posts` (`Site/XPosts.cs`, `Assets/x-cards.js`) has four posts ready for @TheCorner_FC,
-written fresh from the figures on each visit: the next Premier League round's chances, the
-Premier League movers, the record and the strongest clubs. Each has its words and a card drawn in
-the browser. The administrator copies the card, presses **Open in X**, which fills in the words,
-pastes the card and posts. Nothing is sent to X by the site, so it needs no X API, which charges
-for every post (owner's decision 2026-10-30: nothing is paid to X), and adds no job, table or key.
-
-Every figure is read as a signed-out visitor would read it, with no token, and through the reads
-the public pages already keep. So a post can't hold a paid field, an Admin document or fantasy
-data. The words follow the launch rules: chances, never tips; no prices or odds.
-
 ## The paper bets
 
 `export.export_bets` writes the whole record to `admin_docs` (`store_admin_doc`), never to
 `.export` or `site.docs`, and deletes the public row it used to be. The nightly and match-day
-jobs both run it. A local run stores nothing.
+jobs both run it. A local run stores nothing. No page shows it since 2026-12-14 (the Paper
+Simulation and Model vs Market pages were retired); the document is still written.
 
 ## The model change record
 

@@ -114,5 +114,19 @@
                 <div class="stats-note">No change outside production in this selection has a result on log loss.</div>
             }
         </div>
+
+        <h2 class="mc-h2">Every challenger's running score</h2>
+        @if (Model.Challengers.Count == 0)
+        {
+            <div class="empty-state">The live record has not been stored yet: it is written by the Live tracking job, on Mondays and Thursdays.</div>
+        }
+        else
+        {
+            @await Html.PartialAsync("_Challengers", (Model.Challengers, Model.LiveNote, true))
+        }
+        @if (Model.Accuracy is { } acc)
+        {
+            <div id="accuracy">@await Html.PartialAsync("_Accuracy", (acc, "/admin/changes", "#accuracy"))</div>
+        }
     }
 </section>

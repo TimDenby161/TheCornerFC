@@ -4,10 +4,9 @@ using TheCornerFC.Web.Data;
 
 namespace TheCornerFC.Web.Site;
 
-// The Admin area's research dashboard (/admin/research): accuracy month by month for a competition,
+// The Model Change Tracker's research part (/admin/changes, Research until 2026-12-14): accuracy month by month for a competition,
 // how well its stated chances match what happened, the model against the bookmakers in every
-// competition, and every challenger's running score on live matches; The Model shows the same in
-// public (owner, 2026-10-21: the most transparent model). Read from the "stats"
+// competition, and every challenger's running score on live matches. Read from the "stats"
 // document (export_stats in thecornerfc/publish/site_record.py) and the live tests (the
 // administrator's "live_tracking", or its public copy in the "model" document): nothing new is
 // asked of the database.

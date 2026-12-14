@@ -143,11 +143,11 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never
   `KeptAsk`, and their pages answer `private, no-store`.
 - **The Admin area is the administrator's only** (`guide/admin-area.md`): the paper bets live in
-  `admin_docs`, read through `Admin.Doc(db, token, ...)` on a page under `/admin`, never
+  `admin_docs`, read only through `Admin.Doc(db, token, ...)` under `/admin`, never
   in `site.docs`, `.export` or a public page, and so do the model switch and anything about
   matches still to be played. The model change record and its live tests are also public, on
-  The Model (`/model`, owner's decision 2026-10-16), as `model.json` without the Admin notes
-  (`site_record.public_model`). The files in `experiments/changes/` are added to, never edited.
+  How the models work (`/methodology#changes`, owner's decisions 2026-10-16 and 2026-12-14), as
+  `model.json` without the Admin notes (`site_record.public_model`). The files in `experiments/changes/` are added to, never edited.
 - **Lists behind the paywall keep the subscriber's order** with the ranks hidden. Never reorder
   hidden players or drop the list.
 

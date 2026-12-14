@@ -68,7 +68,7 @@ public class AdminTests
     public async Task A_visitor_who_isnt_signed_in_is_sent_to_sign_in_from_every_admin_address()
     {
         using var site = Site(admin: true);
-        foreach (var path in new[] { "/admin", "/admin/changes", "/admin/changes/MC-0031", "/admin/simulation", "/admin/posts", "/admin/anything/else" })
+        foreach (var path in new[] { "/admin", "/admin/changes", "/admin/changes/MC-0031", "/admin/anything/else" })
         {
             var r = await Client(site).SendAsync(Get(path, signedIn: false));
             Assert.Equal(HttpStatusCode.SeeOther, r.StatusCode);
@@ -121,15 +121,15 @@ public class AdminTests
         Assert.Contains("<b>How the live model learns:</b>", html);
         Assert.Contains("<b>How A18 learns:</b>", html);
         // the menu's Admin links, for them
-        Assert.Contains("href=\"/admin/simulation\"", html);
+        Assert.Contains("href=\"/admin/changes\"", html);
         Assert.All(site.Handler.Sent.Where(x => Fn(x).StartsWith("admin_") || Fn(x) == "am_admin"), x => Assert.Equal("Bearer access-1", x.Headers.Authorization!.ToString()));
     }
 
     [Fact]
-    public async Task The_research_dashboard_sets_out_the_months_reliability_the_market_and_each_challenger()
+    public async Task The_tracker_sets_out_each_challenger_and_the_months_reliability_and_the_market()
     {
         using var site = Site(admin: true);
-        var r = await Client(site).SendAsync(Get("/admin/research"));
+        var r = await Client(site).SendAsync(Get("/admin/changes"));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.True(r.Headers.CacheControl is { Private: true, NoStore: true });
         var html = await r.Content.ReadAsStringAsync();
@@ -139,19 +139,19 @@ public class AdminTests
         Assert.Contains("<span class=\"neg\">&#x2B;0.020</span>", html);                  // behind the bookmakers that month
         Assert.Contains("aria-label=\"Reliability: chance said against how often it happened\"", html);
         Assert.Contains("<td>10–20%</td><td>200</td><td>15.0%</td><td>17.0%</td>", html);
-        Assert.Contains("<a class=\"team-link\" href=\"/admin/research?c=39\">Premier League</a>", html);
+        Assert.Contains("<a class=\"team-link\" href=\"/admin/changes?c=39#accuracy\">Premier League</a>", html);
         Assert.Contains("<article class=\"mc-card mark-none\" id=\"rs-MC-0031\">", html);
         Assert.Contains("Gain <b>&#x2B;0.00120</b> on 310 matches over 1 week", html);
         Assert.Contains("MC-0031: gain in log loss".Replace("MC-0031", "A31"), html);
         // another competition from the address; an unknown one falls back to all
-        var pl = await (await Client(site).SendAsync(Get("/admin/research?c=39"))).Content.ReadAsStringAsync();
+        var pl = await (await Client(site).SendAsync(Get("/admin/changes?c=39"))).Content.ReadAsStringAsync();
         Assert.Contains("<option value=\"39\" selected=\"selected\">", pl);
         Assert.Contains("No finished matches with a prediction in this competition", pl);
-        var odd = await (await Client(site).SendAsync(Get("/admin/research?c=nope"))).Content.ReadAsStringAsync();
+        var odd = await (await Client(site).SendAsync(Get("/admin/changes?c=nope"))).Content.ReadAsStringAsync();
         Assert.Contains("Accuracy month by month: All competitions", odd);
         // and nobody else gets it
         using var other = Site(admin: false);
-        Assert.Equal(HttpStatusCode.NotFound, (await Client(other).SendAsync(Get("/admin/research"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Client(other).SendAsync(Get("/admin/changes"))).StatusCode);
     }
 
     [Fact]
