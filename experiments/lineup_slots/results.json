@@ -1,0 +1,68 @@
+{
+ "environment": "production",
+ "extracted_at": "2026-12-14T14:34:11.423611+00:00",
+ "code": "experiments/lineup_slots/run.py",
+ "placed_alternatives": 78899,
+ "matched": {
+  "validation": 10158,
+  "test": 23793
+ },
+ "validation": {
+  "team_matches": 10158,
+  "correct_starters_mean": 8.892203189604253,
+  "production": {
+   "right_group_mean": 7.149143532191376,
+   "right_role_mean": 6.874187832250443
+  },
+  "best_fit": {
+   "right_group_mean": 7.256448119708604,
+   "right_role_mean": 7.001082890332743
+  },
+  "recent_role": {
+   "right_group_mean": 7.34288245717661,
+   "right_role_mean": 7.101397912974995
+  }
+ },
+ "test": {
+  "team_matches": 23794,
+  "correct_starters_mean": 8.825081953433639,
+  "production": {
+   "right_group_mean": 6.999495671177608,
+   "right_role_mean": 6.726905942674624
+  },
+  "best_fit": {
+   "right_group_mean": 7.089098091955956,
+   "right_role_mean": 6.83710179036732
+  },
+  "recent_role": {
+   "right_group_mean": 7.175968731613012,
+   "right_role_mean": 6.939732705724132
+  }
+ },
+ "chosen_on_validation": "recent_role",
+ "test_paired_group": {
+  "mean": 0.1764730604354039,
+  "ci95": [
+   0.16176706183915412,
+   0.19200646973695412
+  ],
+  "weeks": 123
+ },
+ "test_paired_role": {
+  "mean": 0.2128267630495083,
+  "ci95": [
+   0.19796477175201274,
+   0.22924937257586128
+  ],
+  "weeks": 123
+ },
+ "other_arm_test_paired_group": {
+  "mean": 0.08960242077834749,
+  "ci95": [
+   0.07873844952496638,
+   0.10044276812069532
+  ],
+  "weeks": 123
+ },
+ "passes": true
+}

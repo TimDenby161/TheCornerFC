@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Predicted players who started in the role group they were placed in, per team-match, 2024-07 onwards (23,794 team-matches): recent_role (chosen on 2023-07 to 2024-06) against production",
+   "metric": "other",
+   "delta": 0.1765,
+   "n": 23794,
+   "baseline": 6.9995,
+   "after": 7.176,
+   "interval": [
+    0.1618,
+    0.192
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Pass: +0.18 players per team-match in the right role group (bar 0.05) and +0.21 in the exact role, intervals well above zero. The best total fit alone gives +0.09; letting his last start's role weigh most doubles it. Who is picked is unchanged (8.83 correct starters of 11). Evidence only: releasing it is a model change and the owner's decision.",
+   "source": "experiments/lineup_slots/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
