@@ -8618,7 +8618,7 @@ END; $$;
 COMMIT;
 
 NOTIFY pgrst, 'reload schema';      -- the Data API sees the new arguments straight away
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-14, to staging and to production.
 -- Deletes the history of every bookmaker price change (owner's decision 2026-12-14: odds are kept
 -- only to compare the model with the bookmakers, which reads the opening and closing prices in
 -- `odds`). The jobs stopped writing odds_observations in commit 52b19e89e (on main since
