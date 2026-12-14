@@ -26,5 +26,24 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Correct starters out of 11 on 2023/24 validation: base (released start model) against busy weeks (A), position (B) and both (C), fitted on 2021-07 to 2023-06",
+   "metric": "other",
+   "delta": 0.0038,
+   "n": null,
+   "baseline": 8.88,
+   "after": 8.884,
+   "interval": null,
+   "interval_level": null,
+   "meaningful": "No help shown: base 8.880, A 8.884, B 8.879, C 8.882, all within the 0.005 tie margin, so base was chosen and the test period was not read, as registered. The player's own recent starts already carry most rotation; the league-only line-ups can't see the cup games where busy weeks are mostly rotated. Nothing changes.",
+   "source": "experiments/lineup_rotation/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
