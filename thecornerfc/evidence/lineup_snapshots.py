@@ -23,7 +23,8 @@ def register_version(conn):
             'history_matches':pr.START_HISTORY,'keepers':1,'outfield':10,
             'features':list(pr.START_FEATURES),'weights':list(pr.START_WEIGHTS),'intercept':pr.START_INTERCEPT,
             'slot_rule':('most-used-recent-formation, greedy start chance x role fit; best-chances fallback'
-                         if pr.START_FORMATION else 'best keeper and best ten outfielders by start chance'),
+                         if pr.START_FORMATION else 'best keeper and best ten outfielders by start chance'
+                         + ('; placed by best total role fit, last start weighing most' if pr.SLOT_BEST_FIT else '')),
             'availability_rule':'fixture-api-plus-active-manual; re-picked in the match-day window',
             'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
         notes='Each candidate from the last START_HISTORY matches gets a logistic chance of starting '

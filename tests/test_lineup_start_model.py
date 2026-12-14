@@ -140,6 +140,36 @@ class PickTests(unittest.TestCase):
         self.assertNotIn(5, {x[0] for x in placed})
         self.assertTrue(all(x[4] for x in placed))     # every one has a slot in the 4-4-2
 
+    def test_the_assignment_is_the_cheapest_one(self):
+        import itertools
+        import random
+        rng = random.Random(7)
+        for n in (1, 2, 4, 6):
+            for _ in range(20):
+                cost = [[rng.random() for _ in range(n)] for _ in range(n)]
+                col = pr._assign(cost)
+                self.assertEqual(sorted(col), list(range(n)))
+                best = min(sum(cost[i][j] for i, j in enumerate(perm)) for perm in itertools.permutations(range(n)))
+                self.assertAlmostEqual(sum(cost[i][j] for i, j in enumerate(col)), best)
+
+    def test_a_regular_who_played_wide_last_time_goes_wide_not_the_central_midfielder(self):
+        # Hull, 14 December: the likelier starter who plays CM and RM took a CM slot slot-by-slot,
+        # leaving a pure central midfielder on the right
+        roles = {1: Counter({"GK": 5}), 2: Counter({"CB": 5}), 3: Counter({"CB": 5}), 4: Counter({"LB": 5}),
+                 5: Counter({"RB": 5}), 6: Counter({"CM": 10}), 7: Counter({"CM": 5, "RM": 3, "AM": 2}),
+                 8: Counter({"CM": 10}), 9: Counter({"LM": 5}), 10: Counter({"ST": 5}), 11: Counter({"ST": 5})}
+        last = {7: "RM", 8: "CM"}
+        chance = Counter({p: 0.9 for p in roles})
+        chance[7], chance[8] = 0.95, 0.6
+        group = lambda p: "GK" if p == 1 else pr.role_group(roles[p].most_common(1)[0][0])
+        raw = lambda p, _: ((0.0, 1000.0), group(p), 0)
+        with patch.object(pr, "SLOT_BEST_FIT", False):
+            before = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-4-2", roles.get, True, last.get)[2]}
+        after = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-4-2", roles.get, True, last.get)[2]}
+        self.assertEqual((before[7], before[8]), ("CM", "RM"))
+        self.assertEqual((after[7], after[8]), ("RM", "CM"))
+        self.assertEqual(set(before), set(after))
+
 
 if __name__ == "__main__":
     unittest.main()

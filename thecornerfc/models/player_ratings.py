@@ -124,6 +124,11 @@ LINEUP_RULE = "start-model"     # "minutes": the rule before (most minutes over 
 LISTED = {"GK": 2, "OUT": 16}   # a snapshot lists the likeliest keepers and outfielders (and counts the rest):
                                 # enough for a match-day re-pick, without growing the snapshots (cost-checker)
 START_FORMATION = False         # True: chances x role fit into the usual formation (lost on 2023/24 validation)
+# The picked eleven are placed into the usual formation by the largest total role fit over all of
+# them, his last start's role counting as much as his other starts in the window together
+# (experiments/lineup_slots, MC-0049: +0.18 a team-match in the right role group). False: slot by
+# slot from the likeliest starter down, as before
+SLOT_BEST_FIT = True
 # API-Football's match rating is not an input (since 2026-10): the ranks are built from counted
 # stats only. _adjusted and this bonus are kept for experiments/player_club_strength, which read it
 GOAL_RATING_BONUS = {"CB": 0.78, "FB": 0.82, "DM": 0.79}
@@ -1211,11 +1216,67 @@ def _select_lineup(minutes, out, raw_score, kickoff, formation=None, roles_of=No
     return candidates, scored, [(*x, None) for x in keepers + outfield]
 
 
-def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_model):
+def _assign(cost):
+    """The cheapest one-to-one assignment of rows to columns of a square matrix (the Hungarian
+    method, O(n^3)): the column for each row."""
+    n, inf = len(cost), float("inf")
+    u, v, p, way = [0.0] * (n + 1), [0.0] * (n + 1), [0] * (n + 1), [0] * (n + 1)
+    for i in range(1, n + 1):
+        p[0], j0 = i, 0
+        minv, used = [inf] * (n + 1), [False] * (n + 1)
+        while True:
+            used[j0] = True
+            i0, delta, j1 = p[j0], inf, 0
+            for j in range(1, n + 1):
+                if not used[j]:
+                    cur = cost[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j], way[j] = cur, j0
+                    if minv[j] < delta:
+                        delta, j1 = minv[j], j
+            for j in range(n + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while j0:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+    col = [0] * n
+    for j in range(1, n + 1):
+        col[p[j] - 1] = j - 1
+    return col
+
+
+def _place_best(predicted, slots, roles_of, last_role_of):
+    """The eleven placed into the slots by the largest total role fit (SLOT_BEST_FIT): his roles in
+    the window, with his last start's role counting as much as the rest together; chance x fit
+    only breaks ties. None if that would leave anyone in a slot he doesn't fit."""
+    fit = []
+    for p, pos, s, m, _ in predicted:
+        played = +roles_of(p) or Counter({"GK" if pos == "GK" else pos: 1})
+        last = last_role_of(p) if last_role_of else None
+        if last:
+            played = played + Counter({last: sum(played.values())})
+        total = sum(played.values())
+        fit.append([sum(n * role_fit(r, slot) for r, n in played.items()) / total for slot in slots])
+    col = _assign([[-(f + 1e-3 * x[3] * f) for f in row] for x, row in zip(predicted, fit)])
+    if any(fit[i][j] <= 0 for i, j in enumerate(col)):
+        return None
+    return [(*x[:4], slots[j]) for x, j in zip(predicted, col)]
+
+
+def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_model, last_role_of=None):
     """_select_lineup as the line-up rule says. The start model without START_FORMATION picks the
     best keeper and the ten best outfielders by chance of starting (experiments/lineup_accuracy),
     then places those same eleven into the usual formation for their roles where they fill it,
-    so the pitch shows the team's shape; who is picked doesn't change."""
+    so the pitch shows the team's shape; who is picked doesn't change. With SLOT_BEST_FIT the
+    places are then the best total fit (_place_best) where it fills every slot."""
     if not start_model or START_FORMATION:
         return _select_lineup(weight, out, raw_score, kickoff, formation, roles_of)
     candidates, scored, predicted = _select_lineup(weight, out, raw_score, kickoff, None, roles_of)
@@ -1224,6 +1285,8 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
                                       kickoff, formation, roles_of)
         if {x[0] for x in placed} == {x[0] for x in predicted} and all(x[4] for x in placed):
             predicted = placed
+            if SLOT_BEST_FIT:
+                predicted = _place_best(predicted, [x[4] for x in placed], roles_of, last_role_of) or predicted
     return candidates, scored, predicted
 
 
@@ -1284,6 +1347,7 @@ def compute_player_ratings(conn):
     windows = defaultdict(Window)
     team_recent = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [{player: minutes}]
     last_team = {}             # player -> the team he last had minutes for
+    last_start = {}            # player -> the role of his latest start (SLOT_BEST_FIT), however long ago
     team_shapes = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [formation]
     team_log = defaultdict(lambda: deque(maxlen=START_HISTORY))      # team -> start_features history
     formations = dict(((f, t), shape) for f, t, shape in conn.execute(
@@ -1331,7 +1395,8 @@ def compute_player_ratings(conn):
                 weight = Counter({p: start_probability(start_features(hist, p, kickoff))
                                   for p in {p for _, xi, _ in hist for p in xi} if last_team.get(p) == team})
             candidates, scored, predicted = _pick_lineup(weight, out, raw_score, kickoff, shape,
-                                                         lambda p: windows[p].roles, weight is not minutes)
+                                                         lambda p: windows[p].roles, weight is not minutes,
+                                                         last_start.get)
             if upcoming:
                 start = weight is not minutes
                 chosen = {x[0] for x in predicted}
@@ -1351,6 +1416,7 @@ def compute_player_ratings(conn):
                                            'minutes':minutes.get(p, 0),
                                            'start_probability':round(m, 3) if start else None,
                                            'roles':dict(+windows[p].roles),'label':windows[p].label(),
+                                           'last_role':last_start.get(p),
                                            'predicted_starter':p in chosen}
                                           for p,pos,s,m in listed],
                     'low_chance_candidates': len(scored) - len(listed),
@@ -1358,7 +1424,8 @@ def compute_player_ratings(conn):
                     'excluded_candidates': [{'player':p,'position':pos,'raw_score':s,
                                              'minutes':minutes.get(p, 0),
                                              'start_probability':round(weight[p], 3),
-                                             'roles':dict(+windows[p].roles),'label':windows[p].label()}
+                                             'roles':dict(+windows[p].roles),'label':windows[p].label(),
+                                             'last_role':last_start.get(p)}
                                             for p in sorted(out & set(weight)) if start and weight[p] >= 0.05
                                             for s, pos, _ in [raw_score(p, kickoff)] if s is not None],
                     'slots': [{'player':x[0],'role':x[4]} for x in predicted],
@@ -1396,6 +1463,8 @@ def compute_player_ratings(conn):
             windows[a["player"]].add(kickoff, st, a["role"], a["position"])
             if a["minutes"]:
                 last_team[a["player"]] = a["team"]
+            if a["started"] and a["role"]:
+                last_start[a["player"]] = a["role"]
         for team in (home, away):
             played = {a["player"]: a["minutes"] for a in apps.get(fid, []) if a["team"] == team}
             if played:
@@ -1534,7 +1603,7 @@ def repick_lineups(conn, fixture_ids):
         weight = Counter({p: c['start_probability'] for p, c in pool.items() if c.get('start_probability') is not None})
         _, scored, predicted = _pick_lineup(
             weight, out, lambda p, _: (tuple(pool[p]['raw_score']), pool[p]['position'], 0), None,
-            old['formation'], lambda p: Counter(pool[p]['roles']), True)
+            old['formation'], lambda p: Counter(pool[p]['roles']), True, lambda p: pool[p].get('last_role'))
         xi = [(p, slot or pool[p]['label']) for p, _, _, _, slot in predicted]
         lineups = [(fid, team, p, label, pool[p]['player_rating']) for p, label in xi]
         new = dict(old, excluded_players=sorted(out),
