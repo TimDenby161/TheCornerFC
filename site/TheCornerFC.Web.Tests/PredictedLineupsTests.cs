@@ -181,16 +181,31 @@ public class PredictedLineupsTests
     }
 
     [Fact]
-    public void A_back_three_draws_its_full_backs_in_midfield_and_wingers_without_a_No_10_beside_the_striker()
+    public void A_back_three_draws_its_wing_backs_in_midfield_and_its_wide_midfielders_behind_the_striker()
     {
-        // Hull's 3-4-3: keeper, three centre-backs, full-backs either side of the two midfielders, wingers either side of the striker
-        var xi = new List<Lineups.XiRow> { new(1, "Keeper", "GK", 70), new(2, "Right", "RB", 70), new(3, "Cb1", "CB", 70), new(4, "Cb2", "CB", 70),
-            new(5, "Cb3", "CB", 70), new(6, "Left", "LB", 70), new(7, "Cm1", "CM", 70), new(8, "Cm2", "CM", 70),
-            new(9, "Rw", "RW", 70), new(10, "Striker", "ST", 70), new(11, "Lw", "LW", 70) };
+        // Hull's 3-4-2-1 as the model picks it
+        var xi = new List<Lineups.XiRow> { new(1, "Tzolakis", "GK", 70), new(2, "Giles", "LWB", 70), new(3, "Mendy", "CB", 70), new(4, "Egan", "CB", 70),
+            new(5, "Ajayi", "CB", 70), new(6, "Coyle", "RWB", 70), new(7, "Stroud", "LM", 70), new(8, "Crooks", "CM", 70),
+            new(9, "Slater", "CM", 70), new(10, "Belloumi", "RM", 70), new(11, "McBurnie", "ST", 70) };
         var lines = PredictedLineups.Lines(xi);
-        Assert.Equal([1, 3, 4, 3], lines.Select(l => l.Count));
+        Assert.Equal([1, 3, 4, 2, 1], lines.Select(l => l.Count));
         Assert.Equal(["CB", "CB", "CB"], lines[1].Select(p => p.Role));
-        Assert.Equal(["RB", "CM", "CM", "LB"], lines[2].Select(p => p.Role));   // keeper at the top: the right side drawn on the left
-        Assert.Equal(["RW", "ST", "LW"], lines[3].Select(p => p.Role));
+        Assert.Equal(["RWB", "CM", "CM", "LWB"], lines[2].Select(p => p.Role));   // keeper at the top: the right side drawn on the left
+        Assert.Equal(["RM", "LM"], lines[3].Select(p => p.Role));
+        Assert.Equal(["McBurnie"], lines[4].Select(p => p.Name));
+    }
+
+    [Fact]
+    public void The_round_is_asked_for_from_a_week_back_so_its_Saturday_matches_stay_on_the_Monday()
+    {
+        var (from, to) = PredictedLineups.Days(DateTimeOffset.Parse("2026-12-14T12:00:00Z"));
+        Assert.Equal("2026-12-07T00:00:00Z", from);
+        Assert.Equal("2027-01-11T00:00:00Z", to);
+        // a round of Saturday, Sunday and Monday, on the Monday: every match of it is listed
+        static Data.Match M(int id, string kickoff, string status) => new(id, kickoff, BeatTheModel.League, "Regular Season - 15", 40 + id, 60 + id, status,
+            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, []);
+        var round = BeatTheModel.PreviewRound([M(1, "2026-12-12T15:00:00Z", "FT"), M(2, "2026-12-12T15:00:00Z", "FT"), M(3, "2026-12-13T14:00:00Z", "FT"),
+            M(4, "2026-12-13T16:30:00Z", "FT"), M(5, "2026-12-14T20:00:00Z", "NS")], DateTimeOffset.Parse("2026-12-14T12:00:00Z"));
+        Assert.Equal([1, 2, 3, 4, 5], round!.Value.Matches.Select(m => m.Id));
     }
 }

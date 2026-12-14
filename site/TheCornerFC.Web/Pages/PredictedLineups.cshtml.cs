@@ -30,7 +30,7 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
         SignedIn = visitor.SignedIn;
         ViewData["TabHead"] = TabHead.For("Predicted line-ups", "predictedlineups");
         var now = clock.GetUtcNow();
-        var (from, to) = BeatTheModel.PreviewDays(now);
+        var (from, to) = PredictedLineups.Days(now);
         // (the same kept answers as Beat the Model's round, Home's line-up slide and the Line-up record)
         var siteTask = db.KeptDoc<SiteDoc>("site");
         var docTask = db.KeptDoc<Rankings>("rankings");

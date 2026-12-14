@@ -29,6 +29,15 @@ public static class PredictedLineups
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
+    // The days asked for the round: a week back, so a round begun on the Saturday keeps its
+    // Saturday matches once Sunday's have kicked off (Beat the Model's window starts yesterday), and
+    // four weeks ahead. Finished rounds in it are passed over (BeatTheModel.PreviewRound)
+    public static (string From, string To) Days(DateTimeOffset now)
+    {
+        var day = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+        return (day.AddDays(-7).ToString("yyyy-MM-ddTHH:mm:ssZ"), day.AddDays(28).ToString("yyyy-MM-ddTHH:mm:ssZ"));
+    }
+
     // The model's record at naming Premier League starters, from the live record (saved before
     // kick-off): every line-up of the last RecordDays days, none picked out. Nothing: none yet.
     public static RecordLine? Record(LiveDoc? d, DateTimeOffset now)
@@ -50,7 +59,7 @@ public static class PredictedLineups
     // smaller pitch before the browser adds the chances (lines in XiStarts.tsx draws the same rows).
     // The rows: keeper, defence, holding midfield, midfield, attacking midfield and wide forwards,
     // strikers; the holding and central midfielders share a row when there are three or fewer. With a
-    // back three the full-backs join the midfield row, and wingers with no No. 10 join the strikers
+    // back three the full-backs join the midfield row and the wide midfielders move up a row
     static readonly Dictionary<string, int> LineOf = new()
     {
         ["GK"] = 0, ["CB"] = 1, ["LB"] = 1, ["RB"] = 1, ["LWB"] = 1, ["RWB"] = 1, ["DM"] = 2, ["CM"] = 3, ["LM"] = 3, ["RM"] = 3,
@@ -63,15 +72,15 @@ public static class PredictedLineups
         var rows = Enumerable.Range(0, 6).Select(_ => new List<(T C, double X)>()).ToList();
         foreach (var p in Depth.XiSpots(xi, role)) rows[LineOf.GetValueOrDefault(role(p.C), 3)].Add((p.C, p.X));
         if (rows[2].Count + rows[3].Count <= 3) { rows[3].AddRange(rows[2]); rows[2].Clear(); }
-        // a back three (owner 2026-12-14, Hull): the full-backs and wing-backs are the midfield's wide men
-        if (rows[1].Count(p => role(p.C) == "CB") >= 3)
+        // a back three (owner 2026-12-14, Hull's 3-4-2-1): its full-backs and wing-backs move up into the
+        // midfield row and the wide midfielders up a row, behind the striker
+        if (rows[1].Count(p => role(p.C) == "CB") >= 3 && rows[1].Any(p => role(p.C) != "CB"))
         {
-            var wide = rows[1].Where(p => role(p.C) != "CB").ToList();
+            rows[4].AddRange(rows[3].Where(p => role(p.C) is "LM" or "RM"));
+            rows[3].RemoveAll(p => role(p.C) is "LM" or "RM");
+            rows[3].AddRange(rows[1].Where(p => role(p.C) != "CB"));
             rows[1].RemoveAll(p => role(p.C) != "CB");
-            rows[3].AddRange(wide);
         }
-        // wingers with no No. 10 among them stand level with the striker
-        if (rows[5].Count > 0 && rows[4].Count > 0 && rows[4].All(p => role(p.C) is "LW" or "RW")) { rows[5].AddRange(rows[4]); rows[4].Clear(); }
         return rows.Where(r => r.Count > 0).Select(r => r.OrderBy(p => p.X).Select(p => p.C).ToList()).ToList();
     }
 

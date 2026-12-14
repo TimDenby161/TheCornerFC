@@ -89,9 +89,13 @@ describe('slot', () => {
 });
 
 describe('lines', () => {
-	it('draws a back three\'s full-backs in midfield and wingers without a No. 10 beside the striker', () => {
-		const roles = ['GK', 'RB', 'CB', 'CB', 'CB', 'LB', 'CM', 'CM', 'RW', 'ST', 'LW'];
-		expect(lines(roles, (r) => r)).toEqual([['GK'], ['CB', 'CB', 'CB'], ['RB', 'CM', 'CM', 'LB'], ['RW', 'ST', 'LW']]);
+	it('draws Hull\'s 3-4-2-1: wing-backs in midfield, the wide midfielders behind the striker', () => {
+		const roles = ['GK', 'LWB', 'CB', 'CB', 'CB', 'RWB', 'LM', 'CM', 'CM', 'RM', 'ST'];
+		expect(lines(roles, (r) => r)).toEqual([['GK'], ['CB', 'CB', 'CB'], ['RWB', 'CM', 'CM', 'LWB'], ['RM', 'LM'], ['ST']]);
+	});
+	it('keeps a 4-3-3 with its wingers behind the striker', () => {
+		const roles = ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'CM', 'RW', 'ST', 'LW'];
+		expect(lines(roles, (r) => r).map((l) => l.length)).toEqual([1, 4, 3, 2, 1]);
 	});
 	it('keeps a 4-2-3-1 as it was', () => {
 		const roles = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CM', 'RW', 'AM', 'LW', 'ST'];
