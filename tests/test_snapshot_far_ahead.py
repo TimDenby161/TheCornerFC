@@ -9,7 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / 'db/migrations'
 THROTTLE = MIGRATIONS / '20261214_snapshot_far_ahead_throttle.sql'
 CLEANUP = MIGRATIONS / '20261214_snapshot_far_ahead_cleanup.sql'
-MATCH, MATCH2, LINEUP = ('mv_' + c * 64 for c in 'abc')
+ACROSS = MIGRATIONS / '20261214_snapshot_far_ahead_across_versions.sql'
+MATCH, MATCH2, LINEUP, MATCH3, LINEUP2 = ('mv_' + c * 64 for c in 'abcde')
 
 
 class SchemaCopyTests(unittest.TestCase):
@@ -17,9 +18,13 @@ class SchemaCopyTests(unittest.TestCase):
         schema = (ROOT / 'db/schema.sql').read_text()
         self.assertIn(THROTTLE.read_text(), schema)
         self.assertIn(CLEANUP.read_text(), schema)
+        self.assertIn(ACROSS.read_text(), schema)
 
     def test_cleanup_turns_each_guard_back_on(self):
-        sql = CLEANUP.read_text()
+        for sql in (CLEANUP.read_text(), ACROSS.read_text()):
+            self.assert_guards_back_on(sql)
+
+    def assert_guards_back_on(self, sql):
         for guard, table in (('match_snapshots_guard', 'match_prediction_snapshots'),
                              ('lineup_prediction_guard', 'lineup_prediction_snapshots')):
             self.assertIn(f'ALTER TABLE {table} DISABLE TRIGGER {guard};', sql)
@@ -41,7 +46,8 @@ class FarAheadPostgresTests(unittest.TestCase):
         for name in ('20260926_model_versions.sql', '20260926_match_prediction_snapshots.sql',
                      '20260926_lineup_snapshots.sql'):
             self.conn.execute((MIGRATIONS / name).read_text())
-        for version, model_type in ((MATCH, 'match'), (MATCH2, 'match'), (LINEUP, 'lineup')):
+        for version, model_type in ((MATCH, 'match'), (MATCH2, 'match'), (MATCH3, 'match'),
+                                    (LINEUP, 'lineup'), (LINEUP2, 'lineup')):
             self.conn.execute("INSERT INTO model_versions (model_version_id, model_type, version_name) "
                               "VALUES (%s, %s, 'test')", [version, model_type])
         self.now = datetime.now(timezone.utc)
@@ -59,13 +65,13 @@ class FarAheadPostgresTests(unittest.TestCase):
             "'{}'::jsonb, %s) ON CONFLICT DO NOTHING",
             [fixture, version or MATCH, captured, kickoff, captured, (kickoff - captured).total_seconds(), f'h{self.n}'])
 
-    def lineup(self, captured, kickoff, team=10):
+    def lineup(self, captured, kickoff, team=10, version=None):
         self.n += 1
         self.conn.execute(
             "INSERT INTO lineup_prediction_snapshots (fixture_id, team_id, model_version_id, source, captured_at, "
             "effective_at, seconds_to_kickoff, players, selection_inputs, availability, content_hash) "
             "VALUES (1, %s, %s, 'prospective', %s, %s, %s, '[]', '{}', '{}', %s) ON CONFLICT DO NOTHING",
-            [team, LINEUP, captured, kickoff, (kickoff - captured).total_seconds(), f'h{self.n}'])
+            [team, version or LINEUP, captured, kickoff, (kickoff - captured).total_seconds(), f'h{self.n}'])
 
     def count(self, table):
         return self.conn.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
@@ -98,20 +104,23 @@ class FarAheadPostgresTests(unittest.TestCase):
             with self.conn.transaction():
                 self.conn.execute('DELETE FROM match_prediction_snapshots')
 
-    def test_cleanup_keeps_earliest_weekly_newest_and_everything_near_kickoff(self):
-        kickoff = self.now + timedelta(days=2)
-        times = self.nightly(self.match, kickoff, 40)  # from 41 to 2 days ahead
-        self.nightly(self.lineup, kickoff, 40)
-        # The guards stamp created_at with the insert time; a real nightly row is made when captured.
+    def backdate(self):
+        """The guards stamp created_at with the insert time; a real nightly row is made when captured."""
         for table, guard in (('match_prediction_snapshots', 'match_snapshots_guard'),
                              ('lineup_prediction_snapshots', 'lineup_prediction_guard')):
             self.conn.execute(f'ALTER TABLE {table} DISABLE TRIGGER {guard}')
             self.conn.execute(f'UPDATE {table} SET created_at = captured_at')
             self.conn.execute(f'ALTER TABLE {table} ENABLE TRIGGER {guard}')
+
+    def test_cleanup_keeps_earliest_weekly_newest_and_everything_near_kickoff(self):
+        kickoff = self.now + timedelta(days=2)
+        times = self.nightly(self.match, kickoff, 40)  # from 41 to 2 days ahead
+        self.nightly(self.lineup, kickoff, 40)
         before = self.count('match_prediction_snapshots')
         near = sum(1 for t in times if kickoff - t <= timedelta(days=14))
         ids = [r[0] for r in self.conn.execute(
             'SELECT snapshot_id FROM match_prediction_snapshots ORDER BY captured_at')]
+        self.backdate()
         cleanup = CLEANUP.read_text().replace('BEGIN;', '').replace('COMMIT;', '')
         self.conn.execute(cleanup)
         kept = {r[0] for r in self.conn.execute('SELECT snapshot_id FROM match_prediction_snapshots')}
@@ -128,6 +137,36 @@ class FarAheadPostgresTests(unittest.TestCase):
         with self.assertRaises(psycopg.errors.RaiseException):
             with self.conn.transaction():
                 self.conn.execute('DELETE FROM lineup_prediction_snapshots')
+
+    def test_second_pass_thins_across_versions_and_keeps_what_the_readers_take(self):
+        kickoff = self.now + timedelta(days=2)
+        days = 40  # from 41 to 2 days ahead, the version changing every night as commits did
+        times = [self.now - timedelta(days=days - 1 - d) for d in range(days)]
+        versions = [(MATCH, MATCH2, MATCH3)[d % 3] for d in range(days)]
+        for t, v in zip(times, versions):
+            self.match(t, kickoff, version=v)
+            self.lineup(t, kickoff, version=(LINEUP, LINEUP2)[times.index(t) % 2])
+        ids = [r[0] for r in self.conn.execute(
+            'SELECT snapshot_id FROM match_prediction_snapshots ORDER BY captured_at')]
+        near = sum(1 for t in times if kickoff - t <= timedelta(days=14))
+        self.backdate()
+        self.conn.execute(CLEANUP.read_text().replace('BEGIN;', '').replace('COMMIT;', ''))
+        after_first = self.count('match_prediction_snapshots')
+        across = ACROSS.read_text().replace('BEGIN;', '').replace('COMMIT;', '')
+        self.conn.execute(across)
+        kept = {r[0] for r in self.conn.execute('SELECT snapshot_id FROM match_prediction_snapshots')}
+        self.assertLess(len(kept), after_first)  # the per-version pass left more behind
+        self.assertIn(ids[0], kept)    # the earliest of the fixture, whatever its version (P7)
+        self.assertIn(ids[-1], kept)   # the newest (the site, the evaluations, P13 to P19)
+        self.assertTrue(all(i in kept for i, t in zip(ids, times) if kickoff - t <= timedelta(days=14)))
+        self.assertLessEqual(len(kept) - near, 1 + 4)
+        self.assertEqual(self.count('lineup_prediction_snapshots'), len(kept))
+        self.conn.execute(across)  # repeatable
+        self.assertEqual(self.count('match_prediction_snapshots'), len(kept))
+        import psycopg
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.transaction():
+                self.conn.execute('DELETE FROM match_prediction_snapshots')
 
 
 if __name__ == '__main__':
