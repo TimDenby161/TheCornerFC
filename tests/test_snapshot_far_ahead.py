@@ -10,6 +10,7 @@ MIGRATIONS = ROOT / 'db/migrations'
 THROTTLE = MIGRATIONS / '20261214_snapshot_far_ahead_throttle.sql'
 CLEANUP = MIGRATIONS / '20261214_snapshot_far_ahead_cleanup.sql'
 ACROSS = MIGRATIONS / '20261214_snapshot_far_ahead_across_versions.sql'
+MONTHLY = MIGRATIONS / '20261214_snapshot_monthly_far_ahead.sql'
 MATCH, MATCH2, LINEUP, MATCH3, LINEUP2 = ('mv_' + c * 64 for c in 'abcde')
 
 
@@ -19,9 +20,10 @@ class SchemaCopyTests(unittest.TestCase):
         self.assertIn(THROTTLE.read_text(), schema)
         self.assertIn(CLEANUP.read_text(), schema)
         self.assertIn(ACROSS.read_text(), schema)
+        self.assertIn(MONTHLY.read_text(), schema)
 
     def test_cleanup_turns_each_guard_back_on(self):
-        for sql in (CLEANUP.read_text(), ACROSS.read_text()):
+        for sql in (CLEANUP.read_text(), ACROSS.read_text(), MONTHLY.read_text()):
             self.assert_guards_back_on(sql)
 
     def assert_guards_back_on(self, sql):
@@ -54,6 +56,8 @@ class FarAheadPostgresTests(unittest.TestCase):
         self.n = 0
         # The function's search_path is pinned to public; here the tables are in this schema.
         self.throttle = THROTTLE.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
+        self.monthly = (MONTHLY.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
+                        .replace('BEGIN;', '').replace('COMMIT;', ''))
 
     def match(self, captured, kickoff, version=None, fixture=1):
         self.n += 1
@@ -167,6 +171,50 @@ class FarAheadPostgresTests(unittest.TestCase):
         with self.assertRaises(psycopg.errors.RaiseException):
             with self.conn.transaction():
                 self.conn.execute('DELETE FROM match_prediction_snapshots')
+
+    def test_monthly_throttle_far_out_weekly_line_ups_and_every_night_near(self):
+        self.conn.execute(self.throttle)
+        self.conn.execute(self.monthly)
+        self.conn.execute(self.monthly)  # repeatable
+        # A match 100 days away for 70 nights (169 to 100 days ahead): one each 30 days.
+        self.nightly(self.match, self.now + timedelta(days=100), 70)
+        self.assertEqual(self.count('match_prediction_snapshots'), 3)
+        # A match 50 days away is inside the site's 60 days: every night.
+        self.nightly(lambda c, k: self.match(c, k, fixture=2), self.now + timedelta(days=50), 10)
+        self.assertEqual(self.count('match_prediction_snapshots'), 13)
+        # A line-up 70 nights to 5 days ahead (74 to 5 days): months past 60, weeks to 14, then nightly.
+        times = self.nightly(self.lineup, self.now + timedelta(days=5), 70)
+        kickoff = self.now + timedelta(days=5)
+        written = {r[0] for r in self.conn.execute('SELECT captured_at FROM lineup_prediction_snapshots')}
+        near = [t for t in times if kickoff - t <= timedelta(days=14)]
+        self.assertTrue(all(t in written for t in near))
+        self.assertEqual(len(written) - len(near), 1 + 7)  # 74 days: 1 monthly, then 46 to 15 days: 7 weekly
+
+    def test_monthly_cleanup_keeps_earliest_newest_near_and_one_a_month_far_out(self):
+        kickoff = self.now + timedelta(days=3)
+        days = 150  # 152 to 3 days ahead
+        times = self.nightly(self.match, kickoff, days)
+        self.nightly(self.lineup, kickoff, days)
+        self.backdate()
+        ids = [r[0] for r in self.conn.execute(
+            'SELECT snapshot_id FROM match_prediction_snapshots ORDER BY captured_at')]
+        self.conn.execute(self.monthly)
+        kept = {r[0] for r in self.conn.execute('SELECT snapshot_id FROM match_prediction_snapshots')}
+        self.assertIn(ids[0], kept)
+        self.assertIn(ids[-1], kept)
+        self.assertTrue(all(i in kept for i, t in zip(ids, times) if kickoff - t <= timedelta(days=14)))
+        beyond = [i for i, t in zip(ids, times) if kickoff - t > timedelta(days=60)]
+        middle = [i for i, t in zip(ids, times) if timedelta(days=14) < kickoff - t <= timedelta(days=60)]
+        self.assertLessEqual(len(kept.intersection(beyond)), 1 + 4)   # the earliest and one per 30 of 92 days
+        self.assertLessEqual(len(kept.intersection(middle)), 7 + 1)   # one a week of 46 days
+        self.assertEqual(self.count('lineup_prediction_snapshots'), len(kept))
+        self.conn.execute(self.monthly)  # repeatable
+        self.assertEqual(self.count('match_prediction_snapshots'), len(kept))
+        import psycopg
+        for table in ('match_prediction_snapshots', 'lineup_prediction_snapshots'):
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with self.conn.transaction():
+                    self.conn.execute(f'DELETE FROM {table}')
 
 
 if __name__ == '__main__':
