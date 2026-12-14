@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner wants the ranks as good as possible and takes a small but real gain, against the registered 0.5% bar. Released at 35% finishing (test 0.20% better, the same as the 25% chosen on validation, with smaller moves)."
+  },
+  {
+   "date": "2026-12-14",
+   "type": "released",
+   "as": "MC-0054",
+   "note": "Released at 35% finishing as MC-0054, on main 2026-12-14."
   }
  ]
 }

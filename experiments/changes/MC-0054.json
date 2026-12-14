@@ -1,0 +1,37 @@
+{
+ "id": "MC-0054",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Less weight on finishing for wingers",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The winger skill mix gives finishing 35% in place of 47%; creating, dribbling, passing and duels keep their proportions (creating 37%, dribbling 14%, passing 7%, duels 7%).",
+  "why": "MC-0053 found it predicts wingers' next matches 0.2% better (interval below zero), under its 0.5% bar; the owner chose to take the small gain.",
+  "how": "player_ratings.SKILL_MIX['W']; guide/player-ranks.md.",
+  "hypothesis": "As MC-0053: winger Ability about 0.2% better at predicting their next-match ratings; other positions unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Winger ranks move by about 1 to 2 points, creators up and those on a goal run down; other positions' ranks unchanged.",
+  "code": {
+   "commit": "7dfb10785",
+   "experiment": "experiments/winger_finishing",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "deployed",
+   "commit": "7dfb10785",
+   "note": "Reached main 2026-12-14; the next nightly run registers the new player model version and writes the new winger ranks."
+  }
+ ]
+}
