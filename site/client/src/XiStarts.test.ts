@@ -38,9 +38,13 @@ describe('Who stands in for a position', () => {
 		expect(fit('LB', squad[23])).toBe(0);
 		expect(fit('LB', undefined)).toBe(0);
 	});
-	it('takes the likeliest starter who plays the position, with his Ability', () => {
+	it('takes the likeliest starter who plays the position, with his Ability and the rest of the position', () => {
 		const rows = startRows(xi, 42, [row(9, 'Saka', 0.55), row(20, 'Madueke', 0.4), row(21, 'Nwaneri', 0.3)], squad);
-		expect(spot(rows, 9).alt).toEqual({ pid: 20, name: 'Madueke', pct: 40, ability: 77 });
+		expect(spot(rows, 9).alt).toEqual({ pid: 20, name: 'Madueke', pct: 45, ability: 77 });
+	});
+	it('makes each position add up to 100%', () => {
+		const rows = startRows(xi, 42, [row(5, 'Calafiori', 0.92), row(24, 'Hincapié', 0.22)], squad);
+		expect(spot(rows, 5).pct! + spot(rows, 5).alt!.pct).toBe(100);
 	});
 	it('never a centre-back at left-back, however likely he is to start', () => {
 		const rows = startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(23, 'Saliba2', 0.9), row(24, 'Lewis-Skelly', 0.07)], squad);

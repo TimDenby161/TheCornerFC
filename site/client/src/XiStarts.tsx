@@ -2,7 +2,7 @@
 // smaller pitch). Each line of the formation is a row, keeper at the top, so no two boxes can
 // overlap. A box is the player's Ability, name and chance of starting; under it, where that is
 // below 100%, the club's likeliest other player to start in that position (owner: never a player
-// from another position), his Ability and chance. The server draws the
+// from another position), his Ability and the rest of the position's chance, so the two add up to 100%. The server draws the
 // names (Pages/PredictedLineups.cshtml); the chances come from the browser's question to /fantasy/starts (asked once
 // for the page, loadStarts), never from the page.
 import { useEffect, useMemo, useState } from 'react';
@@ -50,7 +50,9 @@ export function startRows(xi: XiRow[], team: number, rows: StartRow[], squad: Re
 	for (const s of [...spots].filter((s) => s.pct != null && s.pct < 100).sort((a, b) => a.pct! - b.pct!)) {
 		for (const want of [2, 1]) {
 			const r = bench.find((b) => !used.has(b.pid!) && fit(s.role, squad[b.pid!]) === want);
-			if (r) { used.add(r.pid!); s.alt = { pid: r.pid!, name: r.name, pct: pctOf(r.start)!, ability: squad[r.pid!]?.[0] ?? null }; break; }
+			// his figure is the rest of the position (owner 2026-12-14: a position adds up to 100%): the
+			// chance the starter doesn't start, which the likeliest stand-in is shown as taking
+			if (r) { used.add(r.pid!); s.alt = { pid: r.pid!, name: r.name, pct: 100 - s.pct!, ability: squad[r.pid!]?.[0] ?? null }; break; }
 		}
 	}
 	return lines(spots, (s) => s.role);
@@ -80,7 +82,7 @@ export function XiStarts({ email, team, xi, squad }: { email: string | null; tea
 					<span className="sp-top"><Ab v={s.ability} /><span className="sp-name">{shortName(s.name)}</span></span>
 					{s.pct != null && <span className={`sp-pct sc-${tier(s.pct)}`}>{s.pct}%</span>}
 				</a>
-				{s.alt && <a className="sp-alt" href={`/player/${s.alt.pid}`} title={`${s.alt.name}${s.alt.ability != null ? ` · Ability ${Math.round(s.alt.ability)}` : ''} · ${s.alt.pct}% to start`}>
+				{s.alt && <a className="sp-alt" href={`/player/${s.alt.pid}`} title={`${s.alt.name}${s.alt.ability != null ? ` · Ability ${Math.round(s.alt.ability)}` : ''} · likeliest to start here if ${s.name} doesn't (${s.alt.pct}%)`}>
 					<Ab v={s.alt.ability} /><span className="sp-name">{shortName(s.alt.name)}</span><span className="sp-pct">{s.alt.pct}%</span></a>}
 			</div>)}
 		</div>)}
