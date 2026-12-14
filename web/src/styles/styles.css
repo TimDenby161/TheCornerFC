@@ -1600,6 +1600,7 @@
   .plx-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin-top: 8px; }
   /* the two elevens stay side by side at every width (owner 2026-12-14); a narrow pitch tightens its boxes */
   .plx-side { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; }
+  .plx-side > :last-child { margin-top: auto; }   /* the pitches level even when one club's name takes two lines */
   /* a match's two pitches share their rows, each row the same height (owner 2026-12-14: each line
      level with the other side's, no gap stretched under the keeper): sp-rows-N and sp-slot-K come
      from PredictedLineups.Slot / slot in XiStarts.tsx */
