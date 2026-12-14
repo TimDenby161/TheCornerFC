@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fit, slot, startRows, type SquadEntry } from './XiStarts.tsx';
+import { fit, lines, slot, startRows, type SquadEntry } from './XiStarts.tsx';
 import type { StartRow } from './starts.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
@@ -85,5 +85,16 @@ describe('slot', () => {
 	it('fills the rows from the top with the strikers always on the bottom row', () => {
 		expect([0, 1, 2, 3].map((i) => slot(i, 4, 5))).toEqual([1, 2, 3, 5]);
 		expect([0, 1, 2, 3, 4].map((i) => slot(i, 5, 5))).toEqual([1, 2, 3, 4, 5]);
+	});
+});
+
+describe('lines', () => {
+	it('draws a back three\'s full-backs in midfield and wingers without a No. 10 beside the striker', () => {
+		const roles = ['GK', 'RB', 'CB', 'CB', 'CB', 'LB', 'CM', 'CM', 'RW', 'ST', 'LW'];
+		expect(lines(roles, (r) => r)).toEqual([['GK'], ['CB', 'CB', 'CB'], ['RB', 'CM', 'CM', 'LB'], ['RW', 'ST', 'LW']]);
+	});
+	it('keeps a 4-2-3-1 as it was', () => {
+		const roles = ['GK', 'RB', 'CB', 'CB', 'LB', 'CM', 'CM', 'RW', 'AM', 'LW', 'ST'];
+		expect(lines(roles, (r) => r).map((l) => l.length)).toEqual([1, 4, 2, 3, 1]);
 	});
 });

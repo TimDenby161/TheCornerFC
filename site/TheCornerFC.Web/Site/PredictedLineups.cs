@@ -49,7 +49,8 @@ public static class PredictedLineups
     // A predicted eleven in the rows of its formation, keeper first, each row left to right: the
     // smaller pitch before the browser adds the chances (lines in XiStarts.tsx draws the same rows).
     // The rows: keeper, defence, holding midfield, midfield, attacking midfield and wide forwards,
-    // strikers; the holding and central midfielders share a row when there are three or fewer
+    // strikers; the holding and central midfielders share a row when there are three or fewer. With a
+    // back three the full-backs join the midfield row, and wingers with no No. 10 join the strikers
     static readonly Dictionary<string, int> LineOf = new()
     {
         ["GK"] = 0, ["CB"] = 1, ["LB"] = 1, ["RB"] = 1, ["LWB"] = 1, ["RWB"] = 1, ["DM"] = 2, ["CM"] = 3, ["LM"] = 3, ["RM"] = 3,
@@ -62,6 +63,15 @@ public static class PredictedLineups
         var rows = Enumerable.Range(0, 6).Select(_ => new List<(T C, double X)>()).ToList();
         foreach (var p in Depth.XiSpots(xi, role)) rows[LineOf.GetValueOrDefault(role(p.C), 3)].Add((p.C, p.X));
         if (rows[2].Count + rows[3].Count <= 3) { rows[3].AddRange(rows[2]); rows[2].Clear(); }
+        // a back three (owner 2026-12-14, Hull): the full-backs and wing-backs are the midfield's wide men
+        if (rows[1].Count(p => role(p.C) == "CB") >= 3)
+        {
+            var wide = rows[1].Where(p => role(p.C) != "CB").ToList();
+            rows[1].RemoveAll(p => role(p.C) != "CB");
+            rows[3].AddRange(wide);
+        }
+        // wingers with no No. 10 among them stand level with the striker
+        if (rows[5].Count > 0 && rows[4].Count > 0 && rows[4].All(p => role(p.C) is "LW" or "RW")) { rows[5].AddRange(rows[4]); rows[4].Clear(); }
         return rows.Where(r => r.Count > 0).Select(r => r.OrderBy(p => p.X).Select(p => p.C).ToList()).ToList();
     }
 
@@ -73,7 +83,7 @@ public static class PredictedLineups
     public static int Rows(MatchXi m) => Math.Clamp(Math.Max(RowsOf(m.Home), RowsOf(m.Away)), 3, 6);
     public static int Slot(int line, int count, int rows) => line == count - 1 ? rows : Math.Min(line + 1, rows);
 
-    // The round's matches, each with its elevens where the answers have them (answers: by match id).
+    // The round's matches, still to play first, each with its elevens where the answers have them (answers: by match id).
     // With the round's players: each starter's Ability in the position he is picked in (as a match
     // card has it) and each club's squad with Ability and positions
     public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now,
@@ -98,5 +108,7 @@ public static class PredictedLineups
                 return new(team, site.TeamName(team), Lineups.WithSlotRank(xi, players), squad);
             }
             return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
-        }).ToList();
+        })
+        // the matches still to play first (owner 2026-12-14), then those played, each in kick-off order
+        .OrderBy(x => x.Started).ToList();
 }

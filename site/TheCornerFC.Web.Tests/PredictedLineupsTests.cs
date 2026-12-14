@@ -170,4 +170,27 @@ public class PredictedLineupsTests
         Assert.Equal([1, 2, 3, 5], Enumerable.Range(0, 4).Select(i => PredictedLineups.Slot(i, 4, 5)));
         Assert.Equal([1, 2, 3, 4, 5], Enumerable.Range(0, 5).Select(i => PredictedLineups.Slot(i, 5, 5)));
     }
+
+    [Fact]
+    public async Task The_matches_still_to_play_come_before_those_played()
+    {
+        using var site = Make(subscriber: false, played: 2);
+        var (_, page) = await Get(site, signedIn: false);
+        var order = System.Text.RegularExpressions.Regex.Matches(page, @"<a href=""/match/(\d+)"">").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+        Assert.Equal([102, 103, 104, 105, 100, 101], order);
+    }
+
+    [Fact]
+    public void A_back_three_draws_its_full_backs_in_midfield_and_wingers_without_a_No_10_beside_the_striker()
+    {
+        // Hull's 3-4-3: keeper, three centre-backs, full-backs either side of the two midfielders, wingers either side of the striker
+        var xi = new List<Lineups.XiRow> { new(1, "Keeper", "GK", 70), new(2, "Right", "RB", 70), new(3, "Cb1", "CB", 70), new(4, "Cb2", "CB", 70),
+            new(5, "Cb3", "CB", 70), new(6, "Left", "LB", 70), new(7, "Cm1", "CM", 70), new(8, "Cm2", "CM", 70),
+            new(9, "Rw", "RW", 70), new(10, "Striker", "ST", 70), new(11, "Lw", "LW", 70) };
+        var lines = PredictedLineups.Lines(xi);
+        Assert.Equal([1, 3, 4, 3], lines.Select(l => l.Count));
+        Assert.Equal(["CB", "CB", "CB"], lines[1].Select(p => p.Role));
+        Assert.Equal(["RB", "CM", "CM", "LB"], lines[2].Select(p => p.Role));   // keeper at the top: the right side drawn on the left
+        Assert.Equal(["RW", "ST", "LW"], lines[3].Select(p => p.Role));
+    }
 }
