@@ -6,6 +6,11 @@ history/evidence tables and guards. It does not rewrite existing `odds`, `paper_
 or their history. No additional API requests, polling frequency changes or betting
 selection rule changes are introduced.
 
+**Retired 2026-12-14 (owner's decision).** The jobs no longer place paper bets or record price
+history: `odds_observations` is no longer written, and `db/migrations/20261214_drop_odds_observations.sql`
+drops it. What follows describes the record as it was. Odds are kept only in `odds` (opening and
+closing price per bookmaker), for the model against the bookmakers on Stats.
+
 `odds_observations` records pre-kickoff prices already received by `_store_odds`:
 fixture, bookmaker, API market ID, selection, decimal odds, local `captured_at`,
 provider update time, known kickoff and source. Invalid/absent prices at or below 1

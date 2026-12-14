@@ -2,6 +2,7 @@
 lines the model tests use, and (since 2026-12-14) only the opening and closing prices in odds, no
 history of every change."""
 import unittest
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
@@ -61,6 +62,14 @@ class OnlyChangedPrices(unittest.TestCase):
         check = sql.split("WHERE NOT EXISTS", 1)[1]
         self.assertIn("previous.odds=%(odd)s", check)
         self.assertNotIn("provider_updated_at", check)      # the provider's time is still stored, not compared
+
+
+class HistoryDropped(unittest.TestCase):
+    def test_the_migration_that_drops_the_price_history_is_in_the_schema(self):
+        root = Path(__file__).resolve().parents[1]
+        migration = (root / "db/migrations/20261214_drop_odds_observations.sql").read_text()
+        self.assertIn(migration, (root / "db/schema.sql").read_text())
+        self.assertIn("DROP TABLE IF EXISTS odds_observations;", migration)
 
 
 if __name__ == "__main__":
