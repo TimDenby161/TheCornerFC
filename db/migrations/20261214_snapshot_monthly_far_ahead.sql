@@ -1,4 +1,4 @@
--- Repeatable. Applied 2026-12-14, to production.
+-- Repeatable. Applied 2026-12-14, to staging and to production.
 -- One snapshot a month, not a week, for predictions made more than 60 days before kickoff
 -- (T-142, owner's decision 2026-12-14). After the two thinning passes a fixture still kept about
 -- 50 snapshots, one a week from up to a year ahead, and nothing reads those weeks: P7 takes the
@@ -15,6 +15,8 @@
 --
 -- One transaction: the guards are off inside it only, and a stop part way changes nothing. Run it
 -- when no job is running, staging first; if the SQL editor loses contact, check before rerunning.
+-- On production it left 187k match rows of 707k and 100k line-up rows of 552k; with the two earlier
+-- passes the tables went from 1.06M and 647k rows to that on 2026-12-14.
 BEGIN;
 SET LOCAL statement_timeout = 0;
 
