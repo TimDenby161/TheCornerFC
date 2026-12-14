@@ -1,0 +1,30 @@
+{
+ "id": "MC-0046",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Player Ability uses the club's current rating, not its long-term level",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The club strength stored with each of a player's last 20 appearances is the club's current rating, or the mean of current and long-term, in place of the long-term (LT) rating alone.",
+  "why": "The owner found players at clubs that have improved quickly (Hull, promoted) rated too low: their club level is held near its old long-term value.",
+  "how": "experiments/club_level_speed/run.py: the player_club_strength chronological replay run three times with only the club level changed; one read-only extract.",
+  "hypothesis": "Ability built on the current (or blended) club level predicts a player's next-match adjusted provider rating better than Ability built on the long-term level.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Current or blend chosen on 2023-07 to 2024-06 validation MSE; on 2024-07 onwards its next-match rating MSE at least 0.25% lower than long-term's with the 95% UTC-week bootstrap interval below zero (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/club_level_speed",
+   "model_version": null
+  }
+ },
+ "events": []
+}
