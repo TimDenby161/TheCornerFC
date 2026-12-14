@@ -34,7 +34,7 @@ public static class Nation
         {
             var n = new Named(doc.MatchFields, r);
             return new NatMatch(i, n.S("date") ?? "", Text(n.S("opp")) ?? "", n.S("venue") ?? "", n.I("gf") ?? 0, n.I("ga") ?? 0,
-                Text(n.S("tournament")), n.S("formation"), Text(n.S("coach")), n.I("coach_id"), []);
+                Text(n.S("tournament")), n.S("formation"), (n.S("coach") is { } ch ? ClubData.PlayerName(ch) : null), n.I("coach_id"), []);
         }).ToList();
         var apps = doc.Apps.Select(r =>
         {
@@ -43,8 +43,8 @@ public static class Nation
                 n.I("goals"), n.I("assists"), n.I("yellow"), n.I("red"));
         }).ToList();
         foreach (var a in apps) if (a.Started != 0 && a.Match >= 0 && a.Match < matches.Count) matches[a.Match].Xi.Add(a);
-        var coach = doc.Coach is { Name: { Length: > 0 } name } c ? c with { Name = ClubData.Decode(name) } : doc.Coach;
-        return new(matches, apps, doc.Players.ToDictionary(kv => int.Parse(kv.Key), kv => ClubData.Decode(kv.Value)), coach);
+        var coach = doc.Coach is { Name: { Length: > 0 } name } c ? c with { Name = ClubData.PlayerName(name) } : doc.Coach;
+        return new(matches, apps, doc.Players.ToDictionary(kv => int.Parse(kv.Key), kv => ClubData.PlayerName(kv.Value)), coach);
     }
 
     // The current coach's matches (oldest first). With his start date (when he's the coach on the

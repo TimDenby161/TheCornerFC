@@ -38,7 +38,7 @@ public static class Lineups
 
     // a line-up row from the database: [player, name, role, rank (null where it is for subscribers)]
     public sealed record XiRow(int Pid, string Name, string? Role, double? Rank, double? Trend = null);
-    public static XiRow ReadRow(System.Text.Json.JsonElement[] r) => new(r[0].GetInt32(), Data.ClubData.Decode(r[1].GetString() ?? ""),
+    public static XiRow ReadRow(System.Text.Json.JsonElement[] r) => new(r[0].GetInt32(), Data.ClubData.PlayerName(r[1].GetString() ?? ""),
         r.Length > 2 && r[2].ValueKind == System.Text.Json.JsonValueKind.String ? r[2].GetString() : null,
         r.Length > 3 && r[3].ValueKind == System.Text.Json.JsonValueKind.Number ? r[3].GetDouble() : null);
 

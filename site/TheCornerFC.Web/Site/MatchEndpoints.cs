@@ -167,7 +167,7 @@ public static partial class MatchEndpoints
             {
                 var rows = row?.Why?.Xi?.GetValueOrDefault(team.ToString());
                 var starters = rows is { Length: > 0 }
-                    ? rows.Select(r => new Lineups.Starter(r[0].GetInt32(), ClubData.Decode(r[1].GetString() ?? ""), r[2].GetString() ?? "", null)).ToList() : null;
+                    ? rows.Select(r => new Lineups.Starter(r[0].GetInt32(), ClubData.PlayerName(r[1].GetString() ?? ""), r[2].GetString() ?? "", null)).ToList() : null;
                 return new { name = site.TeamName(team), team = (int?)null, rating = "", score = (object?)null, ranks = false,
                     small = starters is null ? null : SmallJson(starters), starts = false, note = starters is not null ? "" : "Not predicted yet" };
             }

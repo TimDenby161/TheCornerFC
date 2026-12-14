@@ -9,7 +9,10 @@ namespace TheCornerFC.Web.Data;
 public sealed record ClubDoc(
     int Id, double? Start, string[] Fields, JsonElement[][] Matches, Coach? Coach, string[]? Colors,
     Dictionary<string, string>? Teams, Starts? Starts, Dictionary<string, JsonElement[][]>? Positions);
-public sealed record Coach(int? Id, string? Name, string? Since);
+public sealed record Coach(int? Id, string? Name, string? Since)
+{
+    public string? Name { get; init; } = Name is null ? null : ClubData.PlayerName(Name);   // no initials
+}
 
 // matches this season with a line-up, each player's starts by role, every line-up as
 // [player, role, player, role, ...] with its competition and formation, and minutes over 12 months
@@ -74,6 +77,15 @@ public static class ClubData
         return t.Contains('&') ? System.Text.RegularExpressions.Regex.Replace(t, "&(apos|#39|quot|amp|lt|gt);", m => Entities[m.Groups[1].Value]) : t;
     }
 
+    // A player's or coach's name as the site shows it: decoded, without the feed's leading initial ("E. Haaland"
+    // -> "Haaland", "J. P. Smith" -> "Smith"; owner 2026-12-14: never show the initials)
+    public static string PlayerName(string t)
+    {
+        var name = Decode(t);
+        var bare = System.Text.RegularExpressions.Regex.Replace(name, @"^(\p{L}\.\s*)+(?=\p{L})", "");
+        return bare.Length > 1 ? bare : name;
+    }
+
     public static List<Player> Players(SiteDoc site, JsonElement[][] rows)
     {
         var fields = site.PlayerFields ?? [];
@@ -90,7 +102,7 @@ public static class ClubData
             var pos12 = At("positions_12m") is { ValueKind: JsonValueKind.Array } ps ? ps.EnumerateArray().Select(e => e.GetString()!).ToArray() : null;
             double?[]? Doubles(string f) => At(f) is { ValueKind: JsonValueKind.Array } a
                 ? a.EnumerateArray().Select(e => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : (double?)null).ToArray() : null;
-            return new Player(n.I("id") ?? 0, Decode(n.S("name") ?? ""), n.S("position"), n.D("rank"), n.I("team"), n.D("ord"), ranks, pos12,
+            return new Player(n.I("id") ?? 0, PlayerName(n.S("name") ?? ""), n.S("position"), n.D("rank"), n.I("team"), n.D("ord"), ranks, pos12,
                 season is null ? null : new PlayerSeason(season.I("minutes"), season.I("goals"), season.I("assists")),
                 At("seasons") is not { ValueKind: not JsonValueKind.Null },
                 n.I("league"), n.S("nationality"), n.I("age"), n.I("lg_rank"), n.I("lg_n"), Doubles("seasons"),

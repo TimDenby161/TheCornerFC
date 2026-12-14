@@ -47,18 +47,18 @@ public class NationTests
     public void A_nations_file_gives_each_match_the_eleven_that_started_and_reads_encoded_names()
     {
         Assert.Equal(11, Team.Matches[3].Xi.Count);
-        Assert.Equal("N. O'Reilly", Team.PlayerName(13));
+        Assert.Equal("O'Reilly", Team.PlayerName(13));
     }
 
     [Fact]
     public void The_current_coachs_matches_run_from_his_start_date_or_else_his_unbroken_spell()
     {
         var spell = Nation.SpellOf(Team);
-        Assert.Equal(("T. Tuchel", "2025-01-01", true), (spell.Coach, spell.Since, spell.Full));
+        Assert.Equal(("Tuchel", "2025-01-01", true), (spell.Coach, spell.Since, spell.Full));
         Assert.Equal(["2025-03-21", "2025-06-07", "2026-10-06"], spell.Rows.Select(m => m.Date));
-        Assert.Equal("Under T. Tuchel", Nation.SpellLabel(spell));
+        Assert.Equal("Under Tuchel", Nation.SpellLabel(spell));
         var noDate = Nation.SpellOf(Team with { Coach = null });
-        Assert.Equal("T. Tuchel", noDate.Coach);
+        Assert.Equal("Tuchel", noDate.Coach);
         Assert.Equal(3, noDate.Rows.Count);
     }
 
@@ -87,10 +87,10 @@ public class NationTests
     public void The_overview_puts_the_best_in_each_position_of_the_usual_shape_with_everyone_the_coach_has_picked()
     {
         var pitch = Nation.OverviewPitch(List, Team);
-        Assert.Equal(("4-3-3", "T. Tuchel", true), (pitch.Formation, pitch.Coach, pitch.HasShape));
+        Assert.Equal(("4-3-3", "Tuchel", true), (pitch.Formation, pitch.Coach, pitch.HasShape));
         var st = pitch.Boxes.First(b => b.Label == "ST");
         Assert.Equal([(11, false), (50, true), (12, false)], st.Players.Select(x => (x.P.Id, x.Unpicked)));
-        Assert.Equal(("O. Watkins", false, (double?)null), (st.Players[2].P.Name, st.Players[2].P.Listed, st.Players[2].P.Rank));
+        Assert.Equal(("Watkins", false, (double?)null), (st.Players[2].P.Name, st.Players[2].P.Listed, st.Players[2].P.Rank));
         // a player whose own position the shape lacks goes in the nearest it has
         Assert.Contains(pitch.Boxes.First(b => b.Label == "CM").Players, x => x.P.Id == 60);
     }
@@ -124,5 +124,17 @@ public class NationTests
     {
         Assert.Equal("K. UrbaÅski", ClubData.Decode("K. UrbaÅ\u0084ski"));
         Assert.Equal("N. O'Reilly", ClubData.Decode("N. O&apos;Reilly"));
+    }
+
+    [Fact]
+    public void Player_and_coach_names_are_shown_without_their_initials()
+    {
+        Assert.Equal("Haaland", ClubData.PlayerName("E. Haaland"));
+        Assert.Equal("O'Reilly", ClubData.PlayerName("N. O&apos;Reilly"));
+        Assert.Equal("de Ligt", ClubData.PlayerName("M. de Ligt"));
+        Assert.Equal("Smith", ClubData.PlayerName("J. P. Smith"));
+        Assert.Equal("Rodri", ClubData.PlayerName("Rodri"));
+        Assert.Equal("Vinícius Júnior", ClubData.PlayerName("Vinícius Júnior"));
+        Assert.Equal("Tuchel", new Coach(1, "T. Tuchel", null).Name);
     }
 }
