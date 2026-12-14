@@ -1,0 +1,52 @@
+{
+ "id": "MC-0056",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Fantasy points: ease players back in after an injury",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "experiment",
+  "what": "In a player's first three matches after his injury listing ends, either a fitted adjustment to the start and sub chances, or the fixed ramp another public model uses (47%, 78%, 90% of normal).",
+  "why": "Another public FPL model phases returning players in over three or four gameweeks; ours relies on its minutes features (matches since he last played, recent starts) alone.",
+  "how": "experiments/fantasy_return_ramp: replay of the fantasy v1 frozen inputs, v1.7's minutes model; train 2021-23, choice on 2023-24, test 2024-26.",
+  "hypothesis": "The chosen candidate predicts whether returning players play better than v1.7 does, on 2024-26 (log loss of P(play)), without worse expected minutes.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Test: chosen minus v1.7 log loss of P(play) on the returning-player cohort, 95% round-bootstrap interval below 0, and expected-minutes MAE no worse.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/fantasy_return_ramp",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Log loss of P(play), returning-player cohort (first three matches after an injury listing ends), 2024-07 onwards (1,670): A, fitted offsets (chosen on validation), against v1.7",
+   "metric": "other",
+   "delta": -0.14174,
+   "n": 1670,
+   "baseline": 0.68096,
+   "after": 0.53922,
+   "interval": [
+    -0.193204,
+    -0.085758
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails the registered rule: P(play) clearly better, but expected-minutes MAE worse (23.23 against 22.43), which the rule required not to be. The offsets are all positive: v1.7 under-rates players back from injury (first match: played 51%, predicted 25%), so the other public model's ramp (47/78/90%) is worse still (+0.183, 0.149 to 0.215). MAE suits a median, not the mean the model forecasts; that was not registered, so nothing changes. REPORT.md.",
+   "source": "experiments/fantasy_return_ramp/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}
