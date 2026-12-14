@@ -1,16 +1,21 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Spot } from '../../../web/src/lib/lineups.ts';
+import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import type { DetailSection } from '../../../web/src/lib/matchDetail.ts';
 import { DetailSections } from './DetailSections.tsx';
-import { XiPitch } from './XiPitch.tsx';
+import { fitNames } from './fit.ts';
+import { loadStarts, type StartsAnswer } from './starts.ts';
+import { lines, slot, tier } from './pitchRows.ts';
 
 // What opens from a match card (MatchCard.svelte): its line-ups, its model detail and how the
 // prediction did, each in the place the server left for them ([data-card-panels]), and both clubs'
 // expected squads beside their names once the card comes into view. The card itself is the
 // server's; this adds what it asks /match/<id>/... for.
 
-type Side = { label: string; kit: string[] | null; ranks: boolean; spots: Spot[] | null; note: string; score: { hits: number; of: number; cls: string } | null };
+// a starter on the smaller pitch: his Ability, name, and his chance of starting or, once the
+// match is played, whether the model named him and its pick instead
+type Small = { id: number; name: string; role: string; rank: number | null; predicted: boolean | null; instead: { id: number; name: string; rank: number | null } | null; pct: number | null };
+type Side = { name: string; team: number | null; ranks: boolean; small: Small[] | null; starts: boolean; note: string; score: { hits: number; of: number; cls: string } | null };
 type Lineups = { locked?: boolean; sides?: Side[]; marked?: boolean; note?: string };
 type Detail = { locked?: boolean; sections?: DetailSection[]; notes?: string[] };
 type Squad = { attack: number; defence: number; strength: number; recent: number | null; trend: string };
@@ -34,28 +39,72 @@ function toggle(id: number, part: 'lineups' | 'why') {
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const useOpen = () => useSyncExternalStore(subscribe, () => open);
 
+// Both clubs' elevens drawn as Predicted line-ups draws them (owner 2026-12-14): a row for each line
+// of the formation, the two pitches' rows level, each box the player's Ability over his name, then
+// his chance of starting for a match to come, or ringed green or red against the prediction with
+// the model's pick under a miss once it is played
+const Ab = ({ v, ranks }: { v: number | null; ranks: boolean }) => ranks ? <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span> : null;
+const pctOf = (p: number | null | undefined) => (p == null ? null : Math.round(p * 100));
+function SmallPitch({ xi, rows, ranks, starts }: { xi: Small[]; rows: number; ranks: boolean; starts: StartsAnswer | null }) {
+	const chance = new Map<number, number | null>();
+	for (const r of starts?.ok ? starts.rows : []) if (r.pid != null && !chance.has(r.pid)) chance.set(r.pid, pctOf(r.start));
+	const drawn = lines(xi, (s) => s.role);
+	const marked = xi.some((s) => s.predicted != null);
+	const pitch = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const root = pitch.current;
+		if (!root) return;
+		fitNames(root);
+		const watch = new ResizeObserver(() => fitNames(root));
+		watch.observe(root);
+		return () => watch.disconnect();
+	}, [xi, starts]);
+	return <div ref={pitch} className={`sp-pitch sp-rows-${rows}`} data-fit={marked ? '' : undefined}>
+		{drawn.map((line, i) => <div key={i} className={`sp-line sp-slot-${slot(i, drawn.length, rows)}`}>
+			{line.map((s) => {
+				const pct = s.pct ?? chance.get(s.id) ?? null;
+				const verdict = s.predicted === true ? ' · predicted' : s.predicted === false ? ' · not predicted' : '';
+				return <div key={s.id} className="sp-spot">
+					<a className={`sp-box${s.predicted === true ? ' sp-hit' : s.predicted === false ? ' sp-miss' : ''}`} href={`/player/${s.id}`}
+						title={`${s.name} · ${s.role}${ranks && s.rank != null ? ` · Ability ${Math.round(s.rank)}` : ''}${pct != null ? ` · ${pct}% to start` : ''}${verdict}`}>
+						<span className="sp-top"><Ab v={s.rank} ranks={ranks} /><span className="sp-name">{shortName(s.name)}</span></span>
+						{pct != null && s.predicted == null && <span className={`sp-pct sc-${tier(pct)}`}>{pct}%</span>}
+					</a>
+					{s.instead && <a className="sp-alt sp-pick" href={`/player/${s.instead.id}`} title={`The model picked ${s.instead.name} here`}>
+						<Ab v={s.instead.rank} ranks={ranks} /><span className="sp-name">{shortName(s.instead.name)}</span></a>}
+				</div>;
+			})}
+		</div>)}
+	</div>;
+}
+
 function LineupsPanel({ id, finished }: { id: number; finished: boolean }) {
 	// a line-up can change before kick-off, so it is asked for afresh each time it is opened
 	const [d, setD] = useState<Lineups | null | 'loading'>('loading');
+	const [starts, setStarts] = useState<StartsAnswer | null>(null);
 	useEffect(() => { let live = true; get<Lineups>(id, 'lineups').then((x) => live && setD(x)); return () => { live = false; }; }, [id]);
+	// the chances of starting, signed in, for a stored prediction (one question a page, /fantasy/starts)
+	const ask = d && d !== 'loading' && (d.sides || []).some((s) => s.starts);
+	useEffect(() => { let live = true; if (ask) void loadStarts().then((a) => live && setStarts(a)); return () => { live = false; }; }, [ask]);
+	const sides = d && d !== 'loading' ? d.sides || [] : [];
+	// both pitches share their rows: as many as the side with more lines, 3 to 6
+	const rows = Math.min(6, Math.max(3, ...sides.map((s) => (s.small ? lines(s.small, (p) => p.role).length : 0))));
 	return (
 		<div className="fixture-lineup-panel">
 			{d === 'loading' ? <div className="empty-state">Loading {finished ? 'actual line-ups' : 'predicted line-ups'}…</div>
 				: !d ? <div className="empty-state">Couldn't load the line-ups. Try again in a moment.</div>
 				: d.locked ? <div className="empty-state">Predicted line-ups are for subscribers. <Subscriber /></div>
 				: <>
-					<div className="fixture-lineups">
-						{(d.sides || []).map((s) => (
-							<div key={s.label}>
-								<div className={`modal-section${s.score ? ' xi-head' : ''}`}><span>{s.label}</span>{s.score && <span className={`xi-score xi-score-${s.score.cls}`} title="Starters the model predicted">{s.score.hits}/{s.score.of} predicted</span>}</div>
-								{s.spots ? <div className="club-section pp-section"><XiPitch spots={s.spots} kit={s.kit} ranks={s.ranks} /></div> : <div className="page-note">{s.note}</div>}
+					{d.marked && <div className="xi-legend plx-legend"><span><i className="xi-key xi-hit"></i>Predicted to start</span><span><i className="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>}
+					<div className="plx-sides">
+						{sides.map((s) => (
+							<div key={s.name} className="plx-side">
+								<p className="plx-club">{s.team != null ? <a href={`/club/${s.team}`}>{s.name}</a> : <span>{s.name}</span>}
+									{s.score && <span className={`xi-score xi-score-${s.score.cls}`} title="Starters the model predicted">{s.score.hits}/{s.score.of}</span>}</p>
+								{s.small ? <SmallPitch xi={s.small} rows={rows} ranks={s.ranks} starts={starts} /> : <p className="plx-none">{s.note}</p>}
 							</div>
 						))}
 					</div>
-					{d.marked && (
-						<div className="xi-legend"><span><i className="xi-key xi-hit"></i>Predicted to start</span><span><i className="xi-key xi-miss"></i>Not predicted</span>
-							<span><i className="xi-key-pick">Name <b>70</b></i>The model's pick instead, with his rank going into the match</span></div>
-					)}
 					{d.note && <div className="page-note">{d.note}</div>}
 				</>}
 		</div>

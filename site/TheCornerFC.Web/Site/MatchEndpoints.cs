@@ -107,27 +107,39 @@ public static partial class MatchEndpoints
         });
     }
 
-    static object SpotsJson(List<Lineups.Spot> spots) => spots.Select(s => new
-    {
-        id = s.Id, name = s.Name, label = s.Label, x = s.X, y = s.Y, rank = s.Rank, chance = s.Chance, mins = s.Mins, predicted = s.Predicted,
-        instead = s.Instead is { } i ? new { name = i.Name, rank = i.Rank } : null, tip = s.Tip, trend = s.Trend,
-    }).ToList();
-
     // A match to come: the model's predicted XI for each side as stored (predicted_lineups), each
     // starter with his rank in the position he is picked in, as his own page has it, not the rank
     // over his recent matches the stored line-up carries: one read for both elevens
     static async Task<Dictionary<string, List<Lineups.XiRow>>> WithSlotRanks(Database db, SiteDoc site, string? token, Dictionary<string, JsonElement[][]>? xi)
     {
         var exact = (xi ?? []).ToDictionary(kv => kv.Key, kv => kv.Value.Select(Site.Lineups.ReadRow).ToList());
-        var ids = exact.Values.SelectMany(rows => rows.Select(r => r.Pid)).ToArray();
+        var players = await PlayersOf(db, site, token, exact.Values.SelectMany(rows => rows.Select(r => r.Pid)));
+        return exact.ToDictionary(kv => kv.Key, kv => Site.Lineups.WithSlotRank(kv.Value, players));
+    }
+
+    // The players named, as this visitor may see them: one read
+    static async Task<Dictionary<int, Player>> PlayersOf(Database db, SiteDoc site, string? token, IEnumerable<int> pids)
+    {
+        var ids = pids.Distinct().ToArray();
         PlayersAnswer? answer = null;
         if (ids.Length > 0)
             try { answer = await db.AskAs<PlayersAnswer>(token, "site_players", new { p_ids = ids, p_limit = ids.Length }); }
             catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { }
         var players = new Dictionary<int, Player>();
         foreach (var p in ClubData.Players(site, answer?.Rows ?? [])) players[p.Id] = p;
-        return exact.ToDictionary(kv => kv.Key, kv => Site.Lineups.WithSlotRank(kv.Value, players));
+        return players;
     }
+
+    // An eleven for the smaller pitch Predicted line-ups draws (owner 2026-12-14: a match's line-ups
+    // drawn the same way there): each starter's Ability, his name, and his chance of starting or,
+    // for a finished match, whether the model named him and its pick instead (the browser puts them
+    // in the formation's rows, XiStarts.tsx)
+    static object SmallJson(List<Lineups.Starter> xi) => xi.Select(s => new
+    {
+        id = s.Id, name = s.Name, role = s.Label, rank = s.Rank, predicted = s.Predicted,
+        instead = s.Instead is { } i ? new { id = i.Id, name = i.Name, rank = i.Rank } : null,
+        pct = s.Chance is { } c ? Js.RoundInt(c) : (int?)null,
+    }).ToList();
 
     // The model's predicted XI for one side of a match to come (the club XI tab, T-082: the XI the
     // match's line-up panel shows and its after-match marks score), or null when none is stored or
@@ -154,11 +166,10 @@ public static partial class MatchEndpoints
             object NationSide(int team)
             {
                 var rows = row?.Why?.Xi?.GetValueOrDefault(team.ToString());
-                var xi = rows is { Length: > 0 }
-                    ? Site.Lineups.Spots(rows.Select(r => new Lineups.Starter(r[0].GetInt32(), ClubData.Decode(r[1].GetString() ?? ""), r[2].GetString() ?? "", null)).ToList(), false)
-                    : null;
-                return new { label = site.TeamName(team), score = (object?)null, kit = (string[]?)null, ranks = false, spots = xi is null ? null : SpotsJson(xi),
-                    note = xi is not null ? "" : "No predicted XI for this team." };
+                var starters = rows is { Length: > 0 }
+                    ? rows.Select(r => new Lineups.Starter(r[0].GetInt32(), ClubData.Decode(r[1].GetString() ?? ""), r[2].GetString() ?? "", null)).ToList() : null;
+                return new { name = site.TeamName(team), team = (int?)null, score = (object?)null, ranks = false,
+                    small = starters is null ? null : SmallJson(starters), starts = false, note = starters is not null ? "" : "Not predicted yet" };
             }
             return new { sides = new[] { NationSide(m.Home), NationSide(m.Away) }, marked = false,
                 note = "From each side's recent national team matches. Call-ups, injuries and suspensions aren't known before the team sheet." };
@@ -169,28 +180,31 @@ public static partial class MatchEndpoints
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { fx = null; }
         // predicted line-ups are for subscribers
         if (!finished && (fx?.Locked == true || paywall)) return new { locked = true };
-        var exact = finished
-            ? (fx?.Actual ?? []).ToDictionary(kv => kv.Key, kv => kv.Value.Select(Site.Lineups.ReadRow).ToList())
-            : await WithSlotRanks(db, site, token, fx?.Xi);
-
-        async Task<object> Side(int team, bool home)
+        // a finished match: each player's Ability in the position he played or was picked in, as his
+        // own page has it (owner 2026-12-14, as Predicted line-ups: not the rank from his last 20
+        // games the match keeps, which jumps about); the kept one where there is none
+        Dictionary<string, List<Lineups.XiRow>>? prematch = null;
+        Dictionary<string, List<Lineups.XiRow>> exact;
+        if (finished)
         {
-            double? rating = home ? m.HomeXi : m.AwayXi, recent = home ? m.HomeRecentXi : m.AwayRecentXi;
-            // the heading's number is the average of the ranks on the pitch under it: the stored XI
-            // rating for a finished match, the eleven's average rank in their positions for one to come
-            string Heading(int? average) => $"{site.TeamName(team)}{(finished
-                ? rating is { } rt ? $" · rating {Js.RoundInt(rt)}{(recent is { } rc ? $" (recent {Js.RoundInt(rc)})" : "")}" : ""
-                : average is { } a ? $" · average rank {a}" : "")}";
-            ClubBase? club;
-            try { club = await ClubBase.Load(db, team.ToString()); }
-            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { club = null; }
-            var colors = club?.Doc?.Colors;
-            string[]? kit = colors is { Length: > 0 } && HexRe().IsMatch(colors[0])
-                ? [colors[0], colors.Length > 1 && HexRe().IsMatch(colors[1]) ? colors[1] : "ffffff"] : null;
+            exact = (fx?.Actual ?? []).ToDictionary(kv => kv.Key, kv => kv.Value.Select(Site.Lineups.ReadRow).ToList());
+            prematch = (fx?.Prematch ?? []).ToDictionary(kv => kv.Key, kv => kv.Value.Select(Site.Lineups.ReadRow).ToList());
+            var players = await PlayersOf(db, site, token, exact.Values.Concat(prematch.Values).SelectMany(rows => rows.Select(r => r.Pid)));
+            List<Lineups.XiRow> Now(List<Lineups.XiRow> rows) => rows.Select(r => r with
+            {
+                Rank = players.TryGetValue(r.Pid, out var p) && Site.Lineups.RankIn(p, r.Role is { Length: > 0 } role ? role : "CM") is { } ab ? ab : r.Rank,
+            }).ToList();
+            exact = exact.ToDictionary(kv => kv.Key, kv => Now(kv.Value));
+            prematch = prematch.ToDictionary(kv => kv.Key, kv => Now(kv.Value));
+        }
+        else exact = await WithSlotRanks(db, site, token, fx?.Xi);
+
+        async Task<object> Side(int team)
+        {
             if (exact.GetValueOrDefault(team.ToString()) is { Count: > 0 } listed)
             {
                 var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
-                var predicted = finished ? fx?.Prematch?.GetValueOrDefault(team.ToString())?.Select(Site.Lineups.ReadRow).ToList() : null;
+                var predicted = finished ? prematch?.GetValueOrDefault(team.ToString()) : null;
                 object? score = null;
                 if (predicted is { Count: > 0 })
                 {
@@ -198,19 +212,23 @@ public static partial class MatchEndpoints
                     xi = markedXi;
                     score = new { hits, of = xi.Count, cls = hits >= 9 ? "good" : hits >= 7 ? "ok" : "poor" };
                 }
-                return new { label = Heading(Site.Lineups.AverageRank(xi.Select(s => s.Rank))), kit, ranks = true, spots = SpotsJson(Site.Lineups.Spots(xi)), note = "", score };
+                // a stored prediction to come: the chances of starting are the browser's to ask for, signed in
+                return new { name = site.TeamName(team), team = (int?)team, ranks = true, small = SmallJson(xi), starts = !finished && token is not null, note = "", score };
             }
-            if (finished) return new { label = Heading(null), kit, ranks = true, spots = (object?)null, score = (object?)null, note = "No actual line-up for this team." };
+            if (finished) return new { name = site.TeamName(team), team = (int?)team, ranks = true, small = (object?)null,
+                starts = false, score = (object?)null, note = "No line-up" };
             // no stored prediction: the one the squad model gives for a match in this competition
+            ClubBase? club;
+            try { club = await ClubBase.Load(db, team.ToString()); }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { club = null; }
             var picks = club is null ? null : Depth.PredictedXi((await club.SquadFor(db, token, m.League)).Depth);
             var starters = picks?.Select(p => new Lineups.Starter(p.P.Id, p.P.Name, p.Box.Label, p.Rank, p.Chance, p.Mins)).ToList();
-            return new { label = Heading(Site.Lineups.AverageRank((starters ?? []).Select(s => s.Rank))), kit, ranks = true, score = (object?)null,
-                note = starters is not null ? "" : "No predicted XI for this team.", spots = starters is null ? null : SpotsJson(Site.Lineups.Spots(starters)) };
+            return new { name = site.TeamName(team), team = (int?)team, ranks = true, score = (object?)null, starts = false,
+                note = starters is not null ? "" : "Not predicted yet", small = starters is null ? null : SmallJson(starters) };
         }
-        var sides = await Task.WhenAll(Side(m.Home, true), Side(m.Away, false));
+        var sides = await Task.WhenAll(Side(m.Home), Side(m.Away));
         return new { sides, marked = finished && fx?.Prematch is not null, note = "" };
     }
 
     [GeneratedRegex("^[0-9]{1,10}$")] private static partial Regex IdRe();
-    [GeneratedRegex("^[0-9a-f]{6}$", RegexOptions.IgnoreCase)] private static partial Regex HexRe();
 }

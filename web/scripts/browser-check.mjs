@@ -212,7 +212,7 @@ for (const comp of [39, 40, 140, 78]) {
 	if (played) { await open(`/matches?c=${comp}&d=${played}`); break; }
 }
 await run(`document.querySelector('#matches-list .match-card .match-score')?.click()`); await sleep(2500);
-check('a card opens its line-ups: two elevens on pitches', (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .pp-pitch').length`)) === 2 && (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .xi-spot').length`)) === 22, `${await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .xi-spot').length`)} players`);
+check('a card opens its line-ups: two elevens on pitches', (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .sp-pitch').length`)) === 2 && (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .sp-box').length`)) === 22, `${await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel .sp-box').length`)} players`);
 await run(`document.querySelectorAll('#matches-list .match-card')[1]?.querySelector('.why-toggle')?.click()`); await sleep(1800);
 check('opening another card\'s model detail closes the first card', (await run(`document.querySelectorAll('#matches-list .fixture-lineup-panel').length`)) === 0 && (await run(`document.querySelectorAll('#matches-list .why-detail .why-sec').length`)) >= 2, `${await run(`document.querySelectorAll('#matches-list .why-detail .why-sec').length`)} sections`);
 // its detail works through the steps to the chances (written by the nightly export from 2026-10-18)
@@ -240,7 +240,7 @@ if (exampleHref) await open(exampleHref);
 check('"See an example" on a locked card opens a finished match as the example', exampleHref === '/match/example' && (await until(`/^\\/match\\/\\d+$/.test(location.pathname) && location.search === '?example=1' && !!document.querySelector('.match-example') && document.querySelector('.match-page .match-card')?.dataset.finished === '1'`)), `${await run('location.pathname + location.search')}`);
 check('each card links to the match\'s own page', /^\/match\/\d+$/.test(matchHref), matchHref);
 if (matchHref) await open(matchHref);
-const matchPage = await until(`document.querySelectorAll('.match-page .fixture-lineup-panel .xi-spot').length === 22 && document.querySelectorAll('.match-page .why-detail .why-sec').length >= 2`);
+const matchPage = await until(`document.querySelectorAll('.match-page .fixture-lineup-panel .sp-box').length === 22 && document.querySelectorAll('.match-page .why-detail .why-sec').length >= 2`);
 check('a match\'s own page: its card with the line-ups and model detail open, both sides in its name', matchPage && / v /.test(await run(`document.querySelector('h1.app-title')?.textContent`)) && / vs? .* · /.test(await run('document.title')), `${await run('location.pathname')} · ${await run('document.title')}`);
 
 // Leagues: the list, a league's page and its tabs, a country's page
