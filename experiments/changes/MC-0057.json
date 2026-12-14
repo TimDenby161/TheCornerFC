@@ -1,0 +1,30 @@
+{
+ "id": "MC-0057",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Fantasy points: fairer chances for players back from injury",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "experiment",
+  "what": "Fantasy v1.8: in a player's first three league matches after an injury absence, fitted offsets raise his start and sub chances; captured beside v1.7, not shown.",
+  "why": "MC-0056 found v1.7 under-rates players back from injury (first match back: 51% played, 25% predicted); its fitted offsets were better on who plays but failed a minutes check (MAE) that suits a median, and its test has been read.",
+  "how": "fantasy.predict_team (return_offsets), fantasy_snapshots (past injury lists, returning players' k), fantasy_params_v1_8.json; experiments/fantasy_v1_8.",
+  "hypothesis": "v1.8 predicts whether returning players play better than v1.7 on live rounds (log loss of P(play)), with expected minutes no worse by squared error.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "P21: v1.8 minus v1.7 log loss of P(play) on the returning-player cohort, 95% round-bootstrap interval below 0, and cohort minutes squared error no worse, at 8 Premier League rounds and 150 cohort rows.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/fantasy_v1_8",
+   "model_version": null
+  }
+ },
+ "events": []
+}
