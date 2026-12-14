@@ -5,7 +5,7 @@
 // from another position), his Ability and the rest of the position's chance, so the two add up to 100%. The server draws the
 // names (Pages/PredictedLineups.cshtml); the chances come from the browser's question to /fantasy/starts (asked once
 // for the page, loadStarts), never from the page.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import { xiSpots } from '../../../web/src/lib/depth.ts';
 import { GROUP_OF } from '../../../web/src/lib/playerFilters.ts';
@@ -71,11 +71,32 @@ export function lines<T>(xi: T[], role: (t: T) => string): T[][] {
 
 const Ab = ({ v }: { v: number | null }) => <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span>;
 
+// A name that doesn't fit its box shrinks half a pixel at a time, to FIT_MIN at the least, so every
+// name shows in full (owner 2026-12-14); sizes set through the style object, which the page's
+// security policy allows (no style attributes in the markup)
+export const FIT_MIN = 7;
+function fitNames(root: HTMLElement) {
+	for (const el of root.querySelectorAll<HTMLElement>('.sp-name')) {
+		el.style.removeProperty('font-size');
+		let size = parseFloat(getComputedStyle(el).fontSize);
+		while (el.scrollWidth > el.clientWidth + 0.5 && size > FIT_MIN) { size -= 0.5; el.style.fontSize = `${size}px`; }
+	}
+}
+
 export function XiStarts({ email, team, xi, squad }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, SquadEntry> | null }) {
 	const [answer, setAnswer] = useState<StartsAnswer | null>(null);
 	useEffect(() => { if (email) void loadStarts().then(setAnswer); }, [email]);
 	const lines = useMemo(() => startRows(xi, team, answer?.ok ? answer.rows : [], squad ?? {}), [xi, team, answer, squad]);
-	return <div className="sp-pitch">
+	const pitch = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const root = pitch.current;
+		if (!root) return;
+		fitNames(root);
+		const watch = new ResizeObserver(() => fitNames(root));
+		watch.observe(root);
+		return () => watch.disconnect();
+	}, [lines]);
+	return <div ref={pitch} className="sp-pitch">
 		{lines.map((line, i) => <div key={i} className="sp-line">
 			{line.map((s) => <div key={s.pid} className="sp-spot">
 				<a className="sp-box" href={`/player/${s.pid}`} title={`${s.name} · ${s.role}${s.ability != null ? ` · Ability ${Math.round(s.ability)}` : ''}${s.pct != null ? ` · ${s.pct}% to start` : ''}`}>
