@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { startRows } from './XiStarts.tsx';
+import { fit, startRows, type SquadEntry } from './XiStarts.tsx';
 import type { StartRow } from './WhoStartsPage.tsx';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
-const row = (pid: number, name: string, position: string, start: number | null, teamId = 42): StartRow =>
-	({ name, team: 'Arsenal', short: 'ARS', opponent: 'Leeds', home: true, position, start, sixty: start, minutes: 80, points: 5, news: null, pid, teamId });
+const row = (pid: number, name: string, start: number | null, teamId = 42): StartRow =>
+	({ name, team: 'Arsenal', short: 'ARS', opponent: 'Leeds', home: true, position: 'M', start, sixty: start, minutes: 80, points: 5, news: null, pid, teamId });
 
 // a 4-3-3
 const xi: XiRow[] = [[1, 'Raya', 'GK', 80], [2, 'White', 'RB', 80], [3, 'Saliba', 'CB', 80], [4, 'Gabriel', 'CB', 80], [5, 'Calafiori', 'LB', 80],
 	[6, 'Rice', 'CM', 80], [7, 'Zubimendi', 'DM', 80], [8, 'Ødegaard', 'AM', 80], [9, 'Saka', 'RW', 80], [10, 'Gyökeres', 'ST', 80], [11, 'Martinelli', 'LW', 80]];
 const flat = (rows: ReturnType<typeof startRows>) => rows.flat();
+const spot = (rows: ReturnType<typeof startRows>, pid: number) => flat(rows).find((s) => s.pid === pid)!;
 
 describe('The smaller pitch', () => {
 	it('puts the eleven in rows, keeper first, every player once', () => {
@@ -19,30 +20,44 @@ describe('The smaller pitch', () => {
 		expect(rows.map((r) => r.length)).toEqual([1, 4, 2, 3, 1]);
 		expect(flat(rows).every((s) => s.pct == null && s.alt == null)).toBe(true);
 	});
-	it('gives each starter his chance, and under 100% the likeliest player out of the eleven for his position', () => {
-		const rows = [row(9, 'Saka', 'M', 0.55), row(1, 'Raya', 'G', 0.998), row(20, 'Madueke', 'M', 0.4), row(21, 'Kepa', 'G', 0.02),
-			row(22, 'Nwaneri', 'M', 0.3), row(23, 'Elsewhere', 'M', 0.9, 99), row(24, 'Locked', 'M', null)];
-		const spots = flat(startRows(xi, 42, rows));
-		const saka = spots.find((s) => s.pid === 9)!, raya = spots.find((s) => s.pid === 1)!;
-		expect(saka.pct).toBe(55);
-		expect(saka.alt).toEqual({ pid: 20, name: 'Madueke', pct: 40, ability: null });
-		expect(raya.pct).toBe(100);
-		expect(raya.alt).toBeNull();
+	it('gives each starter his chance and Ability, and no stand-in at 100%', () => {
+		const rows = startRows(xi, 42, [row(1, 'Raya', 0.998), row(9, 'Saka', 0.55)]);
+		expect(spot(rows, 9)).toMatchObject({ pct: 55, ability: 80 });
+		expect(spot(rows, 1)).toMatchObject({ pct: 100, alt: null });
+	});
+});
+
+describe('Who stands in for a position', () => {
+	const squad: Record<string, SquadEntry> = {
+		20: [77, 'RW', null], 21: [74, 'LW', ['RW']], 22: [76, 'RB', ['LB']], 23: [82, 'CB', null], 24: [70, 'LB', null], 25: [72, 'CM', null]
+	};
+	it('a player who plays the position fits best, the other side next, any other position not at all', () => {
+		expect(fit('RW', squad[20])).toBe(2);
+		expect(fit('RW', squad[21])).toBe(2);
+		expect(fit('LW', squad[20])).toBe(1);
+		expect(fit('LB', squad[23])).toBe(0);
+		expect(fit('LB', undefined)).toBe(0);
+	});
+	it('takes the likeliest starter who plays the position, with his Ability', () => {
+		const rows = startRows(xi, 42, [row(9, 'Saka', 0.55), row(20, 'Madueke', 0.4), row(21, 'Nwaneri', 0.3)], squad);
+		expect(spot(rows, 9).alt).toEqual({ pid: 20, name: 'Madueke', pct: 40, ability: 77 });
+	});
+	it('never a centre-back at left-back, however likely he is to start', () => {
+		const rows = startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(23, 'Saliba2', 0.9), row(24, 'Lewis-Skelly', 0.07)], squad);
+		expect(spot(rows, 5).alt?.name).toBe('Lewis-Skelly');
+		expect(startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(23, 'Saliba2', 0.9)], squad).flat().find((s) => s.pid === 5)!.alt).toBeNull();
+	});
+	it('falls back to the same position on the other side', () => {
+		const rows = startRows(xi, 42, [row(2, 'White', 0.7), row(24, 'Lewis-Skelly', 0.3)], { 24: [70, 'LB', null] });
+		expect(spot(rows, 2).alt?.name).toBe('Lewis-Skelly');
 	});
 	it('lets the least certain starter choose first, and no one stands in twice', () => {
-		const rows = [row(9, 'Saka', 'M', 0.9), row(11, 'Martinelli', 'M', 0.5), row(20, 'Madueke', 'M', 0.4)];
-		const spots = flat(startRows(xi, 42, rows));
-		expect(spots.find((s) => s.pid === 11)!.alt?.name).toBe('Madueke');
-		expect(spots.find((s) => s.pid === 9)!.alt).toBeNull();
+		const rows = startRows(xi, 42, [row(9, 'Saka', 0.9), row(11, 'Martinelli', 0.5), row(21, 'Nwaneri', 0.4)], squad);
+		expect(spot(rows, 11).alt?.name).toBe('Nwaneri');
+		expect(spot(rows, 9).alt).toBeNull();
 	});
-	it('carries each starter\'s Ability, and a stand-in\'s from the squad', () => {
-		const spots = flat(startRows(xi, 42, [row(9, 'Saka', 'M', 0.55), row(20, 'Madueke', 'M', 0.4)], { 20: 77.6 }));
-		const saka = spots.find((s) => s.pid === 9)!;
-		expect(saka.ability).toBe(80);
-		expect(saka.alt?.ability).toBe(77.6);
-	});
-	it('falls back to the next closest position', () => {
-		const spots = flat(startRows(xi, 42, [row(10, 'Gyökeres', 'F', 0.7), row(30, 'Havertz', 'M', 0.35)]));
-		expect(spots.find((s) => s.pid === 10)!.alt?.name).toBe('Havertz');
+	it('leaves out other clubs\' players and locked rows', () => {
+		const rows = startRows(xi, 42, [row(9, 'Saka', 0.5), row(20, 'Elsewhere', 0.9, 99), row(21, 'Locked', null)], squad);
+		expect(spot(rows, 9).alt).toBeNull();
 	});
 });

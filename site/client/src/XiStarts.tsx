@@ -1,20 +1,32 @@
 // One predicted eleven on Predicted line-ups (owner 2026-12-14: Who starts on the pitches, then a
 // smaller pitch). Each line of the formation is a row, keeper at the top, so no two boxes can
 // overlap. A box is the player's Ability, name and chance of starting; under it, where that is
-// below 100%, the club's likeliest other player for the position, his Ability and chance. The server draws the
+// below 100%, the club's likeliest other player to start in that position (owner: never a player
+// from another position), his Ability and chance. The server draws the
 // names (Pages/PredictedLineups.cshtml); the chances come from the browser's question to /fantasy/starts (asked once
 // for the page, loadStarts), never from the page.
 import { useEffect, useMemo, useState } from 'react';
 import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import { xiSpots } from '../../../web/src/lib/depth.ts';
+import { GROUP_OF } from '../../../web/src/lib/playerFilters.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 import { loadStarts, type StartRow, type StartsAnswer } from './WhoStartsPage.tsx';
 
-// The fantasy list's position letters that can stand in at each role, the closest first
-export const COVER: Record<string, string[]> = {
-	GK: ['G'], CB: ['D'], LB: ['D'], RB: ['D'], LWB: ['D', 'M'], RWB: ['D', 'M'],
-	DM: ['M', 'D'], CM: ['M'], LM: ['M', 'F'], RM: ['M', 'F'], AM: ['M', 'F'], LW: ['M', 'F'], RW: ['M', 'F'], ST: ['F', 'M']
-};
+// A squad player as the page gives him: [Ability, main position, positions he has started in for
+// a quarter of his minutes over 12 months]
+export type SquadEntry = [number | null, string | null, string[] | null];
+
+// How well a squad player fits a position: 2 it is his main position or one he has started in over
+// 12 months, 1 the same position on the other side (a right-back at left-back, one winger for
+// another: the same group), 0 not at all
+export function fit(role: string, p: SquadEntry | undefined): number {
+	if (!p) return 0;
+	const [, main, played] = p;
+	const roles = [main, ...(played ?? [])].filter((r): r is string => !!r);
+	if (roles.includes(role)) return 2;
+	const group = GROUP_OF[role];
+	return group && roles.some((r) => GROUP_OF[r] === group) ? 1 : 0;
+}
 
 export type Alt = { pid: number; name: string; pct: number; ability: number | null };
 export type StartSpot = { pid: number; name: string; role: string; ability: number | null; pct: number | null; alt: Alt | null };
@@ -24,9 +36,10 @@ const pctOf = (p: number | null | undefined) => (p == null ? null : Math.round(p
 export const tier = (c: number) => (c >= 80 ? 4 : c >= 60 ? 3 : c >= 40 ? 2 : 1);
 
 // The eleven in rows, top to bottom and left to right, each with his chance and, under 100%, the
-// club's likeliest player out of the eleven for his position. The least certain starters choose
-// first, and no one stands in for two positions. squad: the club's players' Ability by id.
-export function startRows(xi: XiRow[], team: number, rows: StartRow[], squad: Record<string, number> = {}): StartSpot[][] {
+// club's likeliest player out of the eleven to start in his position: one who plays it, else the
+// same position on the other side, else no one. The least certain starters choose first, and no one
+// stands in for two positions. squad: the club's players by id.
+export function startRows(xi: XiRow[], team: number, rows: StartRow[], squad: Record<string, SquadEntry> = {}): StartSpot[][] {
 	const byPid = new Map<number, StartRow>();
 	for (const r of rows) if (r.pid != null && !byPid.has(r.pid)) byPid.set(r.pid, r);
 	const inXi = new Set(xi.map(([id]) => id));
@@ -35,9 +48,9 @@ export function startRows(xi: XiRow[], team: number, rows: StartRow[], squad: Re
 	const spots = xi.map(([pid, name, role, rank]): StartSpot => ({ pid, name, role: role ?? 'CM', ability: rank, pct: pctOf(byPid.get(pid)?.start), alt: null }));
 	const used = new Set<number>();
 	for (const s of [...spots].filter((s) => s.pct != null && s.pct < 100).sort((a, b) => a.pct! - b.pct!)) {
-		for (const letter of COVER[s.role] ?? ['M']) {
-			const r = bench.find((b) => b.position === letter && !used.has(b.pid!));
-			if (r) { used.add(r.pid!); s.alt = { pid: r.pid!, name: r.name, pct: pctOf(r.start)!, ability: squad[r.pid!] ?? null }; break; }
+		for (const want of [2, 1]) {
+			const r = bench.find((b) => !used.has(b.pid!) && fit(s.role, squad[b.pid!]) === want);
+			if (r) { used.add(r.pid!); s.alt = { pid: r.pid!, name: r.name, pct: pctOf(r.start)!, ability: squad[r.pid!]?.[0] ?? null }; break; }
 		}
 	}
 	return lines(spots, (s) => s.role);
@@ -56,7 +69,7 @@ export function lines<T>(xi: T[], role: (t: T) => string): T[][] {
 
 const Ab = ({ v }: { v: number | null }) => <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span>;
 
-export function XiStarts({ email, team, xi, squad }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, number> | null }) {
+export function XiStarts({ email, team, xi, squad }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, SquadEntry> | null }) {
 	const [answer, setAnswer] = useState<StartsAnswer | null>(null);
 	useEffect(() => { if (email) void loadStarts().then(setAnswer); }, [email]);
 	const lines = useMemo(() => startRows(xi, team, answer?.ok ? answer.rows : [], squad ?? {}), [xi, team, answer, squad]);

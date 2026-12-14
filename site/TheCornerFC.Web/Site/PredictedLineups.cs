@@ -17,8 +17,9 @@ public static class PredictedLineups
     // What site_lineups answers for a match: the predicted elevens by club, or locked
     public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi);
 
-    // Squad: the club's players' Ability by id (a subscriber's), for who could stand in
-    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, double>? Squad = null);
+    // Squad: the club's players by id (a subscriber's), for who could stand in: [Ability, main
+    // position, positions he has started in over 12 months]
+    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, object?[]>? Squad = null);
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
@@ -58,7 +59,7 @@ public static class PredictedLineups
 
     // The round's matches, each with its elevens where the answers have them (answers: by match id).
     // With the round's players: each starter's Ability in the position he is picked in (as a match
-    // card has it) and each club's squad by Ability
+    // card has it) and each club's squad with Ability and positions
     public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now,
                                       IReadOnlyDictionary<int, Data.Player>? players = null) =>
         matches.Select(m =>
@@ -69,7 +70,7 @@ public static class PredictedLineups
             {
                 var xi = XiOf(a, team);
                 if (players is null || xi is null) return new(team, site.TeamName(team), xi);
-                var squad = players.Values.Where(p => p.Team == team && p.Rank is not null).ToDictionary(p => p.Id, p => p.Rank!.Value);
+                var squad = players.Values.Where(p => p.Team == team).ToDictionary(p => p.Id, p => new object?[] { p.Rank, p.Position, p.Positions12m });
                 return new(team, site.TeamName(team), Lineups.WithSlotRank(xi, players), squad);
             }
             return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
