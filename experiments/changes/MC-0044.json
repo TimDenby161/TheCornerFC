@@ -1,0 +1,30 @@
+{
+ "id": "MC-0044",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Chance of starting knows busy weeks and how each position rotates",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "Adds to the start model (MC-0043): whether a player who started last time faces a short rest, a match within 4 days after, or a cup or European match within 4 days; and recent starts weighed differently for keepers, defenders and forwards. Three candidates (busy weeks, position, both) against the released model.",
+  "why": "The owner asked whether the predicted XI accounts for rotation in busy weeks and by position. The start model weighs a keeper's recent starts as a winger's and doesn't know the fixture calendar.",
+  "how": "experiments/lineup_rotation/run.py: a light replay of the released pick rule on its own candidate pool; one read-only extract. A release would move the features into player_ratings.py with a test that they match.",
+  "hypothesis": "More correct starters per predicted XI than the released start model, mostly in busy weeks.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Chosen on 2023/24 validation; on test (2024-07-01 to 2026-12-13) at least +0.05 correct starters per team-match over the released model with the 95% week-bootstrap interval above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_rotation",
+   "model_version": null
+  }
+ },
+ "events": []
+}
