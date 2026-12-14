@@ -1,0 +1,37 @@
+{
+ "id": "MC-0050",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Predicted line-ups place each player in the slot he fits best",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "The start model's eleven are placed into the team's usual formation by the largest total role fit over all of them, each player's last start counting as much as his other starts in the window together, in place of slot by slot from the likeliest starter down. Who is picked does not change.",
+  "why": "A regular who sometimes plays wide took a central slot and left a central midfielder the wide one (Hull, 14 December). MC-0049 found the new placement puts more predicted players where they then start.",
+  "how": "player_ratings.SLOT_BEST_FIT, _place_best and _assign (an exact assignment in plain Python), last_start kept through the run; each snapshot candidate carries last_role for the match-day re-pick. tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0049: about 0.18 more predicted players a team-match in the role group they start in, with the same correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: role and line accuracy of correctly predicted starters, against the previous version's, with correct starters unchanged.",
+  "code": {
+   "commit": "600abf30f",
+   "experiment": "experiments/lineup_slots",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "deployed",
+   "commit": "b1bdc4be0",
+   "note": "Reached main 2026-12-14; the next nightly run registers the new line-up model version and places its predicted line-ups this way."
+  }
+ ]
+}

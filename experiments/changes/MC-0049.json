@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner asked for the line-ups to be as accurate as possible and agreed to release it after the backtest pass (+0.18 players a team-match in the right role group). Released to staging in 600abf30f; a new line-up model version starts its own live record."
+  },
+  {
+   "date": "2026-12-14",
+   "type": "released",
+   "as": "MC-0050",
+   "note": "Released at its tested setting (recent_role: best total fit, last start counting as much as the rest) as MC-0050, on main 2026-12-14."
   }
  ]
 }
