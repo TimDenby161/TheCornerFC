@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Mean absolute error, Ability at the cut-off against his evidence for the rest of the season, 2022/23 and 2023/24 development (12 cut-offs, 21,356 player-cut-offs, 3,920 players): base against half-lives of 30, 60, 120 and 240 days",
+   "metric": "other",
+   "delta": 0.0076,
+   "n": 21356,
+   "baseline": 4.8001,
+   "after": 4.7925,
+   "interval": [
+    0.0004,
+    0.0145
+   ],
+   "interval_level": 0.95,
+   "meaningful": "No help shown: base 4.800; 30 days 4.958 (worse by 0.16), 60 days 4.830 (worse by 0.03), 120 days 4.799, 240 days 4.793 (better by 0.008, under the 0.05 tie margin). The shorter the half-life the worse, for outfield players and keepers alike. Recent matches are mostly noise around a player's level, so base was kept and the test period was not read, as registered. Nothing changes.",
+   "source": "experiments/recent_form/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-14",
+   "type": "correction",
+   "of": "registration",
+   "text": "Development was 2022/23 and 2023/24, not from 2021/22: as of a 2021/22 cut-off the age curve can't be fitted (too few back-to-back seasons), so that season was dropped before any score was read (DESIGN.md, amendment 2, commit 515a4f5dc). Arms, test period and bars unchanged."
+  }
+ ]
 }
