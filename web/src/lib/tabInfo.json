@@ -1,36 +1,6 @@
 {
-	"model": {
-		"intro": "How good the match model is, shown in the open: every prediction is stored before kick-off and can't be changed afterwards, and every change to the model is tested before it goes live, by a test written before its result was seen.",
-		"more": "evidence",
-		"key": [
-			[
-				"Log loss",
-				"How surprised the model was by what happened, averaged over every match. Lower is better. Giving every match the usual home, draw and away rates scores about 1.07."
-			],
-			[
-				"Brier score",
-				"The squared gap between the chances given and what happened. Lower is better."
-			],
-			[
-				"Right results",
-				"How often the outcome the model made most likely happened."
-			],
-			[
-				"vs Bookmakers",
-				"The model's log loss minus the bookmakers' (their closing prices with the margin taken out). Minus means the model did better."
-			],
-			[
-				"Live test",
-				"A change scored on matches played after it was written down, so it can't have been tuned to them."
-			],
-			[
-				"Green / red",
-				"Green: statistical evidence the change makes the model better. Red: evidence it makes it worse. No colour: not proven either way yet."
-			]
-		]
-	},
 	"clubs": {
-		"intro": "Every club ranked by strength, on a scale where 100 points is worth about a goal a game.",
+		"intro": "",
 		"more": "terms",
 		"key": [
 			[
@@ -60,7 +30,7 @@
 		]
 	},
 	"players": {
-		"intro": "Players ranked by Ability, the model's 0 to 100 estimate of how good each one is now.",
+		"intro": "",
 		"more": "terms",
 		"key": [
 			[
@@ -86,7 +56,7 @@
 		]
 	},
 	"leagues": {
-		"intro": "Leagues ranked by the average strength of their clubs this season.",
+		"intro": "",
 		"more": "terms",
 		"key": [
 			[
@@ -104,7 +74,7 @@
 		]
 	},
 	"nations": {
-		"intro": "National teams ranked by strength, worked out from every men's full international since 1872.",
+		"intro": "",
 		"more": "terms",
 		"key": [
 			[
@@ -214,57 +184,8 @@
 		"more": "",
 		"key": []
 	},
-	"tips": {
-		"intro": "Upcoming selections where the model and the bookmakers disagree most. A disagreement isn't a tip: so far the bookmakers have been right more often.",
-		"more": "market",
-		"key": [
-			[
-				"Markets",
-				"The kinds of bet compared: the result, over or under a number of goals, and both teams to score."
-			],
-			[
-				"Market fair",
-				"The bookmakers' chance for the selection, with their margin taken out."
-			],
-			[
-				"Beat closing price",
-				"The share of selections recorded at better odds than the last price before kick-off."
-			],
-			[
-				"Strike rate",
-				"The share of settled selections that won."
-			]
-		]
-	},
-	"posts": {
-		"intro": "Posts ready for X, written from the site's public figures as they stand now. Copy the card, open the post in X, paste the card in and press Post.",
-		"more": "",
-		"key": []
-	},
-	"research": {
-		"intro": "How the match model is doing, looked at closely: accuracy month by month, whether its chances come true as often as it says, how it compares with the bookmakers in each competition, and every challenger's running score on live matches.",
-		"more": "",
-		"key": [
-			[
-				"Log loss",
-				"How surprised the model was by what happened. Lower is better."
-			],
-			[
-				"Reliability",
-				"Whether things the model calls 30% happen about 30% of the time. On the diagonal is right."
-			],
-			[
-				"Gap",
-				"Model minus bookmakers in log loss on the same matches. Minus means the model was ahead."
-			],
-			[
-				"Gain",
-				"The live model's log loss minus the challenger's. Plus is better for the challenger."
-			]
-		]
-	},
 	"changes": {
-		"intro": "Every change to a model that was proposed: what it was expected to do, what testing showed, what was decided, and how it has done since.",
+		"intro": "",
 		"more": "",
 		"key": [
 			[
@@ -301,34 +222,8 @@
 			]
 		]
 	},
-	"bets": {
-		"intro": "A record of those selections as if each had been backed with the same paper stake. No real money is involved.",
-		"more": "market",
-		"key": [
-			[
-				"Night before",
-				"Selections recorded by the nightly update."
-			],
-			[
-				"Pre-kickoff",
-				"Selections recorded shortly before kick-off, after late team news."
-			],
-			[
-				"Cautious",
-				"The same record without result bets on outsiders."
-			],
-			[
-				"O/U 2.5",
-				"Over or under 2.5 goals in the match. 1.5, 3.5 and 4.5 work the same way."
-			],
-			[
-				"Both score",
-				"Whether both teams score."
-			]
-		]
-	},
 	"efl": {
-		"intro": "Expected Fantasy EFL points for Championship, League One and League Two players and clubs.",
+		"intro": "",
 		"more": "",
 		"key": [
 			[
@@ -354,7 +249,7 @@
 		]
 	},
 	"myteam": {
-		"intro": "The site owner's own Fantasy Premier League team and transfer plan.",
+		"intro": "",
 		"more": "",
 		"key": []
 	},

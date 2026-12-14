@@ -47,7 +47,8 @@ public class ListPageTests
         Assert.Contains("href=\"/club/157\" data-short=\"Bayern\">Bayern München</a>", html);
         Assert.Contains("<span class=\"form-down\">-12</span>", html);
         Assert.Contains("<span class=\"flabel\">England</span>", html);
-        Assert.Contains("Every club ranked by strength", html);
+        Assert.DoesNotContain("id=\"tab-intro\"", html);                                     // no intro (owner, 2026-12-14)
+        Assert.Contains("<p><a href=\"/methodology#terms\">How it works</a></p>", html);       // at the foot, under the key
     }
 
     [Fact]
