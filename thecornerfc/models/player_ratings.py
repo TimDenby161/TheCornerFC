@@ -211,7 +211,10 @@ SKILL_MIX = {
     "CM": {"passing": .2966, "creating": .2519, "finishing": .1627, "duels": .1312, "ball_winning": .0919,
            "dribbling": .0656},
     "AM": {"creating": .37, "finishing": .357, "passing": .105, "dribbling": .105, "duels": .063},
-    "W": {"finishing": .4713, "creating": .2989, "dribbling": .1149, "passing": .0575, "duels": .0575},
+    # wingers: finishing 47% until 2026-12-14; at 35% (the rest in the same proportions) their
+    # next matches are predicted 0.2% better (experiments/winger_finishing, MC-0053; owner's call,
+    # under the registered 0.5% bar)
+    "W": {"finishing": .35, "creating": .3674, "dribbling": .1413, "passing": .0707, "duels": .0707},
     "ST": {"finishing": .6445, "creating": .1667, "duels": .0889, "passing": .0556, "dribbling": .0444},
 }
 
