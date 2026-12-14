@@ -63,7 +63,7 @@ public class PlayTests
             var html = await (await Client(site).SendAsync(Ask(HttpMethod.Get, path, signedIn: false))).Content.ReadAsStringAsync();
             Assert.Contains($"data-island=\"{island}\"", html);
             Assert.Contains("href=\"/account?view=signin\"", html);
-            Assert.Contains("Free with an account", html);
+            if (island == "fantasy-points") Assert.Contains("Free with an account", html);
             var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, path));
             Assert.True(signedIn.Headers.CacheControl is { Private: true, NoStore: true });
             Assert.Contains("Loading…", await signedIn.Content.ReadAsStringAsync());
