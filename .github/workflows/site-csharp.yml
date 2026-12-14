@@ -31,7 +31,7 @@ jobs:
       contents: read
       id-token: write       # the token Azure checks in place of a password
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: site
@@ -78,3 +78,31 @@ jobs:
         with:
           app-name: ${{ github.ref == 'refs/heads/main' && 'thecornerfc' || 'thecornerfc-staging' }}
           package: publish
+
+      # The app restarts on each deploy, and for a few minutes its database pages answer 502. Wait
+      # until the live site serves this commit, then open the main pages once, so the run ends only
+      # when the release really works and fails if it never comes back. Staging's own check
+      # (staging.yml, staging-smoke.mjs) already waits for its commit in the same way.
+      - name: The live site serves this commit and its pages answer
+        if: github.ref == 'refs/heads/main'
+        run: |
+          base=https://thecornerfc.com
+          for i in $(seq 1 40); do
+            commit=$(curl -s --max-time 20 "$base/version" | sed -nE 's/.*"commit":"([0-9a-f]+)".*/\1/p')
+            [ "$commit" = "$GITHUB_SHA" ] && break
+            echo "waiting: the site serves ${commit:-nothing yet} (try $i)"
+            sleep 15
+          done
+          [ "$commit" = "$GITHUB_SHA" ] || { echo "FAILED the site never served ${GITHUB_SHA:0:9}"; exit 1; }
+          echo "ok the site serves ${GITHUB_SHA:0:9}"
+          failed=0
+          for path in / /clubs /players /matches /leagues /stats; do
+            code=000
+            for i in 1 2 3 4 5 6; do
+              code=$(curl -s -o /dev/null --max-time 60 -w '%{http_code}' "$base$path")
+              [ "$code" = 200 ] && break
+              sleep 10
+            done
+            if [ "$code" = 200 ]; then echo "ok $path"; else echo "FAILED $path: HTTP $code"; failed=1; fi
+          done
+          exit $failed
