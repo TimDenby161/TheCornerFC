@@ -75,7 +75,7 @@ public class TextPageTests
         foreach (var section in new[] { "data", "clubs", "players", "lineups", "matches", "unseen" })
             Assert.Contains($"<h2 id=\"{section}\">", html);
         // the old site's links point at this one's pages
-        foreach (var link in new[] { "href=\"/methodology\"", "href=\"/methodology#freshness\"", "href=\"/model\"", "href=\"/lineups\"", "href=\"/stats\"", "href=\"/privacy#corrections\"" })
+        foreach (var link in new[] { "href=\"/methodology\"", "href=\"/methodology#freshness\"", "href=\"/methodology#changes\"", "href=\"/lineups\"", "href=\"/stats\"", "href=\"/privacy#corrections\"" })
             Assert.Contains(link, html);
         Assert.DoesNotContain("href=\"./#/", html);
         Assert.DoesNotContain(".html\"", html.Replace("player-ranks.md", ""));

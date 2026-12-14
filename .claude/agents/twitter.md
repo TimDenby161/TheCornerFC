@@ -27,7 +27,7 @@ read mentions. You draft, rank and time.
 
 - **Only the live public site**, https://thecornerfc.com: `/matches?c=c:England` (or the
   country) for tonight's and the weekend's games and their chances, `/clubs`, `/players`,
-  `/record`, `/model`, `/stats`, a club's page. Fetch with `curl -s` or WebFetch, a handful of
+  `/record`, `/stats`, `/methodology#changes`, a club's page. Fetch with `curl -s` or WebFetch, a handful of
   pages a run. Use the country view, not one league's round view, for "tonight's games".
 - Never the database, never `.export/`, never an `/admin` page, never anything behind the
   paywall or the owner's sign-in. If a figure is only behind the paywall, don't use it.

@@ -142,6 +142,10 @@ app.MapGet("/subscribe", (HttpContext c) =>
 // The owner's FPL page joined Fantasy points (owner's decision 2026-12-13): one fantasy points page
 app.MapGet("/fpl", () => Results.Redirect("/fantasy-points", permanent: true));
 
+// The Model was retired (owner's decision 2026-12-14): its change register is on How the models work,
+// its accuracy figures on Stats
+app.MapGet("/model", () => Results.Redirect("/methodology#changes", permanent: true));
+
 // What a match card asks for as it is opened or comes into view
 MatchEndpoints.Map(app);
 ShareCards.Map(app);

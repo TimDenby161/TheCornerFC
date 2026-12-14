@@ -288,27 +288,11 @@ await run(`[...document.querySelectorAll('#stats-ranges a')].find((a) => a.textC
 check('Stats: the range changes the figures', (await run('location.search')) === '?r=365d' && (await run(`document.querySelector('#stats-body .stats-value')?.textContent`)) !== matches30 && (await run(`document.querySelectorAll('#stats-body .calib-table').length`)) >= 2, `${matches30} -> ${await run(`document.querySelector('#stats-body .stats-value')?.textContent`)} matches`);
 await run(`document.querySelector('#stats-filters button[value="c:England"]')?.click()`); await sleep(1500);
 check('Stats: a country\'s competitions together, the range kept', (await run('location.search')).includes('r=365d') && decodeURIComponent(await run('location.search')).includes('c=c:England') && (await run(`document.querySelectorAll('#stats-body .stats-card').length`)) >= 8, decodeURIComponent(await run('location.search')));
-// The Model (/model): the public record and every change, or the note that the nightly run hasn't
-// written it yet; the model switch never appears on it
+// Every change to the model, on How the models work (The Model, /model, retired 2026-12-14, sends
+// its visitors there), or the note that the nightly run hasn't written it yet; never the Admin area
 await open('/model');
-await until(`document.querySelector('#model-tiles .stats-card') || document.querySelector('#model-empty')`);
-{
-	const tiles = await run(`document.querySelectorAll('#model-tiles .stats-card').length`), empty = await run(`!!document.querySelector('#model-empty')`);
-	check('The Model shows its eight figures and the changes, or says it is being prepared', tiles === 8 ? (await run(`document.querySelectorAll('#model-in .mc-card, #model-tried .mc-card').length`)) > 0 : empty, tiles === 8 ? `${tiles} figures` : 'being prepared');
-	check('The Model has no model switch and no upcoming fixtures', !(await run(`!!document.querySelector('form[action*="switch"], #mc-switch, #mc-apart')`)));
-	// one finished match worked through step by step, once the nightly export has picked one
-	const steps = await run(`document.querySelectorAll('#model-example .why-sec').length`);
-	const example = await run(`!!document.querySelector('#model-example')`);
-	check('The Model works one finished match through step by step', example ? steps >= 6 && (await run(`[...document.querySelectorAll('#model-example .why-row span')].some((s) => s.textContent === 'Final chances') && document.querySelectorAll('#model-example .why-tip').length > 5`)) : true, example ? `${steps} steps` : 'no example written yet');
-	// the accuracy figures in public: month by month, reliability, against the bookmakers, and a
-	// competition picked from the list comes back in the address, on the same place in the page
-	if (tiles === 8) {
-		check('The Model shows accuracy month by month, its reliability and the bookmakers by competition', await run(`!!(document.querySelector('#rs-months') || document.querySelector('#rs-months-empty')) && !!document.querySelector('#rs-pick select')`), `${await run(`document.querySelectorAll('#rs-months tbody tr').length`)} months, ${await run(`document.querySelectorAll('#rs-vs tbody tr').length`)} competitions`);
-		await run(`(() => { const s = document.querySelector('#rs-pick select'); s.value = s.options[Math.min(2, s.options.length - 1)].value; document.querySelector('#rs-pick').submit(); })()`);
-		await until(`location.search.startsWith('?c=') && !!document.querySelector('#rs-pick')`);
-		check('... and a competition picked from the list', (await run(`location.search.startsWith('?c=') && location.hash === '#accuracy' && document.querySelector('#rs-pick select').value === new URLSearchParams(location.search).get('c')`)) && !(await run(`!!document.querySelector('a[href^="/admin"]')`)), `${await run('location.search')} ${await run(`document.querySelector('#accuracy h2')?.textContent`)}`);
-	}
-}
+await until(`location.pathname === '/methodology' && !!document.querySelector('#changes-live')`);
+check('The Model sends its visitors to every change on How the models work', (await run(`location.hash === '#changes' && (document.querySelectorAll('#changes-live details').length > 0 || document.querySelector('#changes-live .muted') !== null) && !document.querySelector('#changes-live a[href^="/admin"]')`)), `${await run(`document.querySelectorAll('#changes-live tbody tr').length`)} changes`);
 // The Prediction record (/record): every locked prediction beside its result, or the note that the
 // nightly run hasn't written it yet; a month picked from the list comes back in the address
 await open('/record');

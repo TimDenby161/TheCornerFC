@@ -22,7 +22,6 @@ public static partial class Menu
             new("matches", "Matches", "/matches"),
             new("stats", "Stats", "/stats"),
             new("lineups", "Line-up record", "/lineups"),
-            new("model", "The Model", "/model"),
         ]),
         new("Ratings", [
             new("table", "Clubs", "/clubs"),
@@ -48,8 +47,8 @@ public static partial class Menu
         new("efl", "EFL Fantasy", "/efl-fantasy"),
     ]);
 
-    // Pages kept but not in any menu (owner, 2026-12-14: the Prediction record, reached from The
-    // Model, X posts and search), still named as their own section.
+    // Pages kept but not in any menu (owner, 2026-12-14: the Prediction record, reached from How the
+    // models work, X posts and search), still named as their own section.
     public static readonly MenuGroup Unlisted = new("", [
         new("record", "Prediction record", "/record"),
     ]);

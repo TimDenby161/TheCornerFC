@@ -129,7 +129,7 @@ close games. The model doesn't use bookmakers' odds.</p>
 <p>A second version is being tested alongside it on live matches: the same model with a correction
 learned from 44 measures of each match (boosted decision trees). It did better on past seasons, but
 it only replaces the live model if it proves better on matches played after it was written down.
-Its running score, and every other change being tested, are on <a href="./#/model">The Model</a>.</p>
+Its running score, and every other change being tested, are under <a href="methodology.html#changes">Every change to the model</a>.</p>
 
 <h3>Projected xG</h3>
 <p>The number of goals the model expects each side to score, such as 1.6–0.9. It's an average over
@@ -215,7 +215,7 @@ result is sealed: it will be worked out and published once, when 2,000 matches h
 (the rules were written down on 27 September 2026, before any results were seen). Until then we
 don't publish or look at it. The Stats tab's model-vs-bookmaker figures are a different, rougher
 check: they use closing odds and mix live predictions with recomputed ones, and so does the
-competition-by-competition comparison on <a href="./#/model">The Model</a>.</p>
+competition-by-competition comparison on <a href="./#/stats">Stats</a>.</p>
 
 <h3><span class="badge hist-badge">Historical test</span> 506 matches, 16–24 September 2026</h3>
 <!-- Source: README "Match predictions", blending bookmaker odds; model recomputed pre-match, closing odds. -->
@@ -263,7 +263,7 @@ outcome we can score each week, so they're checked through what they're used for
 </ul>
 <p>We only change the match model when a test shows a clear improvement on matches it wasn't tuned
 on. Every proposed change is written down, with how it will be judged, before its result is seen,
-and the whole record is public on <a href="./#/model">The Model</a>. In September 2026 four
+and the whole record is public under <a href="methodology.html#changes">Every change to the model</a>. In September 2026 four
 proposed changes were tested on past seasons this way. None cleared the bar, so none were made.
 On 14 October 2026 one did: changes to the club ratings, made together (clubs that are promoted
 or relegated move towards their new division's level, clubs with few matches behind them move
@@ -298,10 +298,21 @@ version's live record builds up alongside the old one's rather than being mixed 
     Thousands are needed before small differences mean much.</dd>
 </dl>
 
+<h2 id="changes">Every change to the model</h2>
+<p>Each change is written down, with how it will be judged, before its result is seen. The past test
+is the change's own test on earlier matches; the live figures are on matches played after it was
+registered, against the live model on the same matches.</p>
+<div id="changes-live" class="live" aria-live="polite"><p class="muted">Loading…</p></div>
+
 <h2 id="more">More</h2>
 <p>Every prediction the model has made, as it was locked before kick-off, beside the result, is on
 the <a href="./#/record">Prediction record</a>. How accurate it has been month by month, in each
-competition, and every change tested on it, are on <a href="./#/model">The Model</a>.</p>
+competition, is on <a href="./#/stats">Stats</a>.</p>
+<p>The model's code is public: <a href="https://github.com/TimDenby161/TheCornerFC/tree/main/thecornerfc/models">the models</a>
+and <a href="https://github.com/TimDenby161/TheCornerFC/tree/main/experiments/changes">the register of every change</a>.
+Each model version is named by a fingerprint of its code files, so an edit, even a comment, makes a
+new version (<a href="https://github.com/TimDenby161/TheCornerFC/blob/main/tests/test_model_fingerprints.py">the fingerprints</a>),
+and every test is written before its result is seen (<a href="https://github.com/TimDenby161/TheCornerFC/blob/main/experiments/prospective/PROTOCOLS.md">the registered protocols</a>).</p>
 <p>Every assumption the models make, why, and how each has been checked, is on
 <a href="assumptions.html">What the models assume</a>.</p>
 <p>The full technical detail, including every test and its limits, is in the project's

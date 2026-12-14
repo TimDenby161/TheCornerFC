@@ -8,7 +8,8 @@ namespace TheCornerFC.Web.Pages;
 
 // How the models work: the words from web/src/text/methodology.html, with its boxes of live
 // figures filled from the `methodology` document (how fresh the data is, the scored match
-// predictions and line-ups, the model version in use), as the Svelte site's page has them.
+// predictions and line-ups, the model version in use), as the Svelte site's page has them, and
+// every change to the model with its tests from the `model` document (The Model's, retired 2026-12-14).
 public sealed class MethodologyModel(Database db, TimeProvider clock) : PageModel
 {
     public const int StaleHours = 36;     // the nightly run plus a margin: older than this, say so
@@ -17,15 +18,27 @@ public sealed class MethodologyModel(Database db, TimeProvider clock) : PageMode
     public TextPage Text { get; } = TextPage.Named("methodology");
     public Doc? Live { get; private set; }
     public double Hours { get; private set; }
+    public ModelDoc? Changes { get; private set; }
+    public List<ModelRecord.Card> InModel { get; private set; } = [];
+    public List<ModelRecord.Card> Tried { get; private set; } = [];
     string tz = ZoneChoice.UkZone;
 
     public async Task OnGet()
     {
         tz = Visitor.Of(HttpContext).Zone.Tz;
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
-        try { Live = await db.KeptDoc<Doc>("methodology", TimeSpan.FromMinutes(5)); }
-        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException) { Live = null; }
+        var liveTask = Quiet(db.KeptDoc<Doc>("methodology", TimeSpan.FromMinutes(5)));
+        var changesTask = Quiet(db.KeptDocOrNull<ModelDoc>("model", TimeSpan.FromMinutes(5)));
+        await Task.WhenAll(liveTask, changesTask);
+        Live = liveTask.Result;
+        if ((Changes = changesTask.Result) is { } doc) (InModel, Tried) = ModelRecord.PublicCards(doc);
         if (Live is not null) Hours = (clock.GetUtcNow() - Live.GeneratedAt).TotalHours;
+    }
+
+    static async Task<T?> Quiet<T>(Task<T> t) where T : class
+    {
+        try { return await t; }
+        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException) { return null; }
     }
 
     DateTimeOffset There(DateTimeOffset at) => TimeZoneInfo.ConvertTime(at, TimeZoneInfo.FindSystemTimeZoneById(tz));

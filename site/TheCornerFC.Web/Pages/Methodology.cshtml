@@ -11,7 +11,33 @@
     @Html.Raw(html)
     @if (live is null) { continue; }
     <div id="@live" class="live">
-        @if (d is null)
+        @if (live == "changes-live")
+        {
+            if (Model.Changes is not { } ch)
+            {
+                <p class="muted">The record of changes isn't available just now. Try reloading the page.</p>
+            }
+            else
+            {
+                <p>@MethodologyModel.Num(ch.Changes.Count) changes are on the record@(ch.Current?.Version is { } v ? $", and the live model is {v}" : "").</p>
+                @foreach (var (id, title, cards) in new[] { ("model-in", "In the model now", Model.InModel),
+                    ("model-tried", "Being tested on live matches", Model.Tried.Where(c => c.Live is not null).ToList()),
+                    ("model-past", "Tested on past matches only", Model.Tried.Where(c => c.Live is null).ToList()) })
+                {
+                    if (cards.Count == 0) { continue; }
+                    <details id="@id"><summary>@title (@cards.Count)</summary>
+                        <table><thead><tr><th>Change</th><th>Past test</th><th>Live so far</th></tr></thead><tbody>
+                        @foreach (var c in cards)
+                        {
+                            <tr id="card-@c.Row.Id"><td><strong>@c.Row.Title</strong>@if (c.What is { Length: > 0 } what){<br /><span class="muted">@what</span>}</td>
+                                <td>@if (c.Past?.Better is { } pb){<text>@(c.Past.About ? "About " + pb.ToLowerInvariant() : pb)</text>@if (c.Past.N is { } pn){<br /><span class="muted">@MethodologyModel.Num(pn) matches</span>}}else{<text>–</text>}</td>
+                                <td>@if (c.Live is { } l){<text>@(l.Better ?? "–")</text><br /><span class="muted">@MethodologyModel.Num(l.N) of @MethodologyModel.Num(l.Need) matches, against @c.Against</span>}else{<text>Not run live</text>}</td></tr>
+                        }
+                        </tbody></table></details>
+                }
+            }
+        }
+        else if (d is null)
         {
             <p class="warn">Couldn't load the live figures. Try reloading the page.</p>
         }

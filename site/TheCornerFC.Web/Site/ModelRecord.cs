@@ -292,6 +292,23 @@ public static class ModelRecord
         string? Better, string? Range, string? Right, string? AgainstRight, string Text);
     public sealed record Card(DeltaRow Row, string? What, string? Learns, PastSide? Past, LiveSide? Live, string Status, string Against);
 
+    // Every change with a result, for the public (How the models work, since The Model was retired
+    // on 2026-12-14): what is in the model now, then what was tried. The Admin area's notes speak to
+    // the owner deciding what to release and point to pages only it has: here a change in the model
+    // just says so
+    public static (List<Card> InModel, List<Card> Tried) PublicCards(ModelDoc doc)
+    {
+        var live = doc.Tracking;
+        var rows = DeltaRows(doc.Changes, "log_loss", live).Select(d =>
+        {
+            var inModel = InProduction(doc.Changes.First(x => x.Id == d.Id));
+            var note = inModel ? "In the model" : d.ReadyNote.EndsWith(": see why on its page") ? d.ReadyNote[..^": see why on its page".Length] : d.ReadyNote;
+            return (Row: d with { ReadyNote = note }, InModel: inModel);
+        }).ToList();
+        var cards = Cards(doc.Changes, rows.Select(r => r.Row).ToList(), live, doc.Current?.LogLoss);
+        return (cards.Where((_, i) => rows[i].InModel).ToList(), cards.Where((_, i) => !rows[i].InModel).ToList());
+    }
+
     // What each live comparison is against: the release against the club rank before it, the stored
     // challenger against the base model, every other change against the live model
     static string Against(string id) => id == "MC-0028" ? "the club rank before it" : id == "MC-0029" ? "the base model" : "the live model";
