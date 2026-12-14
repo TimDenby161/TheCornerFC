@@ -110,4 +110,18 @@ public class PredictedLineupsTests
         Assert.All(asked, x => Assert.Equal("access-1", x.Headers.Authorization!.Parameter));
         Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
     }
+
+    [Fact]
+    public void The_smaller_pitch_has_a_row_for_each_line_keeper_first_every_player_once()
+    {
+        var xi = new List<Lineups.XiRow> { new(1, "Raya", "GK", 80), new(2, "White", "RB", 80), new(3, "Saliba", "CB", 80), new(4, "Gabriel", "CB", 80),
+            new(5, "Calafiori", "LB", 80), new(6, "Rice", "CM", 80), new(7, "Zubimendi", "DM", 80), new(8, "Odegaard", "AM", 80),
+            new(9, "Saka", "RW", 80), new(10, "Gyokeres", "ST", 80), new(11, "Martinelli", "LW", 80) };
+        var lines = PredictedLineups.Lines(xi);
+        Assert.Equal(["Raya"], lines[0].Select(p => p.Name));
+        Assert.Equal(Enumerable.Range(1, 11), lines.SelectMany(l => l).Select(p => p.Pid).Order());
+        // a 4-3-3: keeper, back four, the three midfielders, the wide forwards with the No. 10, the striker
+        Assert.Equal([1, 4, 2, 3, 1], lines.Select(l => l.Count));
+        Assert.Equal([3, 4], lines[1].Where(p => p.Role == "CB").Select(p => p.Pid).Order());
+    }
 }

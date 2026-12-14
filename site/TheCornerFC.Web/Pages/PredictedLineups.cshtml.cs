@@ -58,7 +58,16 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                     .ToList();
                 foreach (var (id, a) in await Task.WhenAll(asked)) answers[id] = a;
             }
-            Matches = PredictedLineups.Round(ms, site, answers, now);
+            // the squads of the clubs whose eleven is shown, with each player's Ability, for the
+            // elevens and who could stand in: one question, asked with the subscriber's own sign-in
+            Dictionary<int, Player>? players = null;
+            var teams = ms.Where(m => answers.GetValueOrDefault(m.Id)?.Xi is { Count: > 0 }).SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
+            if (Subscriber && visitor.Token is { } t2 && teams.Length > 0)
+            {
+                if (await Quiet(db.AskAs<PlayersAnswer>(t2, "site_players", new { p_teams = teams, p_limit = 2000 })) is { } pa)
+                    players = ClubData.Players(site, pa.Rows).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
+            }
+            Matches = PredictedLineups.Round(ms, site, answers, now, players);
         }
         Response.Headers.CacheControl = SignedIn ? "private, no-store" : "public, max-age=60";
     }

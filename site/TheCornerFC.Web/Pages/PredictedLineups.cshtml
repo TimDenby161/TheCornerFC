@@ -8,19 +8,29 @@
     var trial = $"Free for {TheCornerFC.Web.Site.Payments.TrialDays} days, then {Model.Prices.Monthly} or {Model.Prices.Yearly}.";
 }
 @functions {
-    // Each predicted eleven on a pitch. The server draws it bare (the line-up is the model's own); the
-    // browser asks /fantasy/starts and redraws it with each player's chance of starting, minutes and
-    // points, and the club's players who could start instead (XiStarts.tsx). Fantasy figures are
-    // never written here.
+    // Each predicted eleven on the smaller pitch, a row for each line. The server draws each
+    // player's Ability and name (the line-up is the model's own); the browser asks /fantasy/starts and adds each player's
+    // chance of starting and who could start instead (XiStarts.tsx). Fantasy figures are never
+    // written here.
     async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side)
     {
         <div class="plx-side">
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a></p>
             @if (side.Xi is { } xi)
             {
-                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }) };
+                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), squad = side.Squad };
                 <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-                    <div class="club-section pp-section">@await Html.PartialAsync("_XiPitch", new TheCornerFC.Web.Site.Lineups.Pitch(TheCornerFC.Web.Site.Lineups.Spots(xi.Select(p => new TheCornerFC.Web.Site.Lineups.Starter(p.Pid, p.Name, p.Role ?? "", p.Rank)).ToList()), null))</div>
+                    <div class="sp-pitch">
+                        @foreach (var line in TheCornerFC.Web.Site.PredictedLineups.Lines(xi))
+                        {
+                            <div class="sp-line">
+                                @foreach (var p in line)
+                                {
+                                    <div class="sp-spot"><a class="sp-box" href="/player/@p.Pid" title="@p.Name · @p.Role"><span class="sp-top"><span class="sp-ab rk-@TheCornerFC.Web.Site.ClubPage.RankTier(p.Rank ?? 0)">@(p.Rank is { } ab ? TheCornerFC.Web.Site.Js.RoundInt(ab).ToString() : "–")</span><span class="sp-name">@TheCornerFC.Web.Site.ClubPage.ShortName(p.Name)</span></span></a></div>
+                                }
+                            </div>
+                        }
+                    </div>
                 </div>
             }
             else

@@ -6,8 +6,7 @@ import { GROUP_OF } from './playerFilters.ts';
 
 // a line-up row from the database: [player, name, role, rank (null where it is for subscribers)]
 export type XiRow = [number, string, string | null, number | null];
-// pts and sixty: expected fantasy points and the chance of playing 60+ minutes (Predicted line-ups, from /fantasy/starts)
-export type Starter = { id: number; name: string; label: string; rank: number | null; chance?: number | null; mins?: number | null; predicted?: boolean; instead?: XiRow; trend?: number | null; pts?: number | null; sixty?: number | null };
+export type Starter = { id: number; name: string; label: string; rank: number | null; chance?: number | null; mins?: number | null; predicted?: boolean; instead?: XiRow; trend?: number | null };
 
 // The arrow beside a starter's rank (Lineups.TrendOf in the C# site): his Ability moved at least
 // TREND_MIN points over 30 days, the movement his own page shows. The rank itself doesn't follow
@@ -70,8 +69,7 @@ export function spots(xi: Starter[], ranks = true) {
 			predicted: marked ? !!c.predicted : null,
 			instead: c.instead ? { name: shortName(predName as string), rank: predRank ?? null } : null,
 			trend: ranks ? trendOf(c.trend) : null,
-			pts: c.pts ?? null,
-			tip: `${c.name} · ${c.label}${ranks ? ` · rank ${c.rank != null ? Number(c.rank).toFixed(1) : '–'}${trendTip(c.trend)}` : ''}${hasChance ? ` · ${Math.round(c.chance!)}% to start` : ''}${c.sixty != null ? ` · ${Math.round(c.sixty)}% to play 60+` : ''}${hasMins ? ` · ${c.mins}′ expected` : ''}${c.pts != null ? ` · ${c.pts.toFixed(1)} fantasy points` : ''}${verdict}`
+			tip: `${c.name} · ${c.label}${ranks ? ` · rank ${c.rank != null ? Number(c.rank).toFixed(1) : '–'}${trendTip(c.trend)}` : ''}${hasChance ? ` · ${Math.round(c.chance!)}% to start` : ''}${hasMins ? ` · ${c.mins}′ expected` : ''}${verdict}`
 		};
 	});
 }

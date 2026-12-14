@@ -17,7 +17,8 @@ public static class PredictedLineups
     // What site_lineups answers for a match: the predicted elevens by club, or locked
     public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi);
 
-    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi);
+    // Squad: the club's players' Ability by id (a subscriber's), for who could stand in
+    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, double>? Squad = null);
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
@@ -38,12 +39,39 @@ public static class PredictedLineups
         a is { Locked: not true, Xi: { } xi } && xi.TryGetValue(team.ToString(CultureInfo.InvariantCulture), out var rows) && rows.Length > 0
             ? rows.Select(Lineups.ReadRow).ToList() : null;
 
-    // The round's matches, each with its elevens where the answers have them (answers: by match id)
-    public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now) =>
+    // A predicted eleven in the rows of its formation, keeper first, each row left to right: the
+    // smaller pitch before the browser adds the chances (lines in XiStarts.tsx draws the same rows).
+    // The rows: keeper, defence, holding midfield, midfield, attacking midfield and wide forwards,
+    // strikers; the holding and central midfielders share a row when there are three or fewer
+    static readonly Dictionary<string, int> LineOf = new()
+    {
+        ["GK"] = 0, ["CB"] = 1, ["LB"] = 1, ["RB"] = 1, ["LWB"] = 1, ["RWB"] = 1, ["DM"] = 2, ["CM"] = 3, ["LM"] = 3, ["RM"] = 3,
+        ["AM"] = 4, ["LW"] = 4, ["RW"] = 4, ["ST"] = 5,
+    };
+    public static List<List<Lineups.XiRow>> Lines(List<Lineups.XiRow> xi)
+    {
+        var rows = Enumerable.Range(0, 6).Select(_ => new List<(Lineups.XiRow C, double X)>()).ToList();
+        foreach (var p in Depth.XiSpots(xi, r => r.Role ?? "CM")) rows[LineOf.GetValueOrDefault(p.C.Role ?? "CM", 3)].Add((p.C, p.X));
+        if (rows[2].Count + rows[3].Count <= 3) { rows[3].AddRange(rows[2]); rows[2].Clear(); }
+        return rows.Where(r => r.Count > 0).Select(r => r.OrderBy(p => p.X).Select(p => p.C).ToList()).ToList();
+    }
+
+    // The round's matches, each with its elevens where the answers have them (answers: by match id).
+    // With the round's players: each starter's Ability in the position he is picked in (as a match
+    // card has it) and each club's squad by Ability
+    public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now,
+                                      IReadOnlyDictionary<int, Data.Player>? players = null) =>
         matches.Select(m =>
         {
             var a = answers.GetValueOrDefault(m.Id);
             var started = DateTimeOffset.TryParse(m.Kickoff, CultureInfo.InvariantCulture, DateTimeStyles.None, out var k) && k <= now;
-            return new MatchXi(m.Id, m.Kickoff, new(m.Home, site.TeamName(m.Home), XiOf(a, m.Home)), new(m.Away, site.TeamName(m.Away), XiOf(a, m.Away)), started);
+            Side SideOf(int team)
+            {
+                var xi = XiOf(a, team);
+                if (players is null || xi is null) return new(team, site.TeamName(team), xi);
+                var squad = players.Values.Where(p => p.Team == team && p.Rank is not null).ToDictionary(p => p.Id, p => p.Rank!.Value);
+                return new(team, site.TeamName(team), Lineups.WithSlotRank(xi, players), squad);
+            }
+            return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
         }).ToList();
 }
