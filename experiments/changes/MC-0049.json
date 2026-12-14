@@ -1,0 +1,30 @@
+{
+ "id": "MC-0049",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Predicted line-ups place each player in the slot he fits best",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "The predicted eleven are placed into the usual formation by the largest total role fit over all of them (optionally with the role of his last start weighing most), in place of slot by slot from the likeliest starter down.",
+  "why": "The owner found a central midfielder predicted in a wide slot while the regular who had played there last time was put in the middle.",
+  "how": "experiments/lineup_slots/run.py: one read-only model run on production with the placement wrapped, every finished league team-match scored against its team sheet.",
+  "hypothesis": "More of the predicted players are placed in the role group they then start in.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06; on 2024-07 onwards at least +0.05 predicted players per team-match in the right role group, with the 95% UTC-week bootstrap interval above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_slots",
+   "model_version": null
+  }
+ },
+ "events": []
+}
