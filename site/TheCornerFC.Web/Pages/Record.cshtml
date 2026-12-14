@@ -14,7 +14,6 @@
     }
     else
     {
-        <p class="stats-note">Every finished club match the model predicted, with the chances it stored before kick-off. The database refuses any change to a stored prediction, so none of these can be edited after the result. Each one carries its stored time, the model version that made it and its fingerprint.</p>
         <form method="get" action="/record" class="mc-filters" id="record-pick">
             <label>Month<select name="m"><option value="all" selected="@(Model.Month == "all")">All months</option>@foreach (var (key, name) in Model.Months){<option value="@key" selected="@(key == Model.Month)">@name</option>}</select></label>
             <label>Competition<select name="c"><option value="all" selected="@(Model.Comp == "all")">All competitions</option>@foreach (var (key, name) in Model.Comps){<option value="@key" selected="@(key == Model.Comp)">@name</option>}</select></label>
