@@ -136,8 +136,23 @@ def query(conn,sql,params=()):
     return [dict(zip(names,row)) for row in cur.fetchall()]
 
 
+def closing_prices(conn,fixture_ids):
+    """{fixture: {bookmaker: {Home, Draw, Away: price}}}: each bookmaker's closing 1X2 price. `odds`
+    keeps the last price before kickoff; the timed price history (odds_observations) was dropped
+    on 2026-12-14, and the owner chose the closing price as the market to compare with (P6,
+    amendment 20)."""
+    if not fixture_ids:
+        return {}
+    out={}
+    for fid,bm,sel,odd in conn.execute('''SELECT fixture_id,bookmaker_id,selection,odd::float8 FROM odds
+            WHERE bet_id=1 AND selection IN ('Home','Draw','Away') AND odd>1 AND fixture_id=any(%s)''',
+            [list(fixture_ids)]).fetchall():
+        out.setdefault(fid,{}).setdefault(bm,{})[sel]=odd
+    return out
+
+
 def load_matches(conn,args,market=True):
-    """market=False skips the per-fixture odds lookups; every row's market is then None."""
+    """market=False skips the closing-price lookup; every row's market is then None."""
     rows=query(conn,'''SELECT DISTINCT ON(s.fixture_id) s.*,f.ft_home,f.ft_away,f.status_short,
         f.home_goals,f.away_goals FROM match_prediction_snapshots s JOIN fixtures f USING(fixture_id)
         WHERE s.source=%s AND s.effective_at >= %s AND s.effective_at < %s
@@ -148,7 +163,8 @@ def load_matches(conn,args,market=True):
           AND f.status_short IN ('FT','AET','PEN')
         ORDER BY s.fixture_id,s.captured_at DESC,s.snapshot_id DESC''',
         [args.source,args.start,args.end,args.as_of,args.as_of,args.source,args.hours_before*3600,args.hours_before*3600])
-    from .paper_evidence import latest_quotes, market_evidence
+    from .paper_evidence import market_evidence
+    closing=closing_prices(conn,[r['fixture_id'] for r in rows]) if market else {}
     valid=[]
     for r in rows:
         h,a=r['ft_home'],r['ft_away']
@@ -161,16 +177,9 @@ def load_matches(conn,args,market=True):
         if not market:
             valid.append(r)
             continue
-        cutoff=min(r['captured_at'],r['effective_at'])
-        quotes=latest_quotes(conn,r['fixture_id'],1,cutoff,strict=True)
-        books={}
-        for oid,bm,sel,odd,captured in quotes:
-            if sel in ('Home','Draw','Away'):
-                books.setdefault(bm,{})[sel]=float(odd)
-        fair,_=market_evidence(books,('Home','Draw','Away'),None)
+        fair,_=market_evidence(closing.get(r['fixture_id'],{}),('Home','Draw','Away'),None)
         if fair:
             r['market']=[fair[s] for s in ('Home','Draw','Away')]
-        r['market_observation_ids']=[q[0] for q in quotes]
         valid.append(r)
     return valid,{'selected':len(rows),'missing_regulation_score':len(rows)-len(valid)}
 
@@ -263,7 +272,8 @@ def evaluate(conn,args):
                     else 'known FPL deadline' if args.domain=='fantasy' else 'known kickoff',
                 'official_policy':'latest official XI as of report cutoff; predictions must precede first observed official XI',
                 'metric_conventions':'multiclass Brier sums classes; binary Brier is (p-y)^2; log probabilities clipped at 1e-15',
-                'labels':'Match results are current database regulation-time results at evaluation, not immutable as-of result observations.'}
+                'labels':'Match results are current database regulation-time results at evaluation, not immutable as-of result observations.',
+                'market':"each bookmaker's closing 1X2 price (odds), margin removed, mean across bookmakers"}
     if args.domain=='fantasy':
         provenance['labels']='Latest FPL points observation marked final (data_checked) and captured by as_of; corrections append.'
     coverage={}

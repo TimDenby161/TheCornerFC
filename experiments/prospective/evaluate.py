@@ -102,10 +102,11 @@ def official_lines(s,team,lineups,officials):
 
 
 def consensus(odds,cutoff):
-    """Mean of per-bookmaker normalised implied H/D/A probabilities, latest complete set <= cutoff."""
+    """Mean of per-bookmaker normalised implied H/D/A probabilities, latest complete set <= cutoff.
+    cutoff=None takes every price given: P6 reads the closing prices (amendment 20)."""
     books=defaultdict(dict)
     for o in odds:
-        if max(dt(o['captured_at']),dt(o['created_at']))>cutoff:continue
+        if cutoff is not None and max(dt(o['captured_at']),dt(o['created_at']))>cutoff:continue
         key=o['selection'];prev=books[o['bookmaker_id']].get(key)
         if prev is None or dt(o['captured_at'])>dt(prev['captured_at']):books[o['bookmaker_id']][key]=o
     sets=[]
@@ -131,9 +132,9 @@ def build(data):
     current_weights=list(p.XI_LINE_WEIGHTS)
     for fid,s in latest_before_kickoff(snaps).items():
         f=fixtures[fid];ok=xi_weights.get(s['model_version_id'])==current_weights and reproduces(s)
-        # P6: stored production probabilities versus the market at the snapshot's creation time.
-        market=consensus(odds.get(fid,[]),created(s))
-        if market is None:excluded['P6']['no_complete_prior_market']+=1
+        # P6: stored production probabilities versus the bookmakers' closing prices (amendment 20).
+        market=consensus(odds.get(fid,[]),None)
+        if market is None:excluded['P6']['no_complete_closing_market']+=1
         else:
             r=base(f,s);r['models']={'model':[s['p_home'],s['p_draw'],s['p_away']],'market':market};rows['P6'].append(r)
         if not ok:
@@ -233,8 +234,9 @@ def extract():
         data['lineups']=c.execute("""select fixture_id,team_id,source,captured_at,created_at,selection_inputs from lineup_prediction_snapshots
             where fixture_id=any(%s)""",[ids],binary=True).fetchall()
         data['officials']=c.execute('select fixture_id,team_id,captured_at,players from official_lineup_snapshots where fixture_id=any(%s)',[ids],binary=True).fetchall()
-        data['odds']=c.execute("""select fixture_id,bookmaker_id,selection,odds::float8 odds,captured_at,created_at from odds_observations
-            where market_id=1 and fixture_id=any(%s)""",[ids],binary=True).fetchall()
+        # Each bookmaker's closing price: odds keeps the last one before kickoff (amendment 20).
+        data['odds']=c.execute("""select fixture_id,bookmaker_id,selection,odd::float8 odds,updated_at captured_at,updated_at created_at from odds
+            where bet_id=1 and selection in ('Home','Draw','Away') and odd>1 and fixture_id=any(%s)""",[ids],binary=True).fetchall()
     return data
 
 

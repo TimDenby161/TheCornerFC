@@ -1,7 +1,7 @@
 import math
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from thecornerfc.evidence import evaluation as e
 
@@ -65,6 +65,24 @@ class EvaluationTests(unittest.TestCase):
             e.prepare(args)
         args.domain='matches'
         self.assertEqual(e.prepare(args).source,'reconstruction')
+
+    def test_market_is_the_mean_of_each_bookmakers_closing_price(self):
+        conn=Mock()
+        conn.execute.return_value.fetchall.return_value=[(7,1,'Home',2.),(7,1,'Draw',3.5),(7,1,'Away',4.),
+                                                         (7,2,'Home',2.5),(7,2,'Draw',3.2)]  # book 2 incomplete
+        closing=e.closing_prices(conn,[7])
+        sql=conn.execute.call_args.args[0]
+        self.assertIn('FROM odds',sql)
+        self.assertNotIn('odds_observations',sql)
+        row=dict(fixture_id=7,ft_home=2,ft_away=1,status_short='FT',home_goals=2,away_goals=1,p_home=.5,p_draw=.3,p_away=.2)
+        args=e.prepare(SimpleNamespace(as_of=None,start=None,end=None,hours_before=0,domain='matches',source='prospective'))
+        with patch('thecornerfc.evidence.evaluation.query',return_value=[row]),\
+             patch('thecornerfc.evidence.evaluation.closing_prices',return_value=closing):
+            rows,_=e.load_matches(conn,args)
+        raw=[1/2.,1/3.5,1/4.]
+        for got,want in zip(rows[0]['market'],[x/sum(raw) for x in raw]):
+            self.assertAlmostEqual(got,want)
+        self.assertEqual(e.closing_prices(Mock(),[]),{})
 
     def test_cutoffs_in_snapshot_queries(self):
         args=e.prepare(SimpleNamespace(as_of=None,start=None,end=None,hours_before=24,domain='matches',source='prospective'))

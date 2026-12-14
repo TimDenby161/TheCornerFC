@@ -1,4 +1,5 @@
 """Prospective shadow evaluator: reproduction, component ablations, timing rules and market consensus."""
+from pathlib import Path
 import unittest
 from datetime import datetime,timedelta,timezone
 from experiments.prospective import evaluate as e
@@ -53,6 +54,16 @@ class ProspectiveEvaluationTests(unittest.TestCase):
         raw=[1/2.,1/3.5,1/4.];total=sum(raw)
         for got,want in zip(e.consensus(odds,cut),[x/total for x in raw]):self.assertAlmostEqual(got,want)
         self.assertIsNone(e.consensus(odds,cut-timedelta(hours=1)))
+
+    def test_p6_takes_every_closing_price_without_a_cutoff(self):
+        # Amendment 20: one closing price per bookmaker and selection, whenever it was stored.
+        t=KICKOFF-timedelta(minutes=1)
+        def o(book,sel,odds):return {'bookmaker_id':book,'selection':sel,'odds':odds,'captured_at':t,'created_at':t}
+        odds=[o(1,'Home',2.,),o(1,'Draw',3.5),o(1,'Away',4.),o(2,'Home',2.5),o(2,'Draw',3.2),o(2,'Away',3.)]
+        sets=[[1/2.,1/3.5,1/4.],[1/2.5,1/3.2,1/3.]]
+        want=[sum(x[i]/sum(x) for x in sets)/2 for i in range(3)]
+        for got,w in zip(e.consensus(odds,None),want):self.assertAlmostEqual(got,w)
+        self.assertNotIn('odds_observations',Path(e.__file__).read_text())
 
     def test_every_protocol_has_a_target_and_comparison(self):
         self.assertEqual(set(e.TARGETS),set(e.COMPARISONS))
