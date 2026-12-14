@@ -1,0 +1,30 @@
+{
+ "id": "MC-0053",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Less weight on finishing for wingers",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The winger skill mix gives finishing 35% or 25% in place of 47%, the other skills keeping their proportions.",
+  "why": "The owner asked to test it: goals swing from season to season, so wingers on a finishing run may rank too high.",
+  "how": "experiments/winger_finishing/run.py: the player_club_strength chronological replay run once per mix, percentile tables rebuilt from each; club_level_speed's read-only extract.",
+  "hypothesis": "With less weight on finishing, winger Ability predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Mix chosen on 2023-07 to 2024-06 validation MSE (winger rows); on 2024-07 onwards winger rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/winger_finishing",
+   "model_version": null
+  }
+ },
+ "events": []
+}
