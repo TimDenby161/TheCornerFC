@@ -1624,6 +1624,7 @@
   .sp-alt .sp-name, .sp-alt .sp-pct { font-size: 9px; font-weight: 600; }
   .sp-alt .sp-name { min-width: 0; }
   .sp-alt:hover { color: #fff; }
+  .sp-alt.sp-other, .sp-alt.sp-other:hover { color: rgba(255,255,255,0.55); font-style: italic; }
   .sp-top { display: flex; align-items: center; gap: 3px; max-width: 100%; min-width: 0; }
   .sp-ab { flex: none; padding: 0 3px; background: rgba(0,0,0,0.55); font-size: 10px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
   .sp-alt .sp-ab { font-size: 9px; padding: 0 2px; line-height: 1.3; }
