@@ -1,0 +1,37 @@
+{
+ "id": "MC-0052",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "No extra penalty for a position a player rarely starts in",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "FAMILIARITY_PENALTY goes from 10 to 0: a player's rank in a position he rarely starts in no longer loses up to 10 points (14 for an unrelated one). His stats scored as that position's and his other seasons counted by fit still mark him down.",
+  "why": "The owner thought the penalty too harsh. MC-0051 found players who started out of position played 4.6 points better than their rank there, and 0.6 better with no penalty.",
+  "how": "player_ratings.FAMILIARITY_PENALTY = 0.0; tests/test_player_rank_model.py; guide/player-ranks.md.",
+  "hypothesis": "As MC-0051: ranks in positions a player rarely plays about 1.5 points nearer how he plays there; main Ability unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Position ranks (player_position_ranks) rise for positions players rarely start in; each player's rank in his own position and his Ability are unchanged.",
+  "code": {
+   "commit": "efbadb336",
+   "experiment": "experiments/position_penalty",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "deployed",
+   "commit": "efbadb336",
+   "note": "Reached main 2026-12-14; the next nightly run registers the new player model version and writes the new position ranks."
+  }
+ ]
+}
