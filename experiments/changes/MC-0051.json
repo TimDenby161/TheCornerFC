@@ -1,0 +1,30 @@
+{
+ "id": "MC-0051",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "A smaller penalty for playing out of position",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A player's rank in a position he rarely starts in loses up to 10 points (times how badly his usual position fits it, up to 14). Tested at 6, 3 and 0.",
+  "why": "The owner thinks the penalty is too harsh when a player plays out of position.",
+  "how": "experiments/position_penalty/run.py: season_model at 24 cut-offs with only what was known before each, against how players who then started out of position played there; recent_form's read-only extract.",
+  "hypothesis": "A smaller penalty makes a player's rank in a position he rarely plays closer to how he plays when he starts there.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Penalty chosen on 2022/23 and 2023/24 (must beat production by 0.25 MAE points, else production kept and test not read); on 2024/25 and 2025/26 MAE lower by at least 0.5 points with the 95% player-bootstrap interval above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/position_penalty",
+   "model_version": null
+  }
+ },
+ "events": []
+}
