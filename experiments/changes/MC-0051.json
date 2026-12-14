@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Mean absolute error, rank in a position the penalty touches at the cut-off against how he then played there (450+ starting minutes), 2024/25 and 2025/26 (4,927 player-cut-offs, 1,369 players): no penalty (chosen on 2022/23 and 2023/24) against production's 10",
+   "metric": "other",
+   "delta": -1.4646,
+   "n": 4927,
+   "baseline": 6.9962,
+   "after": 5.5316,
+   "interval": [
+    1.2396,
+    1.6915
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Pass, by a wide margin (bar 0.5): with the penalty, players who started out of position were ranked 4.6 points below how they played there; with none, 0.6 below. Development: 10 -> 7.07, 6 -> 6.12, 3 -> 5.66, 0 -> 5.43; the smaller the better throughout. The fit-weighted evidence already marks a player down in a position his stats don't suit, so the extra penalty double-counts. Limit: players picked to play out of position may suit it. Evidence only: releasing is the owner's decision.",
+   "source": "experiments/position_penalty/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
