@@ -1,0 +1,30 @@
+{
+ "id": "MC-0045",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Recent matches count more in a player's current-season rank",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Within the current season, each appearance is weighted 0.5 ^ (days before the rating date / half-life), rescaled so his season minutes are unchanged, so his Ability leans towards recent form. Half-lives 30, 60, 120 and 240 days against the released model.",
+  "why": "The owner asked whether a player's rank on the line-ups goes up when he is playing well right now. Every appearance in the season counts the same today, so recent form moves it slowly.",
+  "how": "experiments/recent_form/run.py: season_model given only what was known before each cut-off (1st of Oct to Mar), against the same model's evidence for the rest of that season; one read-only extract.",
+  "hypothesis": "A lower mean absolute error between a player's Ability at the cut-off and how he plays for the rest of the season.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Half-life chosen on 2021/22 to 2023/24 (must beat base by 0.05 MAE points, else base kept and test not read); on 2024/25 and 2025/26 MAE lower by at least 0.10 points with the 95% player-bootstrap interval above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/recent_form",
+   "model_version": null
+  }
+ },
+ "events": []
+}
