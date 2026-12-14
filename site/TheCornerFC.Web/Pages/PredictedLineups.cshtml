@@ -31,15 +31,13 @@
     }
 }
 <section class="panel" data-tab="predictedlineups" data-active="true">
-    @* What it is and how good it has been: the same for everyone *@
-    <div class="stats-card plx-intro">
-        <div class="stats-label">Who starts?</div>
-        <p class="plx-lede">Every Premier League club's predicted starting eleven for this round, before the team sheets come out, updated as injury and team news arrives. Each player shows his chance of starting, expected minutes and fantasy points, and every player is listed below. Through the Christmas fixtures, that's who to captain, who to bench and who gets rested.</p>
-        @if (Model.Record is { } r)
-        {
+    @* How good it has been: the same for everyone (no description of the page: owner 2026-12-14) *@
+    @if (Model.Record is { } r)
+    {
+        <div class="stats-card plx-intro">
             <p class="plx-record"><b>@r.Average of 11</b> Premier League starters named correctly on average over the last @TheCornerFC.Web.Site.PredictedLineups.RecordDays days, across @r.LineUps line-ups, with 9 or more right in @r.NineOrMore. Every prediction is saved before kick-off: <a href="/lineups?c=39">see the line-up record</a>.</p>
-        }
-    </div>
+        </div>
+    }
 
     @if (!Model.Subscriber)
     {

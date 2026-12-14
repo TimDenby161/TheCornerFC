@@ -1588,8 +1588,7 @@
   /* Predicted line-ups (/predicted-lineups): the round's elevens, the offer between the record and the list */
   [data-tab="predictedlineups"] > * + * { margin-top: 24px; }
   [data-tab="predictedlineups"] .home-sub { margin-left: 0; margin-right: 0; }
-  .plx-lede { margin: 6px 0 0; max-width: 64ch; font-size: 15px; line-height: 1.5; }
-  .plx-record { margin: 10px 0 0; max-width: 64ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
+  .plx-record { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
   .plx-record b { color: var(--good-text); }
   .plx-matches { list-style: none; margin: 8px 0 0; padding: 0; }
   .plx-match { padding: 12px 0; border-top: 1px solid var(--gridline); }

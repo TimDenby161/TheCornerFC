@@ -442,7 +442,7 @@ check('Unsubscribe page: one button posting to /email/stop, nothing asked on ope
 // predicted line-ups (T-134): signed out, the round is listed with each match locked, the offer and
 // its button lead to the Subscribe view, no eleven is in the page, and it is in the menu
 await open('/predicted-lineups');
-check('Predicted line-ups signed out: the round locked, no eleven, the offer to Subscribe', await until(`(document.querySelector('[data-tab="predictedlineups"]')?.textContent || '').includes('Who starts?') && !document.querySelector('.plx-xi') && (!document.querySelector('.plx-match') || !!document.querySelector('.plx-locked, .plx-none')) && !!document.querySelector('.plx-offer a[href="/account?view=subscribe"]')`));
+check('Predicted line-ups signed out: the round locked, no eleven, the offer to Subscribe', await until(`(document.querySelector('[data-tab="predictedlineups"]')?.textContent || '').includes('Premier League') && !document.querySelector('.plx-xi') && (!document.querySelector('.plx-match') || !!document.querySelector('.plx-locked, .plx-none')) && !!document.querySelector('.plx-offer a[href="/account?view=subscribe"]')`));
 check('... in the menu', await run(`!!document.querySelector('nav a[href="/predicted-lineups"], a[href="/predicted-lineups"]')`));
 // Who starts on the same page (2026-12-14): signed out, the every-player list offers a sign-in and
 // nothing asks for the fantasy figures; the old address comes here
