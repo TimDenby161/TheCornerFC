@@ -65,10 +65,11 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                     .ToList()
                 : [];
             foreach (var (id, a) in await Task.WhenAll(played.Concat(asked))) answers[id] = a;
-            // the squads of the clubs whose eleven to come is shown, with each player's Ability, for the
-            // elevens and who could stand in: one question, asked with the subscriber's own sign-in
+            // the squads of the clubs whose elevens are shown, for each player's Ability in his
+            // position: one question, asked with the subscriber's own sign-in
             Dictionary<int, Player>? players = null;
-            var teams = ms.Where(m => !Kicked(m) && answers.GetValueOrDefault(m.Id)?.Xi is { Count: > 0 }).SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
+            var teams = ms.Where(m => answers.GetValueOrDefault(m.Id) is { } a && (a.Actual is { Count: > 0 } || (!Kicked(m) && a.Xi is { Count: > 0 })))
+                .SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
             if (Subscriber && visitor.Token is { } t2 && teams.Length > 0)
             {
                 if (await Quiet(db.AskAs<PlayersAnswer>(t2, "site_players", new { p_teams = teams, p_limit = 2000 })) is { } pa)

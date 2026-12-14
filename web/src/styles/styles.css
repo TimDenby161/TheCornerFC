@@ -1604,9 +1604,9 @@
   /* a match's two pitches share their rows, each row the same height (owner 2026-12-14: each line
      level with the other side's, no gap stretched under the keeper): sp-rows-N and sp-slot-K come
      from PredictedLineups.Slot / slot in XiStarts.tsx */
-  /* each row as tall as a box with its chance and the stand-in under it; a finished match's boxes
-     have no chance, so its rows are shorter */
-  .plx-side .sp-pitch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; --slot: 82px; }
+  /* each row as tall as a box with its chance (no one under it, owner 2026-12-14); a finished
+     match's box has the model's pick under each miss instead */
+  .plx-side .sp-pitch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; --slot: 56px; }
   .plx-side .sp-pitch[data-fit] { --slot: 60px; }
   .plx-side .sp-line { align-items: flex-start; }
   .sp-rows-3 { grid-template-rows: repeat(3, var(--slot)); } .sp-rows-4 { grid-template-rows: repeat(4, var(--slot)); }
@@ -1656,7 +1656,7 @@
   /* a hyphenated name may break at its hyphen; a name still too wide shrinks to fit (XiStarts.tsx) */
   .sp-pitch .sp-name { white-space: normal; overflow-wrap: normal; text-overflow: clip; text-align: center; }
   @container (max-width: 260px) {
-    .plx-side .sp-pitch { --slot: 84px; padding: 6px 2px; }
+    .plx-side .sp-pitch { --slot: 60px; padding: 6px 2px; }
     .plx-side .sp-pitch[data-fit] { --slot: 62px; }
     .sp-line { gap: 2px; }
     .sp-box { padding: 1px 1px 2px; }

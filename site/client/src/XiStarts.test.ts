@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fit, lines, slot, startRows, type SquadEntry } from './XiStarts.tsx';
+import { lines, slot, startRows } from './XiStarts.tsx';
 import type { StartRow } from './starts.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
@@ -14,70 +14,20 @@ const spot = (rows: ReturnType<typeof startRows>, pid: number) => flat(rows).fin
 
 describe('The smaller pitch', () => {
 	it('puts the eleven in rows, keeper first, every player once', () => {
-		const rows = startRows(xi, 42, []);
+		const rows = startRows(xi, []);
 		expect(rows[0].map((s) => s.name)).toEqual(['Raya']);
 		expect(flat(rows).map((s) => s.pid).sort((a, b) => a - b)).toEqual(xi.map(([id]) => id));
 		expect(rows.map((r) => r.length)).toEqual([1, 4, 2, 3, 1]);
-		expect(flat(rows).every((s) => s.pct == null && s.alt == null)).toBe(true);
+		expect(flat(rows).every((s) => s.pct == null)).toBe(true);
 	});
-	it('gives each starter his chance and Ability, and no stand-in at 100%', () => {
-		const rows = startRows(xi, 42, [row(1, 'Raya', 0.998), row(9, 'Saka', 0.55)]);
+	it('gives each starter his chance and Ability, and no one else', () => {
+		const rows = startRows(xi, [row(1, 'Raya', 0.998), row(9, 'Saka', 0.55), row(20, 'Madueke', 0.4)]);
 		expect(spot(rows, 9)).toMatchObject({ pct: 55, ability: 80 });
-		expect(spot(rows, 1)).toMatchObject({ pct: 100, alt: null });
+		expect(spot(rows, 1)).toMatchObject({ pct: 100 });
+		expect(flat(rows)).toHaveLength(11);
 	});
-});
-
-describe('Who stands in for a position', () => {
-	const squad: Record<string, SquadEntry> = {
-		20: [77, 'RW', null], 21: [74, 'LW', ['RW']], 22: [76, 'RB', ['LB']], 23: [82, 'CB', null], 24: [70, 'LB', null], 25: [72, 'CM', null]
-	};
-	it('a player who plays the position fits best, the other side next, any other position not at all', () => {
-		expect(fit('RW', squad[20])).toBe(2);
-		expect(fit('RW', squad[21])).toBe(2);
-		expect(fit('LW', squad[20])).toBe(1);
-		expect(fit('LB', squad[23])).toBe(0);
-		expect(fit('LB', undefined)).toBe(0);
-	});
-	it('takes the likeliest player who plays the position, with his Ability and his share of the rest', () => {
-		const rows = startRows(xi, 42, [row(9, 'Saka', 0.55), row(20, 'Madueke', 0.4), row(21, 'Nwaneri', 0.3)], squad);
-		expect(spot(rows, 9).alt).toEqual({ pid: 20, name: 'Madueke', pct: 26, ability: 77 });      // 45 x 40/70
-	});
-	it('gives one player the whole of the rest, and shares it among several by their chances', () => {
-		expect(spot(startRows(xi, 42, [row(5, 'Calafiori', 0.92), row(24, 'Hincapié', 0.22)], squad), 5).alt?.pct).toBe(8);
-		const sq: Record<string, SquadEntry> = { 24: [70, 'LB', null], 26: [69, 'LB', null] };
-		const two = startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(26, 'Lewis-Skelly', 0.3), row(24, 'Hincapié', 0.22)], sq);
-		expect(spot(two, 5).alt).toMatchObject({ name: 'Lewis-Skelly', pct: 22 });      // 38 x 30/52
-	});
-	it('never a centre-back at left-back, however likely he is to start', () => {
-		const rows = startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(23, 'Saliba2', 0.9), row(24, 'Lewis-Skelly', 0.07)], squad);
-		expect(spot(rows, 5).alt?.name).toBe('Lewis-Skelly');
-		expect(startRows(xi, 42, [row(5, 'Calafiori', 0.62), row(23, 'Saliba2', 0.9)], squad).flat().find((s) => s.pid === 5)!.alt).toEqual({ pid: null, name: 'Other', pct: 38, ability: null });
-	});
-	it('falls back to the same position on the other side', () => {
-		const rows = startRows(xi, 42, [row(2, 'White', 0.7), row(24, 'Lewis-Skelly', 0.3)], { 24: [70, 'LB', null] });
-		expect(spot(rows, 2).alt?.name).toBe('Lewis-Skelly');
-	});
-	it('lets one bench player stand in for every position he plays', () => {
-		const rows = startRows(xi, 42, [row(9, 'Saka', 0.9), row(11, 'Martinelli', 0.5), row(21, 'Nwaneri', 0.4)], squad);
-		expect(spot(rows, 11).alt?.name).toBe('Nwaneri');
-		expect(spot(rows, 9).alt?.name).toBe('Nwaneri');
-		expect(spot(rows, 9).alt?.pct).toBe(10);      // the only one: all of the rest
-	});
-	it('every position under 100% has someone under it, Other where no one else plays it', () => {
-		const rows = startRows(xi, 42, xi.map(([id, name]) => row(id, name, 0.7)), squad);
-		for (const s of flat(rows)) expect(s.alt).not.toBeNull();
-		expect(spot(rows, 1).alt).toMatchObject({ name: 'Other', pct: 30 });
-	});
-	it('takes a starter who also plays the position when no one on the bench does, the bench first', () => {
-		const sq: Record<string, SquadEntry> = { 10: [80, 'ST', ['LW']], 21: [74, 'LW', null] };
-		const both = [row(11, 'Martinelli', 0.7), row(10, 'Gyökeres', 0.75)];
-		expect(spot(startRows(xi, 42, both, sq), 11).alt).toEqual({ pid: 10, name: 'Gyökeres', pct: 30, ability: 80 });
-		expect(spot(startRows(xi, 42, [...both, row(21, 'Nwaneri', 0.2)], sq), 11).alt?.name).toBe('Nwaneri');
-		expect(spot(startRows(xi, 42, both, sq), 10).alt?.name).toBe('Other');      // never himself
-	});
-	it('leaves out other clubs\' players and locked rows', () => {
-		const rows = startRows(xi, 42, [row(9, 'Saka', 0.5), row(20, 'Elsewhere', 0.9, 99), row(21, 'Locked', null)], squad);
-		expect(spot(rows, 9).alt?.name).toBe('Other');
+	it('leaves out locked rows', () => {
+		expect(spot(startRows(xi, [row(9, 'Saka', null)]), 9).pct).toBeNull();
 	});
 });
 

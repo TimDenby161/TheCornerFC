@@ -60,7 +60,9 @@ public class PredictedLineupsTests
         return new SiteFactory("staging", r => Fn(r) switch
         {
             "site_matches" => StubHandler.Json("""{"matches":[""" + rows + """],"reasons":{}}"""),
-            "site_doc" when r.RequestUri!.Query.Contains("p_key=site") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Arsenal","50":"Chelsea"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home"]}"""),
+            "site_doc" when r.RequestUri!.Query.Contains("p_key=site") => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Arsenal","50":"Chelsea"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home"],"player_fields":["id","name","position","rank","team","position_ranks"]}"""),
+            // each player's season Ability, and in each position group
+            "site_players" => StubHandler.Json("""{"total":3,"rows":[[7,"Bukayo Saka","RW",70.0,40,{"W":71.6}],[11,"Pedro Neto","AM",77.0,50,{"AM":77.4}],[9,"Cole Palmer","AM",91.0,50,{"AM":92.6}]]}"""),
             "site_doc" when r.RequestUri!.Query.Contains("p_key=rankings") => StubHandler.Json("""{"fields":["team"],"rankings":[]}"""),
             "my_subscription" => StubHandler.Json($$"""{"paywall":true,"signed_in":true,"subscriber":{{(subscriber ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}"""),
             "site_lineups" when played > 0 => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]},"actual":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[11,"Pedro Neto","AM",80.4]]},"prematch":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
@@ -207,5 +209,17 @@ public class PredictedLineupsTests
         var round = BeatTheModel.PreviewRound([M(1, "2026-12-12T15:00:00Z", "FT"), M(2, "2026-12-12T15:00:00Z", "FT"), M(3, "2026-12-13T14:00:00Z", "FT"),
             M(4, "2026-12-13T16:30:00Z", "FT"), M(5, "2026-12-14T20:00:00Z", "NS")], DateTimeOffset.Parse("2026-12-14T12:00:00Z"));
         Assert.Equal([1, 2, 3, 4, 5], round!.Value.Matches.Select(m => m.Id));
+    }
+
+    [Fact]
+    public async Task A_finished_match_shows_a_subscriber_each_players_season_Ability_not_the_rank_kept_for_the_match()
+    {
+        using var site = Make(subscriber: true, played: 1);
+        var (_, page) = await Get(site, signedIn: true);
+        // the match answer keeps Saka at 88.1 and Neto at 80.4; their pages say 71.6 on the wing and 77.4 at No. 10
+        Assert.Contains("rk-" + ClubPage.RankTier(71.6) + "\">72</span><span class=\"sp-name\">Saka", page);
+        Assert.Contains(">77</span><span class=\"sp-name\">Neto", page);
+        Assert.Contains(">93</span><span class=\"sp-name\">Palmer", page);   // the model's pick under the miss
+        Assert.DoesNotContain(">88</span><span class=\"sp-name\">Saka", page);
     }
 }

@@ -10,7 +10,7 @@
 @functions {
     // Each predicted eleven on the smaller pitch, a row for each line. The server draws each
     // player's Ability and name (the line-up is the model's own); the browser asks /fantasy/starts and adds each player's
-    // chance of starting and who could start instead (XiStarts.tsx). Fantasy figures are never
+    // chance of starting (XiStarts.tsx). Fantasy figures are never
     // written here.
     async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side, int rows)
     {
@@ -18,7 +18,7 @@
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a></p>
             @if (side.Xi is { } xi)
             {
-                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), squad = side.Squad, rows };
+                var props = new { email = Visitor.Of(HttpContext).Email, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), rows };
                 var xiLines = TheCornerFC.Web.Site.PredictedLineups.Lines(xi);
                 <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
                     <div class="sp-pitch sp-rows-@rows">

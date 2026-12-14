@@ -20,12 +20,10 @@ public static class PredictedLineups
     public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi,
         Dictionary<string, JsonElement[][]>? Actual = null, Dictionary<string, JsonElement[][]>? Prematch = null);
 
-    // Squad: the club's players by id (a subscriber's), for who could stand in: [Ability, main
-    // position, positions he has started in over 12 months]. Started: a finished match's eleven
+    // Started: a finished match's eleven
     // that started, each marked predicted or not with the model's pick beside each miss; Hits: how
     // many it named (null: no prediction to mark against)
-    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, Dictionary<int, object?[]>? Squad = null,
-        List<Lineups.Starter>? Started = null, int? Hits = null);
+    public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, List<Lineups.Starter>? Started = null, int? Hits = null);
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
@@ -93,28 +91,32 @@ public static class PredictedLineups
     public static int Slot(int line, int count, int rows) => line == count - 1 ? rows : Math.Min(line + 1, rows);
 
     // The round's matches, still to play first, each with its elevens where the answers have them (answers: by match id).
-    // With the round's players: each starter's Ability in the position he is picked in (as a match
-    // card has it) and each club's squad with Ability and positions
+    // With the round's players: each player's Ability in the position he is picked in or played, as
+    // his own page and a match card have it, for a finished match too (owner 2026-12-14: not the
+    // rank from his last 20 games that the database keeps for the match, which jumps about; that
+    // only where the player is no longer at the club)
     public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now,
                                       IReadOnlyDictionary<int, Data.Player>? players = null) =>
         matches.Select(m =>
         {
             var a = answers.GetValueOrDefault(m.Id);
             var started = DateTimeOffset.TryParse(m.Kickoff, CultureInfo.InvariantCulture, DateTimeStyles.None, out var k) && k <= now;
+            double? Ability(int pid, string? role, double? kept) =>
+                players is null ? kept : players.TryGetValue(pid, out var p) ? Lineups.RankIn(p, role) : kept;
             Side SideOf(int team)
             {
                 var key = team.ToString(CultureInfo.InvariantCulture);
                 if (started && a?.Actual?.GetValueOrDefault(key) is { Length: > 0 } sheet)
                 {
-                    var xiStarted = sheet.Select(Lineups.ReadRow).Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank)).ToList();
+                    var xiStarted = sheet.Select(Lineups.ReadRow).Select(r => r with { Role = r.Role is { Length: > 0 } role ? role : "CM" })
+                        .Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role!, Ability(r.Pid, r.Role, r.Rank))).ToList();
                     if (a.Prematch?.GetValueOrDefault(key) is not { Length: > 0 } pre) return new(team, site.TeamName(team), null, Started: xiStarted);
-                    var (marked, hits) = Lineups.MarkPredicted(xiStarted, pre.Select(Lineups.ReadRow).ToList());
+                    var picked = pre.Select(Lineups.ReadRow).Select(r => r with { Rank = Ability(r.Pid, r.Role, r.Rank) }).ToList();
+                    var (marked, hits) = Lineups.MarkPredicted(xiStarted, picked);
                     return new(team, site.TeamName(team), null, Started: marked, Hits: hits);
                 }
                 var xi = XiOf(a, team);
-                if (players is null || xi is null) return new(team, site.TeamName(team), xi);
-                var squad = players.Values.Where(p => p.Team == team).ToDictionary(p => p.Id, p => new object?[] { p.Rank, p.Position, p.Positions12m });
-                return new(team, site.TeamName(team), Lineups.WithSlotRank(xi, players), squad);
+                return new(team, site.TeamName(team), players is null || xi is null ? xi : Lineups.WithSlotRank(xi, players));
             }
             return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
         })
