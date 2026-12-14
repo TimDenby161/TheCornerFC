@@ -1,0 +1,225 @@
+{
+  "status": {
+    "rounds": 10,
+    "player_rows": 5023,
+    "flagged_rows": 816,
+    "target_rounds": 6,
+    "target_flagged": 300,
+    "target_reached": true
+  },
+  "deviation": null,
+  "kickoff_view": {
+    "play_all": {
+      "n": 5023,
+      "diff": -0.007069532658647673,
+      "lo": -0.020722697204341688,
+      "hi": 0.001637146105129503
+    },
+    "play_flagged": {
+      "n": 816,
+      "diff": -0.04351747860831772,
+      "lo": -0.13215062333868713,
+      "hi": 0.006983463765104441
+    },
+    "start_all": {
+      "n": 5023,
+      "diff": -0.002767046059357431,
+      "lo": -0.010022935679874567,
+      "hi": 0.0023949987892945305
+    },
+    "start_flagged": {
+      "n": 816,
+      "diff": -0.017032931809010266,
+      "lo": -0.06228078953748607,
+      "hi": 0.013797445476333827
+    },
+    "minutes_proxy_mae_flagged": {
+      "n": 816,
+      "diff": -1.8467892965686274,
+      "lo": -4.430003170670038,
+      "hi": -0.4496587682038835
+    },
+    "buckets": {
+      "api_missing": {
+        "n": 27,
+        "played": 0.48148148148148145,
+        "v1_5_mean_p_play": 5.444444444444444e-06,
+        "v1_6_mean_p_play": 5.444444444444444e-06,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "api_questionable": {
+        "n": 90,
+        "played": 0.7,
+        "v1_5_mean_p_play": 0.0022962444444444446,
+        "v1_6_mean_p_play": 0.0022962444444444446,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "both": {
+        "n": 655,
+        "played": 0.11297709923664122,
+        "v1_5_mean_p_play": 0.0008798381679389313,
+        "v1_6_mean_p_play": 0.0008316244274809161,
+        "v1_6_factor": 0.2778625954198473,
+        "fitted_factor": 1.0
+      },
+      "dated_after": {
+        "n": 4,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.13444475,
+        "v1_6_mean_p_play": 0.13444475,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "dated_before": {
+        "n": 21,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.5308195714285715,
+        "v1_6_mean_p_play": 0.0,
+        "v1_6_factor": 0.0,
+        "fitted_factor": 0.0
+      },
+      "doubtful_50": {
+        "n": 1,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.174497,
+        "v1_6_mean_p_play": 0.087249,
+        "v1_6_factor": 0.5,
+        "fitted_factor": 0.5
+      },
+      "doubtful_75": {
+        "n": 8,
+        "played": 0.5,
+        "v1_5_mean_p_play": 0.603677625,
+        "v1_6_mean_p_play": 0.452758,
+        "v1_6_factor": 0.75,
+        "fitted_factor": 0.75
+      },
+      "doubtful_later": {
+        "n": 22,
+        "played": 0.5909090909090909,
+        "v1_5_mean_p_play": 0.590628,
+        "v1_6_mean_p_play": 0.590628,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "no_date": {
+        "n": 105,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.1779236857142857,
+        "v1_6_mean_p_play": 0.0,
+        "v1_6_factor": 0.0,
+        "fitted_factor": 0.0
+      }
+    },
+    "criteria": {
+      "flagged_play_better": false,
+      "all_play_not_worse": false,
+      "supported": false
+    }
+  },
+  "deadline_view": {
+    "play_all": {
+      "n": 5025,
+      "diff": 0.0019893264784364996,
+      "lo": -0.007295513175055384,
+      "hi": 0.009294965408975328
+    },
+    "play_flagged": {
+      "n": 833,
+      "diff": 0.012000438840508297,
+      "lo": -0.04736368863390776,
+      "hi": 0.05552924524788321
+    },
+    "start_all": {
+      "n": 5025,
+      "diff": -6.985927160383049e-05,
+      "lo": -0.007762959387103976,
+      "hi": 0.005416942611956361
+    },
+    "start_flagged": {
+      "n": 833,
+      "diff": -0.00042141997576140237,
+      "lo": -0.04348201990274995,
+      "hi": 0.03228953266151573
+    },
+    "minutes_proxy_mae_flagged": {
+      "n": 833,
+      "diff": -1.754643693877551,
+      "lo": -3.9439903719298246,
+      "hi": -0.3660701487603305
+    },
+    "buckets": {
+      "api_missing": {
+        "n": 24,
+        "played": 0.4583333333333333,
+        "v1_5_mean_p_play": 5.458333333333334e-06,
+        "v1_6_mean_p_play": 5.458333333333334e-06,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "api_questionable": {
+        "n": 62,
+        "played": 0.7096774193548387,
+        "v1_5_mean_p_play": 0.002397677419354839,
+        "v1_6_mean_p_play": 0.002397677419354839,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "both": {
+        "n": 651,
+        "played": 0.1336405529953917,
+        "v1_5_mean_p_play": 0.0007301874039938556,
+        "v1_6_mean_p_play": 0.0004945606758832565,
+        "v1_6_factor": 0.22657450076804916,
+        "fitted_factor": 1.0
+      },
+      "dated_after": {
+        "n": 8,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.197323375,
+        "v1_6_mean_p_play": 0.197323375,
+        "v1_6_factor": 1.0,
+        "fitted_factor": 1.0
+      },
+      "dated_before": {
+        "n": 21,
+        "played": 0.0,
+        "v1_5_mean_p_play": 0.4994699523809524,
+        "v1_6_mean_p_play": 0.0,
+        "v1_6_factor": 0.0,
+        "fitted_factor": 0.0
+      },
+      "doubtful_50": {
+        "n": 7,
+        "played": 0.2857142857142857,
+        "v1_5_mean_p_play": 0.6519807142857142,
+        "v1_6_mean_p_play": 0.32599042857142857,
+        "v1_6_factor": 0.5,
+        "fitted_factor": 0.5
+      },
+      "doubtful_75": {
+        "n": 33,
+        "played": 0.6363636363636364,
+        "v1_5_mean_p_play": 0.5961373333333333,
+        "v1_6_mean_p_play": 0.4471029696969697,
+        "v1_6_factor": 0.75,
+        "fitted_factor": 1.0
+      },
+      "no_date": {
+        "n": 113,
+        "played": 0.008849557522123894,
+        "v1_5_mean_p_play": 0.18158490265486724,
+        "v1_6_mean_p_play": 0.0,
+        "v1_6_factor": 0.0,
+        "fitted_factor": 0.048735095223989916
+      }
+    },
+    "criteria": {
+      "flagged_play_better": false,
+      "all_play_not_worse": false,
+      "supported": false
+    }
+  }
+}

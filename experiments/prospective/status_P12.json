@@ -1,0 +1,8 @@
+{
+  "rounds": 10,
+  "player_rows": 5023,
+  "flagged_rows": 816,
+  "target_rounds": 6,
+  "target_flagged": 300,
+  "target_reached": true
+}
