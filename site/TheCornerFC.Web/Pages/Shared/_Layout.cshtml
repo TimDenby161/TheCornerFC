@@ -101,6 +101,10 @@
     {
         <details class="tab-key tab-key-foot" id="tab-key"><summary>What the numbers mean</summary>
             <dl id="tab-key-list">@foreach (var k in head.Info.Key) { <dt>@k[0]</dt><dd>@k[1]</dd> }</dl>
+            @if (head.Info.Intro == "" && head.Info.More != "")
+            {
+                <p><a href="@Menu.MethodologyHref(head.Info.More)">How it works</a></p>
+            }
         </details>
     }
     @if (fresh.Items.Count > 0 || fresh.Model is not null)
