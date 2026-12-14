@@ -1,0 +1,90 @@
+{
+ "environment": "production",
+ "extracted_at": "2026-12-13T22:01:28.816481+00:00",
+ "periods": {
+  "train": [
+   "2021-07-01 00:00:00+00:00",
+   "2023-07-01 00:00:00+00:00"
+  ],
+  "validation": [
+   "2023-07-01 00:00:00+00:00",
+   "2024-07-01 00:00:00+00:00"
+  ],
+  "test": [
+   "2024-07-01 00:00:00+00:00",
+   "2026-12-13 00:00:00+00:00"
+  ]
+ },
+ "fit": {
+  "rows": 504061,
+  "intercept": -1.857585865324901,
+  "weights": {
+   "started_last": 1.0789197573931415,
+   "starts_last2": 0.7725372968460865,
+   "starts_last5": -4.014983984789693,
+   "starts_last10": 0.3657197909903182,
+   "starts_last20": 0.6620188771039963,
+   "minutes_last5": 5.751094832649336,
+   "sub_apps_last5": 0.24729722303047574,
+   "off_early_last": -1.2352828577390254,
+   "injured_last3": 0.9325120869764641,
+   "days_since_start": -1.2299812400250543
+  },
+  "log_loss": 0.3942508494994017
+ },
+ "validation": {
+  "current": {
+   "n": 10350,
+   "correct_starters_mean": 8.348019323671497,
+   "keeper_right": 0.8730434782608696
+  },
+  "slots": {
+   "n": 10350,
+   "correct_starters_mean": 8.823478260869566,
+   "keeper_right": 0.9161352657004831
+  },
+  "plain": {
+   "n": 10350,
+   "correct_starters_mean": 8.892173913043479,
+   "keeper_right": 0.9159339066576481
+  }
+ },
+ "chosen": "plain",
+ "train_in_sample": {
+  "current": {
+   "n": 20663,
+   "correct_starters_mean": 8.358418429076126,
+   "keeper_right": 0.8673958282921164
+  },
+  "slots": {
+   "n": 20663,
+   "correct_starters_mean": 8.77660552678701,
+   "keeper_right": 0.9101776121569956
+  },
+  "plain": {
+   "n": 20663,
+   "correct_starters_mean": 8.867444223975221,
+   "keeper_right": 0.9101292164738906
+  }
+ },
+ "test": {
+  "current": {
+   "n": 24484,
+   "correct_starters_mean": 8.291823231498121,
+   "keeper_right": 0.8645480168293779
+  },
+  "plain": {
+   "n": 24484,
+   "correct_starters_mean": 8.81747263519033,
+   "keeper_right": 0.912782384901344
+  },
+  "paired": {
+   "difference": 0.5256494036922071,
+   "ci95": [
+    0.4546029487331515,
+    0.6084737322599386
+   ],
+   "weeks": 123
+  }
+ }
+}

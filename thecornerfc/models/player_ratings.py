@@ -79,9 +79,12 @@ and only leaves it where he has the minutes to (season_model)
                not injured, is marked down by SQUAD_MARKDOWN (compute_player_ratings)
 
 Team ratings per fixture and team
-    predicted XI  = 1 goalkeeper + 10 outfielders with the most minutes over the team's last
-                    PREDICT_MATCHES matches, excluding API injury reports and active manual absences
-                    for upcoming fixtures (historical replay retains its existing injury lists)
+    predicted XI  = 1 goalkeeper + 10 outfielders with the best chance of starting (start_features,
+                    START_WEIGHTS: experiments/lineup_accuracy) among those who played for the team
+                    in its last START_HISTORY matches, placed into its usual formation for their roles,
+                    excluding API injury reports and active manual absences for upcoming fixtures
+                    (historical replay retains its existing injury lists); re-picked on match day
+                    when the injury list changes (repick_lineups)
     predicted     = average rank of the predicted XI
     recent        = average rank of the XIs actually started in the last PREDICT_MATCHES matches
     actual        = average rank of this match's starting XI (finished matches)
@@ -109,6 +112,18 @@ SHRINK_MINUTES = 900
 CLUB_RANK_MAX = 1200       # club rank treated as the top of the scale (rank is scaled by club / this)
 MINUTES_PRIOR = -0.5       # score a player with no minutes is pulled toward (below an average regular)
 PREDICT_MATCHES = 5
+# Predicted XI (experiments/lineup_accuracy): each candidate's chance of starting, a logistic
+# model over START_FEATURES fitted on 2021-07 to 2023-06 league line-ups (results.json). A candidate is anyone
+# who played for the team in its last START_HISTORY matches with data
+START_HISTORY = 20
+START_FEATURES = ("started_last", "starts_last2", "starts_last5", "starts_last10", "starts_last20",
+                  "minutes_last5", "sub_apps_last5", "off_early_last", "injured_last3", "days_since_start")
+START_WEIGHTS = (1.0789, 0.7725, -4.015, 0.3657, 0.662, 5.7511, 0.2473, -1.2353, 0.9325, -1.23)
+START_INTERCEPT = -1.8576
+LINEUP_RULE = "start-model"     # "minutes": the rule before (most minutes over PREDICT_MATCHES)
+LISTED = {"GK": 2, "OUT": 16}   # a snapshot lists the likeliest keepers and outfielders (and counts the rest):
+                                # enough for a match-day re-pick, without growing the snapshots (cost-checker)
+START_FORMATION = False         # True: chances x role fit into the usual formation (lost on 2023/24 validation)
 # API-Football's match rating is not an input (since 2026-10): the ranks are built from counted
 # stats only. _adjusted and this bonus are kept for experiments/player_club_strength, which read it
 GOAL_RATING_BONUS = {"CB": 0.78, "FB": 0.82, "DM": 0.79}
@@ -1137,6 +1152,30 @@ def likely_formation(recent):
     return next(f for f in reversed(recent) if counts.get(f) == top)
 
 
+def start_features(history, player, kickoff):
+    """START_FEATURES for a player before a team's match: history is the team's previous matches
+    with data, oldest first, as [(kickoff, {player: (minutes, started)}, players on its injury
+    list)], at most START_HISTORY of them and at least one."""
+    def starts(n):
+        g = history[-n:]
+        return sum(1 for _, xi, _ in g if xi.get(player, (0, False))[1]) / len(g)
+    last5 = history[-5:]
+    last = history[-1][1].get(player)
+    last_start = next((k for k, xi, _ in reversed(history) if xi.get(player, (0, False))[1]), None)
+    return (starts(1), starts(2), starts(5), starts(10), starts(20),
+            sum(xi.get(player, (0, False))[0] or 0 for _, xi, _ in last5) / (90 * len(last5)),
+            sum(1 for _, xi, _ in last5 if player in xi and not xi[player][1] and xi[player][0]) / len(last5),
+            1.0 if last and last[1] and (last[0] or 0) < 60 else 0.0,
+            1.0 if any(player in out for _, _, out in history[-3:]) else 0.0,
+            min((kickoff - last_start).days, 60) / 60 if last_start else 1.0)
+
+
+def start_probability(features):
+    """A candidate's chance of starting, from start_features."""
+    z = START_INTERCEPT + sum(w * x for w, x in zip(START_WEIGHTS, features))
+    return 1 / (1 + math.exp(-z))
+
+
 def _select_lineup(minutes, out, raw_score, kickoff, formation=None, roles_of=None):
     """Predicted XI [(player, position group, raw score, recent minutes, role)] from the players
     with recent minutes, less those ruled out. With the team's usual formation, each slot goes
@@ -1170,6 +1209,22 @@ def _select_lineup(minutes, out, raw_score, kickoff, formation=None, roles_of=No
     keepers = [x for x in scored if x[1] == "GK"][:1]
     outfield = [x for x in scored if x[1] != "GK"][:10]
     return candidates, scored, [(*x, None) for x in keepers + outfield]
+
+
+def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_model):
+    """_select_lineup as the line-up rule says. The start model without START_FORMATION picks the
+    best keeper and the ten best outfielders by chance of starting (experiments/lineup_accuracy),
+    then places those same eleven into the usual formation for their roles where they fill it,
+    so the pitch shows the team's shape; who is picked doesn't change."""
+    if not start_model or START_FORMATION:
+        return _select_lineup(weight, out, raw_score, kickoff, formation, roles_of)
+    candidates, scored, predicted = _select_lineup(weight, out, raw_score, kickoff, None, roles_of)
+    if formation and len(predicted) == 11:
+        _, _, placed = _select_lineup(Counter({x[0]: weight[x[0]] for x in predicted}), out, raw_score,
+                                      kickoff, formation, roles_of)
+        if {x[0] for x in placed} == {x[0] for x in predicted} and all(x[4] for x in placed):
+            predicted = placed
+    return candidates, scored, predicted
 
 
 def _drop_moved(minutes, last_team, opponent):
@@ -1230,6 +1285,7 @@ def compute_player_ratings(conn):
     team_recent = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [{player: minutes}]
     last_team = {}             # player -> the team he last had minutes for
     team_shapes = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [formation]
+    team_log = defaultdict(lambda: deque(maxlen=START_HISTORY))      # team -> start_features history
     formations = dict(((f, t), shape) for f, t, shape in conn.execute(
         "select fixture_id, team_id, formation from fixture_formations where formation is not null"))
 
@@ -1267,16 +1323,44 @@ def compute_player_ratings(conn):
             _drop_moved(minutes, last_team, away if team == home else home)
             out = injured.get((fid, team), set())
             shape = likely_formation(list(team_shapes[team]))
-            candidates, scored, predicted = _select_lineup(minutes, out, raw_score, kickoff, shape,
-                                                           lambda p: windows[p].roles)
+            weight = minutes
+            if LINEUP_RULE == "start-model":
+                # each player who played for the team in its last START_HISTORY matches, and
+                # hasn't played for another club since, weighted by his chance of starting
+                hist = list(team_log[team])
+                weight = Counter({p: start_probability(start_features(hist, p, kickoff))
+                                  for p in {p for _, xi, _ in hist for p in xi} if last_team.get(p) == team})
+            candidates, scored, predicted = _pick_lineup(weight, out, raw_score, kickoff, shape,
+                                                         lambda p: windows[p].roles, weight is not minutes)
             if upcoming:
+                start = weight is not minutes
+                chosen = {x[0] for x in predicted}
+                room = dict(LISTED)
+                listed = []
+                for x in scored:          # most likely first
+                    kind = "GK" if x[1] == "GK" else "OUT"
+                    if not start or x[0] in chosen or room[kind] > 0:
+                        listed.append(x)
+                        room[kind] -= 1
                 selection_inputs[(fid,team)] = {
+                    'rule': LINEUP_RULE,
                     'formation': shape,
-                    'recent_minutes': list(minutes.items()),
+                    **({} if start else {'recent_minutes': list(minutes.items())}),
                     'excluded_players': sorted(out),
-                    'scored_candidates': [{'player':p,'position':pos,'raw_score':s,'minutes':m,
-                                           'predicted_starter':p in {x[0] for x in predicted}}
-                                          for p,pos,s,m in scored],
+                    'scored_candidates': [{'player':p,'position':pos,'raw_score':s,
+                                           'minutes':minutes.get(p, 0),
+                                           'start_probability':round(m, 3) if start else None,
+                                           'roles':dict(+windows[p].roles),'label':windows[p].label(),
+                                           'predicted_starter':p in chosen}
+                                          for p,pos,s,m in listed],
+                    'low_chance_candidates': len(scored) - len(listed),
+                    # what a re-pick (repick_lineups) needs to bring back a player cleared later
+                    'excluded_candidates': [{'player':p,'position':pos,'raw_score':s,
+                                             'minutes':minutes.get(p, 0),
+                                             'start_probability':round(weight[p], 3),
+                                             'roles':dict(+windows[p].roles),'label':windows[p].label()}
+                                            for p in sorted(out & set(weight)) if start and weight[p] >= 0.05
+                                            for s, pos, _ in [raw_score(p, kickoff)] if s is not None],
                     'slots': [{'player':x[0],'role':x[4]} for x in predicted],
                     'unscored_candidates': [p for p,m in candidates if p not in {x[0] for x in scored}],
                 }
@@ -1316,6 +1400,10 @@ def compute_player_ratings(conn):
             played = {a["player"]: a["minutes"] for a in apps.get(fid, []) if a["team"] == team}
             if played:
                 team_recent[team].append(played)
+                team_log[team].append((kickoff, {a["player"]: (a["minutes"] or 0, bool(a["started"]))
+                                                 for a in apps[fid] if a["team"] == team
+                                                 and (a["minutes"] or a["started"])},
+                                       frozenset(injured.get((fid, team), ()))))
             if (fid, team) in formations:
                 team_shapes[team].append(formations[(fid, team)])
 
@@ -1391,8 +1479,10 @@ def compute_player_ratings(conn):
         components[player] = components_of(s, pos)
 
     for evidence in selection_inputs.values():
-        for candidate in evidence['scored_candidates']:
+        for candidate in evidence['scored_candidates'] + evidence['excluded_candidates']:
             candidate['player_rating'] = to_rank(candidate['raw_score'], candidate['position'])
+            if evidence['rule'] == "start-model":     # stored to 4 places once the rating is taken
+                candidate['raw_score'] = [round(v, 4) for v in candidate['raw_score']]
     # a cup match is captured only for the clubs given a predicted XI
     cup_teams = {f[0]: set() for f in cups if f[4]}
     for fid, team, *_ in cup_predicted:
@@ -1401,6 +1491,71 @@ def compute_player_ratings(conn):
                                          teams=cup_teams)
     _write(conn, appearance_scores, to_rank, team_out, lineups, current, season_rows, position_ranks, projections,
            components, history, skills)
+
+
+def repick_lineups(conn, fixture_ids):
+    """Re-pick the predicted XI of upcoming fixtures whose injury lists (or manual absences) have
+    changed since the last rebuild, from that rebuild's own candidates and chances in its latest
+    lineup snapshot: no player history is read. Writes predicted_lineups, the predicted line
+    ratings in fixture_team_ratings and a new snapshot, only for a team whose exclusions moved.
+    Returns the number of teams re-picked."""
+    fixtures = conn.execute(
+        """select fixture_id, kickoff, home_team_id, away_team_id, true, season from fixtures
+           where fixture_id = any(%s) and status_short in ('NS', 'TBD') and kickoff > now()""",
+        [list(fixture_ids)]).fetchall()
+    if not fixtures:
+        return 0
+    live = availability.load(conn, fixtures)
+    # the small part first: what each team's latest snapshot excluded, from the rule that can re-pick
+    sides = [(f[0], team) for f in fixtures for team in f[2:4]]
+    # one snapshot per team, the latest, read through lineup_snapshot_fixture_idx
+    stored = {(fid, team): (sid, set(excluded or ())) for fid, team, sid, rule, excluded in conn.execute(
+        """select x.fid, x.team, s.snapshot_id, s.selection_inputs->>'rule', s.selection_inputs->'excluded_players'
+           from unnest(%s::int[], %s::int[]) as x(fid, team)
+           cross join lateral (select snapshot_id, selection_inputs from lineup_prediction_snapshots
+                               where fixture_id = x.fid and team_id = x.team
+                               order by captured_at desc limit 1) s""",
+        [[f for f, _ in sides], [t for _, t in sides]])
+        if rule == LINEUP_RULE == "start-model"}
+    changed = {}
+    for key, (sid, excluded) in stored.items():
+        out = {p for p, state in live.get(key, {}).items() if state['excluded']}
+        if out != excluded:
+            changed[key] = (sid, out)
+    if not changed:
+        return 0
+    inputs = dict(conn.execute("select snapshot_id, selection_inputs from lineup_prediction_snapshots "
+                               "where snapshot_id = any(%s)", [[sid for sid, _ in changed.values()]]).fetchall())
+    by_id = {f[0]: f for f in fixtures}
+    repicked = 0
+    for (fid, team), (sid, out) in changed.items():
+        old = inputs[sid]
+        pool = {c['player']: c for c in old['scored_candidates'] + old.get('excluded_candidates', [])}
+        weight = Counter({p: c['start_probability'] for p, c in pool.items() if c.get('start_probability') is not None})
+        _, scored, predicted = _pick_lineup(
+            weight, out, lambda p, _: (tuple(pool[p]['raw_score']), pool[p]['position'], 0), None,
+            old['formation'], lambda p: Counter(pool[p]['roles']), True)
+        xi = [(p, slot or pool[p]['label']) for p, _, _, _, slot in predicted]
+        lineups = [(fid, team, p, label, pool[p]['player_rating']) for p, label in xi]
+        new = dict(old, excluded_players=sorted(out),
+                   scored_candidates=[dict(pool[p], predicted_starter=p in dict(xi)) for p, *_ in scored],
+                   excluded_candidates=[pool[p] for p in sorted(out & set(pool))],
+                   slots=[{'player': p, 'role': slot} for p, _, _, _, slot in predicted],
+                   repicked_from=sid)
+        conn.execute("delete from predicted_lineups where fixture_id = %s and team_id = %s", [fid, team])
+        conn.cursor().executemany("insert into predicted_lineups (fixture_id, team_id, player_id, position, player_rank) "
+                                  "values (%s, %s, %s, %s, %s)", lineups)
+        lines = _by_line([(r, line_of(label)) for *_, label, r in lineups])
+        conn.execute("""update fixture_team_ratings set predicted_xi_rating = %s, predicted_xi_size = %s,
+                        predicted_gk = %s, predicted_def = %s, predicted_mid = %s, predicted_fwd = %s
+                        where fixture_id = %s and team_id = %s""",
+                     [_mean(r for *_, r in lineups), len(lineups), *lines, fid, team])
+        lineup_snapshots.capture_predictions(conn, [by_id[fid]], lineups, {(fid, team): new}, live,
+                                             teams={fid: {team}})
+        repicked += 1
+    conn.commit()
+    log.info("Predicted XIs re-picked for %d teams after injury-list changes", repicked)
+    return repicked
 
 
 def _write(conn, appearance_scores, to_rank, team_out, lineups, current, season_rows, position_ranks, projections,

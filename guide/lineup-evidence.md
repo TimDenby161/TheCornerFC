@@ -7,20 +7,29 @@ historical outputs remain in their existing tables. No historical capture times 
 invented or populated retrospectively.
 
 `compute_player_ratings` now captures one immutable fixture/team prediction state
-for every upcoming team it processes, including empty selections. It preserves the
-existing rule: recent minutes ordering, score eligibility, one goalkeeper and up to
-ten outfield players. The only intended selection change is that active manual
-absences now exclude players through the same backend availability merge as API
-reports. Lineup refresh frequency is unchanged: matchday does not rebuild player
-ratings/lineups, so new availability affects selection at the next existing rebuild.
+for every upcoming team it processes, including empty selections. Since MC-0043
+(`start-model-lineup`) the selection orders candidates by a logistic chance of starting
+(`player_ratings.start_features`, `experiments/lineup_accuracy`), with score eligibility,
+one goalkeeper and up to ten outfield players, placed into the usual formation for their
+roles. Active manual absences exclude players through the same backend availability merge
+as API reports. The match-day run re-picks a team's XI when its exclusions change in its
+3-hour window (`player_ratings.repick_lineups`): it reads the latest snapshot's
+`selection_inputs` (no player history), writes `predicted_lineups`, the predicted line
+ratings in `fixture_team_ratings` and a new snapshot whose inputs carry `repicked_from`.
 
 Each snapshot stores its lineup registry version, actual capture time, known kickoff
 (`effective_at`), DB insertion time, seconds to kickoff, selected players with binary
 `predicted_starter`, role/line, rating at prediction and availability state.
-`start_probability` is explicitly null: this model provides no probability or
-confidence estimate. The `selection_inputs` object retains ordered candidate minutes,
-score-eligible candidates (raw score, position, minutes, final rating and binary
-selection), unscored candidates and excluded IDs. Together with the resolved
+`start_probability` is each starter's chance of starting from the model (null in
+snapshots of the earlier `formation-minutes-lineup` version). The `selection_inputs`
+object retains the rule, the score-eligible candidates (raw score to 4 places, position,
+minutes, start probability, roles, label, final rating and binary selection): the
+predicted XI and the likeliest others, up to 2 keepers and 16 outfielders
+(`player_ratings.LISTED`), with the rest counted in `low_chance_candidates`, so the
+snapshots stay about their earlier size; the excluded players' same data
+(`excluded_candidates`, chance 5% or more, for a re-pick), unscored candidates and
+excluded IDs. Snapshots of the earlier version list every candidate with their recent
+minutes. Together with the resolved
 availability and preserved selected output, these allow the selection to be audited
 without relying on today's mutable injury lists or player ratings. They do not claim
 to archive every upstream player-rating training row.

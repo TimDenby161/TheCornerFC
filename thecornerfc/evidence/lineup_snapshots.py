@@ -1,4 +1,4 @@
-"""Immutable lineup selections and API official XI observations; no probability model."""
+"""Immutable lineup selections and API official XI observations."""
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -9,14 +9,25 @@ from .model_versions import ModelType, current_code_sha, register_model_version,
 
 
 def register_version(conn):
-    from ..models.player_ratings import PREDICT_MATCHES
-    return register_model_version(conn,ModelType.LINEUP,'formation-minutes-lineup',
+    from ..models import player_ratings as pr
+    if pr.LINEUP_RULE == "minutes":
+        return register_model_version(conn,ModelType.LINEUP,'formation-minutes-lineup',
+            code_sha=current_code_sha(),configuration={
+                'recent_matches':pr.PREDICT_MATCHES,'keepers':1,'outfield':10,
+                'slot_rule':'most-used-recent-formation, greedy minutes x role fit; minutes-only fallback',
+                'availability_rule':'fixture-api-plus-active-manual',
+                'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
+            notes='Binary selection into the team formation by recent minutes x role fit, with score eligibility. No start probability model.')
+    return register_model_version(conn,ModelType.LINEUP,'start-model-lineup',
         code_sha=current_code_sha(),configuration={
-            'recent_matches':PREDICT_MATCHES,'keepers':1,'outfield':10,
-            'slot_rule':'most-used-recent-formation, greedy minutes x role fit; minutes-only fallback',
-            'availability_rule':'fixture-api-plus-active-manual',
+            'history_matches':pr.START_HISTORY,'keepers':1,'outfield':10,
+            'features':list(pr.START_FEATURES),'weights':list(pr.START_WEIGHTS),'intercept':pr.START_INTERCEPT,
+            'slot_rule':('most-used-recent-formation, greedy start chance x role fit; best-chances fallback'
+                         if pr.START_FORMATION else 'best keeper and best ten outfielders by start chance'),
+            'availability_rule':'fixture-api-plus-active-manual; re-picked in the match-day window',
             'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
-        notes='Binary selection into the team formation by recent minutes x role fit, with score eligibility. No start probability model.')
+        notes='Each candidate from the last START_HISTORY matches gets a logistic chance of starting '
+              '(experiments/lineup_accuracy); the XI is picked by it. start_probability is that chance.')
 
 
 def _identity(value):
@@ -49,11 +60,13 @@ def capture_predictions(conn,fixtures,lineups,selection_inputs,availability,team
         return
     version=register_version(conn)
     grouped={}
+    chance={(fid,team,c['player']):c.get('start_probability') for (fid,team),inputs in selection_inputs.items()
+            for c in inputs.get('scored_candidates',[])}
     for fid,team,player,role,rating in lineups:
         grouped.setdefault((fid,team),[]).append({'player':player,'predicted_starter':True,
             'role':role,'line':line_of(role),'player_rating':rating,
             'availability_state':availability.get((fid,team),{}).get(player,{}).get('state','not_reported'),
-            'start_probability':None})
+            'start_probability':chance.get((fid,team,player))})
     captured=datetime.now(timezone.utc)
     for fid,f in fixtures.items():
         for team in f[2:4]:

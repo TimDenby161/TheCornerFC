@@ -2,7 +2,8 @@
 
 For matches kicking off in the next WINDOW_HOURS: refresh odds (so the last price before
 kickoff is kept as the closing price) and injury lists, re-project, place 'late' paper bets,
-refresh results of matches that kicked off recently, and settle finished bets. Official XIs
+re-pick predicted XIs whose injury lists changed, refresh results of matches that kicked off
+recently, and settle finished bets. Official XIs
 published shortly before kickoff are recorded as evidence only; projections do not use them.
 National team matches (national_fixtures) get their results refreshed the same way; their
 projections are the nightly run's (national_predictions.py: nothing they use changes on the day).
@@ -10,7 +11,7 @@ projections are the nightly run's (national_predictions.py: nothing they use cha
 import logging
 from datetime import datetime, timedelta, timezone
 
-from ..models import betting, match_trees, predictions
+from ..models import betting, match_trees, player_ratings, predictions
 from .. import config
 from ..fantasy_games import fantasy_snapshots
 from .db import upsert
@@ -78,6 +79,9 @@ def run_matchday(api, conn):
         # the opponents' list is kept only if they are a player-data club too
         sync_injuries_fixtures(api, conn, cup_injury_fixtures, player_clubs(conn))
     if upcoming:
+        # late team news: a player newly on (or off) an injury list changes the predicted XI
+        # before the projections below read its line ratings (no API call, no player history)
+        repick_safely(conn, [f for f, _ in upcoming])
         predictions.update_predictions(conn, [f for f, _ in upcoming])
         match_trees.update_safely(conn, [f for f, _ in upcoming])          # before anything reads them
         # evidence only, Premier League only: without one in the window it still read the league's
@@ -88,6 +92,17 @@ def run_matchday(api, conn):
     if upcoming or national:      # a national match keeps the nightly run's projection
         betting.place_late(conn)
     betting.settle_bets(conn)
+
+
+def repick_safely(conn, fixture_ids):
+    """player_ratings.repick_lineups, and the run goes on without it if it fails: the XI then
+    stays the nightly one, as before (one failed step must not cost the run its bets)."""
+    try:
+        return player_ratings.repick_lineups(conn, fixture_ids)
+    except Exception:
+        log.exception("Predicted XIs not re-picked")
+        conn.rollback()
+        return None
 
 
 def _player_club(side):

@@ -17,6 +17,7 @@ def run_with_upcoming(upcoming):
          patch.object(matchday, "capture_prekickoff_lineups"), \
          patch.object(matchday, "sync_odds_fixtures"), \
          patch.object(matchday, "sync_injuries_fixtures"), \
+         patch.object(matchday, "repick_safely"), \
          patch.object(matchday.predictions, "update_predictions"), \
          patch.object(matchday.match_trees, "update_safely"), \
          patch.object(matchday.betting, "place_late"), \
@@ -48,7 +49,8 @@ class CupInjuryTests(unittest.TestCase):
              patch.object(matchday, "cup_injury_due", return_value=due) as cup_due, \
              patch.object(matchday, "player_clubs", return_value={33}), \
              patch.object(matchday, "sync_injuries_fixtures") as sync, \
-             patch.object(matchday.predictions, "update_predictions"), \
+             patch.object(matchday, "repick_safely"), \
+         patch.object(matchday.predictions, "update_predictions"), \
              patch.object(matchday.match_trees, "update_safely"), \
              patch.object(matchday.betting, "place_late"), \
              patch.object(matchday.betting, "settle_bets"), \
