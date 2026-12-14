@@ -241,8 +241,9 @@ def _execute(args):
             print("Done: now run the export." if args.apply else "Nothing changed. Add --apply to delete and add to suppressed.json.")
             return 0
         if args.command == "fantasy":
-            from .fantasy_games import fantasy_snapshots
+            from .fantasy_games import fantasy_gameweek, fantasy_snapshots
             fantasy_snapshots.capture(conn)
+            fantasy_gameweek.capture(conn)
             return 0
         if args.command == "fpl":
             from .fantasy_games import fpl

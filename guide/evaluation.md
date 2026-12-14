@@ -16,7 +16,10 @@ Reports are JSON on stdout and optionally in `--output`. `--include-records` inc
 selected snapshot rows, IDs, observed inputs and evaluation labels for downstream
 experiments; omit it for aggregate-only reports. The SQL transaction is explicitly
 read-only and repeatable-read. Local NO_API mode works; configure the usual read-only
-DB connection. Fantasy reads the FPL evidence tables below and reports n=0 until a fantasy model writes snapshots.
+DB connection. Fantasy reads `fantasy_prediction_snapshots`: each nightly run writes one per captured
+fantasy version for the next FPL gameweek (`fantasy_games/fantasy_gameweek.py`), from that run's fixture
+snapshots, rescored with FPL's positions and summed over a double gameweek, and only when every fixture
+of the gameweek has both sides. They are scored once FPL marks that gameweek's points final.
 Missing migrations or database failures fail visibly; no current-table fallback is used.
 
 Selection rules are part of every report:

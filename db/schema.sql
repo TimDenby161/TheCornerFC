@@ -1189,7 +1189,7 @@ DO $$ DECLARE r text; BEGIN
 END; $$;
 -- Fantasy model output per team-fixture, keyed by API-Football ids (no FPL data needed). Requires
 -- model_versions. Additive: nothing existing is modified. Written by thecornerfc.fantasy_snapshots.
--- fantasy_prediction_snapshots (FPL ids, per gameweek) stays for when FPL capture is licensed.
+-- fantasy_prediction_snapshots (FPL ids, per gameweek) is built from these by fantasy_gameweek.py.
 CREATE TABLE IF NOT EXISTS fantasy_fixture_snapshots (
     snapshot_id bigserial PRIMARY KEY,
     fixture_id integer NOT NULL,

@@ -8,7 +8,7 @@ from ..evidence.lineup_snapshots import capture_official
 from .health import monitored, CURRENT
 from ..models import national_lineups, national_predictions, positions
 from .. import config
-from ..fantasy_games import fantasy_snapshots
+from ..fantasy_games import fantasy_gameweek, fantasy_snapshots
 from ..evidence import squad_evidence
 from ..privacy import suppression
 from .api import QuotaExhausted
@@ -618,6 +618,7 @@ def sync_nightly(api, conn, league_ids):
         national_predictions.update_safely(conn)     # never counts as a failure
         national_lineups.update_safely(conn)         # nor this
     fantasy_snapshots.capture_safely(conn)       # evidence only: never counts as a failure
+    fantasy_gameweek.capture_safely(conn)        # from those, per FPL gameweek, for evaluate fantasy
     step("prediction backfill", lambda api, conn: backfill_predictions(conn))
     step("prediction ratings", lambda api, conn: rate_fixtures(conn))
     # (the paper bets, settled and placed here until 2026-12-14, are stopped: owner's decision)

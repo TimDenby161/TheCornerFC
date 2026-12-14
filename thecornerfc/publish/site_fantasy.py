@@ -150,6 +150,7 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
     home, away, kickoff)}; fpl_players: fpl_state()'s players. Points are rescored with the FPL
     position where one is known, since FPL scores by its own position."""
     from ..fantasy_games import fantasy as fm
+    from ..fantasy_games.fantasy_gameweek import rescored
     params = doc["params"]
     gws = sorted({g for g, *_ in fixtures.values()})
     index = {g: i for i, g in enumerate(gws)}
@@ -162,19 +163,12 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
     players, cells = {}, {}
     for fid, team, _, preds, inputs in teams_out:
         gw, home, away, _ = fixtures[fid]
-        lam = preds[0]["lambda_against"] if preds else None
-        save_mean = max(params["save_intercept"] + params["save_slope"] * lam, 0.1) if doc["saves"] and lam is not None else None
         for p in preds:
             pid = p["player_id"]
             fpl = fpl_players.get(pid)
             if source == "fpl" and fpl_players and not fpl:
                 continue     # not in FPL at his club: left it, though our match history still has him
-            position = (fpl and fpl[0]) or p["position"]
-            if position != p["position"]:
-                mins = {k: p[k] for k in ("p_start", "p_play", "p60", "exp_minutes")}
-                p = dict(p, **fm.expected_points(position, mins, p.get("exp_np_goals", p["exp_goals"]), p["exp_assists"],
-                                                 p["lambda_against"],
-                                                 p.get("save_mean", save_mean), fm.player_extras(params, stored=p)))
+            p = rescored(p, fpl and fpl[0], doc)
             if pid not in players:
                 players[pid] = [pid, names.get(pid, str(pid)), team, p["position"], fpl[0] if fpl else None,
                                 fpl[1] if fpl else None, fpl[2] if fpl else None, fpl[3] if fpl else None,
