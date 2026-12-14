@@ -17,6 +17,7 @@ public class MenuTests
     [InlineData("/admin/research", "research")]
     [InlineData("/admin/posts", "posts")]
     [InlineData("/simulation", "home")]
+    [InlineData("/record", "record")]
     public void Names_the_section_a_page_belongs_to_for_the_stylesheet(string path, string tab) =>
         Assert.Equal(tab, Menu.TabFor(path));
 
@@ -28,6 +29,10 @@ public class MenuTests
         Assert.Equal(["Model Change Tracker", "Research", "Model vs Market", "Paper Simulation", "X posts"], Menu.Admin.Sections.Select(s => s.Label));
         Assert.All(Menu.Admin.Sections, s => Assert.StartsWith("/admin/", s.Path));
     }
+
+    [Fact]
+    public void Keeps_the_prediction_record_out_of_the_menu() =>
+        Assert.DoesNotContain(Menu.Main.SelectMany(g => g.Sections), s => s.Path == "/record");
 
     [Fact]
     public void Links_every_kind_of_page()

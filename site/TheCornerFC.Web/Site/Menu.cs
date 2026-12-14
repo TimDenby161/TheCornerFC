@@ -21,7 +21,6 @@ public static partial class Menu
         new("Predictions", [
             new("matches", "Matches", "/matches"),
             new("stats", "Stats", "/stats"),
-            new("record", "Prediction record", "/record"),
             new("lineups", "Line-up record", "/lineups"),
             new("model", "The Model", "/model"),
         ]),
@@ -49,7 +48,13 @@ public static partial class Menu
         new("efl", "EFL Fantasy", "/efl-fantasy"),
     ]);
 
-    static IEnumerable<Section> Every => Main.Append(Owner).Append(Admin).SelectMany(g => g.Sections);
+    // Pages kept but not in any menu (owner, 2026-12-14: the Prediction record, reached from The
+    // Model, X posts and search), still named as their own section.
+    public static readonly MenuGroup Unlisted = new("", [
+        new("record", "Prediction record", "/record"),
+    ]);
+
+    static IEnumerable<Section> Every => Main.Append(Owner).Append(Admin).Append(Unlisted).SelectMany(g => g.Sections);
 
     // The section a page belongs to: its menu entry, or for a club's, player's, competition's,
     // country's, nation's or match's page "club"; anything else is "home".
