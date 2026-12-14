@@ -7,7 +7,8 @@
     // MatchCards.tsx) asks /match/<id>/... for them and draws them in its panels' place.
     var m = Model.M;
     var visitor = Visitor.Of(Context);
-    var canLineups = Model.Lineups && m.CanLineups;
+    // (a locked match's own page says what is locked already: its line-ups open only from a list's row)
+    var canLineups = Model.Lineups && m.CanLineups && !(Model.Page && m.Lock is not null);
     var kickoff = DateTimeOffset.Parse(m.Kickoff);
     var round = m.Round is null ? "" : $" · {(Model.When == "day" ? Cards.RoundName(m.Round) : System.Text.RegularExpressions.Regex.Replace(m.Round, "^Regular Season - ", "Round "))}";
     var meta = new HtmlContentBuilder();

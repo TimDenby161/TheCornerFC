@@ -156,13 +156,13 @@ public static partial class MatchEndpoints
 
     static async Task<object> Lineups(Database db, SiteDoc site, Match m, bool paywall, string? token)
     {
-        var finished = IsFinished(m);
+        var done = IsFinished(m);
 
         // A national match: each side's predicted XI comes with the match's model detail; no player ranks
         if (m.Intl is > 0)
         {
             var row = await Why(db, m.Id, token);
-            if (row?.Locked == true) return new { locked = true };
+            if (row?.Locked == true || (paywall && !done)) return new { locked = true };
             object NationSide(int team)
             {
                 var rows = row?.Why?.Xi?.GetValueOrDefault(team.ToString());
@@ -178,6 +178,9 @@ public static partial class MatchEndpoints
         LineupsAnswer? fx;
         try { fx = await db.AskAs<LineupsAnswer?>(token, "site_lineups", new { p_fixture = m.Id }); }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { fx = null; }
+        // a match being played with its team sheets in: drawn as a finished one, against the
+        // prediction (Predicted line-ups does the same once a match has kicked off)
+        var finished = done || (ClubData.Live.Contains(m.Status) && fx?.Actual is { Count: > 0 });
         // predicted line-ups are for subscribers
         if (!finished && (fx?.Locked == true || paywall)) return new { locked = true };
         // a finished match: each player's Ability in the position he played or was picked in, as his

@@ -77,9 +77,11 @@ public static class Cards
             finished, upcoming, probs, market,
             live ? "Live" : m.Status switch { "PST" => "Postponed", "CANC" => "Cancelled", "ABD" => "Abandoned", _ => ClubData.Finished.Contains(m.Status) ? m.Status : "" },
             live, !locked ? null : probs is not null ? "depth" : "chances",
-            // what opens from the card: the line-ups (not while it is being played, nor for a
-            // national match once played) and the model's detail
-            !locked && !live && !ClubData.NoGame.Contains(m.Status) && (!intl || (!finished && probs is not null)),
+            // what opens from the card: the line-ups (not for a national match once played), as on
+            // Predicted line-ups (owner 2026-12-14): locked, they open to say they are for
+            // subscribers; while it is played, the team sheets against the prediction. And the
+            // model's detail
+            !ClubData.NoGame.Contains(m.Status) && (!intl || (!finished && !live && (probs is not null || locked))),
             !locked && probs is not null,
             upcoming && !intl && !locked && !ClubData.NoGame.Contains(m.Status),
             upcoming && probs is not null ? m.Reasons.Select(r => ReasonText(r.Key, r.Goals, home.Name, away.Name)).Where(r => r is not null).Select(r => r!).ToList() : [],

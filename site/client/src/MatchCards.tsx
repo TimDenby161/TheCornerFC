@@ -93,7 +93,7 @@ function LineupsPanel({ id, finished }: { id: number; finished: boolean }) {
 		<div className="fixture-lineup-panel">
 			{d === 'loading' ? <div className="empty-state">Loading {finished ? 'actual line-ups' : 'predicted line-ups'}…</div>
 				: !d ? <div className="empty-state">Couldn't load the line-ups. Try again in a moment.</div>
-				: d.locked ? <div className="empty-state">Predicted line-ups are for subscribers. <Subscriber /></div>
+				: d.locked ? <p className="plx-locked"><span aria-hidden="true">🔒</span> Both predicted elevens are for subscribers. <Subscriber /></p>
 				: <>
 					{d.marked && <div className="xi-legend plx-legend"><span><i className="xi-key xi-hit"></i>Predicted to start</span><span><i className="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>}
 					<div className="plx-sides">
