@@ -15,7 +15,7 @@ import { lines, slot, tier } from './pitchRows.ts';
 // a starter on the smaller pitch: his Ability, name, and his chance of starting or, once the
 // match is played, whether the model named him and its pick instead
 type Small = { id: number; name: string; role: string; rank: number | null; predicted: boolean | null; instead: { id: number; name: string; rank: number | null } | null; pct: number | null };
-type Side = { name: string; team: number | null; ranks: boolean; small: Small[] | null; starts: boolean; note: string; score: { hits: number; of: number; cls: string } | null };
+type Side = { name: string; team: number | null; rating: string; ranks: boolean; small: Small[] | null; starts: boolean; note: string; score: { hits: number; of: number; cls: string } | null };
 type Lineups = { locked?: boolean; sides?: Side[]; marked?: boolean; note?: string };
 type Detail = { locked?: boolean; sections?: DetailSection[]; notes?: string[] };
 type Squad = { attack: number; defence: number; strength: number; recent: number | null; trend: string };
@@ -100,6 +100,7 @@ function LineupsPanel({ id, finished }: { id: number; finished: boolean }) {
 						{sides.map((s) => (
 							<div key={s.name} className="plx-side">
 								<p className="plx-club">{s.team != null ? <a href={`/club/${s.team}`}>{s.name}</a> : <span>{s.name}</span>}
+									{s.rating && <span className="plx-rating">{s.rating}</span>}
 									{s.score && <span className={`xi-score xi-score-${s.score.cls}`} title="Starters the model predicted">{s.score.hits}/{s.score.of}</span>}</p>
 								{s.small ? <SmallPitch xi={s.small} rows={rows} ranks={s.ranks} starts={starts} /> : <p className="plx-none">{s.note}</p>}
 							</div>

@@ -1618,6 +1618,8 @@
   .plx-club { display: flex; align-items: center; gap: 4px 8px; }
   .plx-club a { color: inherit; text-decoration: none; min-width: 0; }
   .plx-club .xi-score { padding: 1px 5px; font-size: 10px; }
+  .plx-rating { font-size: 11px; font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--text-muted); white-space: nowrap; }   /* a match's XI rating beside its club (MatchCards.tsx) */
+  .plx-club { flex-wrap: wrap; }
   .plx-legend { justify-content: flex-start; margin: 4px 0 0; }
   /* a finished match: green where the model named the starter, red where it didn't */
   .sp-box.sp-hit { box-shadow: inset 0 0 0 2px #3ecf5a; }

@@ -168,7 +168,7 @@ public static partial class MatchEndpoints
                 var rows = row?.Why?.Xi?.GetValueOrDefault(team.ToString());
                 var starters = rows is { Length: > 0 }
                     ? rows.Select(r => new Lineups.Starter(r[0].GetInt32(), ClubData.Decode(r[1].GetString() ?? ""), r[2].GetString() ?? "", null)).ToList() : null;
-                return new { name = site.TeamName(team), team = (int?)null, score = (object?)null, ranks = false,
+                return new { name = site.TeamName(team), team = (int?)null, rating = "", score = (object?)null, ranks = false,
                     small = starters is null ? null : SmallJson(starters), starts = false, note = starters is not null ? "" : "Not predicted yet" };
             }
             return new { sides = new[] { NationSide(m.Home), NationSide(m.Away) }, marked = false,
@@ -199,8 +199,14 @@ public static partial class MatchEndpoints
         }
         else exact = await WithSlotRanks(db, site, token, fx?.Xi);
 
-        async Task<object> Side(int team)
+        async Task<object> Side(int team, bool home)
         {
+            double? rating = home ? m.HomeXi : m.AwayXi, recent = home ? m.HomeRecentXi : m.AwayRecentXi;
+            // beside the club's name: the stored XI rating for a finished match, the eleven's average
+            // rank in their positions for one to come (owner 2026-12-14: kept with the smaller pitch)
+            string Rating(int? average) => finished
+                ? rating is { } rt ? $"rating {Js.RoundInt(rt)}{(recent is { } rc ? $" (recent {Js.RoundInt(rc)})" : "")}" : ""
+                : average is { } a ? $"average rank {a}" : "";
             if (exact.GetValueOrDefault(team.ToString()) is { Count: > 0 } listed)
             {
                 var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
@@ -213,9 +219,9 @@ public static partial class MatchEndpoints
                     score = new { hits, of = xi.Count, cls = hits >= 9 ? "good" : hits >= 7 ? "ok" : "poor" };
                 }
                 // a stored prediction to come: the chances of starting are the browser's to ask for, signed in
-                return new { name = site.TeamName(team), team = (int?)team, ranks = true, small = SmallJson(xi), starts = !finished && token is not null, note = "", score };
+                return new { name = site.TeamName(team), team = (int?)team, rating = Rating(Site.Lineups.AverageRank(xi.Select(s => s.Rank))), ranks = true, small = SmallJson(xi), starts = !finished && token is not null, note = "", score };
             }
-            if (finished) return new { name = site.TeamName(team), team = (int?)team, ranks = true, small = (object?)null,
+            if (finished) return new { name = site.TeamName(team), team = (int?)team, rating = Rating(null), ranks = true, small = (object?)null,
                 starts = false, score = (object?)null, note = "No line-up" };
             // no stored prediction: the one the squad model gives for a match in this competition
             ClubBase? club;
@@ -223,10 +229,10 @@ public static partial class MatchEndpoints
             catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { club = null; }
             var picks = club is null ? null : Depth.PredictedXi((await club.SquadFor(db, token, m.League)).Depth);
             var starters = picks?.Select(p => new Lineups.Starter(p.P.Id, p.P.Name, p.Box.Label, p.Rank, p.Chance, p.Mins)).ToList();
-            return new { name = site.TeamName(team), team = (int?)team, ranks = true, score = (object?)null, starts = false,
+            return new { name = site.TeamName(team), team = (int?)team, rating = Rating(Site.Lineups.AverageRank((starters ?? []).Select(s => s.Rank))), ranks = true, score = (object?)null, starts = false,
                 note = starters is not null ? "" : "Not predicted yet", small = starters is null ? null : SmallJson(starters) };
         }
-        var sides = await Task.WhenAll(Side(m.Home), Side(m.Away));
+        var sides = await Task.WhenAll(Side(m.Home, true), Side(m.Away, false));
         return new { sides, marked = finished && fx?.Prematch is not null, note = "" };
     }
 
