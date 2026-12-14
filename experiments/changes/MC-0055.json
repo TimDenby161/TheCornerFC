@@ -1,0 +1,30 @@
+{
+ "id": "MC-0055",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Fantasy points: injury-list doubts no longer rule a player out",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "experiment",
+  "what": "Fantasy v1.7: API-Football's Questionable and Missing Fixture lists leave the start and sub logistics and become an availability factor on every chance of playing, fitted on live pre-kickoff evidence; manual absences stay at 0 and FPL's status is unchanged.",
+  "why": "P12 (unblinded 2026-12-14) found players listed only as Questionable played 70% of the time against a predicted 0.2%, and Missing Fixture only 48% against 0.0%; the list terms were fitted on lists re-saved after the match.",
+  "how": "fantasy.predict_team (api_availability), fantasy_snapshots (manual absences, v1.7 captured), fantasy_params_v1_7.json; experiments/fantasy_v1_7.",
+  "hypothesis": "v1.7 predicts who plays better than v1.6 on the same player-fixtures (log loss of P(play), all players).",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "P20: the 95% round-cluster interval of v1.7 minus v1.6 log loss of P(play), all players, below 0, at 6 Premier League rounds and 300 API-listed rows.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/fantasy_v1_7",
+   "model_version": null
+  }
+ },
+ "events": []
+}
