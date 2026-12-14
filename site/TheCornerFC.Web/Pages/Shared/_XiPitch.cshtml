@@ -4,6 +4,7 @@
     // player's rank over his name, then his chance of starting and expected minutes (a predicted
     // XI) or his position (the XI that started). A started XI marked against the prediction is
     // ringed green where he was predicted and red where not, with the model's pick instead under a miss.
+    // An arrow beside a rank: his Ability rose or fell by Lineups.TrendMin+ over 30 days.
     // start chance colour: 80%+ green, 60-80 yellow, 40-60 orange, under 40 red
     static int StartTier(int c) => c >= 80 ? 4 : c >= 60 ? 3 : c >= 40 ? 2 : 1;
     static string Cls(TheCornerFC.Web.Site.Lineups.Spot s) => s.Predicted is { } p ? $"xi-mark {(p ? "xi-hit" : "xi-miss")}" : $"sq-{(s.Chance is { } c ? StartTier(c) : ClubPage.RankTier(s.Rank ?? 0))}";
@@ -12,7 +13,7 @@
     @foreach (var s in Model.Spots)
     {
         <a class="pp-spot xi-spot @Cls(s) sx-@s.X sy-@s.Y" href="/player/@s.Id" title="@s.Tip">
-            @if (Model.Ranks){<span class="pp-rank rk-@ClubPage.RankTier(s.Rank ?? 0)">@(s.Rank is { } r ? Js.RoundInt(r).ToString() : "–")</span>}<span class="pp-name">@s.Name</span>
+            @if (Model.Ranks){<span class="pp-rank rk-@ClubPage.RankTier(s.Rank ?? 0)">@(s.Rank is { } r ? Js.RoundInt(r).ToString() : "–")@if (s.Trend is { } t){<span class="pp-trend pp-trend-@t" aria-hidden="true">@(t == "up" ? "▲" : "▼")</span><span class="sr-only"> (@(t == "up" ? "rising" : "falling"))</span>}</span>}<span class="pp-name">@s.Name</span>
             @if (s.Chance is not null || s.Mins is not null)
             {
                 <span class="pp-meta">@if (s.Chance is { } c){<span class="sc-@StartTier(c)">@c%</span>}@(s.Chance is not null && s.Mins is not null ? " · " : "")@(s.Mins is { } m ? $"{m}′" : "")</span>

@@ -266,6 +266,17 @@ class PaidPlayersTests(unittest.TestCase):
         self.assertEqual((rows[70]["data"][at], rows[70]["data_free"][at]), ({"passing": 40.0}, None))   # outside the free slice
         self.assertIsNone(rows[5]["skills"])
 
+    def test_trend_sits_before_skills_and_is_paid(self):
+        from thecornerfc.publish import export
+        self.assertEqual(export.SITE_PLAYER_FIELDS[-2:], ["trend", "skills"])      # skills stay the row's last
+        raw = [[i + 1, f"Player {i:03d}", "CM", 95 - i * 0.5, 900, 100, 39, [95 - i * 0.5, None], 24, [],
+                "England", ["CM"], {"CM": 95 - i * 0.5}, [90.0], [900, 3, 2]] for i in range(120)]
+        rows = export.site_player_rows(raw, (), None, {1: 2.4, 71: -1.6})
+        at = export.SITE_PLAYER_FIELDS.index("trend")
+        self.assertEqual((rows[0]["free"], rows[0]["data"][at]), (True, 2.4))   # the free slice is served data
+        self.assertEqual((rows[70]["data"][at], rows[70]["data_free"][at]), (-1.6, None))  # outside it
+        self.assertIsNone(rows[5]["data"][at])
+
     def test_the_skills_migration_sorts_by_each_skill_and_keeps_the_paywall(self):
         from thecornerfc.models import player_ratings
         root = Path(__file__).resolve().parents[1]
@@ -312,7 +323,8 @@ class PaidPlayersTests(unittest.TestCase):
         at = export.SITE_PLAYER_FIELDS.index
         # it blanked his place in the export's order too, which 20261007_paid_players_order.sql puts back
         # (skills came after it, 2026-10-21, at the end of the row: the export blanks them in data_free)
-        self.assertIn(f"ARRAY[{','.join(str(i) for i in sorted(at(f) for f in (*export.PLAYER_PAID_FIELDS, 'ord') if f != 'skills'))}]", sql)
+        # (trend came after too, 2026-12-14, just before skills)
+        self.assertIn(f"ARRAY[{','.join(str(i) for i in sorted(at(f) for f in (*export.PLAYER_PAID_FIELDS, 'ord') if f not in ('skills', 'trend')))}]", sql)
         self.assertIn(f"(p.data->>{at('world')})::integer <= {export.FREE_WORLD}", sql)
         self.assertIn(f"(p.data->>{at('lg')})::integer <= {export.FREE_LEAGUE}", sql)
         self.assertIn("WHERE (whole OR p.free OR p.data_free IS NOT NULL)", sql)      # never the whole row for want of a blanked one

@@ -260,7 +260,7 @@ def export_players(conn, out_dir=OUT_DIR, rankings=()):
     teams = {t: n for t, n in conn.execute(
         "select team_id, name from teams where team_id = any(%s)", [list({r[5] for r in players if r[5]})])}
     log.info("Exported %d player ranks", len(players))
-    site_rows = site_player_rows(rows, rankings, skills)
+    site_rows = site_player_rows(rows, rankings, skills, _player_trends(conn, [r[0] for r in players]))
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions
     return {r[0]: r[5] for r in players}, {"stored": stored, "future_seasons": future_seasons, "teams": teams,
@@ -289,8 +289,11 @@ def shown_position_ranks(position, ability, ranks):
 # his page), and his place in the export's order (ord).
 PLAYER_FIELDS = ["id", "name", "position", "rank", "minutes", "team", "league", "seasons", "age", "estimated",
                  "nationality", "positions_12m", "position_ranks", "future", "season"]
-# (skills last, added 2026-10-21: the database functions read the earlier fields by their place)
-SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n", "ord", "skills"]
+# (skills last, added 2026-10-21: the database functions read the earlier fields by their place,
+# and site_players blanks the last one, his skills, for a free-slice player shown to anyone not
+# entitled (20261023_skills_for_subscribers.sql), so skills stay last. trend, added 2026-12-14
+# before them: his Ability's change over 30 days, for the arrow on a predicted line-up)
+SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n", "ord", "trend", "skills"]
 # The paid tier (db/migrations/20261006_paid_players.sql, 20261007_paid_players_order.sql): the
 # top FREE_WORLD players by Ability, the top FREE_LEAGUE of each league and the top FREE_POSITION
 # of each position on the Players tab's pitch are free (a position's: of the players listed under
@@ -303,7 +306,8 @@ SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n",
 # were put after the ranked ones and a nation's page misled), every league's again and each
 # position's (2026-10-07, with the order kept).
 FREE_WORLD, FREE_LEAGUE, FREE_POSITION = 50, 10, 10
-PLAYER_PAID_FIELDS = ("rank", "seasons", "estimated", "position_ranks", "future", "world", "lg", "lg_rank", "skills")
+PLAYER_PAID_FIELDS = ("rank", "seasons", "estimated", "position_ranks", "future", "world", "lg", "lg_rank", "trend",
+                      "skills")
 
 
 def blanked_player(data):
@@ -348,11 +352,12 @@ def display_name(name, firstname, lastname=None):
     return f"{first[0]} {m.group(2)}"
 
 
-def site_player_rows(rows, rankings=(), skills=None):
+def site_player_rows(rows, rankings=(), skills=None, trends=None):
     """The rows of site.players, one dict per player in rows (PLAYER_FIELDS order, the export's
     order): the columns site_players() filters and sorts on, and "data", his row in
     SITE_PLAYER_FIELDS order. rankings: the rows of rankings.json (club, ..., Baseline Strength
-    fifth), for his club's world rank. skills: {player: {skill: 0-100}}. Places are counted as the site counted them from the
+    fifth), for his club's world rank. skills: {player: {skill: 0-100}}. trends: {player: his
+    Ability's change over 30 days} (_player_trends). Places are counted as the site counted them from the
     whole list: by Ability (this season's rank) among every listed player and within his
     league; a tie shares the higher place."""
     from ..models.positions import GROUPS
@@ -394,7 +399,7 @@ def site_player_rows(rows, rankings=(), skills=None):
         data = [*r, world[a] if placed else None,
                 league_place[league][a] if in_league else None, len(by_league[league]) if in_league else None,
                 club_place[league][r[at["rank"]]] if with_club else None, len(club_league[league]) if with_club else None, i,
-                (skills or {}).get(r[at["id"]])]
+                (trends or {}).get(r[at["id"]]), (skills or {}).get(r[at["id"]])]
         out.append({
             "free": bool((placed and world[a] <= FREE_WORLD)
                          or (in_league and league_place[league][a] <= FREE_LEAGUE)
@@ -639,6 +644,19 @@ def _player_movement(conn, ids):
         entry = out.setdefault(pid, {"captured_at": captured.isoformat(), "fields": MOVEMENT_FIELDS, "rows": []})
         entry["rows"].append([horizon, _r(change, 1), move, base_at.isoformat()])
     return out
+
+
+def _player_trends(conn, ids):
+    """{player: his Ability's change over the last 30 days}, from the same stored movement as his
+    page (_player_movement: a baseline from the same player model version only). Empty until the
+    captures exist."""
+    (view,) = conn.execute("select to_regclass('public.player_rating_movement')").fetchone()
+    if view is None or not ids:
+        return {}
+    return {pid: _r(change, 1) for pid, change in conn.execute(
+        """select player_id, rating_change from player_rating_movement
+           where horizon = '30d' and player_id = any(%s) and baseline_at is not null and not model_changed
+             and rating_change is not null""", [ids])}
 
 
 def cut_player_page(page):

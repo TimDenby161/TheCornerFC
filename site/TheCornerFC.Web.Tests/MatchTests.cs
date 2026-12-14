@@ -167,6 +167,21 @@ public class MatchTests
         Assert.Null(Lineups.AverageRank([]));
     }
 
+    [Fact]
+    public void A_predicted_starter_has_an_arrow_when_his_Ability_moved_a_point_or_more_in_30_days()
+    {
+        Assert.Equal(["up", "up", null, null, "down", null], new double?[] { 2.4, 1.0, 0.9, -0.9, -1.0, null }.Select(Lineups.TrendOf));
+        var players = new Dictionary<int, Player> { [1] = P(1, 80, null) with { Trend = 2.36 }, [2] = P(2, 70, null) with { Trend = -0.4 } };
+        var rows = Lineups.WithSlotRank([Row(1, "A. Rising", "ST", 79), Row(2, "B. Steady", "CB", 70), Row(3, "C. Unknown", "GK", 60)], players);
+        Assert.Equal([2.36, -0.4, null], rows.Select(r => r.Trend));
+        var spots = Lineups.Spots(rows.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role!, r.Rank, Trend: r.Trend)).ToList());
+        var rising = spots.Single(s => s.Id == 1);
+        Assert.Equal(("up", "A. Rising · ST · rank 80.0 · up 2.4 in 30 days"), (rising.Trend, rising.Tip));
+        Assert.Null(spots.Single(s => s.Id == 2).Trend);
+        // no ranks shown, no arrow
+        Assert.Null(Lineups.Spots([new(1, "A. Rising", "ST", null, Trend: 3)], false)[0].Trend);
+    }
+
     // ---- a match's model detail
     static readonly Match M = Mk(1, pHome: 0.62, pDraw: 0.213, mHome: 0.684, mDraw: 0.196, homeXg: 1.9, awayXg: 0.8, pOver25: 0.55, pBtts: 0.46,
         homeXi: 88.4, awayXi: 79.6, homeRecentXi: 87, awayRecentXi: 80, homeMissing: 0.4, awayMissing: 1.2);

@@ -5,7 +5,8 @@ import type { Spot } from '../../../web/src/lib/lineups.ts';
 // An eleven on a pitch (XiPitch.svelte): keeper at the top, attacking down. Each spot is the
 // player's rank over his name, then his chance of starting and expected minutes (a predicted XI)
 // or his position (the XI that started). A started XI marked against the prediction is ringed
-// green where he was predicted and red where not, with the model's pick instead under a miss. In
+// green where he was predicted and red where not, with the model's pick instead under a miss. An
+// arrow beside a rank: his Ability rose or fell by TREND_MIN+ over 30 days (lineups.ts). In
 // the club's home kit colours where its file has them.
 // start chance colour: 80%+ green, 60-80 yellow, 40-60 orange, under 40 red
 const startTier = (c: number) => (c >= 80 ? 4 : c >= 60 ? 3 : c >= 40 ? 2 : 1);
@@ -27,7 +28,7 @@ export function XiPitch({ spots, kit = null, ranks = true }: { spots: Spot[]; ki
 				<rect x="17" y="73" width="34" height="12" /><rect x="26" y="80" width="16" height="5" /></svg>
 			{spots.map((s) => (
 				<a key={s.id} className={`pp-spot xi-spot ${cls(s)} sx-${s.x} sy-${s.y}`} href={`/player/${s.id}`} title={s.tip}>
-					{ranks && <span className={`pp-rank rk-${rankTier(s.rank ?? 0)}`}>{s.rank == null ? '–' : Math.round(s.rank)}</span>}<span className="pp-name">{s.name}</span>
+					{ranks && <span className={`pp-rank rk-${rankTier(s.rank ?? 0)}`}>{s.rank == null ? '–' : Math.round(s.rank)}{s.trend && <><span className={`pp-trend pp-trend-${s.trend}`} aria-hidden="true">{s.trend === 'up' ? '▲' : '▼'}</span><span className="sr-only"> ({s.trend === 'up' ? 'rising' : 'falling'})</span></>}</span>}<span className="pp-name">{s.name}</span>
 					{s.chance != null || s.mins != null
 						? <span className="pp-meta">{s.chance != null && <span className={`sc-${startTier(s.chance)}`}>{s.chance}%</span>}{s.chance != null && s.mins != null ? ' · ' : ''}{s.mins != null ? `${s.mins}′` : ''}</span>
 						: <span className="pp-meta">{s.label}</span>}

@@ -1821,6 +1821,9 @@
   .fixture-lineups .pitch.pp-pitch { max-width: 340px; }
   .fixture-lineups a.xi-spot { min-width: 45px; padding: 2px 3px 3px; }
   .fixture-lineups .xi-spot .pp-rank { padding: 0 4px; font-size: 16px; }
+  /* beside a rank: his Ability rose (or fell) a point or more over 30 days */
+  .pp-trend { margin-left: 2px; font-size: 0.6em; vertical-align: 0.15em; }
+  .pp-trend-up { color: #3ecf5a; } .pp-trend-down { color: #f07878; }
   .fixture-lineups .xi-spot .pp-name { max-width: 46px; font-size: 9px; }
   .fixture-lineups .xi-spot .pp-meta { font-size: 9px; }
   /* An actual XI marked against the model's pre-match XI: dark tiles ringed green (predicted) or

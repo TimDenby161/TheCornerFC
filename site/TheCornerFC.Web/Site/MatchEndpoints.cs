@@ -110,7 +110,7 @@ public static partial class MatchEndpoints
     static object SpotsJson(List<Lineups.Spot> spots) => spots.Select(s => new
     {
         id = s.Id, name = s.Name, label = s.Label, x = s.X, y = s.Y, rank = s.Rank, chance = s.Chance, mins = s.Mins, predicted = s.Predicted,
-        instead = s.Instead is { } i ? new { name = i.Name, rank = i.Rank } : null, tip = s.Tip,
+        instead = s.Instead is { } i ? new { name = i.Name, rank = i.Rank } : null, tip = s.Tip, trend = s.Trend,
     }).ToList();
 
     // A match to come: the model's predicted XI for each side as stored (predicted_lineups), each
@@ -139,7 +139,7 @@ public static partial class MatchEndpoints
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { return null; }
         if (fx is null || fx.Locked == true || fx.Xi?.GetValueOrDefault(team.ToString()) is not { Length: > 0 } rows) return null;
         var side = (await WithSlotRanks(db, site, token, new() { [team.ToString()] = rows }))[team.ToString()];
-        return side.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank)).ToList();
+        return side.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
     }
 
     static async Task<object> Lineups(Database db, SiteDoc site, Match m, bool paywall, string? token)
@@ -189,7 +189,7 @@ public static partial class MatchEndpoints
                 ? [colors[0], colors.Length > 1 && HexRe().IsMatch(colors[1]) ? colors[1] : "ffffff"] : null;
             if (exact.GetValueOrDefault(team.ToString()) is { Count: > 0 } listed)
             {
-                var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank)).ToList();
+                var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
                 var predicted = finished ? fx?.Prematch?.GetValueOrDefault(team.ToString())?.Select(Site.Lineups.ReadRow).ToList() : null;
                 object? score = null;
                 if (predicted is { Count: > 0 })

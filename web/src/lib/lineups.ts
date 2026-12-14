@@ -6,7 +6,16 @@ import { GROUP_OF } from './playerFilters.ts';
 
 // a line-up row from the database: [player, name, role, rank (null where it is for subscribers)]
 export type XiRow = [number, string, string | null, number | null];
-export type Starter = { id: number; name: string; label: string; rank: number | null; chance?: number | null; mins?: number | null; predicted?: boolean; instead?: XiRow };
+export type Starter = { id: number; name: string; label: string; rank: number | null; chance?: number | null; mins?: number | null; predicted?: boolean; instead?: XiRow; trend?: number | null };
+
+// The arrow beside a starter's rank (Lineups.TrendOf in the C# site): his Ability moved at least
+// TREND_MIN points over 30 days, the movement his own page shows. The rank itself doesn't follow
+// form (MC-0045), so the arrow is where form shows
+export const TREND_MIN = 1;
+export const trendOf = (change: number | null | undefined): 'up' | 'down' | null =>
+	change == null ? null : change >= TREND_MIN ? 'up' : change <= -TREND_MIN ? 'down' : null;
+const trendTip = (change: number | null | undefined) =>
+	trendOf(change) ? ` · ${change! > 0 ? 'up' : 'down'} ${Math.abs(change!).toFixed(1)} in 30 days` : '';
 
 const LINE_OF_ROLE: Record<string, string> = { GK: 'GK', CB: 'D', LB: 'D', RB: 'D', LWB: 'D', RWB: 'D', DM: 'M', CM: 'M', LM: 'M', RM: 'M', AM: 'M', LW: 'F', RW: 'F', ST: 'F' };
 // Marks each starter of an actual XI as predicted or not, against the model's pre-match XI. Each
@@ -59,7 +68,8 @@ export function spots(xi: Starter[], ranks = true) {
 			chance: hasChance ? Math.round(c.chance!) : null, mins: hasMins ? c.mins! : null,
 			predicted: marked ? !!c.predicted : null,
 			instead: c.instead ? { name: shortName(predName as string), rank: predRank ?? null } : null,
-			tip: `${c.name} · ${c.label}${ranks ? ` · rank ${c.rank != null ? Number(c.rank).toFixed(1) : '–'}` : ''}${hasChance ? ` · ${Math.round(c.chance!)}% to start` : ''}${hasMins ? ` · ${c.mins}′ expected` : ''}${verdict}`
+			trend: ranks ? trendOf(c.trend) : null,
+			tip: `${c.name} · ${c.label}${ranks ? ` · rank ${c.rank != null ? Number(c.rank).toFixed(1) : '–'}${trendTip(c.trend)}` : ''}${hasChance ? ` · ${Math.round(c.chance!)}% to start` : ''}${hasMins ? ` · ${c.mins}′ expected` : ''}${verdict}`
 		};
 	});
 }

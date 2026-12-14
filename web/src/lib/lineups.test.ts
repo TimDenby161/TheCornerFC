@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageRank, markPredicted, spots, withSlotRank, type Ranked, type Starter, type XiRow } from './lineups';
+import { averageRank, markPredicted, spots, trendOf, withSlotRank, type Ranked, type Starter, type XiRow } from './lineups';
 
 const starter = (id: number, label: string): Starter => ({ id, name: `A. Player${id}`, label, rank: 70 });
 describe('markPredicted', () => {
@@ -60,5 +60,16 @@ describe('averageRank', () => {
 		expect(averageRank([84.3, 70, null, 77.2])).toBe(77);
 		expect(averageRank([null])).toBeNull();
 		expect(averageRank([])).toBeNull();
+	});
+});
+
+describe('trendOf', () => {
+	it('gives an arrow for a move of a point or more over 30 days, as the C# site does', () => {
+		expect([2.4, 1, 0.9, -0.9, -1, null, undefined].map(trendOf)).toEqual(['up', 'up', null, null, 'down', null, null]);
+	});
+	it('puts the arrow and the move on the spot, and none without ranks', () => {
+		const [s] = spots([{ id: 1, name: 'A. Rising', label: 'ST', rank: 80, trend: 2.36 }]);
+		expect([s.trend, s.tip]).toEqual(['up', 'A. Rising · ST · rank 80.0 · up 2.4 in 30 days']);
+		expect(spots([{ id: 1, name: 'A. Rising', label: 'ST', rank: 80, trend: 3 }], false)[0].trend).toBeNull();
 	});
 });

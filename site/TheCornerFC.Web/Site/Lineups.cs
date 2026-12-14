@@ -5,9 +5,18 @@ namespace TheCornerFC.Web.Site;
 public static class Lineups
 {
     public sealed record Starter(int Id, string Name, string Label, double? Rank, double? Chance = null, double? Mins = null,
-        bool? Predicted = null, (int Id, string Name, string? Role, double? Rank)? Instead = null);
+        bool? Predicted = null, (int Id, string Name, string? Role, double? Rank)? Instead = null, double? Trend = null);
     public sealed record Spot(int Id, string Name, string Label, int X, double Y, double? Rank, int? Chance, double? Mins,
-        bool? Predicted, (string Name, double? Rank)? Instead, string Tip);
+        bool? Predicted, (string Name, double? Rank)? Instead, string Tip, string? Trend = null);
+
+    // The arrow beside a starter's rank: his Ability moved at least TrendMin points over 30 days
+    // (the movement his own page shows). The rank itself doesn't follow form (MC-0045: weighting
+    // recent matches more made it a worse forecast), so the arrow is where form shows
+    public const double TrendMin = 1.0;
+    public static string? TrendOf(double? change) =>
+        change is not { } c ? null : c >= TrendMin ? "up" : c <= -TrendMin ? "down" : null;
+    static string TrendTip(double? change) => TrendOf(change) is null ? ""
+        : $" · {(change > 0 ? "up" : "down")} {Js.ToFixed(Math.Abs(change!.Value), 1)} in 30 days";
 
     // what an eleven's pitch (_XiPitch) is drawn from
     public sealed record Pitch(List<Spot> Spots, string[]? Kit, bool Ranks = true);
@@ -23,11 +32,12 @@ public static class Lineups
                 hasChance ? Js.RoundInt(c.Chance!.Value) : null, hasMins ? c.Mins : null,
                 marked ? c.Predicted == true : null,
                 c.Instead is { } ins ? (ClubPage.ShortName(ins.Name), ins.Rank) : null,
-                $"{c.Name} · {c.Label}{(ranks ? $" · rank {(c.Rank is { } rk ? Js.ToFixed(rk, 1) : "–")}" : "")}{(hasChance ? $" · {Js.RoundInt(c.Chance!.Value)}% to start" : "")}{(hasMins ? $" · {c.Mins}′ expected" : "")}{verdict}");
+                $"{c.Name} · {c.Label}{(ranks ? $" · rank {(c.Rank is { } rk ? Js.ToFixed(rk, 1) : "–")}{TrendTip(c.Trend)}" : "")}{(hasChance ? $" · {Js.RoundInt(c.Chance!.Value)}% to start" : "")}{(hasMins ? $" · {c.Mins}′ expected" : "")}{verdict}",
+                ranks ? TrendOf(c.Trend) : null);
         }).ToList();
 
     // a line-up row from the database: [player, name, role, rank (null where it is for subscribers)]
-    public sealed record XiRow(int Pid, string Name, string? Role, double? Rank);
+    public sealed record XiRow(int Pid, string Name, string? Role, double? Rank, double? Trend = null);
     public static XiRow ReadRow(System.Text.Json.JsonElement[] r) => new(r[0].GetInt32(), Data.ClubData.Decode(r[1].GetString() ?? ""),
         r.Length > 2 && r[2].ValueKind == System.Text.Json.JsonValueKind.String ? r[2].GetString() : null,
         r.Length > 3 && r[3].ValueKind == System.Text.Json.JsonValueKind.Number ? r[3].GetDouble() : null);
@@ -84,7 +94,7 @@ public static class Lineups
         return p?.Rank;
     }
     public static List<XiRow> WithSlotRank(List<XiRow> rows, IReadOnlyDictionary<int, Data.Player> players) =>
-        rows.Select(r => r with { Rank = RankIn(players.GetValueOrDefault(r.Pid), r.Role) }).ToList();
+        rows.Select(r => r with { Rank = RankIn(players.GetValueOrDefault(r.Pid), r.Role), Trend = players.GetValueOrDefault(r.Pid)?.Trend }).ToList();
     // The average of an eleven's ranks to a whole number, those without one left out
     public static int? AverageRank(IEnumerable<double?> ranks)
     {
