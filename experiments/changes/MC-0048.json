@@ -1,0 +1,30 @@
+{
+ "id": "MC-0048",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "More weight on defending for centre-backs and full-backs",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The defending skills (ball winning, duels, solidity) get a larger share of the centre-back and full-back skill mixes: 85% and 50%, or 100% and 70%, against 70% and 32% today.",
+  "why": "The owner found some defenders ranked the wrong way round: attacking full-backs above centre-backs who defend better.",
+  "how": "experiments/defender_defending/run.py: the player_club_strength chronological replay run once per mix, percentile tables rebuilt from each; club_level_speed's read-only extract.",
+  "hypothesis": "With more weight on defending, centre-back and full-back Ability predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Mix chosen on 2023-07 to 2024-06 validation MSE (CB and FB rows); on 2024-07 onwards CB and FB rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/defender_defending",
+   "model_version": null
+  }
+ },
+ "events": []
+}
