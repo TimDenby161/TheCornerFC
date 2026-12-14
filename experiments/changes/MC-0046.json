@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards (275,158 player-matches): the blend (chosen on 2023-07 to 2024-06 validation) against long-term",
+   "metric": "other",
+   "delta": -1.19e-05,
+   "n": 275158,
+   "baseline": 0.3584,
+   "after": 0.35839,
+   "interval": [
+    -7.77e-05,
+    5.06e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "No help shown: the blend is 0.003% better, far under the 0.25% bar, and its interval crosses zero; current alone is slightly worse (+0.04%, interval above zero). By club: where the current rating is 40+ above long-term (improving or promoted sides), both are worse than long-term (current +0.48%, blend +0.19%): those players played nearer what the long-term level says. Where current is 40+ below, both help. Match results (reported only) are better with current (log loss -0.0028), but the match model already uses the current club rating. Nothing changes.",
+   "source": "experiments/club_level_speed/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
