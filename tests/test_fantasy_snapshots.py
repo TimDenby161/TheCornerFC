@@ -124,12 +124,13 @@ class CaptureTests(unittest.TestCase):
                 patch.object(fs, 'build', side_effect=lambda c, f, doc, history: (doc, team)) as build, \
                 patch.object(fs, 'register_version', side_effect=lambda c, doc: 'mv_' + doc['version_name']), \
                 patch.object(fs, 'append_snapshots') as append:
-            self.assertEqual(fs.capture(conn), 5)
+            self.assertEqual(fs.capture(conn), 6)
         self.assertEqual([c.kwargs['doc']['version_name'] for c in build.call_args_list],
-                         ['fantasy-v1.1', 'fantasy-v1.3', 'fantasy-v1.4', 'fantasy-v1.5', 'fantasy-v1.6'])
+                         ['fantasy-v1.1', 'fantasy-v1.3', 'fantasy-v1.4', 'fantasy-v1.5', 'fantasy-v1.6', 'fantasy-v1.7'])
         self.assertIs(build.call_args_list[0].kwargs['history'], build.call_args_list[1].kwargs['history'])
         self.assertEqual([c.args[1][0]['model_version_id'] for c in append.call_args_list],
-                         ['mv_fantasy-v1.1', 'mv_fantasy-v1.3', 'mv_fantasy-v1.4', 'mv_fantasy-v1.5', 'mv_fantasy-v1.6'])
+                         ['mv_fantasy-v1.1', 'mv_fantasy-v1.3', 'mv_fantasy-v1.4', 'mv_fantasy-v1.5', 'mv_fantasy-v1.6',
+                          'mv_fantasy-v1.7'])
 
 
 class ParamsAndMigrationTests(unittest.TestCase):
@@ -171,6 +172,17 @@ class ParamsAndMigrationTests(unittest.TestCase):
         self.assertEqual(v16['version_name'], 'fantasy-v1.6')
         self.assertEqual({k: v for k, v in v16['params'].items() if k != 'fpl_availability'}, v15)
         self.assertIs(v16['params']['fpl_availability'], True)
+
+    def test_v1_7_is_v1_6_plus_api_availability_and_is_captured_and_shown(self):
+        v16 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_6.json')['params']
+        v17 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_7.json')
+        self.assertEqual(v17['version_name'], 'fantasy-v1.7')
+        self.assertEqual({k: v for k, v in v17['params'].items() if k != 'api_availability'}, v16)
+        self.assertEqual(set(v17['params']['api_availability']), {'Questionable', 'Missing Fixture'})
+        self.assertTrue(all(0 < a <= 1 for a in v17['params']['api_availability'].values()))
+        self.assertEqual(fs.CAPTURED[-1].name, 'fantasy_params_v1_7.json')
+        from thecornerfc.publish import site_fantasy
+        self.assertEqual(site_fantasy.PUBLISHED_FANTASY_PARAMS.name, 'fantasy_params_v1_7.json')
 
     def test_p8_and_its_accrual_read_only_v1_1_rows(self):
         p8 = (ROOT / 'experiments/prospective/fantasy_p8.py').read_text()

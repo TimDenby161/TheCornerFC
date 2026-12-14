@@ -88,7 +88,7 @@ def export_fantasy(conn, out_dir=OUT_DIR):
 
 
 PREDICTION_GWS = 10                     # gameweeks ahead on the FPL tab
-PUBLISHED_FANTASY_PARAMS = Path(__file__).resolve().parent.parent / "fantasy_games" / "fantasy_params_v1_6.json"   # the FPL tab shows v1.6
+PUBLISHED_FANTASY_PARAMS = Path(__file__).resolve().parent.parent / "fantasy_games" / "fantasy_params_v1_7.json"   # the FPL tab shows v1.7
 FPL_POSITIONS = {"GKP": "G", "DEF": "D", "MID": "M", "FWD": "F"}
 # v1.5's figures behind the goal / penalty / FPL assist lines of the breakdown
 # The chance of starting and of playing 60 minutes or more, last in each cell: Who starts reads them
@@ -204,7 +204,7 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
 def export_fantasy_predictions(conn, doc=None):
     """fpl_predictions: every player's expected points for the next PREDICTION_GWS gameweeks
     (FPL's gameweeks once FPL is captured, else API-Football rounds), with FPL position and price.
-    Same code as the fantasy snapshots, with v1.6's frozen parameters (the version the site shows)
+    Same code as the fantasy snapshots, with v1.7's frozen parameters (the version the site shows)
     unless doc is given. Owner only (store_owner_doc). Returns the document (None when skipped), for
     the social doc's fantasy lists. Not critical: a failure skips it."""
     try:

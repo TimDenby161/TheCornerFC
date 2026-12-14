@@ -23,3 +23,11 @@ benchmark values used by protocol P8 (`experiments/prospective/`).
 
 Apply `db/migrations/20260927_fantasy_fixture_snapshots.sql` after the model-registry migration.
 Until then the capture logs a warning and skips.
+
+**v1.7 (2026-12-14), shown on the FPL tab and Fantasy EFL.** API-Football's injury lists no longer
+enter the start and sub logistics, where terms fitted on lists re-saved after the match cut a listed
+player to about 0. They are an availability factor like FPL's status instead: Questionable 0.955,
+Missing Fixture 0.5, our own manual absences 0 (`fantasy_params_v1_7.json`,
+`experiments/fantasy_v1_7/`). P12 had found Questionable-only players played 70% of the time. P20
+(`experiments/prospective/PROTOCOLS.md`) judges v1.7 against v1.6 on later rounds.
+

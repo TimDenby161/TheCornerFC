@@ -37,6 +37,11 @@ fixture that scales P(start), P(play), P(60+) and expected minutes. 0 before an 
 "Suspended until" date and 1 from it; injured or suspended with no date, 0 until FPL changes it;
 doubtful, FPL's chance for the next gameweek only. API-Football's lists keep their fitted flags.
 
+v1.7 takes API-Football's lists out of the start / sub logistics (fitted on lists re-saved after the
+match, they cut a listed player to ~0) and applies them as a factor like FPL's
+(experiments/fantasy_v1_7/DESIGN.md): params['api_availability'] by list type, 0 for a manual absence
+(r['manual']), 1 when not listed; the two factors multiply.
+
 Not modelled: own goals (and penalty misses before v1.5, defensive contributions before v1.3; bonus, cards
 and penalty saves in v1.1). Positions are API-Football's G/D/M/F. Pure functions: experiments/fantasy_v1 fits the parameters
 and validates them against reconstructed points (fpl.py has no captured FPL data to use yet).
@@ -412,6 +417,11 @@ def injury_type(evidence):
     return MISSING if MISSING in types else DOUBTFUL if DOUBTFUL in types else None
 
 
+def manual_absence(evidence):
+    """v1.7: whether availability.merge evidence holds one of our own manual absences."""
+    return any(e.get('source') == 'manual' for e in evidence or [])
+
+
 def goal_rate(r, params, non_penalty=False):
     """His share of his team's goal evidence per 90 (goals and shots on target), shrunk to his role
     group's; v1.5 counts non-penalty evidence only."""
@@ -430,10 +440,11 @@ def predict_team(players, lam_for, lam_against, params, saves=True, save_factor=
     pseudo = params['K'] / 90
     pen = params.get('penalties')
     minutes, weights, np_rates = [], [], []
+    api = params.get('api_availability')   # v1.7: API-Football's lists as a factor, out of the logistics
     for r in players:
         s, b = minutes_features(r['history'], r['gap'], params['decay'])
         if params['availability']:
-            extra = [float(r['injury'] == MISSING), float(r['injury'] == DOUBTFUL)]
+            extra = [0.0, 0.0] if api else [float(r['injury'] == MISSING), float(r['injury'] == DOUBTFUL)]
             s, b = s + extra, b + extra
         p = pr[r['position']]
         gk = r['position'] == 'G' and 'gk_start_beta' in params
@@ -450,6 +461,9 @@ def predict_team(players, lam_for, lam_against, params, saves=True, save_factor=
                                 a0, pseudo * params['team_assist_evidence'])
         if params.get('fpl_availability'):       # v1.6: FPL's status scales every chance of playing
             mins = {k: v * r.get('fpl_available', 1.0) for k, v in mins.items()}
+        if api:                                  # v1.7: a manual absence stays out; a listed player is scaled
+            a = 0.0 if r.get('manual') else api.get(r['injury'], 1.0) if r['injury'] else 1.0
+            mins = {k: v * a for k, v in mins.items()}
         minutes.append(dict(mins, start_minutes=mins_start, sub_minutes=mins_sub))
         weights.append((rate_g * mins['exp_minutes'], rate_a * mins['exp_minutes']))
     goals = lam_for * (1 - params['own_goal_share'])

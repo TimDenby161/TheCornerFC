@@ -272,6 +272,31 @@ class V16Tests(unittest.TestCase):
         self.assertAlmostEqual(out[0]['exp_minutes'], 0.5 * full[0]['exp_minutes'])
         self.assertGreater(out[1]['exp_goals'], full[1]['exp_goals'])            # his teammate picks up the share
 
+    def test_v1_7_api_lists_scale_chances_instead_of_ruling_out(self):
+        import json
+        from pathlib import Path
+        from datetime import datetime, timezone
+        params = json.loads((Path(fm.__file__).with_name('fantasy_params_v1_7.json')).read_text())['params']
+        v16 = json.loads((Path(fm.__file__).with_name('fantasy_params_v1_6.json')).read_text())['params']
+        kickoff = datetime(2026, 9, 30, tzinfo=timezone.utc)
+        recent = [{1: (True, 90), 2: (True, 90), 3: (True, 90)}] * 10
+        app = lambda d, g: (kickoff - timedelta(days=d), True, 90, 'ST', g, g, 0, 0, 2, 5, 1, 8, 10, 0, 0, 3, 8, 0, 0, 0, 3, 1, 0)
+        base = lambda p: dict(fm.player_features(p, kickoff, recent, [app(d, 1) for d in range(7, 77, 7)], team=8),
+                              position='F', injury=None, fpl_available=1.0)
+        clear = fm.predict_team([base(1)], 1.6, 1.1, params)[0]
+        listed = [dict(base(1), injury=fm.DOUBTFUL), dict(base(2), injury=fm.MISSING),
+                  dict(base(3), injury=fm.MISSING, manual=True)]
+        q, m, manual = fm.predict_team(listed, 1.6, 1.1, params)
+        api = params['api_availability']
+        self.assertAlmostEqual(q['p_start'], api[fm.DOUBTFUL] * clear['p_start'])
+        self.assertAlmostEqual(m['exp_minutes'], api[fm.MISSING] * clear['exp_minutes'])
+        self.assertEqual((manual['p_play'], manual['exp_minutes']), (0.0, 0.0))     # our own absence stays out
+        old = fm.predict_team([dict(base(1), injury=fm.DOUBTFUL)], 1.6, 1.1, v16)[0]
+        self.assertLess(old['p_start'], 0.02)                                         # v1.6: a listed regular ~0
+        self.assertGreater(q['p_start'], 0.5)
+        self.assertTrue(fm.manual_absence([{'source': 'manual'}]))
+        self.assertFalse(fm.manual_absence([{'source': 'api_football', 'type': fm.MISSING}]))
+
 
 class SnapshotTests(unittest.TestCase):
     ROWS = [{'player_id': 9, 'fixture_id': 2, 'team_id': 1, 'expected_points': 3.1, 'p_start': 0.9},

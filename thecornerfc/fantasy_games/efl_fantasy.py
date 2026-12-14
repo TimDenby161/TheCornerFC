@@ -1,7 +1,7 @@
 """EFL fantasy v1: expected Fantasy EFL points per player per fixture, and per club pick, for the
 Championship, League One and League Two. Nothing is read from the Fantasy EFL site.
 
-The football is fantasy.py's (v1.6 parameters, fitted on the Premier League), run on these leagues'
+The football is fantasy.py's (v1.7 parameters, fitted on the Premier League), run on these leagues'
 own history by fantasy_snapshots.build without FPL's inputs: expected minutes, goals (with
 penalties and misses), assists, clean sheets, goals conceded, saves, penalty saves and cards.
 Fantasy EFL's extra actions come from each player's own rates per 90 in these leagues over the
@@ -213,7 +213,7 @@ def payload(conn, now=None, doc=None, gameweeks=GAMEWEEKS):
     horizon = max(f[5] for f in upcoming) - now + timedelta(days=1)
 
     lines = fs.league_lines(conn, 'efl_fantasy_lines', '= any(%s)', list(EFL), season - 2)
-    doc = doc or fs.load_params(Path(__file__).with_name('fantasy_params_v1_6.json'))
+    doc = doc or fs.load_params(Path(__file__).with_name('fantasy_params_v1_7.json'))
     doc, teams_out = fs.build(conn, list(fixtures), now=now, doc=doc, horizon=horizon,
                               history=fs.History(lines), leagues=EFL, fpl=False)
     rates, priors = action_rates(lines, now)

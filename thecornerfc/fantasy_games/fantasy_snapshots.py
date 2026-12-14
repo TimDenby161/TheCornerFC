@@ -2,13 +2,14 @@
 points for upcoming fixtures, stored in fantasy_fixture_snapshots before kickoff, together with
 the availability and benchmark values known then, so each model can be judged later on gameweeks
 it had not seen (experiments/prospective/PROTOCOLS.md: P8 for v1.1, P9 for v1.3, P10 for v1.4, P11 for v1.5,
-P12 for v1.6).
+P12 for v1.6, P20 for v1.7).
 
 Calculations are fantasy.py's (the backtests run the same functions); the parameters are frozen
 in fantasy_params.json (v1.1, experiments/fantasy_v1/run.py), fantasy_params_v1_3.json (v1.3,
 experiments/fantasy_dc/run.py), fantasy_params_v1_4.json (v1.4, experiments/fantasy_v1_4/run.py) and
 fantasy_params_v1_5.json (v1.5, experiments/fantasy_v1_5/run.py) and fantasy_params_v1_6.json
-(v1.6: v1.5 plus FPL's injury status, experiments/fantasy_v1_6/).
+(v1.6: v1.5 plus FPL's injury status, experiments/fantasy_v1_6/) and fantasy_params_v1_7.json
+(v1.7: API-Football's lists as an availability factor, experiments/fantasy_v1_7/).
 Each version's rows carry its model_version_id. Evidence only: nothing reads it, and
 a failure here never fails the nightly or match-day run (capture_safely).
 """
@@ -34,7 +35,8 @@ PARAMS_PATH = Path(__file__).with_name('fantasy_params.json')
 CAPTURED = (PARAMS_PATH, Path(__file__).with_name('fantasy_params_v1_3.json'),
             Path(__file__).with_name('fantasy_params_v1_4.json'),
             Path(__file__).with_name('fantasy_params_v1_5.json'),
-            Path(__file__).with_name('fantasy_params_v1_6.json'))                    # each run snapshots all five
+            Path(__file__).with_name('fantasy_params_v1_6.json'),
+            Path(__file__).with_name('fantasy_params_v1_7.json'))                    # each run snapshots all six
 TABLE = 'fantasy_fixture_snapshots'
 BENCHMARK_MATCHES = 5
 
@@ -219,10 +221,12 @@ def fpl_status(conn, now):
     return states, event, events
 
 
-def team_snapshot(history, fixture, team, is_home, injuries, doc, fpl_dc=None, fpl_pen_order=None, fpl_avail=None):
+def team_snapshot(history, fixture, team, is_home, injuries, doc, fpl_dc=None, fpl_pen_order=None, fpl_avail=None,
+                  manual=frozenset()):
     """(predictions, inputs) for one side of an upcoming fixture, from history before kickoff.
     fpl_dc: fpl_dc_record() for v1.4; fpl_pen_order: fpl_penalty_order() for v1.5; fpl_avail:
-    (fpl_status() states, the next gameweek, this fixture's gameweek) for v1.6."""
+    (fpl_status() states, the next gameweek, this fixture's gameweek) for v1.6; manual: the players
+    with one of our own manual absences, for v1.7."""
     fid, kickoff, season, home_xg, away_xg, latest_club = fixture
     lam_for, lam_against = (home_xg, away_xg) if is_home else (away_xg, home_xg)
     recent = history.team_recent(team, kickoff)
@@ -234,7 +238,7 @@ def team_snapshot(history, fixture, team, is_home, injuries, doc, fpl_dc=None, f
             continue
         feats = fm.player_features(pid, kickoff, team_recent, [a for a in history.appearances[pid] if a[0] < kickoff],
                                    team=team)
-        players.append(dict(feats, player_id=pid, position=position, injury=injuries.get(pid),
+        players.append(dict(feats, player_id=pid, position=position, injury=injuries.get(pid), manual=pid in manual,
                             fpl_dc=(fpl_dc or {}).get(pid), fpl_pen_order=(fpl_pen_order or {}).get(pid),
                             fpl_state=fpl_avail[0].get(pid) if fpl_avail else None,
                             fpl_available=fm.fpl_availability(fpl_avail[0].get(pid), kickoff, *fpl_avail[1:])
@@ -256,6 +260,8 @@ def team_snapshot(history, fixture, team, is_home, injuries, doc, fpl_dc=None, f
                                                              'news': p['fpl_state'][2], 'available': p['fpl_available']}
                                        for p in players if p['fpl_state']}}
                  if params.get('fpl_availability') else {}),
+              **({'manual_absences': sorted(p['player_id'] for p in players if p['manual'])}
+                 if params.get('api_availability') else {}),
               'benchmarks': bench}
     return predictions, inputs
 
@@ -322,10 +328,11 @@ def build(conn, fixture_ids=None, now=None, doc=None, horizon=HORIZON, history=N
     for fid, kickoff, season, home, away, hx, ax in upcoming:
         for team, is_home in ((home, True), (away, False)):
             injuries = {p: fm.injury_type(v.get('evidence')) for p, v in avail.get((fid, team), {}).items()}
+            manual = {p for p, v in avail.get((fid, team), {}).items() if fm.manual_absence(v.get('evidence'))}
             predictions, inputs = team_snapshot(history, (fid, kickoff, season, hx, ax, latest_club),
                                                 team, is_home, injuries, doc, fpl_dc.get(season), pen_order,
                                                 (fpl_states[0], fpl_states[1], fpl_states[2].get((home, away)))
-                                                if fpl_states else None)
+                                                if fpl_states else None, manual)
             if predictions:
                 out.append((fid, team, kickoff, predictions, inputs))
     return doc, out

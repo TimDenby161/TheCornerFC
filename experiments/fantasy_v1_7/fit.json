@@ -1,0 +1,29 @@
+{
+ "rule": "DESIGN.md, Fitting q and m",
+ "evidence": "P12's kickoff view, fantasy-v1.6",
+ "fit": {
+  "Questionable": {
+   "rows": 90,
+   "usable": 90,
+   "unrecoverable": 0,
+   "started": 35,
+   "played": 63,
+   "sum_unlisted_p_start": 36.63659807839744,
+   "rounds": 10,
+   "factor": 0.9553288742886188,
+   "played_ratio": 1.7195919737195138,
+   "source": "fitted"
+  },
+  "Missing Fixture": {
+   "rows": 27,
+   "usable": 13,
+   "unrecoverable": 14,
+   "started": 8,
+   "played": 10,
+   "sum_unlisted_p_start": 6.852036584122477,
+   "rounds": 7,
+   "factor": 0.5,
+   "source": "judgment: fewer than 20 usable rows"
+  }
+ }
+}
