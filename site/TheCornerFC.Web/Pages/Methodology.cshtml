@@ -19,7 +19,7 @@
             }
             else
             {
-                <p>@MethodologyModel.Num(ch.Changes.Count) changes are on the record@(ch.Current?.Version is { } v ? $", and the live model is {v}" : "").</p>
+                <p>@MethodologyModel.Num(ch.Changes.Count) changes are on the record@(Model.LiveModelName is { } v ? $", and the live model is {v}" : "").</p>
                 @foreach (var (id, title, cards) in new[] { ("model-in", "In the model now", Model.InModel),
                     ("model-tried", "Being tested on live matches", Model.Tried.Where(c => c.Live is not null).ToList()),
                     ("model-past", "Tested on past matches only", Model.Tried.Where(c => c.Live is null).ToList()) })

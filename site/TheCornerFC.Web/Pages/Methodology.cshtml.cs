@@ -61,6 +61,11 @@ public sealed class MethodologyModel(Database db, TimeProvider clock) : PageMode
         return vs.Count == 1 ? $"All {what} from model version {list}." : $"Pooled across model versions: {list}.";
     }
 
+    // The live model as the Model version box names it, with its code: the change record's own
+    // version is the bare name ("match-prediction")
+    public string? LiveModelName =>
+        Live?.Freshness?.Model is { } m ? (m.Code is null ? m.Name : $"{m.Name} (code {m.Code})") : Changes?.Current?.Version;
+
     public IEnumerable<(string Label, DateTimeOffset At)> Fresh() =>
         Live is null ? [] : new (string, DateTimeOffset?)[]
         {

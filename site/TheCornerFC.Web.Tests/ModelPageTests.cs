@@ -57,6 +57,17 @@ public class ModelPageTests
     }
 
     [Fact]
+    public async Task The_live_model_is_named_with_its_code_as_the_Model_version_box_names_it()
+    {
+        const string Methodology = """{"generated_at":"2026-12-14T02:00:00+00:00","freshness":{"model":{"name":"match-prediction","code":"7dfb107","registered":"2026-12-14T01:00:00+00:00"}}}""";
+        using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.Query.Contains("p_key=model") ? Doc.Replace("match-prediction 9afa9ed", "match-prediction")
+            : r.RequestUri.Query.Contains("p_key=methodology") ? Methodology : r.RequestUri.Query.Contains("p_key=site") ? Site : "null"));
+        var client = site.CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new Uri("https://thecornerfc.com") });
+        var html = await client.GetStringAsync("/methodology");
+        Assert.Contains("2 changes are on the record, and the live model is match-prediction (code 7dfb107).", html);
+    }
+
+    [Fact]
     public async Task Before_the_nightly_run_has_written_it_the_section_says_so()
     {
         using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.Query.Contains("p_key=site") ? Site : "null"));
