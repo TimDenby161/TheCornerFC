@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-14, to staging and to production.
 -- A second pass of 20261214_snapshot_far_ahead_cleanup.sql (T-142, owner's yes 2026-12-14). The
 -- first pass kept the earliest and one a week of the far-ahead snapshots for each model version,
 -- and until 2026-11-25 every commit made a new version, so most fixtures' far-ahead rows were
@@ -11,7 +11,8 @@
 -- As the first pass: only prospective rows made more than 14 days before kickoff are touched,
 -- the guards are off inside this transaction only, a stop part way rolls everything back, and
 -- the space is made reusable by autovacuum rather than given back to the disk. Run it when no
--- job is running, staging first.
+-- job is running, staging first. On production it deleted about 149k more match rows (856k to
+-- 707k) and no line-up rows, whose versions had changed less often.
 BEGIN;
 SET LOCAL statement_timeout = 0;
 
