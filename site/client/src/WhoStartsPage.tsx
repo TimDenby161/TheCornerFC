@@ -41,7 +41,6 @@ export function WhoStartsPage({ email }: { email: string | null }) {
 	const rows = useMemo(() => (answer && answer !== 'busy' && answer.ok ? shown(answer.rows, pos, doubts, search) : []), [answer, pos, doubts, search]);
 
 	if (!email) return <div className="stats-card"><div className="stats-label">Who starts this round</div>
-		<div className="stats-note">Every Premier League player's chance of starting this round, his chance of playing an hour or more, and his expected minutes and points. Know who starts before the deadline.</div>
 		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>
 	</div>;
 	if (answer === 'busy' || answer === null) return <div className="stats-card"><div className="stats-label">Who starts this round</div><div className="stats-note">Loading…</div></div>;
