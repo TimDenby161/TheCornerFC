@@ -42,6 +42,10 @@ match, they cut a listed player to ~0) and applies them as a factor like FPL's
 (experiments/fantasy_v1_7/DESIGN.md): params['api_availability'] by list type, 0 for a manual absence
 (r['manual']), 1 when not listed; the two factors multiply.
 
+v1.8 adds params['return_offsets'] (experiments/fantasy_v1_8/DESIGN.md): in a player's first three
+league matches after an injury absence (return_k), and not listed for this one, fitted offsets on
+his start and sub logits; the look-back features alone under-rate players back from injury.
+
 Not modelled: own goals (and penalty misses before v1.5, defensive contributions before v1.3; bonus, cards
 and penalty saves in v1.1). Positions are API-Football's G/D/M/F. Pure functions: experiments/fantasy_v1 fits the parameters
 and validates them against reconstructed points (fpl.py has no captured FPL data to use yet).
@@ -417,6 +421,22 @@ def injury_type(evidence):
     return MISSING if MISSING in types else DOUBTFUL if DOUBTFUL in types else None
 
 
+def return_k(past, h=1):
+    """v1.8: k (1 to 3) when the h-th upcoming fixture is his k-th league match after an injury
+    absence, else None. past: his team's finished league matches, latest first, as (API list type
+    or None, whether he played). The first listed match and the one before it must both be
+    "Missing Fixture" without him playing (experiments/fantasy_return_ramp/DESIGN.md)."""
+    for j, (kind, played) in enumerate(past, start=1):
+        if kind is None:
+            continue
+        if kind != MISSING or played or j >= len(past):
+            return None
+        kind2, played2 = past[j]
+        k = j + h - 1
+        return k if kind2 == MISSING and not played2 and k <= 3 else None
+    return None
+
+
 def manual_absence(evidence):
     """v1.7: whether availability.merge evidence holds one of our own manual absences."""
     return any(e.get('source') == 'manual' for e in evidence or [])
@@ -446,13 +466,16 @@ def predict_team(players, lam_for, lam_against, params, saves=True, save_factor=
         if params['availability']:
             extra = [0.0, 0.0] if api else [float(r['injury'] == MISSING), float(r['injury'] == DOUBTFUL)]
             s, b = s + extra, b + extra
+        back = params.get('return_offsets', {}).get(str(r.get('return_k'))) if not r['injury'] else None
+        if back:                                 # v1.8: back from injury, a fitted lift on both logits
+            s, b = s + [1.0], b + [1.0]
         p = pr[r['position']]
         gk = r['position'] == 'G' and 'gk_start_beta' in params
         mins_start = shrunk(r['start_min'], r['start_n'], p['start_min'], PRIOR_N)
         mins_sub = shrunk(r['sub_min'], r['sub_n'], p['sub_min'], PRIOR_N)
         mins = minutes_expectation(
-            start_probability(s, params['gk_start_beta' if gk else 'start_beta']),
-            start_probability(b, params['gk_sub_beta' if gk else 'sub_beta']),
+            start_probability(s, params['gk_start_beta' if gk else 'start_beta'] + ([back[0]] if back else [])),
+            start_probability(b, params['gk_sub_beta' if gk else 'sub_beta'] + ([back[1]] if back else [])),
             mins_start, shrunk(r['start_60'], r['start_n'], p['start_p60'], PRIOR_N), mins_sub, params['sub_p60'])
         _, a0 = params['role_priors'][r['group'] or POSITION_GROUPS[r['position']]]
         rate_g = goal_rate(r, params, non_penalty=bool(pen))

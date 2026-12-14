@@ -67,6 +67,24 @@ class HistoryTests(unittest.TestCase):
         fit, _ = fs.team_snapshot(self.h, (99, KICKOFF, 2026, 1.8, 0.9, {7: 10, 8: 10, 9: 10}), 10, True, {}, doc)
         self.assertLess(flagged[8], {p['player_id']: p['p_start'] for p in fit}[8])
 
+    def test_v1_8_marks_a_player_back_from_two_listed_absences(self):
+        lines = LINES + [line(3, 2, 10, 10, 8, 90, True, 'F', 'ST'), line(3, 2, 10, 10, 9, 90, True, 'G', 'GK')]
+        lines = [l for l in lines if not (l[0] == 2 and l[7] == 7)]                   # 7 missed matches 2 and 3
+        h = fs.History(lines)
+        v18 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_8.json')['params']
+        base = fs.load_params()                     # these short lines lack v1.5's penalty columns
+        doc = dict(base, params=dict(base['params'], return_offsets=v18['return_offsets']))
+        lists = {(2, 7): fm.MISSING, (3, 7): fm.MISSING}
+        fixture = (99, KICKOFF, 2026, 1.8, 0.9, {7: 10, 8: 10, 9: 10})
+        _, first = fs.team_snapshot(h, fixture, 10, True, {}, doc, lists=lists, ahead=1)
+        _, third = fs.team_snapshot(h, fixture, 10, True, {}, doc, lists=lists, ahead=3)
+        _, later = fs.team_snapshot(h, fixture, 10, True, {}, doc, lists=lists, ahead=4)
+        self.assertEqual((first['returning'], third['returning'], later['returning']), ({'7': 1}, {'7': 3}, {}))
+        plain, without = fs.team_snapshot(h, fixture, 10, True, {}, base)
+        lifted, _ = fs.team_snapshot(h, fixture, 10, True, {}, doc, lists=lists, ahead=1)
+        self.assertNotIn('returning', without)
+        self.assertGreater(lifted[0]['p_start'], plain[0]['p_start'])
+
     def test_a_player_whose_last_appearance_was_elsewhere_is_left_out(self):
         preds, _ = fs.team_snapshot(self.h, (99, KICKOFF, 2026, 1.2, 1.2, {7: 10, 8: 55, 9: 10}), 10, True, {}, fs.load_params())
         self.assertEqual([p['player_id'] for p in preds], [7, 9])
@@ -124,13 +142,14 @@ class CaptureTests(unittest.TestCase):
                 patch.object(fs, 'build', side_effect=lambda c, f, doc, history: (doc, team)) as build, \
                 patch.object(fs, 'register_version', side_effect=lambda c, doc: 'mv_' + doc['version_name']), \
                 patch.object(fs, 'append_snapshots') as append:
-            self.assertEqual(fs.capture(conn), 6)
+            self.assertEqual(fs.capture(conn), 7)
         self.assertEqual([c.kwargs['doc']['version_name'] for c in build.call_args_list],
-                         ['fantasy-v1.1', 'fantasy-v1.3', 'fantasy-v1.4', 'fantasy-v1.5', 'fantasy-v1.6', 'fantasy-v1.7'])
+                         ['fantasy-v1.1', 'fantasy-v1.3', 'fantasy-v1.4', 'fantasy-v1.5', 'fantasy-v1.6', 'fantasy-v1.7',
+                          'fantasy-v1.8'])
         self.assertIs(build.call_args_list[0].kwargs['history'], build.call_args_list[1].kwargs['history'])
         self.assertEqual([c.args[1][0]['model_version_id'] for c in append.call_args_list],
                          ['mv_fantasy-v1.1', 'mv_fantasy-v1.3', 'mv_fantasy-v1.4', 'mv_fantasy-v1.5', 'mv_fantasy-v1.6',
-                          'mv_fantasy-v1.7'])
+                          'mv_fantasy-v1.7', 'mv_fantasy-v1.8'])
 
 
 class ParamsAndMigrationTests(unittest.TestCase):
@@ -173,6 +192,16 @@ class ParamsAndMigrationTests(unittest.TestCase):
         self.assertEqual({k: v for k, v in v16['params'].items() if k != 'fpl_availability'}, v15)
         self.assertIs(v16['params']['fpl_availability'], True)
 
+    def test_v1_8_is_v1_7_plus_return_offsets_and_is_captured_not_shown(self):
+        v17 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_7.json')['params']
+        v18 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_8.json')
+        self.assertEqual(v18['version_name'], 'fantasy-v1.8')
+        self.assertEqual({k: v for k, v in v18['params'].items() if k != 'return_offsets'}, v17)
+        self.assertEqual(sorted(v18['params']['return_offsets']), ['1', '2', '3'])
+        self.assertEqual(fs.CAPTURED[-1].name, 'fantasy_params_v1_8.json')
+        from thecornerfc.publish import site_fantasy
+        self.assertEqual(site_fantasy.PUBLISHED_FANTASY_PARAMS.name, 'fantasy_params_v1_7.json')
+
     def test_v1_7_is_v1_6_plus_api_availability_and_is_captured_and_shown(self):
         v16 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_6.json')['params']
         v17 = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_7.json')
@@ -180,7 +209,7 @@ class ParamsAndMigrationTests(unittest.TestCase):
         self.assertEqual({k: v for k, v in v17['params'].items() if k != 'api_availability'}, v16)
         self.assertEqual(set(v17['params']['api_availability']), {'Questionable', 'Missing Fixture'})
         self.assertTrue(all(0 < a <= 1 for a in v17['params']['api_availability'].values()))
-        self.assertEqual(fs.CAPTURED[-1].name, 'fantasy_params_v1_7.json')
+        self.assertEqual(fs.CAPTURED[-2].name, 'fantasy_params_v1_7.json')
         from thecornerfc.publish import site_fantasy
         self.assertEqual(site_fantasy.PUBLISHED_FANTASY_PARAMS.name, 'fantasy_params_v1_7.json')
 

@@ -31,3 +31,9 @@ Missing Fixture 0.5, our own manual absences 0 (`fantasy_params_v1_7.json`,
 `experiments/fantasy_v1_7/`). P12 had found Questionable-only players played 70% of the time. P20
 (`experiments/prospective/PROTOCOLS.md`) judges v1.7 against v1.6 on later rounds.
 
+**v1.8 (2026-12-14), captured only.** In a player's first three league matches after an injury
+absence (two or more matches on API-Football's list as missing, and not listed for this one),
+fitted offsets lift his start and sub chances (`fantasy_params_v1_8.json`, `experiments/fantasy_v1_8/`).
+The look-back features alone under-rate players back from injury (MC-0056). The site keeps v1.7
+until P21 (`experiments/prospective/PROTOCOLS.md`) has judged v1.8 on later rounds.
+

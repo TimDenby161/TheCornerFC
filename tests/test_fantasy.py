@@ -297,6 +297,37 @@ class V16Tests(unittest.TestCase):
         self.assertTrue(fm.manual_absence([{'source': 'manual'}]))
         self.assertFalse(fm.manual_absence([{'source': 'api_football', 'type': fm.MISSING}]))
 
+    def test_v1_8_return_k_follows_the_experiment_rule(self):
+        M, Q = fm.MISSING, fm.DOUBTFUL
+        self.assertEqual(fm.return_k([(M, False), (M, False)]), 1)                 # listing ended just now
+        self.assertEqual(fm.return_k([(None, True), (M, False), (M, False)]), 2)
+        self.assertEqual(fm.return_k([(None, True), (M, False), (M, False)], h=2), 3)
+        self.assertIsNone(fm.return_k([(None, True), (M, False), (M, False)], h=3))  # past the third match
+        self.assertIsNone(fm.return_k([(M, False), (None, False)]))                  # one listed match only
+        self.assertIsNone(fm.return_k([(Q, False), (M, False)]))                     # questionable starts nothing
+        self.assertIsNone(fm.return_k([(M, True), (M, False)]))                      # he played while listed
+        self.assertIsNone(fm.return_k([(M, False)]))
+        self.assertIsNone(fm.return_k([(None, True)] * 4))
+
+    def test_v1_8_offsets_lift_a_returning_player_not_listed_now(self):
+        import json
+        from pathlib import Path
+        from datetime import datetime, timezone
+        params = json.loads((Path(fm.__file__).with_name('fantasy_params_v1_8.json')).read_text())['params']
+        kickoff = datetime(2026, 9, 30, tzinfo=timezone.utc)
+        recent = [{1: (True, 90)}] * 7 + [{}] * 3                                    # missed the last three
+        app = lambda d: (kickoff - timedelta(days=d), True, 90, 'ST', 1, 1, 0, 0, 2, 5, 1, 8, 10, 0, 0, 3, 8, 0, 0, 0, 3, 1, 0)
+        base = dict(fm.player_features(1, kickoff, recent, [app(d) for d in range(28, 77, 7)], team=8),
+                    position='F', injury=None, fpl_available=1.0)
+        plain = fm.predict_team([base], 1.6, 1.1, params)[0]
+        back = fm.predict_team([dict(base, return_k=1)], 1.6, 1.1, params)[0]
+        listed = fm.predict_team([dict(base, return_k=1, injury=fm.DOUBTFUL)], 1.6, 1.1, params)[0]
+        start_off = params['return_offsets']['1'][0]
+        logit = lambda p: math.log(p / (1 - p))
+        self.assertAlmostEqual(logit(back['p_start']) - logit(plain['p_start']), start_off, places=6)
+        self.assertGreater(back['exp_minutes'], plain['exp_minutes'])
+        self.assertAlmostEqual(listed['p_start'], params['api_availability'][fm.DOUBTFUL] * plain['p_start'])
+
 
 class SnapshotTests(unittest.TestCase):
     ROWS = [{'player_id': 9, 'fixture_id': 2, 'team_id': 1, 'expected_points': 3.1, 'p_start': 0.9},

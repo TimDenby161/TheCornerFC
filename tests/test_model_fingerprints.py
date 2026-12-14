@@ -23,8 +23,8 @@ PACKAGE = ROOT / "thecornerfc"
 FINGERPRINTS = {
     "availability.py": ("models", "5629af0b4356d07373a7e5927642f125302af6ba357122cc7adb79dffaab5eeb"),
     "betting.py": ("models", "5d0e0ce6a6c854532133e8da90af54077a16486a144ce3e5cf1f5180388f606b"),
-    "fantasy.py": ("fantasy_games", "3796626fbce86c2cb7e6eea233ae84c7f5abdb7f0ac349192b2bed891e511744"),
-    "fantasy_snapshots.py": ("fantasy_games", "5afa583411a22078c83df9b42dd8faf72c142d73587ab1fcfd5ccd724d3e1d91"),
+    "fantasy.py": ("fantasy_games", "daaadbf6a75db67fbbf44132956b84225bac75882c95968bb5165e7df60551eb"),
+    "fantasy_snapshots.py": ("fantasy_games", "8aaf8d6c5713f626fa7d99e1fa78782e54b1d42c71039e9e8cd8f3ed38d76f39"),
     "injuries.py": ("models", "3d96c474df0b6d7980484f9d874e0bbca9ee1a3fc65060f68466f770b6e9f35f"),
     "lineup_snapshots.py": ("evidence", "f1f7f7ad52f20b0ff4c1cceae38932027a1ae02faf981f3c0fc36898a6bf76f8"),
     "match_snapshots.py": ("evidence", "c4ce9c7df94d9c9f9f030c9dbb14ef2e0c558548ebeb2b3fba20de7b921ca566"),
