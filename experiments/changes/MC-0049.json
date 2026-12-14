@@ -47,6 +47,12 @@
    "source": "experiments/lineup_slots/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-14",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for the line-ups to be as accurate as possible and agreed to release it after the backtest pass (+0.18 players a team-match in the right role group). Released to staging in 600abf30f; a new line-up model version starts its own live record."
   }
  ]
 }
