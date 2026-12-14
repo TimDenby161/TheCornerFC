@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-14, to staging and to production.
 -- Stops the prediction snapshots filling the database (T-142, owner's yes 2026-12-14). Every
 -- nightly run snapshots every fixture still to be played, months ahead, and ranks drift a little
 -- each day, so a new row is written for each fixture every night: about 80% of the rows in

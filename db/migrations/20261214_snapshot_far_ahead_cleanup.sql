@@ -1,8 +1,9 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-14, to staging and to production.
 -- Thins the prediction snapshots made long before kickoff (T-142, owner's yes 2026-12-14), the
 -- rows 20261214_snapshot_far_ahead_throttle.sql stops writing from now on: apply that one first.
--- On production about 2 GB of the two tables' 3.4 GB (estimated 2026-12-14 from how far ahead
--- each row was made).
+-- On production it deleted 202k of 1.06M match and 96k of 647k line-up rows (about 0.5 GB):
+-- less than the 2 GB estimated beforehand, because until 2026-11-25 every commit made a new model
+-- version, and the earliest and weekly rows are kept for each version.
 --
 -- A prospective snapshot made more than 14 days before its kickoff is deleted unless it is
 -- (a) the earliest of its fixture (and team), model version and kickoff time, which is what P7
