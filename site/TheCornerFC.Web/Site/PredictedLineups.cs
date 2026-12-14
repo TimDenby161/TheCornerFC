@@ -65,6 +65,14 @@ public static class PredictedLineups
         return rows.Where(r => r.Count > 0).Select(r => r.OrderBy(p => p.X).Select(p => p.C).ToList()).ToList();
     }
 
+    // Both pitches of a match share their rows (owner 2026-12-14: each line level with the other
+    // side's): as many rows as the side with more lines, 3 to 6. A side's lines fill the rows from
+    // the top, its strikers always the bottom row, so keeper, defence, the next line and the
+    // strikers are level across the match
+    public static int RowsOf(Side s) => s.Started is { } st ? Lines(st).Count : s.Xi is { } x ? Lines(x).Count : 0;
+    public static int Rows(MatchXi m) => Math.Clamp(Math.Max(RowsOf(m.Home), RowsOf(m.Away)), 3, 6);
+    public static int Slot(int line, int count, int rows) => line == count - 1 ? rows : Math.Min(line + 1, rows);
+
     // The round's matches, each with its elevens where the answers have them (answers: by match id).
     // With the round's players: each starter's Ability in the position he is picked in (as a match
     // card has it) and each club's squad with Ability and positions

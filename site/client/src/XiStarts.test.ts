@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fit, startRows, type SquadEntry } from './XiStarts.tsx';
+import { fit, slot, startRows, type SquadEntry } from './XiStarts.tsx';
 import type { StartRow } from './starts.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
@@ -78,5 +78,12 @@ describe('Who stands in for a position', () => {
 	it('leaves out other clubs\' players and locked rows', () => {
 		const rows = startRows(xi, 42, [row(9, 'Saka', 0.5), row(20, 'Elsewhere', 0.9, 99), row(21, 'Locked', null)], squad);
 		expect(spot(rows, 9).alt?.name).toBe('Other');
+	});
+});
+
+describe('slot', () => {
+	it('fills the rows from the top with the strikers always on the bottom row', () => {
+		expect([0, 1, 2, 3].map((i) => slot(i, 4, 5))).toEqual([1, 2, 3, 5]);
+		expect([0, 1, 2, 3, 4].map((i) => slot(i, 5, 5))).toEqual([1, 2, 3, 4, 5]);
 	});
 });

@@ -162,4 +162,12 @@ public class PredictedLineupsTests
         Assert.Contains("see the team sheets against the prediction", page);
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups");
     }
+
+    [Fact]
+    public void A_matchs_pitches_share_their_rows_with_the_strikers_on_the_bottom_one()
+    {
+        // a side with four lines against one with five: keeper, defence and the next line level, its strikers on the fifth row
+        Assert.Equal([1, 2, 3, 5], Enumerable.Range(0, 4).Select(i => PredictedLineups.Slot(i, 4, 5)));
+        Assert.Equal([1, 2, 3, 4, 5], Enumerable.Range(0, 5).Select(i => PredictedLineups.Slot(i, 5, 5)));
+    }
 }

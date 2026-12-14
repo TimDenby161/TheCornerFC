@@ -12,18 +12,20 @@
     // player's Ability and name (the line-up is the model's own); the browser asks /fantasy/starts and adds each player's
     // chance of starting and who could start instead (XiStarts.tsx). Fantasy figures are never
     // written here.
-    async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side)
+    async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side, int rows)
     {
         <div class="plx-side">
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a></p>
             @if (side.Xi is { } xi)
             {
-                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), squad = side.Squad };
+                var props = new { email = Visitor.Of(HttpContext).Email, team = side.Team, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), squad = side.Squad, rows };
+                var xiLines = TheCornerFC.Web.Site.PredictedLineups.Lines(xi);
                 <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-                    <div class="sp-pitch">
-                        @foreach (var line in TheCornerFC.Web.Site.PredictedLineups.Lines(xi))
+                    <div class="sp-pitch sp-rows-@rows">
+                        @for (var li = 0; li < xiLines.Count; li++)
                         {
-                            <div class="sp-line">
+                            var line = xiLines[li];
+                            <div class="sp-line sp-slot-@TheCornerFC.Web.Site.PredictedLineups.Slot(li, xiLines.Count, rows)">
                                 @foreach (var p in line)
                                 {
                                     <div class="sp-spot"><a class="sp-box" href="/player/@p.Pid" title="@p.Name · @p.Role"><span class="sp-top"><span class="sp-ab rk-@TheCornerFC.Web.Site.ClubPage.RankTier(p.Rank ?? 0)">@(p.Rank is { } ab ? TheCornerFC.Web.Site.Js.RoundInt(ab).ToString() : "–")</span><span class="sp-name">@TheCornerFC.Web.Site.ClubPage.ShortName(p.Name)</span></span></a></div>
@@ -46,17 +48,19 @@
     // A match already kicked off: the eleven that started, each box green where the model named him
     // and red where it didn't, with the model's pick for that place under each red one (only once
     // it has finished: until then the predicted eleven's ranks are for subscribers)
-    async Task Played(TheCornerFC.Web.Site.PredictedLineups.Side side)
+    async Task Played(TheCornerFC.Web.Site.PredictedLineups.Side side, int rows)
     {
         await Task.CompletedTask;
         <div class="plx-side">
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a>@if (side.Hits is { } h && side.Started is { } s){<span class="xi-score xi-score-@(h >= 9 ? "good" : h >= 7 ? "ok" : "poor")" title="Starters the model predicted">@h/@s.Count</span>}</p>
             @if (side.Started is { } started)
             {
-                <div class="sp-pitch" data-fit>
-                    @foreach (var line in TheCornerFC.Web.Site.PredictedLineups.Lines(started))
+                var stLines = TheCornerFC.Web.Site.PredictedLineups.Lines(started);
+                <div class="sp-pitch sp-rows-@rows" data-fit>
+                    @for (var li = 0; li < stLines.Count; li++)
                     {
-                        <div class="sp-line">
+                        var line = stLines[li];
+                        <div class="sp-line sp-slot-@TheCornerFC.Web.Site.PredictedLineups.Slot(li, stLines.Count, rows)">
                             @foreach (var p in line)
                             {
                                 <div class="sp-spot"><a class="sp-box@(p.Predicted switch { true => " sp-hit", false => " sp-miss", _ => "" })" href="/player/@p.Id" title="@p.Name · @p.Label@(p.Predicted switch { true => " · predicted", false => " · not predicted", _ => "" })"><span class="sp-top"><span class="@Tier(p.Rank)">@Ab(p.Rank)</span><span class="sp-name">@TheCornerFC.Web.Site.ClubPage.ShortName(p.Name)</span></span></a>
@@ -134,7 +138,7 @@
                             <span class="plx-when">@if (DateTimeOffset.TryParse(m.Kickoff, out var at)) {@Markup.LocalTime(at, "day", visitor) <text>· </text>@Markup.LocalTime(at, "time", visitor)}</span></p>
                         @if (m.Started && (m.Home.Started is not null || m.Away.Started is not null))
                         {
-                            <div class="plx-sides">@{ await Played(m.Home); await Played(m.Away); }</div>
+                            <div class="plx-sides">@{ var pr = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Played(m.Home, pr); await Played(m.Away, pr); }</div>
                         }
                         else if (m.Started)
                         {
@@ -142,7 +146,7 @@
                         }
                         else if (Model.Subscriber)
                         {
-                            <div class="plx-sides">@{ await Eleven(m.Home); await Eleven(m.Away); }</div>
+                            <div class="plx-sides">@{ var er = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Eleven(m.Home, er); await Eleven(m.Away, er); }</div>
                         }
                         else
                         {

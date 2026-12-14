@@ -1600,10 +1600,18 @@
   .plx-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin-top: 8px; }
   /* the two elevens stay side by side at every width (owner 2026-12-14); a narrow pitch tightens its boxes */
   .plx-side { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; }
-  /* every pitch the same height (owner 2026-12-14): the two of a match stretch to the taller, and
-     each is at least as tall as a full formation with its stand-ins; the rows spread down it */
-  .plx-side > [data-island] { flex: 1; display: flex; flex-direction: column; }
-  .plx-side .sp-pitch { flex: 1; min-height: 330px; justify-content: space-around; }
+  /* a match's two pitches share their rows, each row the same height (owner 2026-12-14: each line
+     level with the other side's, no gap stretched under the keeper): sp-rows-N and sp-slot-K come
+     from PredictedLineups.Slot / slot in XiStarts.tsx */
+  /* each row as tall as a box with its chance and the stand-in under it; a finished match's boxes
+     have no chance, so its rows are shorter */
+  .plx-side .sp-pitch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; --slot: 82px; }
+  .plx-side .sp-pitch[data-fit] { --slot: 60px; }
+  .plx-side .sp-line { align-items: flex-start; }
+  .sp-rows-3 { grid-template-rows: repeat(3, var(--slot)); } .sp-rows-4 { grid-template-rows: repeat(4, var(--slot)); }
+  .sp-rows-5 { grid-template-rows: repeat(5, var(--slot)); } .sp-rows-6 { grid-template-rows: repeat(6, var(--slot)); }
+  .sp-slot-1 { grid-row: 1; } .sp-slot-2 { grid-row: 2; } .sp-slot-3 { grid-row: 3; }
+  .sp-slot-4 { grid-row: 4; } .sp-slot-5 { grid-row: 5; } .sp-slot-6 { grid-row: 6; }
   @media (max-width: 599px) { .plx-sides { gap: 8px 6px; } }
   .plx-club { margin: 0 0 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
   .plx-club { display: flex; align-items: center; gap: 4px 8px; }
@@ -1620,7 +1628,10 @@
   .sp-pitch { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; max-width: 340px;
     padding: 10px 4px; background: var(--pitch); background-image: linear-gradient(transparent calc(50% - 0.5px), rgba(255,255,255,0.16) calc(50% - 0.5px), rgba(255,255,255,0.16) calc(50% + 0.5px), transparent calc(50% + 0.5px)); }
   .sp-line { display: flex; justify-content: space-evenly; gap: 4px; }
-  .sp-spot { flex: 0 1 80px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  /* a box is as wide as in a back four however few share its row (owner 2026-12-14), wider only for a
+     name that needs it, up to a third of the row */
+  .sp-line:has(> .sp-spot:nth-child(5)) > .sp-spot { min-width: calc(20% - 2px); }   /* a back five */
+  .sp-spot { flex: 0 1 auto; min-width: min(calc(25% - 3px), 80px); max-width: calc(33.3% - 3px); display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .sp-box { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 2px 3px; background: rgba(0,0,0,0.35); color: #fff; text-decoration: none; line-height: 1.25; }
   .sp-box:hover { background: rgba(0,0,0,0.5); }
   .sp-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; font-weight: 700; }
@@ -1640,11 +1651,12 @@
   .sp-top { flex-direction: column; gap: 0; }
   .sp-alt { flex-wrap: wrap; gap: 0 3px; }
   .sp-alt .sp-name { width: 100%; text-align: center; }
+  .sp-alt { width: 0; min-width: 100%; }   /* the stand-in takes his starter's width and never widens it */
   /* a hyphenated name may break at its hyphen; a name still too wide shrinks to fit (XiStarts.tsx) */
   .sp-pitch .sp-name { white-space: normal; overflow-wrap: normal; text-overflow: clip; text-align: center; }
-  .plx-side .sp-pitch { min-height: 440px; }
   @container (max-width: 260px) {
-    .plx-side .sp-pitch { min-height: 560px; gap: 6px; padding: 6px 2px; }
+    .plx-side .sp-pitch { --slot: 84px; padding: 6px 2px; }
+    .plx-side .sp-pitch[data-fit] { --slot: 62px; }
     .sp-line { gap: 2px; }
     .sp-box { padding: 1px 1px 2px; }
     .sp-name, .sp-pct, .sp-ab { font-size: 9px; }

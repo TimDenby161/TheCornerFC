@@ -82,9 +82,13 @@ export function lines<T>(xi: T[], role: (t: T) => string): T[][] {
 	return rows.filter((r) => r.length).map((r) => r.sort((a, b) => a.x - b.x).map((p) => p.c));
 }
 
+// Both pitches of a match share their rows (PredictedLineups.Slot): a side's lines fill them from
+// the top, its strikers always the bottom row
+export const slot = (line: number, count: number, rows: number) => (line === count - 1 ? rows : Math.min(line + 1, rows));
+
 const Ab = ({ v }: { v: number | null }) => <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span>;
 
-export function XiStarts({ email, team, xi, squad }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, SquadEntry> | null }) {
+export function XiStarts({ email, team, xi, squad, rows = 6 }: { email: string | null; team: number; xi: XiRow[]; squad?: Record<string, SquadEntry> | null; rows?: number }) {
 	const [answer, setAnswer] = useState<StartsAnswer | null>(null);
 	useEffect(() => { if (email) void loadStarts().then(setAnswer); }, [email]);
 	const lines = useMemo(() => startRows(xi, team, answer?.ok ? answer.rows : [], squad ?? {}), [xi, team, answer, squad]);
@@ -97,8 +101,8 @@ export function XiStarts({ email, team, xi, squad }: { email: string | null; tea
 		watch.observe(root);
 		return () => watch.disconnect();
 	}, [lines]);
-	return <div ref={pitch} className="sp-pitch">
-		{lines.map((line, i) => <div key={i} className="sp-line">
+	return <div ref={pitch} className={`sp-pitch sp-rows-${rows}`}>
+		{lines.map((line, i) => <div key={i} className={`sp-line sp-slot-${slot(i, lines.length, rows)}`}>
 			{line.map((s) => <div key={s.pid} className="sp-spot">
 				<a className="sp-box" href={`/player/${s.pid}`} title={`${s.name} · ${s.role}${s.ability != null ? ` · Ability ${Math.round(s.ability)}` : ''}${s.pct != null ? ` · ${s.pct}% to start` : ''}`}>
 					<span className="sp-top"><Ab v={s.ability} /><span className="sp-name">{shortName(s.name)}</span></span>
