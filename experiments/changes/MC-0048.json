@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, centre-back and full-back rows (91,071): more_defending (85% / 50%, chosen on validation) against production",
+   "metric": "other",
+   "delta": 0.001107,
+   "n": 91071,
+   "baseline": 0.28632,
+   "after": 0.28742,
+   "interval": [
+    0.000831,
+    0.001393
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Worse, not better: more defending is 0.39% worse on centre-backs and full-backs (both groups, interval above zero) and 0.09% worse over all rows; mostly defending (100% / 70%) is 1.0% worse. Match results: no difference. Today's mixes, with passing for centre-backs and attacking stats for full-backs, predict defenders' next matches better. The provider's rating leans on on-ball actions (DESIGN.md), but it is the measure chosen. Nothing changes.",
+   "source": "experiments/defender_defending/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
