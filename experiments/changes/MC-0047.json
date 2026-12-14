@@ -1,0 +1,30 @@
+{
+ "id": "MC-0047",
+ "registration": {
+  "recorded": "2026-12-14",
+  "retrospective": false,
+  "date": "2026-12-14",
+  "title": "Strong-club boosts stop stacking in player Ability",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Either the elite bonus fades out as the strong-club stats multiplier comes in (clubs rated 950 to 1080), or that multiplier only pulls below-average stats down. Keepers unchanged.",
+  "why": "The owner found some players at strong clubs rated too high (one at 95): club level, the doubled stats weight and the elite bonus all add up for the same player.",
+  "how": "experiments/strong_club_boosts/run.py: one chronological replay (player_club_strength), Ability recomputed with each formula from the same percentile, club level and role group; club_level_speed's read-only extract.",
+  "hypothesis": "Ability without the stacked boosts predicts a player's next-match adjusted provider rating better than production's, on the players it moves.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE; on 2024-07 onwards, rows it moves by 1+ point: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/strong_club_boosts",
+   "model_version": null
+  }
+ },
+ "events": []
+}
