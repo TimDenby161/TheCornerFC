@@ -123,6 +123,54 @@ class CaptureTests(unittest.TestCase):
                 fpl.FplClient()
 
 
+class RefusalTests(unittest.TestCase):
+    """FplClient.get on a 403 (2026-12-14): log who refused and how, wait, try again."""
+
+    @staticmethod
+    def response(status, headers=None, text='', body=None):
+        r = Mock(status_code=status, headers=headers or {}, text=text)
+        r.json.return_value = body
+        if status >= 400:
+            r.raise_for_status.side_effect = AssertionError('a refusal must not reach raise_for_status')
+        return r
+
+    def client(self, responses):
+        with patch.object(config, 'require_fpl_access'):
+            c = fpl.FplClient(min_interval=0)
+        c.session = Mock()
+        c.session.get.side_effect = responses
+        return c
+
+    def test_a_403_is_logged_waited_out_and_tried_again(self):
+        block = self.response(403, {'Server': 'AkamaiGHost', 'Content-Type': 'text/html', 'Set-Cookie': 'secret=1'},
+                              '<HTML><HEAD>\n<TITLE>Access   Denied</TITLE></HEAD></HTML>')
+        c = self.client([block, self.response(200, body={'events': []})])
+        with patch.object(config, 'require_fpl_access'), patch.object(fpl.time, 'sleep') as sleep, \
+                self.assertLogs('thecornerfc.fantasy_games.fpl', 'WARNING') as logs:
+            self.assertEqual(c.get('bootstrap-static/'), {'events': []})
+        sleep.assert_called_once_with(fpl.FORBIDDEN_WAIT)
+        line = logs.output[0]
+        self.assertIn('403 on bootstrap-static/ (attempt 1 of 4)', line)
+        self.assertIn('Server=AkamaiGHost', line)
+        self.assertIn("<TITLE>Access Denied</TITLE>", line)
+        self.assertNotIn('secret', line)                  # never a cookie
+
+    def test_a_403_that_lasts_gives_up_after_the_retries_without_a_last_wait(self):
+        c = self.client([self.response(403, text='Forbidden') for _ in range(4)])
+        with patch.object(config, 'require_fpl_access'), patch.object(fpl.time, 'sleep') as sleep, \
+                self.assertLogs('thecornerfc.fantasy_games.fpl', 'WARNING') as logs:
+            with self.assertRaisesRegex(RuntimeError, 'Giving up on FPL bootstrap-static/ after 4 attempts'):
+                c.get('bootstrap-static/')
+        self.assertEqual([x.args[0] for x in sleep.call_args_list], [15, 30, 60])
+        self.assertEqual(len(logs.output), 4)
+
+    def test_a_refusal_line_keeps_the_body_short(self):
+        r = self.response(403, {'Server': 'cloudflare', 'CF-Ray': 'abc-LHR'}, 'x' * 1000)
+        line = fpl.refusal(r)
+        self.assertTrue(line.startswith('Server=cloudflare; CF-Ray=abc-LHR; body='))
+        self.assertLess(len(line), 260)
+
+
 class MappingTests(unittest.TestCase):
     CLUBS = [(42, 'Arsenal', 'ARS'), (50, 'Manchester City', 'MAC'), (47, 'Tottenham', 'TOT')]
 

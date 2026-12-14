@@ -60,6 +60,11 @@ by JavaScript and was not retrievable for review. Consequences here:
 - Only the fields needed for fantasy validation and the FPL tab are stored, not whole responses.
 - Parsing is separate from `FplClient`, and the tables do not depend on FPL's response shape,
   so a licensed provider can replace the client without migrating the evidence.
+- `FplClient` waits between requests and backs off on 429 and 5xx. A 403 (FPL refusing the
+  request outright: on 2026-12-14 it refused a GitHub runner's first request in both nightly FPL
+  steps) is logged with the headers that say who refused it (`Server`, `CF-Ray` and the like,
+  never cookies) and the first 200 characters of the body, then tried again after 15, 30 and
+  60 seconds. A refusal that outlasts that fails the step as before.
 
 ```bash
 FPL_CAPTURE_ENABLED=true python -m thecornerfc fpl capture   # schedule before each deadline, e.g. daily and deadline day

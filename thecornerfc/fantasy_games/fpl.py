@@ -28,6 +28,13 @@ BASE_URL = 'https://fantasy.premierleague.com/api'
 PL_LEAGUE = 39
 OVERRIDES_PATH = Path(__file__).with_name('fpl_overrides.json')
 # FPL short club names that differ from API-Football's after normalising
+# A 403 (2026-12-14: FPL refused a GitHub runner's first request, twice, nine minutes apart) waits
+# this long, doubling each time, before trying again: 15, 30, 60 s, so at most 1¾ minutes a call,
+# which the FPL workflow's 20-minute limit absorbs across its three commands
+FORBIDDEN_WAIT = 15
+# what a refusal's response says about who refused it, for the log (never cookies or our headers)
+REFUSAL_HEADERS = ('Server', 'Content-Type', 'Retry-After', 'Via', 'X-Cache', 'CF-Ray', 'X-Akamai-Request-ID',
+                   'X-Reference-Error')
 TEAM_ALIASES = {'man city': 'manchester city', 'man utd': 'manchester united', 'spurs': 'tottenham',
                 'nottm forest': 'nottingham forest'}
 
@@ -57,6 +64,13 @@ class FplClient:
                 log.warning('FPL request error on %s (attempt %d): %s', path, attempt, type(exc).__name__)
                 time.sleep(2 ** attempt)
                 continue
+            # 403: refused outright, by FPL or its bot protection. Say who refused and how, then
+            # wait and try again, as a block can lift within minutes
+            if resp.status_code == 403:
+                log.warning('FPL HTTP 403 on %s (attempt %d of %d): %s', path, attempt, retries, refusal(resp))
+                if attempt < retries:
+                    time.sleep(FORBIDDEN_WAIT * 2 ** (attempt - 1))
+                continue
             # 503 while FPL updates a gameweek: back off rather than store a partial state
             if resp.status_code == 429 or resp.status_code >= 500:
                 log.warning('FPL HTTP %s on %s, backing off', resp.status_code, path)
@@ -65,6 +79,14 @@ class FplClient:
             resp.raise_for_status()
             return resp.json()
         raise RuntimeError(f'Giving up on FPL {path} after {retries} attempts')
+
+
+def refusal(resp):
+    """A refused response, in one log line: the headers that name who refused it and the first
+    200 characters of its body, whitespace folded."""
+    heads = [f'{h}={resp.headers[h]}' for h in REFUSAL_HEADERS if resp.headers.get(h)]
+    body = ' '.join((resp.text or '')[:400].split())[:200]
+    return '; '.join(heads + [f'body={body!r}'])
 
 
 def _digest(value):
