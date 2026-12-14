@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from ..evidence.lineup_snapshots import capture_official
 from ..evidence.paper_evidence import record_odds
 from .health import monitored, CURRENT
-from ..models import betting, national_lineups, national_predictions, positions
+from ..models import national_lineups, national_predictions, positions
 from .. import config
 from ..fantasy_games import fantasy_snapshots
 from ..evidence import squad_evidence
@@ -622,8 +622,7 @@ def sync_nightly(api, conn, league_ids):
     fantasy_snapshots.capture_safely(conn)       # evidence only: never counts as a failure
     step("prediction backfill", lambda api, conn: backfill_predictions(conn))
     step("prediction ratings", lambda api, conn: rate_fixtures(conn))
-    step("settle paper bets", lambda api, conn: betting.settle_bets(conn))
-    step("early paper bets", lambda api, conn: betting.place_early(conn))
+    # (the paper bets, settled and placed here until 2026-12-14, are stopped: owner's decision)
     return failures
 
 

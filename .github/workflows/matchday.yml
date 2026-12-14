@@ -92,7 +92,7 @@ jobs:
           restore-keys: api-usage-
 
 
-      - name: Pre-kickoff odds, injuries, late paper bets, settle
+      - name: Pre-kickoff odds, injuries, re-projections, results
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

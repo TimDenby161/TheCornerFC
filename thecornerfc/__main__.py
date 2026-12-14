@@ -12,7 +12,7 @@
     python -m thecornerfc export         # JSON for the website in .export
     python -m thecornerfc nations        # national team ranking and pages only (.export/nations.json, nations/)
     python -m thecornerfc sync national  # API-Football internationals and their line-ups
-    python -m thecornerfc matchday       # pre-kickoff odds/injuries, late paper bets, settle
+    python -m thecornerfc matchday       # pre-kickoff odds/injuries, re-projections, results
     python -m thecornerfc fpl capture    # pre-deadline FPL state (needs FPL_CAPTURE_ENABLED)
     python -m thecornerfc fpl results    # actual FPL points for finished gameweeks
     python -m thecornerfc fpl team       # the owner's FPL team (FPL_TEAM_ENTRY) for My FPL team
@@ -64,7 +64,7 @@ def main(argv=None):
     sub.add_parser("export", help="Write JSON for the website to .export")
     sub.add_parser("nations", help="Rebuild the national team ranking (.export/nations.json) only")
     sub.add_parser("player-ratings", help="Recalculate player ranks and team XI ratings (backdated)")
-    sub.add_parser("matchday", help="Pre-kickoff odds and injuries, late paper bets, settle bets")
+    sub.add_parser("matchday", help="Pre-kickoff odds and injuries, re-projections, recent results")
     suppress = sub.add_parser("suppress", help="Remove a person on request and keep them out (guide/retention.md)")
     who = suppress.add_mutually_exclusive_group(required=True)
     who.add_argument("--player", type=int, help="API-Football player id")
@@ -261,7 +261,6 @@ def _execute(args):
         try:
             if args.command == "matchday":
                 matchday.run_matchday(api, conn)
-                export.export_bets(conn)
                 export.export_injuries(conn)
                 export.write_manifest(conn=conn, only=["injuries.json"])
                 export.mirror_site_docs(conn, only=["injuries.json", export.MANIFEST])

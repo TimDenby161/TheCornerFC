@@ -20,8 +20,6 @@ def run_with_upcoming(upcoming):
          patch.object(matchday, "repick_safely"), \
          patch.object(matchday.predictions, "update_predictions"), \
          patch.object(matchday.match_trees, "update_safely"), \
-         patch.object(matchday.betting, "place_late"), \
-         patch.object(matchday.betting, "settle_bets"), \
          patch.object(matchday.fantasy_snapshots, "capture_safely") as capture:
         matchday.run_matchday(Mock(), conn)
     return capture
@@ -52,8 +50,6 @@ class CupInjuryTests(unittest.TestCase):
              patch.object(matchday, "repick_safely"), \
          patch.object(matchday.predictions, "update_predictions"), \
              patch.object(matchday.match_trees, "update_safely"), \
-             patch.object(matchday.betting, "place_late"), \
-             patch.object(matchday.betting, "settle_bets"), \
              patch.object(matchday.fantasy_snapshots, "capture_safely"):
             matchday.run_matchday(Mock(), conn)
         return cup_due, sync
@@ -77,6 +73,12 @@ class CupInjuryTests(unittest.TestCase):
         self.assertEqual(params["cups"], matchday.config.CUP_INJURY_LEAGUES)
 
 
+class PaperBetTests(unittest.TestCase):
+    def test_the_match_day_run_places_and_settles_no_paper_bets(self):
+        # stopped by the owner on 2026-12-14: the run no longer imports the betting model
+        self.assertFalse(hasattr(matchday, "betting"))
+
+
 class RecentFixturesTests(unittest.TestCase):
     def test_a_game_still_marked_postponed_just_before_kick_off_is_fetched_and_the_site_rows_refreshed(self):
         conn = Mock()
@@ -87,8 +89,7 @@ class RecentFixturesTests(unittest.TestCase):
              patch.object(matchday, "_store_fixtures"), \
              patch.object(matchday, "refresh_match_states") as refresh, \
              patch.object(matchday, "national_with_odds", return_value=[]), \
-             patch.object(matchday, "capture_prekickoff_lineups"), \
-             patch.object(matchday.betting, "settle_bets"):
+             patch.object(matchday, "capture_prekickoff_lineups"):
             matchday.run_matchday(api, conn)
         sql = conn.execute.call_args_list[0].args[0]
         self.assertIn("status_short = 'PST'", sql)

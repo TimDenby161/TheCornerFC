@@ -1,9 +1,9 @@
 """Match-day run (GitHub Actions every 30 minutes).
 
 For matches kicking off in the next WINDOW_HOURS: refresh odds (so the last price before
-kickoff is kept as the closing price) and injury lists, re-project, place 'late' paper bets,
-re-pick predicted XIs whose injury lists changed, refresh results of matches that kicked off
-recently, and settle finished bets. Official XIs
+kickoff is kept as the closing price) and injury lists, re-project, re-pick predicted XIs whose
+injury lists changed, and refresh results of matches that kicked off recently. (Paper bets were
+placed and settled here until the owner stopped them on 2026-12-14.) Official XIs
 published shortly before kickoff are recorded as evidence only; projections do not use them.
 National team matches (national_fixtures) get their results refreshed the same way; their
 projections are the nightly run's (national_predictions.py: nothing they use changes on the day).
@@ -11,7 +11,7 @@ projections are the nightly run's (national_predictions.py: nothing they use cha
 import logging
 from datetime import datetime, timedelta, timezone
 
-from ..models import betting, match_trees, player_ratings, predictions
+from ..models import match_trees, player_ratings, predictions
 from .. import config
 from ..fantasy_games import fantasy_snapshots
 from .db import upsert
@@ -89,14 +89,11 @@ def run_matchday(api, conn):
         pl = [f for f, league in upcoming if league == fantasy_snapshots.PL]
         if pl:
             fantasy_snapshots.capture_safely(conn, pl)
-    if upcoming or national:      # a national match keeps the nightly run's projection
-        betting.place_late(conn)
-    betting.settle_bets(conn)
 
 
 def repick_safely(conn, fixture_ids):
     """player_ratings.repick_lineups, and the run goes on without it if it fails: the XI then
-    stays the nightly one, as before (one failed step must not cost the run its bets)."""
+    stays the nightly one, as before (one failed step must not cost the run the rest)."""
     try:
         return player_ratings.repick_lineups(conn, fixture_ids)
     except Exception:

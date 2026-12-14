@@ -317,7 +317,6 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     }, separators=(",", ":")), encoding="utf-8")
     log.info("Exported %d matches and %d rankings to %s", len(matches), len(rankings), out_dir)
     export_stats(conn, out_dir)
-    export_bets(conn, out_dir)
     explained = {**match_explanations(conn, now), **national_why}
     store_matches(conn, matches, explained)
     export_methodology(conn, out_dir, now)
