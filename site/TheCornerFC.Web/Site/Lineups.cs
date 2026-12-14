@@ -81,17 +81,26 @@ public static class Lineups
     }
 
     // A match to come: each predicted starter with his rank in the position he is picked in, the
-    // number his own page shows for it. His Ability where he has no rank there; none where he has no
-    // ranks or they are for subscribers
+    // number his own page shows for it, when it is a position he plays (his main one, or a quarter of
+    // his starts over 12 months: a central midfielder in a back three's wide slot isn't shown as a
+    // winger). His Ability otherwise, or where he has no rank there; none where he has no ranks or
+    // they are for subscribers
     public static double? RankIn(Data.Player? p, string? role)
     {
         var group = Names.GroupOf.GetValueOrDefault(role ?? "") ?? "";
-        if (p?.PositionRanks is { } pr)
+        if (p?.PositionRanks is { } pr && Plays(p, group))
         {
             if (pr.TryGetValue(group, out var r)) return r;
             if (Depth.NearGroup.TryGetValue(group, out var near) && pr.TryGetValue(near, out var n)) return n;
         }
         return p?.Rank;
+    }
+    static bool Plays(Data.Player p, string group)
+    {
+        Depth.NearGroup.TryGetValue(group, out var near);
+        foreach (var r in (p.Positions12m ?? []).Prepend(p.Position))
+            if (r is not null && Names.GroupOf.GetValueOrDefault(r) is { } g && (g == group || g == near)) return true;
+        return false;
     }
     public static List<XiRow> WithSlotRank(List<XiRow> rows, IReadOnlyDictionary<int, Data.Player> players) =>
         rows.Select(r => r with { Rank = RankIn(players.GetValueOrDefault(r.Pid), r.Role), Trend = players.GetValueOrDefault(r.Pid)?.Trend }).ToList();

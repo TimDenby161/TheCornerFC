@@ -152,16 +152,20 @@ public class MatchTests
         Assert.Equal((98, (double?)88, (bool?)null, "A. Keeper · GK · rank 80.5 · 98% to start · 88′ expected"), (p.Chance, p.Mins, p.Predicted, p.Tip));
     }
 
-    static Player P(int id, double? rank, Dictionary<string, double>? ranks) => new(id, "X", null, rank, null, null, ranks, null, null, false);
+    static Player P(int id, double? rank, Dictionary<string, double>? ranks, string? position = null, string[]? plays = null) =>
+        new(id, "X", position, rank, null, null, ranks, plays, null, false);
 
     [Fact]
     public void A_predicted_starter_shows_his_rank_in_the_position_he_is_picked_in_else_his_Ability_else_none()
     {
-        var players = new Dictionary<int, Player> { [1] = P(1, 95, new() { ["ST"] = 95, ["W"] = 81.4 }), [2] = P(2, 77, new() { ["FB"] = 77 }) };
+        var players = new Dictionary<int, Player> { [1] = P(1, 95, new() { ["ST"] = 95, ["W"] = 81.4 }, "ST", ["ST", "LW"]), [2] = P(2, 77, new() { ["FB"] = 77 }, "RB") };
         // a full-back with no wing-back rank is shown there on his full-back one, as on the club's page
         Assert.Equal([81.4, 77], Lineups.WithSlotRank([Row(1, "Striker", "LW", 94.2), Row(2, "Full-back", "RWB", 70)], players).Select(r => r.Rank));
         var more = new Dictionary<int, Player> { [1] = P(1, 84.3, new() { ["W"] = 86 }), [2] = P(2, null, null), [4] = P(4, 82, null) };
         Assert.Equal([84.3, null, null, 82], Lineups.WithSlotRank([Row(1, "A", "AM", 94.2), Row(2, "B", "ST", 64), Row(3, "C", "GK", 87), Row(4, "D", "GK", 80)], more).Select(r => r.Rank));
+        // a central midfielder picked in a position he doesn't play (a back three's RM) shows his Ability, not his winger rank
+        var cm = new Dictionary<int, Player> { [1] = P(1, 69.1, new() { ["CM"] = 69.1, ["W"] = 52.9, ["DM"] = 65.8 }, "CM", ["CM", "DM"]) };
+        Assert.Equal([69.1, 69.1, 65.8], Lineups.WithSlotRank([Row(1, "A", "RM", 68.5), Row(1, "A", "CM", 68.5), Row(1, "A", "DM", 68.5)], cm).Select(r => r.Rank));
         Assert.Equal(77, Lineups.AverageRank([84.3, 70, null, 77.2]));
         Assert.Null(Lineups.AverageRank([null]));
         Assert.Null(Lineups.AverageRank([]));
