@@ -59,6 +59,10 @@ Arms: base (no weighting) and H = 30, 60, 120, 240 days.
   at the early cut-offs (2021/22) a stat has no 900+ minute seasons yet, so it has no norm
   "as known at the cut-off". Such a stat now takes its norm from all the data (`norms_at` in
   `run.py`), the same for every arm. Nothing else changed.
+- **2026-12-14, amendment 2, still before any score was read.** The second run stopped in the
+  age curve: as of a 2021/22 cut-off there are too few back-to-back seasons to fit it (the data
+  begins in 2020/21), so the model cannot be run then. Development is 2022/23 and 2023/24
+  (12 cut-offs); the test period, the arms and the bars are unchanged.
 
 ## Cost
 

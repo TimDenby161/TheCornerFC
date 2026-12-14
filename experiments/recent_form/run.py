@@ -32,7 +32,7 @@ INPUTS = ROOT / ".cache" / "recent_form_inputs.pickle"   # extract.py, run while
 OUT = HERE / "results.json"
 
 HALF_LIVES = (30, 60, 120, 240)          # days; base is no weighting
-DEV_SEASONS = (2021, 2022, 2023)
+DEV_SEASONS = (2022, 2023)              # 2021/22 dropped: amendment 2, DESIGN.md
 TEST_SEASONS = (2024, 2025)
 CUTOFF_MONTHS = (10, 11, 12, 1, 2, 3)    # the 1st of each, in the season starting in July of S
 BEFORE_MINUTES = 450                     # his minutes in the season before the cut-off
