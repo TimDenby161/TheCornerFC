@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 from psycopg.types.json import Jsonb
 
 from ..evidence.lineup_snapshots import capture_official
-from ..evidence.paper_evidence import record_odds
 from .health import monitored, CURRENT
 from ..models import national_lineups, national_predictions, positions
 from .. import config
@@ -485,17 +484,17 @@ def _each_fixture(api, endpoint, fixture_ids):
 
 def _store_odds(conn, resp, bet_ids=None):
     """Upsert odds items. Only fixtures that haven't kicked off are written, so after kickoff
-    the stored price is the closing price; first_odd/first_seen_at keep the opening price."""
+    the stored price is the closing price; first_odd/first_seen_at keep the opening price. That
+    pair is all the model-against-the-bookmakers comparison reads (Stats); every price change,
+    kept in odds_observations until 2026-12-14, is no longer recorded (owner's decision)."""
     bet_ids = set(bet_ids or config.ODDS_BET_IDS)
     now = datetime.now(timezone.utc)
     bookmakers, bets, rows = {}, {}, []
-    kickoffs = {}
     for item in resp:
         fixture_id = item["fixture"]["id"]
         kickoff = item["fixture"].get("date")
         if kickoff and datetime.fromisoformat(kickoff) <= now:
             continue
-        kickoffs[fixture_id] = kickoff
         updated = item.get("update")
         for bm in item.get("bookmakers", []):
             bookmakers[bm["id"]] = {"bookmaker_id": bm["id"], "name": bm["name"]}
@@ -517,7 +516,6 @@ def _store_odds(conn, resp, bet_ids=None):
                         "first_odd": odd,
                         "first_seen_at": now,
                     })
-    record_odds(conn, rows, now, kickoffs)
     upsert(conn, "bookmakers", list(bookmakers.values()), ["bookmaker_id"], touch_updated_at=False)
     upsert(conn, "bet_types", list(bets.values()), ["bet_id"], touch_updated_at=False)
     upsert(conn, "odds", _dedupe(rows, ("fixture_id", "bookmaker_id", "bet_id", "selection")),

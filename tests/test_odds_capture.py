@@ -1,5 +1,6 @@
 """What the odds capture keeps (2026-11-25): the three markets something reads, only the goal
-lines the bets and model tests use, and a price only when it has changed."""
+lines the model tests use, and (since 2026-12-14) only the opening and closing prices in odds, no
+history of every change."""
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
@@ -17,9 +18,17 @@ def response(bets):
 
 class KeptMarkets(unittest.TestCase):
     def stored(self, bets):
-        with patch.object(ingest, "record_odds") as record, patch.object(ingest, "upsert"):
+        with patch.object(ingest, "upsert") as upsert:
             ingest._store_odds(MagicMock(), response(bets))
-        return [(r["bet_id"], r["selection"]) for r in record.call_args.args[1]]
+        rows = next(c.args[2] for c in upsert.call_args_list if c.args[1] == "odds")
+        return [(r["bet_id"], r["selection"]) for r in rows]
+
+    def test_no_history_of_every_price_is_recorded(self):
+        conn = MagicMock()
+        with patch.object(ingest, "upsert"):
+            ingest._store_odds(conn, response([{"id": 1, "name": "Match Winner", "values": [{"value": "Home", "odd": "2.0"}]}]))
+        self.assertFalse(hasattr(ingest, "record_odds"))
+        self.assertNotIn("odds_observations", str(conn.mock_calls))
 
     def test_double_chance_is_no_longer_kept(self):
         self.assertNotIn(12, config.ODDS_BET_IDS)
