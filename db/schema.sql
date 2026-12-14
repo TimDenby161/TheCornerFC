@@ -8630,3 +8630,118 @@ NOTIFY pgrst, 'reload schema';      -- the Data API sees the new arguments strai
 -- paper_decisions and paper_outcomes themselves are left as they are.
 ALTER TABLE IF EXISTS paper_decisions DROP CONSTRAINT IF EXISTS paper_decisions_odds_observation_id_fkey;
 DROP TABLE IF EXISTS odds_observations;
+-- Repeatable. Not yet applied.
+-- Stops the prediction snapshots filling the database (T-142, owner's yes 2026-12-14). Every
+-- nightly run snapshots every fixture still to be played, months ahead, and ranks drift a little
+-- each day, so a new row is written for each fixture every night: about 80% of the rows in
+-- match_prediction_snapshots and lineup_prediction_snapshots were made more than 30 days before
+-- kickoff, and nothing reads them but the earliest (P7) and the newest.
+--
+-- From now on a prospective snapshot made far ahead is skipped when the same fixture (and team),
+-- model version and kickoff time already has one captured in the 7 days before it: far ahead
+-- means more than 60 days before kickoff for a match (the site shows fixtures up to 60 days ahead
+-- with the snapshot behind each one's current prediction, publish/site_matches.py FUTURE_DAYS)
+-- and more than 14 days for a line-up (nothing reads a line-up predicted further out). The first
+-- snapshot of each version is always written, and everything nearer kickoff is written as before.
+-- Done in the database, not in match_snapshots.py or lineup_snapshots.py, because those files
+-- are fingerprinted: editing them would start new model versions. A skipped row is like a
+-- duplicate the writers already ignore (ON CONFLICT DO NOTHING). Costs one index lookup a row,
+-- on the indexes the tables already have, and saves the write.
+CREATE OR REPLACE FUNCTION skip_far_ahead_snapshot() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+BEGIN
+    IF NEW.source <> 'prospective' THEN
+        RETURN NEW;
+    END IF;
+    IF TG_TABLE_NAME = 'match_prediction_snapshots' THEN
+        IF NEW.effective_at - NEW.captured_at > interval '60 days' AND EXISTS (
+            SELECT 1 FROM match_prediction_snapshots s
+            WHERE s.fixture_id = NEW.fixture_id
+              AND s.captured_at > NEW.captured_at - interval '7 days'
+              AND s.model_version_id = NEW.model_version_id
+              AND s.source = 'prospective'
+              AND s.effective_at = NEW.effective_at) THEN
+            RETURN NULL;
+        END IF;
+    ELSIF TG_TABLE_NAME = 'lineup_prediction_snapshots' THEN
+        IF NEW.effective_at - NEW.captured_at > interval '14 days' AND EXISTS (
+            SELECT 1 FROM lineup_prediction_snapshots s
+            WHERE s.fixture_id = NEW.fixture_id AND s.team_id = NEW.team_id
+              AND s.captured_at > NEW.captured_at - interval '7 days'
+              AND s.model_version_id = NEW.model_version_id
+              AND s.source = 'prospective'
+              AND s.effective_at = NEW.effective_at) THEN
+            RETURN NULL;
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION skip_far_ahead_snapshot() FROM PUBLIC;
+DROP TRIGGER IF EXISTS match_snapshots_far_ahead ON match_prediction_snapshots;
+CREATE TRIGGER match_snapshots_far_ahead BEFORE INSERT ON match_prediction_snapshots
+FOR EACH ROW EXECUTE FUNCTION skip_far_ahead_snapshot();
+DROP TRIGGER IF EXISTS lineup_prediction_far_ahead ON lineup_prediction_snapshots;
+CREATE TRIGGER lineup_prediction_far_ahead BEFORE INSERT ON lineup_prediction_snapshots
+FOR EACH ROW EXECUTE FUNCTION skip_far_ahead_snapshot();
+-- Repeatable. Not yet applied.
+-- Thins the prediction snapshots made long before kickoff (T-142, owner's yes 2026-12-14), the
+-- rows 20261214_snapshot_far_ahead_throttle.sql stops writing from now on: apply that one first.
+-- On production about 2 GB of the two tables' 3.4 GB (estimated 2026-12-14 from how far ahead
+-- each row was made).
+--
+-- A prospective snapshot made more than 14 days before its kickoff is deleted unless it is
+-- (a) the earliest of its fixture (and team), model version and kickoff time, which is what P7
+-- reads, or (b) the newest of those made in the same week before kickoff, so one a week is kept
+-- and the newest snapshot of every fixture always stays (the site's match detail reads it).
+-- Everything made within 14 days of kickoff, and every late observation and reconstruction, is
+-- left as it is: the evaluations and the site read the last snapshot before kickoff.
+--
+-- The tables refuse DELETE (guard_match_snapshot, guard_lineup_snapshot), so each guard is
+-- switched off for this transaction only and back on before it ends; the jobs' inserts wait for
+-- it. Run it when no job is running (not on a match-day afternoon), staging first. If the SQL
+-- editor stops it part way, the transaction is rolled back and nothing has changed. Deleting
+-- does not shrink the files: autovacuum makes the space reusable, so the tables stop growing for
+-- months; giving the disk back needs VACUUM FULL, a separate decision.
+BEGIN;
+SET LOCAL statement_timeout = 0;
+
+ALTER TABLE match_prediction_snapshots DISABLE TRIGGER match_snapshots_guard;
+DELETE FROM match_prediction_snapshots m
+USING (
+    SELECT snapshot_id FROM (
+        SELECT snapshot_id,
+               effective_at - greatest(created_at, captured_at) AS ahead,
+               row_number() OVER (PARTITION BY fixture_id, model_version_id, effective_at
+                                  ORDER BY greatest(created_at, captured_at), snapshot_id) AS first_n,
+               row_number() OVER (PARTITION BY fixture_id, model_version_id, effective_at,
+                                      floor(extract(epoch FROM effective_at - greatest(created_at, captured_at)) / 604800)
+                                  ORDER BY greatest(created_at, captured_at) DESC, snapshot_id DESC) AS week_n
+        FROM match_prediction_snapshots
+        WHERE source = 'prospective'
+    ) ranked
+    WHERE ahead > interval '14 days' AND first_n > 1 AND week_n > 1
+) gone
+WHERE m.snapshot_id = gone.snapshot_id;
+ALTER TABLE match_prediction_snapshots ENABLE TRIGGER match_snapshots_guard;
+
+ALTER TABLE lineup_prediction_snapshots DISABLE TRIGGER lineup_prediction_guard;
+DELETE FROM lineup_prediction_snapshots l
+USING (
+    SELECT snapshot_id FROM (
+        SELECT snapshot_id,
+               effective_at - greatest(created_at, captured_at) AS ahead,
+               row_number() OVER (PARTITION BY fixture_id, team_id, model_version_id, effective_at
+                                  ORDER BY greatest(created_at, captured_at), snapshot_id) AS first_n,
+               row_number() OVER (PARTITION BY fixture_id, team_id, model_version_id, effective_at,
+                                      floor(extract(epoch FROM effective_at - greatest(created_at, captured_at)) / 604800)
+                                  ORDER BY greatest(created_at, captured_at) DESC, snapshot_id DESC) AS week_n
+        FROM lineup_prediction_snapshots
+        WHERE source = 'prospective'
+    ) ranked
+    WHERE ahead > interval '14 days' AND first_n > 1 AND week_n > 1
+) gone
+WHERE l.snapshot_id = gone.snapshot_id;
+ALTER TABLE lineup_prediction_snapshots ENABLE TRIGGER lineup_prediction_guard;
+
+COMMIT;

@@ -1,0 +1,134 @@
+"""The far-ahead snapshot throttle and the one-off thinning (T-142)."""
+from datetime import datetime, timedelta, timezone
+import os
+from pathlib import Path
+import unittest
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATIONS = ROOT / 'db/migrations'
+THROTTLE = MIGRATIONS / '20261214_snapshot_far_ahead_throttle.sql'
+CLEANUP = MIGRATIONS / '20261214_snapshot_far_ahead_cleanup.sql'
+MATCH, MATCH2, LINEUP = ('mv_' + c * 64 for c in 'abc')
+
+
+class SchemaCopyTests(unittest.TestCase):
+    def test_both_migrations_are_in_the_schema_word_for_word(self):
+        schema = (ROOT / 'db/schema.sql').read_text()
+        self.assertIn(THROTTLE.read_text(), schema)
+        self.assertIn(CLEANUP.read_text(), schema)
+
+    def test_cleanup_turns_each_guard_back_on(self):
+        sql = CLEANUP.read_text()
+        for guard, table in (('match_snapshots_guard', 'match_prediction_snapshots'),
+                             ('lineup_prediction_guard', 'lineup_prediction_snapshots')):
+            self.assertIn(f'ALTER TABLE {table} DISABLE TRIGGER {guard};', sql)
+            self.assertIn(f'ALTER TABLE {table} ENABLE TRIGGER {guard};', sql)
+        self.assertTrue(sql.rstrip().endswith('COMMIT;'))
+
+
+# Run only against an explicitly supplied disposable PostgreSQL test database.
+@unittest.skipUnless(os.getenv('MODEL_VERSION_TEST_DSN'), 'Requires disposable PostgreSQL test database')
+class FarAheadPostgresTests(unittest.TestCase):
+    def setUp(self):
+        import psycopg
+        self.conn = psycopg.connect(os.environ['MODEL_VERSION_TEST_DSN'])
+        self.addCleanup(self.conn.close)
+        self.addCleanup(self.conn.rollback)
+        schema = 'far_ahead_test_' + uuid.uuid4().hex
+        self.conn.execute(f'CREATE SCHEMA {schema}')
+        self.conn.execute(f'SET LOCAL search_path TO {schema}')
+        for name in ('20260926_model_versions.sql', '20260926_match_prediction_snapshots.sql',
+                     '20260926_lineup_snapshots.sql'):
+            self.conn.execute((MIGRATIONS / name).read_text())
+        for version, model_type in ((MATCH, 'match'), (MATCH2, 'match'), (LINEUP, 'lineup')):
+            self.conn.execute("INSERT INTO model_versions (model_version_id, model_type, version_name) "
+                              "VALUES (%s, %s, 'test')", [version, model_type])
+        self.now = datetime.now(timezone.utc)
+        self.n = 0
+        # The function's search_path is pinned to public; here the tables are in this schema.
+        self.throttle = THROTTLE.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
+
+    def match(self, captured, kickoff, version=None, fixture=1):
+        self.n += 1
+        self.conn.execute(
+            "INSERT INTO match_prediction_snapshots (fixture_id, league_id, home_team_id, away_team_id, "
+            "model_version_id, source, captured_at, effective_at, model_reference_at, seconds_to_kickoff, "
+            "p_home, p_draw, p_away, home_xg, away_xg, exp_diff, likely_score, p_over25, p_btts, inputs, content_hash) "
+            "VALUES (%s, 39, 10, 20, %s, 'prospective', %s, %s, %s, %s, 0.5, 0.3, 0.2, 1.5, 1.0, 0.5, '1-0', 0.5, 0.5, "
+            "'{}'::jsonb, %s) ON CONFLICT DO NOTHING",
+            [fixture, version or MATCH, captured, kickoff, captured, (kickoff - captured).total_seconds(), f'h{self.n}'])
+
+    def lineup(self, captured, kickoff, team=10):
+        self.n += 1
+        self.conn.execute(
+            "INSERT INTO lineup_prediction_snapshots (fixture_id, team_id, model_version_id, source, captured_at, "
+            "effective_at, seconds_to_kickoff, players, selection_inputs, availability, content_hash) "
+            "VALUES (1, %s, %s, 'prospective', %s, %s, %s, '[]', '{}', '{}', %s) ON CONFLICT DO NOTHING",
+            [team, LINEUP, captured, kickoff, (kickoff - captured).total_seconds(), f'h{self.n}'])
+
+    def count(self, table):
+        return self.conn.execute(f'SELECT count(*) FROM {table}').fetchone()[0]
+
+    def nightly(self, write, kickoff, days):
+        """One snapshot a night for `days` nights, ending tonight; returns the capture times."""
+        times = [self.now - timedelta(days=days - 1 - d) for d in range(days)]
+        for t in times:
+            write(t, kickoff)
+        return times
+
+    def test_throttle_keeps_one_a_week_far_ahead_and_every_night_near_kickoff(self):
+        self.conn.execute(self.throttle)
+        self.conn.execute(self.throttle)  # repeatable
+        # A match 100 days away, snapshotted for 28 nights: from 127 to 100 days ahead.
+        self.nightly(self.match, self.now + timedelta(days=100), 28)
+        self.assertEqual(self.count('match_prediction_snapshots'), 4)
+        # A match 30 days away is inside the site's 60 days: every night is kept.
+        self.nightly(lambda c, k: self.match(c, k, fixture=2), self.now + timedelta(days=30), 10)
+        self.assertEqual(self.count('match_prediction_snapshots'), 14)
+        # A new model version always gets its first snapshot.
+        self.match(self.now, self.now + timedelta(days=100), version=MATCH2)
+        self.assertEqual(self.count('match_prediction_snapshots'), 15)
+        # Line-ups 21 to 8 days ahead: one of the seven nights past 14 days, all seven within them.
+        self.nightly(self.lineup, self.now + timedelta(days=8), 14)
+        self.assertEqual(self.count('lineup_prediction_snapshots'), 1 + 7)
+        # The guards still refuse a delete.
+        import psycopg
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.transaction():
+                self.conn.execute('DELETE FROM match_prediction_snapshots')
+
+    def test_cleanup_keeps_earliest_weekly_newest_and_everything_near_kickoff(self):
+        kickoff = self.now + timedelta(days=2)
+        times = self.nightly(self.match, kickoff, 40)  # from 41 to 2 days ahead
+        self.nightly(self.lineup, kickoff, 40)
+        # The guards stamp created_at with the insert time; a real nightly row is made when captured.
+        for table, guard in (('match_prediction_snapshots', 'match_snapshots_guard'),
+                             ('lineup_prediction_snapshots', 'lineup_prediction_guard')):
+            self.conn.execute(f'ALTER TABLE {table} DISABLE TRIGGER {guard}')
+            self.conn.execute(f'UPDATE {table} SET created_at = captured_at')
+            self.conn.execute(f'ALTER TABLE {table} ENABLE TRIGGER {guard}')
+        before = self.count('match_prediction_snapshots')
+        near = sum(1 for t in times if kickoff - t <= timedelta(days=14))
+        ids = [r[0] for r in self.conn.execute(
+            'SELECT snapshot_id FROM match_prediction_snapshots ORDER BY captured_at')]
+        cleanup = CLEANUP.read_text().replace('BEGIN;', '').replace('COMMIT;', '')
+        self.conn.execute(cleanup)
+        kept = {r[0] for r in self.conn.execute('SELECT snapshot_id FROM match_prediction_snapshots')}
+        self.assertIn(ids[0], kept)    # the earliest (P7)
+        self.assertIn(ids[-1], kept)   # the newest (the site, the evaluations)
+        self.assertTrue(all(i in kept for i, t in zip(ids, times) if kickoff - t <= timedelta(days=14)))
+        far = len(kept) - near
+        self.assertGreater(before, len(kept))
+        self.assertLessEqual(far, 1 + 4)  # the earliest and at most one per week of 27 far days
+        self.assertEqual(self.count('lineup_prediction_snapshots'), len(kept))
+        self.conn.execute(cleanup)  # repeatable: a second run deletes nothing more
+        self.assertEqual(self.count('match_prediction_snapshots'), len(kept))
+        import psycopg
+        with self.assertRaises(psycopg.errors.RaiseException):
+            with self.conn.transaction():
+                self.conn.execute('DELETE FROM lineup_prediction_snapshots')
+
+
+if __name__ == '__main__':
+    unittest.main()
