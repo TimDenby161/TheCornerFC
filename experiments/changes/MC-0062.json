@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner wants Saliba and Gabriel both in the Premier League's top 10 defenders ('otherwise it is a bad list'). Run read-only on production's data this puts Gabriel 3rd and Saliba 7th, Maguire outside the top 15; it predicts next matches about as well as production and match results better. The owner chose it over MC-0061's arm (Gabriel 8th, Saliba 10th) knowing it costs centre-backs a little."
+  },
+  {
+   "date": "2026-12-15",
+   "type": "released",
+   "as": "MC-0063",
+   "note": "Released as tested: POSITION_STATS, possession-adjusted defending and the CB duels share in player_ratings.py (d750c7d48)."
   }
  ]
 }
