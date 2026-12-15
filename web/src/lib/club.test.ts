@@ -82,6 +82,7 @@ describe('names and dates', () => {
 		expect(shortName('V. van Dijk')).toBe('van Dijk');
 		expect(shortName('Gabriel Magalhães')).toBe('Gabriel');
 		expect(shortName('Pau Cubarsí Paredes')).toBe('Cubarsí');
+		expect(shortName('José María Andrés Baixauli')).toBe('Andrés');
 	});
 	it('takes first and last initials', () => {
 		expect(personInitials('Mikel Arteta')).toBe('MA');
