@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "deployed",
+   "commit": "77e3652b2",
+   "note": "Reached main 2026-12-15 (promoted with d4cf6bffb); the new repick command, run by hand through the match-day job, re-picked 588 teams at 14:57 UTC; no Premier League predicted starter at FPL 0% afterwards. The doubtful scaling arrives with the next nightly."
+  }
+ ]
 }

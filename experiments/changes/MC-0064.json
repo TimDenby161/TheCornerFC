@@ -74,6 +74,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner asked for both sources ('use everything you have') before the results; both registered rules pass. Released as: FPL's flags in the Premier League at all times, the previous match's Missing Fixture list in other leagues until the match's own list is out."
+  },
+  {
+   "date": "2026-12-15",
+   "type": "released",
+   "as": "MC-0065",
+   "note": "Released as tested: player_ratings.known_absences in the nightly and the match-day re-pick (77e3652b2)."
   }
  ]
 }
