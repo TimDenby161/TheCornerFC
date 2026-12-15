@@ -5,12 +5,12 @@
 **Player rank**
 1. Take the player's last 20 appearances within 18 months.
 2. Work out his **role** from the line-ups. `thecornerfc/models/positions.py` turns each starter's grid position and the team's formation into a role: GK, LB, CB, RB, LWB, RWB, DM, CM, AM, LM, RM, LW, RW or ST. For example, 4-2-3-1 row 4 gives LW, AM and RW. His role is the one he's started in most over the window; players only seen as substitutes use their broad position. A **season** rank uses the role group he started the most minutes in that season, with the roles summed by group. So 30% LW + 30% RW + 40% ST is rated as a winger, not a striker. Roles are compared in groups, with left and right together: GK, CB, full-back, wing-back, DM, CM, AM, winger and ST.
-3. Work out his per-90 stats and ratios, with weights set for each role group. **Only counted stats are used.** API-Football's own match rating is not an input (it was 10–12% for outfield players and 75% for keepers until October 2026), and neither are fouls and cards. The weights are shares that add up to 100:
+3. Work out his per-90 stats and ratios, with weights set for each role group. **Possession-adjusted defending** (MC-0062, 2026-12-15): each match's tackles, interceptions, blocks and times dribbled past are first multiplied by 0.5 ÷ the opponent's share of the match's passes (passes stand in for possession), at most doubled, so a defender whose side has the ball most of the time isn't marked down for having less defending to do. The player pages still show the counts as played. **Only counted stats are used.** API-Football's own match rating is not an input (it was 10–12% for outfield players and 75% for keepers until October 2026), and neither are fouls and cards. The weights are shares that add up to 100:
 
    | Role group | Weights |
    |---|---|
    | Goalkeeper | Save % 50, pass accuracy 25, goals conceded 25 (lower is better) |
-   | Centre-back | Duels won 23, passes 19, tackles + interceptions 16, times dribbled past 15 (lower is better), pass accuracy 11, team xG conceded while he played 9 (lower is better), blocks 7 |
+   | Centre-back | Times dribbled past 31 (lower is better), tackles + interceptions 21, passes 20, duels won 10, pass accuracy 9, team xG conceded while he played 6 (lower is better), blocks 3. Duels won was 23 until 2026-12-15 (MC-0062): it counts every duel as a share won, which marked down centre-backs at sides that dominate the ball |
    | Full-back | Key passes 18, times dribbled past 15 (lower is better), tackles + interceptions 13, passes 12, pass accuracy 9, assists 8, goals 6, dribbles won 6, shots on target 5, failed dribbles 4 (lower is better), duels won 4 |
    | Wing-back | Key passes 20, assists 14, tackles + interceptions 12, passes 9, dribbles won 8, times dribbled past 7 (lower is better), pass accuracy 7, goals 7, shots on target 6, duels won 5, failed dribbles 5 (lower is better) |
    | Defensive mid | Passes 22, tackles + interceptions 20, duels won 18, key passes 12, times dribbled past 12 (lower is better), pass accuracy 11, blocks 2, shots on target 2 |
@@ -51,12 +51,13 @@ The same ceiling applies to keepers.
 |---|---|---|
 | Striker | 1.0 | +2 |
 | Winger, attacking mid | 1.0 | +1 |
-| Central mid | 0.85 | 0 |
-| Defensive mid | 0.85 | −1 |
-| Centre-back | 0.7 | −2 |
-| Full-back, wing-back | 0.7 | −3 |
+| Central mid | 0.7 | 0 |
+| Defensive mid | 0.6 | −1 |
+| Centre-back | 0.4 | −2 |
+| Full-back | 0.4 | −3 |
+| Wing-back | 0.45 | −3 |
 
-These are set by judgement. The results data can't measure position value, because the XI ratings added nothing on top of the club ranks. The settings are `POSITION_STATS` and `POSITION_OFFSET` in `thecornerfc/models/player_ratings.py`. The club rank is the clubs' **LT ALGO going into each match** he played for them (weighted by his minutes), rather than their rank on the day, so one hot or cold run doesn't swing a whole squad. It's stored as `team_rank_history.lt_before`.
+These are set by judgement. The results data can't measure position value, because the XI ratings added nothing on top of the club ranks. Since 2026-12-15 defenders' and midfielders' stats count for less (they were 0.7 and 0.85), so club level carries more of their rank: a regular in a strong side ranks higher (MC-0062, the owner's call: next matches predicted about as well, match results a little better). The settings are `POSITION_STATS` and `POSITION_OFFSET` in `thecornerfc/models/player_ratings.py`. The club rank is the clubs' **LT ALGO going into each match** he played for them (weighted by his minutes), rather than their rank on the day, so one hot or cold run doesn't swing a whole squad. It's stored as `team_rank_history.lt_before`.
 
 **Where it's stored**
 - `fixture_player_ranks` holds each player's rank going into every match. It's a separate table, cleared and refilled on each run, so the 700,000-row `fixture_players` table isn't rewritten every night.

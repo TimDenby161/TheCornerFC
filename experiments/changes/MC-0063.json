@@ -1,0 +1,30 @@
+{
+ "id": "MC-0063",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Defenders tied more to their club, possession-adjusted, less weight on duels",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "Defenders' and midfielders' stats count for less (POSITION_STATS CB .40, FB .40, WB .45, DM .60, CM .70; were .7 and .85), so club level carries more of their rank; each match's tackles, interceptions, blocks and times dribbled past are scaled by 0.5 / the opponent's share of the match's passes (at most doubled) for the ranks only; centre-backs' duels share .10 (was .2346), the difference to solidity.",
+  "why": "MC-0062: the owner wants Saliba and Gabriel in the Premier League's top 10 defenders; run read-only on production's data it puts Gabriel 3rd and Saliba 7th (outside the top 15 before), next matches predicted about as well and match results better.",
+  "how": "player_ratings.POSITION_STATS, SKILL_MIX['CB'], possession_adjusted() in compute_player_ratings; guide/player-ranks.md.",
+  "hypothesis": "As MC-0062: defenders' Ability about as good a guide to their next matches, match results a little better; defenders and midfielders at strong, possession-heavy sides rise.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the first nightly with it: Premier League top 10 defenders include Saliba and Gabriel (as the read-only run showed: van Dijk, Gvardiol, Gabriel, Rúben Dias, Guéhi, Konsa, Saliba, Khusanov, Jacquet, Timber); defenders' ranks about 3 to 5 points lower across the board.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/club_tied_duels",
+   "model_version": null
+  }
+ },
+ "events": []
+}

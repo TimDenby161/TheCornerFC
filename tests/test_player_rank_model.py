@@ -164,5 +164,28 @@ class PositionLevels(unittest.TestCase):
         self.assertAlmostEqual(full * fit("AM", "WB"), 14.0)
 
 
+class PossessionAdjusted(unittest.TestCase):
+    """Defensive counts scaled by the opponent's share of the match's passes (MC-0062)."""
+    at = {k: 11 + i for i, k in enumerate(pr.STATS[3:])}
+
+    def row(self, fixture, team, passes, tackles):
+        r = [fixture, team, team * 10, 90, True, "D", "CB", None, 2026, 39, "FT"] + [0] * len(pr.STATS[3:]) + [None]
+        r[self.at["passes"]], r[self.at["tackles"]], r[self.at["dribbled_past"]] = passes, tackles, 2
+        return tuple(r)
+
+    def test_scales_defending_by_the_opponents_share(self):
+        out = pr.possession_adjusted([self.row(1, 1, 600, 2), self.row(1, 2, 400, 4)])
+        self.assertAlmostEqual(out[0][self.at["tackles"]], 2 * 1.25)   # opponent had 40% of the ball
+        self.assertAlmostEqual(out[1][self.at["tackles"]], 4 * 0.5 / 0.6)
+        self.assertAlmostEqual(out[0][self.at["dribbled_past"]], 2.5)
+        self.assertEqual(out[0][self.at["passes"]], 600)                # passing as played
+
+    def test_capped_at_double_and_left_alone_without_both_sides(self):
+        out = pr.possession_adjusted([self.row(1, 1, 950, 1), self.row(1, 2, 50, 1), self.row(2, 3, 500, 3)])
+        self.assertAlmostEqual(out[0][self.at["tackles"]], 2.0)
+        self.assertAlmostEqual(out[1][self.at["tackles"]], 0.5 / 0.95)
+        self.assertEqual(out[2][self.at["tackles"]], 3)
+
+
 if __name__ == "__main__":
     unittest.main()

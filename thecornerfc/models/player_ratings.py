@@ -201,7 +201,9 @@ SKILLS = {
 # Each outfield position's rank is a mix of skills, shares summing to 1. Each started as the share
 # that position gave the skill's stats on 2026-10-05; the owner tunes them from here
 SKILL_MIX = {
-    "CB": {"passing": .2963, "ball_winning": .2346, "duels": .2346, "solidity": .2345},
+    # centre-backs: duels .2346 and solidity .2345 until 2026-12-15; duels count every duel as a
+    # share won, which marked down centre-backs at sides that dominate the ball (MC-0062)
+    "CB": {"passing": .2963, "ball_winning": .2346, "duels": .10, "solidity": .3691},
     "FB": {"creating": .26, "passing": .21, "solidity": .15, "ball_winning": .13, "finishing": .11, "dribbling": .10,
            "duels": .04},
     "WB": {"creating": .34, "passing": .16, "finishing": .13, "dribbling": .13, "ball_winning": .12, "solidity": .07,
@@ -260,6 +262,43 @@ def metrics(s):
         # his team's xG conceded per 90 while he was on the pitch (matches with xG only)
         "team_xga": s["xga"] / s["xg_mins"] if s.get("xg_mins") else None,
     }
+
+
+# Possession-adjusted defending (MC-0062, 2026-12-15): a side that has the ball most of the time
+# gives its defenders fewer chances to tackle, intercept, block or be dribbled past, so each
+# match's counts are scaled by 0.5 / the opponent's share of the match's passes (possession
+# isn't stored; passes stand in for it), clamped. For the ranks only: the player pages show the
+# counts as played.
+POSSESSION_STATS = ("tackles", "interceptions", "blocks", "dribbled_past")
+POSSESSION_CLAMP = (0.5, 2.0)
+
+
+def possession_adjusted(appearances):
+    """_appearances rows with POSSESSION_STATS scaled by possession; a match without both sides'
+    passes is left as it is."""
+    at = {k: 11 + i for i, k in enumerate(STATS[3:])}
+    passes = defaultdict(float)
+    for r in appearances:
+        passes[(r[0], r[1])] += r[at["passes"]] or 0
+    sides = defaultdict(list)
+    for (fid, team), n in passes.items():
+        sides[fid].append((team, n))
+    lo, hi = POSSESSION_CLAMP
+    out = []
+    for r in appearances:
+        s = sides[r[0]]
+        own = next((n for t, n in s if t == r[1]), 0)
+        opp = next((n for t, n in s if t != r[1]), 0)
+        if len(s) != 2 or own <= 0 or opp <= 0:
+            out.append(r)
+            continue
+        f = min(max(0.5 * (own + opp) / opp, lo), hi)
+        r = list(r)
+        for k in POSSESSION_STATS:
+            if r[at[k]] is not None:
+                r[at[k]] *= f
+        out.append(tuple(r))
+    return out
 
 
 def _row_stats(r):
@@ -650,7 +689,9 @@ ELITE_WEIGHT = 1.0         # up to +10: great players at clubs below the very to
 # How far stats move each role group (x the stats part), and a flat offset per group. Set by
 # judgement, not measured: results can't separate position value (XI ratings added nothing on
 # top of club rank). With these Haaland (94-96) is above Davies (89-90), Kane above Alexander-Arnold.
-POSITION_STATS = {"ST": 1.0, "W": 1.0, "AM": 1.0, "CM": 0.85, "DM": 0.85, "CB": 0.7, "FB": 0.7, "WB": 0.7}
+# Defenders and midfielders since 2026-12-15 (MC-0062; were CB, FB, WB .7, DM, CM .85): club level
+# carries more of their rank, as the owner asked ("defenders need to be stronger linked to teams")
+POSITION_STATS = {"ST": 1.0, "W": 1.0, "AM": 1.0, "CM": 0.70, "DM": 0.60, "CB": 0.40, "FB": 0.40, "WB": 0.45}
 POSITION_OFFSET = {"ST": 2, "W": 1, "AM": 1, "CM": 0, "DM": -1, "CB": -2, "FB": -3, "WB": -3}
 # Stats move a player further from his club's level the stronger the club: as OUT_STATS_WEIGHT
 # at a club rated TOP_STATS_FROM or below, rising to TOP_STATS times it at TOP_STATS_FULL and
@@ -1307,7 +1348,7 @@ def _drop_moved(minutes, last_team, opponent):
 
 @monitored("player_ratings", conn_index=0)
 def compute_player_ratings(conn):
-    appearances = _appearances(conn)
+    appearances = possession_adjusted(_appearances(conn))
     retired = retired_players(conn, appearances)
     norms = _norms(appearances)
     skill_norms = _skill_norms(appearances)
