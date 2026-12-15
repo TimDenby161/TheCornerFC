@@ -9,6 +9,11 @@ on:
         description: "Who started it: leave blank by hand (the timer sends 'timer')"
         required: false
         default: ""
+      repick_all:
+        description: "Also re-pick every upcoming predicted XI whose absences changed"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: db-sync            # shared with the nightly job so they never overlap
@@ -97,6 +102,13 @@ jobs:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m thecornerfc matchday
+
+      # By hand only: a changed absence shows on every upcoming XI without the whole nightly
+      - name: Re-pick every upcoming predicted XI
+        if: inputs.repick_all
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m thecornerfc repick
 
       - name: Full-time posts on X (big clubs' results, through Buffer)
         env:

@@ -65,6 +65,7 @@ def main(argv=None):
     sub.add_parser("nations", help="Rebuild the national team ranking (.export/nations.json) only")
     sub.add_parser("player-ratings", help="Recalculate player ranks and team XI ratings (backdated)")
     sub.add_parser("matchday", help="Pre-kickoff odds and injuries, re-projections, recent results")
+    sub.add_parser("repick", help="Re-pick every upcoming predicted XI whose exclusions changed (no API, no player history)")
     suppress = sub.add_parser("suppress", help="Remove a person on request and keep them out (guide/retention.md)")
     who = suppress.add_mutually_exclusive_group(required=True)
     who.add_argument("--player", type=int, help="API-Football player id")
@@ -216,6 +217,13 @@ def _execute(args):
             return 0
         if args.command == "player-ratings":
             player_ratings.compute_player_ratings(conn)
+            return 0
+        if args.command == "repick":
+            # what the match-day run does for the next 3 hours, for every upcoming fixture: an
+            # absence that has changed shows without the whole nightly (player_ratings.repick_lineups)
+            ids = [r[0] for r in conn.execute(
+                "select fixture_id from fixtures where status_short in ('NS', 'TBD') and kickoff > now()")]
+            print(f"Predicted XIs re-picked: {player_ratings.repick_lineups(conn, ids)} teams")
             return 0
         if args.command == "predict":
             predictions.update_predictions(conn)
