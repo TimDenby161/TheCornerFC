@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "deployed",
+   "commit": "8af1277d9",
+   "note": "Reached main 2026-12-15; the repick command (--every, next 8 days, bd462ef9a) re-picked 243 team-fixtures at 15:51 UTC: Fulham's XI has Palacios at AM in place of Cuenca. The first --every run, over the whole season, hit the match-day job's 25-minute limit and wrote nothing."
+  }
+ ]
 }
