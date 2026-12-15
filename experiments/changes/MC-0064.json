@@ -1,0 +1,30 @@
+{
+ "id": "MC-0064",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Line-ups know who is out before the match's injury list",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "Before a match's own injury list is out, the predicted XI leaves out players FPL gives no chance (Premier League; doubtful players' chance of starting scaled by FPL's chance) and, in other leagues, players on the team's previous match's list as Missing Fixture who didn't play.",
+  "why": "The owner, 2026-12-15: predicted XIs held players at 0% (King, then Larsson, Fulham; Le Fée, Sunderland) because the line-up model hears of injuries only from the match's own API-Football list, a day or two before kickoff. Use everything: FPL's flags in the Premier League, the injuries API elsewhere.",
+  "how": "experiments/lineup_availability/run.py: one read-only run of compute_player_ratings with _pick_lineup wrapped, each arm picking from the same candidates and chances.",
+  "hypothesis": "More of the real starters are in the predicted XI in the days before the match's list is published.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "A: fpl minus blind correct starters on PL team-matches with an FPL capture 48 h to 7 days before kickoff, mean above 0 with the 95% UTC-week bootstrap interval above zero. B: carry minus blind on non-PL team-matches from 2024-07-01, the same (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_availability",
+   "model_version": null
+  }
+ },
+ "events": []
+}
