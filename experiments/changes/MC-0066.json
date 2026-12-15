@@ -1,0 +1,30 @@
+{
+ "id": "MC-0066",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "No player in a predicted XI slot he only fits off-role",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "After the eleven likeliest starters are placed into the formation, a player who fits his slot less than 0.3 (off-role, such as a centre-back at AM) gives it to the likeliest unpicked outfielder who fits it at least 0.3; the eleven are then placed again by best fit.",
+  "why": "The owner, 2026-12-15: with King and Larsson ruled out, Fulham's predicted XI put Cuenca, a centre-back, at AM ('it will be one of Palacios, Cairney, García, Angel, Zepa, not a CB'). Released without an experiment at the owner's decision. On the upcoming XIs that day it changed 48 of 243 (Cuenca to Palacios at AM, Khusanov to Semenyo at RW, Tielemans to Cunha at ST).",
+  "how": "player_ratings._swap_misfits in _pick_lineup (MISFIT_MIN 0.3); the repick command's --every re-picks every upcoming XI.",
+  "hypothesis": "Predicted XIs that look right on the pitch, with correct starters about the same.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Watch the Line-up record's correct starters and right positions against the weeks before.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}

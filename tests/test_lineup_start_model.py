@@ -254,3 +254,30 @@ class FplChanceTests(unittest.TestCase):
                 for events in ((17, 17), (17, 18), (17, None)):
                     self.assertEqual(pr.fpl_chance(state, kickoff, *events),
                                      fm.fpl_availability(state, kickoff, *events), (state, kickoff, events))
+
+
+class MisfitTests(unittest.TestCase):
+    """MC-0066: no centre-back at AM because the AMs are out (Cuenca, Fulham, 2026-12-15)."""
+
+    def test_an_off_role_pick_gives_his_slot_to_the_likeliest_who_fits(self):
+        roles = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "RB", 6: "DM", 7: "DM", 8: "LW", 9: "AM",
+                 10: "RW", 11: "ST", 12: "CB", 13: "LW", 14: "ST"}
+        chance = Counter({p: 0.9 for p in roles})
+        chance[9], chance[12], chance[13], chance[14] = 0.6, 0.41, 0.36, 0.34
+        raw = lambda p, _: ((0.0, 1000.0), "GK" if roles[p] == "GK" else pr.role_group(roles[p]), 0)
+        roles_of = lambda p: Counter({roles[p]: 3})
+        placed = {x[0]: x[4] for x in pr._pick_lineup(chance, {9}, raw, K, "4-2-3-1", roles_of, True)[2]}
+        self.assertNotIn(12, placed)                # the third centre-back
+        self.assertIn(13, placed)                   # the winger, likelier than the striker
+        self.assertEqual(len(placed), 11)
+
+    def test_nothing_changes_when_everyone_fits(self):
+        roles = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "RB", 6: "DM", 7: "DM", 8: "LW", 9: "AM",
+                 10: "RW", 11: "ST", 12: "CB"}
+        chance = Counter({p: 0.9 for p in roles})
+        chance[12] = 0.4
+        raw = lambda p, _: ((0.0, 1000.0), "GK" if roles[p] == "GK" else pr.role_group(roles[p]), 0)
+        roles_of = lambda p: Counter({roles[p]: 3})
+        placed = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1", roles_of, True)[2]}
+        self.assertEqual(placed[9], "AM")
+        self.assertNotIn(12, placed)

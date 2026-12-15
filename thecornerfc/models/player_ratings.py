@@ -1335,7 +1335,37 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
             predicted = placed
             if SLOT_BEST_FIT:
                 predicted = _place_best(predicted, [x[4] for x in placed], roles_of, last_role_of) or predicted
+            predicted = _swap_misfits(predicted, scored, roles_of, last_role_of)
     return candidates, scored, predicted
+
+
+# MC-0066 (owner's decision 2026-12-15, released without an experiment): a placed player who only
+# fits his slot off-role (a centre-back at AM after the AMs were ruled out: Cuenca, Fulham) gives
+# it to the likeliest unpicked outfielder who fits it at least MISFIT_MIN
+MISFIT_MIN = 0.3
+
+
+def _fit(p, pos, slot, roles_of):
+    played = +roles_of(p) or Counter({"GK" if pos == "GK" else pos: 1})
+    return sum(n * role_fit(r, slot) for r, n in played.items()) / sum(played.values())
+
+
+def _swap_misfits(predicted, scored, roles_of, last_role_of):
+    """The placed eleven with each off-role pick (fit below MISFIT_MIN) swapped for the likeliest
+    unpicked candidate who fits his slot, then placed again by best fit. scored: most likely first."""
+    picked = {x[0] for x in predicted}
+    out = list(predicted)
+    for i, (p, pos, s, m, slot) in enumerate(predicted):
+        if slot == "GK" or _fit(p, pos, slot, roles_of) >= MISFIT_MIN:
+            continue
+        for c in scored:
+            if c[0] not in picked and c[1] != "GK" and _fit(c[0], c[1], slot, roles_of) >= MISFIT_MIN:
+                out[i] = (*c, slot)
+                picked.add(c[0])
+                break
+    if out != predicted and SLOT_BEST_FIT:
+        out = _place_best(out, [x[4] for x in out], roles_of, last_role_of) or out
+    return out
 
 
 def _drop_moved(minutes, last_team, opponent):
@@ -1706,11 +1736,12 @@ def compute_player_ratings(conn):
            components, history, skills)
 
 
-def repick_lineups(conn, fixture_ids):
+def repick_lineups(conn, fixture_ids, every=False):
     """Re-pick the predicted XI of upcoming fixtures whose injury lists (or manual absences) have
     changed since the last rebuild, from that rebuild's own candidates and chances in its latest
     lineup snapshot: no player history is read. Writes predicted_lineups, the predicted line
     ratings in fixture_team_ratings and a new snapshot, only for a team whose exclusions moved.
+    every: re-pick every team, changed or not (the repick command, after a change to the rule).
     Returns the number of teams re-picked."""
     fixtures = conn.execute(
         """select fixture_id, kickoff, home_team_id, away_team_id, true, season from fixtures
@@ -1734,7 +1765,7 @@ def repick_lineups(conn, fixture_ids):
     changed = {}
     for key, (sid, excluded) in stored.items():
         out = {p for p, state in live.get(key, {}).items() if state['excluded']} | known.get(key, (set(), {}))[0]
-        if out != excluded:
+        if every or out != excluded:
             changed[key] = (sid, out)
     if not changed:
         return 0

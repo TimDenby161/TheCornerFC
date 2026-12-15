@@ -14,6 +14,11 @@ on:
         type: boolean
         required: false
         default: false
+      repick_every:
+        description: "Re-pick every upcoming predicted XI, changed or not (after a change to the line-up rule)"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: db-sync            # shared with the nightly job so they never overlap
@@ -105,10 +110,11 @@ jobs:
 
       # By hand only: a changed absence shows on every upcoming XI without the whole nightly
       - name: Re-pick every upcoming predicted XI
-        if: inputs.repick_all
+        if: inputs.repick_all || inputs.repick_every
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m thecornerfc repick
+          EVERY: ${{ inputs.repick_every && '--every' || '' }}
+        run: python -m thecornerfc repick $EVERY
 
       - name: Full-time posts on X (big clubs' results, through Buffer)
         env:

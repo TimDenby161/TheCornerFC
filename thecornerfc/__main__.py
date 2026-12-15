@@ -65,7 +65,8 @@ def main(argv=None):
     sub.add_parser("nations", help="Rebuild the national team ranking (.export/nations.json) only")
     sub.add_parser("player-ratings", help="Recalculate player ranks and team XI ratings (backdated)")
     sub.add_parser("matchday", help="Pre-kickoff odds and injuries, re-projections, recent results")
-    sub.add_parser("repick", help="Re-pick every upcoming predicted XI whose exclusions changed (no API, no player history)")
+    repick = sub.add_parser("repick", help="Re-pick every upcoming predicted XI whose exclusions changed (no API, no player history)")
+    repick.add_argument("--every", action="store_true", help="Re-pick every upcoming XI, changed or not (after a change to the rule)")
     suppress = sub.add_parser("suppress", help="Remove a person on request and keep them out (guide/retention.md)")
     who = suppress.add_mutually_exclusive_group(required=True)
     who.add_argument("--player", type=int, help="API-Football player id")
@@ -223,7 +224,7 @@ def _execute(args):
             # absence that has changed shows without the whole nightly (player_ratings.repick_lineups)
             ids = [r[0] for r in conn.execute(
                 "select fixture_id from fixtures where status_short in ('NS', 'TBD') and kickoff > now()")]
-            print(f"Predicted XIs re-picked: {player_ratings.repick_lineups(conn, ids)} teams")
+            print(f"Predicted XIs re-picked: {player_ratings.repick_lineups(conn, ids, args.every)} teams")
             return 0
         if args.command == "predict":
             predictions.update_predictions(conn)
