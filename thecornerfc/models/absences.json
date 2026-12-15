@@ -43,6 +43,12 @@
       "name": "Joshua King",
       "reason": "Ankle Injury",
       "until": "2026-12-19"
+    },
+    {
+      "player": 335094,
+      "name": "H. Larsson",
+      "reason": "Muscle Injury",
+      "until": "2026-12-25"
     }
   ],
   "65": [
@@ -52,6 +58,13 @@
       "reason": "Suspended (5 yellow cards)",
       "from": "2026-12-20",
       "until": "2026-12-20"
+    }
+  ],
+  "746": [
+    {
+      "player": 20638,
+      "name": "E. Le Fée",
+      "reason": "Knee Injury"
     }
   ]
 }
