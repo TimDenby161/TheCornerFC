@@ -222,8 +222,11 @@ def _execute(args):
         if args.command == "repick":
             # what the match-day run does for the next 3 hours, for every upcoming fixture: an
             # absence that has changed shows without the whole nightly (player_ratings.repick_lineups)
+            # --every: the next 8 days only, a few minutes' work (the whole season's fixtures ran past
+            # the match-day job's 25 minutes on 2026-12-15); the nightly re-picks the rest
             ids = [r[0] for r in conn.execute(
-                "select fixture_id from fixtures where status_short in ('NS', 'TBD') and kickoff > now()")]
+                "select fixture_id from fixtures where status_short in ('NS', 'TBD') and kickoff > now()"
+                + (" and kickoff < now() + interval '8 days'" if args.every else ""))]
             print(f"Predicted XIs re-picked: {player_ratings.repick_lineups(conn, ids, args.every)} teams")
             return 0
         if args.command == "predict":
