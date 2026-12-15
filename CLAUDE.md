@@ -138,6 +138,9 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   points document carries each player's FPL id (`fpl_id`) to match them. The same day the owner's FPL
   page joined Fantasy points (`/fpl` redirects there): its FPL ownership (`owned`, from the `fpl_team`
   doc, which the FPL job now writes before the export) is copied into the points document for any signed-in account.
+  The fifth (owner's decision 2026-12-15, MC-0064): the line-up model leaves out of a Premier League
+  predicted XI anyone FPL gives no chance and scales a doubtful player's chance of starting by FPL's;
+  only who is picked shows, never FPL's status, chance or news.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

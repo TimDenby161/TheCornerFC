@@ -1,0 +1,30 @@
+{
+ "id": "MC-0065",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Line-ups leave out who FPL or the last match says is out",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "Premier League predicted XIs leave out anyone FPL gives no chance in its latest capture and scale a doubtful player's chance of starting by FPL's; other sides, until their next match's own injury list is out, leave out whoever was on their previous match's list as Missing Fixture and didn't play. The nightly and the match-day re-pick both use it.",
+  "why": "MC-0064: 0.19 more correct starters per Premier League XI and 0.018 elsewhere, both intervals above zero; predicted starters FPL had at 0% fell from 55 to none. The owner asked for both sources.",
+  "how": "player_ratings.known_absences, used in compute_player_ratings and repick_lineups; fpl_chance copies fantasy.fpl_availability (a test keeps them equal); guide/player-ranks.md, guide/lineup-evidence.md.",
+  "hypothesis": "As MC-0064: more real starters in the predicted XIs before each match's injury list.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the first nightly with it: no Premier League predicted starter FPL gives 0%; the line-up record's correct starters before kick-off at least as good as before.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_availability",
+   "model_version": null
+  }
+ },
+ "events": []
+}

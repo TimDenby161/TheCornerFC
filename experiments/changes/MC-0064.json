@@ -26,5 +26,54 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "no",
+   "label": "Correct starters per team-match, Premier League with an FPL capture 48 h to 7 days before kickoff (200): fpl against blind",
+   "metric": "other",
+   "delta": 0.19,
+   "n": 200,
+   "baseline": 8.915,
+   "after": 9.105,
+   "interval": [
+    0.1526,
+    0.2333
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes A: 0.19 more correct starters per team-match, interval above zero; more than the match's own injury list adds (final 9.075). Predicted starters FPL gave no chance fall from 55 to 0. Carrying the last match's list on top of FPL: -0.03 (interval across zero), so not used in the PL. FPL's flags added once the list is out: +0.005, not worse. Only 10 weeks of FPL captures (from 2026-09-27).",
+   "source": "experiments/lineup_availability/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "no",
+   "label": "Correct starters per team-match, leagues other than the PL, 2024-07 onwards (23022): carry against blind",
+   "metric": "other",
+   "delta": 0.018,
+   "n": 23022,
+   "baseline": 8.5659,
+   "after": 8.5839,
+   "interval": [
+    0.0105,
+    0.0256
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes B: 0.018 more correct starters per team-match, interval above zero (validation 2023/24: +0.009, interval just above zero). Small: the match's own list adds 0.21.",
+   "source": "experiments/lineup_availability/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-15",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for both sources ('use everything you have') before the results; both registered rules pass. Released as: FPL's flags in the Premier League at all times, the previous match's Missing Fixture list in other leagues until the match's own list is out."
+  }
+ ]
 }

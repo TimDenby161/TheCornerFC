@@ -25,7 +25,9 @@ def register_version(conn):
             'slot_rule':('most-used-recent-formation, greedy start chance x role fit; best-chances fallback'
                          if pr.START_FORMATION else 'best keeper and best ten outfielders by start chance'
                          + ('; placed by best total role fit, last start weighing most' if pr.SLOT_BEST_FIT else '')),
-            'availability_rule':'fixture-api-plus-active-manual; re-picked in the match-day window',
+            'availability_rule':('fixture-api-plus-active-manual; FPL no-chance out and doubtful scaled (Premier League); '
+                              "previous match's Missing Fixture list until the match's own (other sides; MC-0064); "
+                              're-picked in the match-day window'),
             'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
         notes='Each candidate from the last START_HISTORY matches gets a logistic chance of starting '
               '(experiments/lineup_accuracy); the XI is picked by it. start_probability is that chance.')

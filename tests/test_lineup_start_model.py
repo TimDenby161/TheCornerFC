@@ -91,11 +91,13 @@ class RepickTests(unittest.TestCase):
         self.inputs = {"rule": "start-model", "formation": None, "excluded_players": [],
                        "scored_candidates": players + [candidate(12, 0.3)], "excluded_candidates": [],
                        "slots": [], "recent_minutes": [], "unscored_candidates": []}
+        self.known = {}
 
     def run_with(self, injured):
         conn = FakeConn(self.inputs, [])
         live = {(1, 10): {p: {"excluded": True, "state": "injured"} for p in injured}}
         with patch.object(pr.availability, "load", return_value=live), \
+             patch.object(pr, "known_absences", return_value=self.known), \
              patch.object(pr.lineup_snapshots, "capture_predictions") as capture:
             n = pr.repick_lineups(conn, [1])
         return n, conn, capture
@@ -117,6 +119,14 @@ class RepickTests(unittest.TestCase):
         self.assertEqual(n, 0)
         self.assertEqual(conn.writes, [])
         capture.assert_not_called()
+
+    def test_a_player_fpl_rules_out_is_replaced_too(self):
+        self.known = {(1, 10): ({6}, {})}
+        n, conn, capture = self.run_with(set())
+        self.assertEqual(n, 1)
+        players = {r[2] for r in next(rows for kind, rows in conn.writes if kind == "insert")}
+        self.assertNotIn(6, players)
+        self.assertEqual(capture.call_args.args[3][(1, 10)]["excluded_players"], [6])
 
     def test_the_minutes_rule_is_never_re_picked(self):
         with patch.object(pr, "LINEUP_RULE", "minutes"):
@@ -173,3 +183,74 @@ class PickTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KnownConn:
+    """Answers known_absences' reads: which fixtures are Premier League, FPL's latest capture,
+    and the previous match's Missing Fixture players."""
+
+    def __init__(self, pl, states, carried):
+        self.pl, self.states, self.carried, self.asked = pl, states, carried, []
+
+    def execute(self, sql, params=None):
+        text = " ".join(sql.split())
+        self.asked.append(text.split()[0])
+        if text.startswith("select fixture_id from fixtures"):
+            return Rows([(f,) for f in params[0] if f in self.pl])
+        if "from fpl_captures" in text:
+            return Rows([(7, 2026, 17, [{"event_id": 17, "fpl_team_h": 100, "fpl_team_a": 200}])])
+        if "from fpl_player_states" in text:
+            return Rows(self.states)
+        if "kind = 'team'" in text:
+            return Rows([(100, 10), (200, 20)])
+        if text.startswith("with prev"):
+            return Rows([r for r in self.carried if r[0] in params[0]])
+        raise AssertionError(text)
+
+
+Rows.fetchone = lambda self: self[0] if self else None
+
+
+class KnownAbsenceTests(unittest.TestCase):
+    """MC-0064 (experiments/lineup_availability)."""
+
+    def test_premier_league_sides_leave_out_whoever_fpl_gives_no_chance(self):
+        conn = KnownConn({1}, [(5, "i", 0, "Muscular injury - Expected back 26 Dec"),
+                               (6, "d", 75, "Illness - 75% chance of playing"),
+                               (8, "s", 0, "Suspended until 14 Dec")], [])
+        got = pr.known_absences(conn, [(1, K + timedelta(days=6), 10, 20, True)], {})
+        out, scale = got[(1, 10)]
+        self.assertEqual(out, {5})                  # back 26 Dec: out; ban over by 19 Dec: in
+        self.assertEqual(scale, {6: 0.75})
+        self.assertEqual(got[(1, 20)], got[(1, 10)])
+        self.assertNotIn("with", conn.asked)        # no carrying in the Premier League
+
+    def test_other_sides_carry_the_last_list_until_their_own_is_out(self):
+        conn = KnownConn(set(), [], [(10, 5), (20, 6)])
+        live = {(1, 20): {9: {"excluded": True, "evidence": [{"source": "api_football"}]}}}
+        got = pr.known_absences(conn, [(1, K, 10, 20, True), (2, K + timedelta(days=7), 10, 30, True)], live)
+        self.assertEqual(got, {(1, 10): ({5}, {})})  # 20's own list is out; fixture 2 isn't 10's next
+
+    def test_a_manual_absence_alone_is_not_the_match_list(self):
+        conn = KnownConn(set(), [], [(10, 5)])
+        live = {(1, 10): {9: {"excluded": True, "evidence": [{"source": "manual"}]}}}
+        self.assertEqual(pr.known_absences(conn, [(1, K, 10, 20, True)], live), {(1, 10): ({5}, {})})
+
+    def test_nothing_upcoming_reads_nothing(self):
+        conn = KnownConn(set(), [], [])
+        self.assertEqual(pr.known_absences(conn, [(1, K, 10, 20, False)], {}), {})
+        self.assertEqual(conn.asked, [])
+
+
+class FplChanceTests(unittest.TestCase):
+    def test_the_line_up_copy_matches_the_fantasy_model(self):
+        from thecornerfc.fantasy_games import fantasy as fm
+        states = [None, ("a", 100, ""), ("i", 0, "Knee injury - Unknown return date"),
+                  ("i", 0, "Muscular injury - Expected back 26 Dec"), ("s", 0, "Suspended until 14 Dec"),
+                  ("d", 75, "Illness - 75% chance of playing"), ("d", None, ""), ("u", 0, "Left the club"),
+                  ("n", None, ""), ("d", 25, "Hamstring - Expected back 2 Jan")]
+        for state in states:
+            for kickoff in (K, K + timedelta(days=20)):
+                for events in ((17, 17), (17, 18), (17, None)):
+                    self.assertEqual(pr.fpl_chance(state, kickoff, *events),
+                                     fm.fpl_availability(state, kickoff, *events), (state, kickoff, events))

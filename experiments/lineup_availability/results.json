@@ -1,0 +1,110 @@
+{
+ "environment": "production",
+ "extracted_at": "2026-12-15T14:35:05.945528+00:00",
+ "code": "experiments/lineup_availability/run.py",
+ "fpl_captures": 197,
+ "team_matches_scored": 66588,
+ "means": {
+  "pl_with_fpl": {
+   "n": 200,
+   "final": 9.075,
+   "blind": 8.915,
+   "carry": 8.96,
+   "fpl": 9.105,
+   "fpl_carry": 9.075,
+   "final_fpl": 9.08
+  },
+  "other_test": {
+   "n": 23022,
+   "final": 8.771436017722179,
+   "blind": 8.565893493180436,
+   "carry": 8.583876292242204
+  },
+  "other_validation": {
+   "n": 9673,
+   "final": 8.83872635170061,
+   "blind": 8.651400806368242,
+   "carry": 8.660291533133464
+  },
+  "pl_test": {
+   "n": 1820,
+   "final": 9.062087912087913,
+   "blind": 8.737912087912088,
+   "carry": 8.792307692307693
+  }
+ },
+ "A_fpl_vs_blind_pl": {
+  "mean": 0.19,
+  "n": 200,
+  "ci95": [
+   0.15263157894736842,
+   0.23333333333333334
+  ],
+  "weeks": 10
+ },
+ "B_carry_vs_blind_other_test": {
+  "mean": 0.017982799061767005,
+  "n": 23022,
+  "ci95": [
+   0.010484814349464928,
+   0.025609974883387156
+  ],
+  "weeks": 124
+ },
+ "B_carry_vs_blind_other_validation": {
+  "mean": 0.008890726765222784,
+  "n": 9673,
+  "ci95": [
+   0.0005723552418200896,
+   0.017786349512482588
+  ],
+  "weeks": 53
+ },
+ "check_fpl_carry_vs_fpl_pl": {
+  "mean": -0.03,
+  "n": 200,
+  "ci95": [
+   -0.07207207207207207,
+   0.02197802197802198
+  ],
+  "weeks": 10
+ },
+ "check_final_fpl_vs_final_pl": {
+  "mean": 0.005,
+  "n": 200,
+  "ci95": [
+   0.0,
+   0.016483516483516484
+  ],
+  "weeks": 10
+ },
+ "check_carry_vs_blind_pl_test": {
+  "mean": 0.0543956043956044,
+  "n": 1820,
+  "ci95": [
+   0.03215077605321508,
+   0.07688053097345132
+  ],
+  "weeks": 87
+ },
+ "check_final_vs_blind_pl_fpl": {
+  "mean": 0.16,
+  "n": 200,
+  "ci95": [
+   0.022988505747126436,
+   0.3118279569892473
+  ],
+  "weeks": 10
+ },
+ "fpl_zero_starters_picked_pl": {
+  "final": 2,
+  "blind": 55,
+  "carry": 33,
+  "fpl": 0,
+  "fpl_carry": 0,
+  "final_fpl": 0
+ },
+ "A_passes": true,
+ "B_passes": true,
+ "final_fpl_not_worse": true
+}

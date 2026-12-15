@@ -94,8 +94,9 @@ import io
 import json
 import logging
 import math
+import re
 from collections import Counter, defaultdict, deque
-from datetime import timedelta
+from datetime import date, timedelta
 
 from . import availability
 from ..evidence import lineup_snapshots, player_history
@@ -1346,6 +1347,99 @@ def _drop_moved(minutes, last_team, opponent):
         del minutes[p]
 
 
+# MC-0064 (experiments/lineup_availability): who is out before a match's own injury list.
+# Premier League sides leave out whoever FPL gives no chance and scale a doubtful player's
+# chance of starting by FPL's; other sides, until the match's list is out, leave out whoever
+# was on their previous match's list as Missing Fixture and didn't play in it
+FPL_LEAGUE = 39
+FPL_OUT = ('i', 's', 'u', 'n')   # FPL statuses: injured, suspended, unavailable, not in squad
+FPL_BACK = re.compile(r'(?:Expected back|Suspended until) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)')
+MONTHS = ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')
+
+
+def fpl_chance(state, kickoff, next_event=None, event=None):
+    """Chance he is available, from FPL's status (status, chance next round, news) or None; as
+    fantasy.fpl_availability, which the experiment used (models/ doesn't import fantasy_games)."""
+    if not state:
+        return 1.0
+    status, chance, news = state
+    back = None
+    if m := FPL_BACK.search(news or ''):
+        day, month, near = int(m.group(1)), MONTHS.index(m.group(2)) + 1, kickoff.date()
+        try:
+            back = min((date(y, month, day) for y in (near.year - 1, near.year, near.year + 1)),
+                       key=lambda d: abs((d - near).days))
+        except ValueError:
+            back = None
+    if back is not None and status != 'a':
+        return 0.0 if kickoff.date() < back else 1.0
+    if status in FPL_OUT:
+        return 0.0
+    if status == 'd' and (event is None or event == next_event):
+        return (50 if chance is None else chance) / 100
+    return 1.0
+
+
+def known_absences(conn, fixtures, live):
+    """{(fixture, team): (players out, {player: scale on his chance of starting})} for upcoming
+    fixtures (fixture, kickoff, home, away, upcoming, ...), from FPL's latest capture (Premier
+    League) and each other side's previous match's list (its next fixture only, while that
+    fixture has no API list). live: availability.load's answer for the same fixtures."""
+    upcoming = [f for f in fixtures if f[4]]
+    if not upcoming:
+        return {}
+    pl = {r[0] for r in conn.execute("select fixture_id from fixtures where fixture_id = any(%s) and league_id = %s",
+                                     [[f[0] for f in upcoming], FPL_LEAGUE])}
+    got = {}
+    if pl:
+        cap = conn.execute("""select capture_id, season, event_id, fixtures from fpl_captures where captured_at <= now()
+                              order by captured_at desc, capture_id desc limit 1""").fetchone()
+        if cap:
+            capture_id, season, next_event, fx = cap
+            states = {}
+            for api, status, chance, news in conn.execute(
+                    """select m.api_id, s.status, s.chance_next_round, s.news from fpl_player_states s
+                       join fpl_id_map_current m on m.kind = 'player' and m.season = %s and m.fpl_id = s.fpl_player_id
+                       where s.capture_id = %s and m.api_id is not null and s.status <> 'a'
+                       order by s.fpl_player_id""", [season, capture_id]):
+                states.setdefault(api, (status, chance, news))
+            tm = dict(conn.execute("""select fpl_id, api_id from fpl_id_map_current
+                                      where kind = 'team' and season = %s and api_id is not null""", [season]).fetchall())
+            events = {(tm[f['fpl_team_h']], tm[f['fpl_team_a']]): f['event_id'] for f in fx or []
+                      if f.get('event_id') and f.get('fpl_team_h') in tm and f.get('fpl_team_a') in tm}
+            for fid, kickoff, home, away, *_ in upcoming:
+                if fid in pl:
+                    out, scale = set(), {}
+                    for p, state in states.items():
+                        a = fpl_chance(state, kickoff, next_event, events.get((home, away)))
+                        if a == 0:
+                            out.add(p)
+                        elif a < 1:
+                            scale[p] = a
+                    for team in (home, away):
+                        got[(fid, team)] = (out, scale)
+    first = {}
+    for f in sorted(upcoming, key=lambda f: (f[1], f[0])):
+        for team in f[2:4]:
+            first.setdefault(team, f[0])
+    waiting = {team: fid for team, fid in first.items() if fid not in pl and not any(
+        e.get('source') == 'api_football' for s in live.get((fid, team), {}).values() for e in s.get('evidence', ()))}
+    if waiting:
+        for team, player in conn.execute(
+                """with prev as (select distinct on (t) t as team, fixture_id from fixtures,
+                                 unnest(array[home_team_id, away_team_id]) t
+                                 where t = any(%s) and status_short = any(%s) and kickoff < now()
+                                 order by t, kickoff desc)
+                   select prev.team, i.player_id from prev
+                   join injuries i on i.fixture_id = prev.fixture_id and i.team_id = prev.team
+                   where i.type = 'Missing Fixture' and not exists (
+                       select 1 from fixture_players fp where fp.fixture_id = prev.fixture_id
+                       and fp.player_id = i.player_id and fp.minutes > 0)""",
+                [list(waiting), list(config.FINISHED_STATUSES)]):
+            got.setdefault((waiting[team], team), (set(), {}))[0].add(player)
+    return got
+
+
 @monitored("player_ratings", conn_index=0)
 def compute_player_ratings(conn):
     appearances = possession_adjusted(_appearances(conn))
@@ -1390,6 +1484,7 @@ def compute_player_ratings(conn):
     live_availability = availability.load(conn, [f for f in fixtures + cups if f[4]])
     for key, evidence in live_availability.items():
         injured[key] = {p for p, state in evidence.items() if state['excluded']}
+    known = known_absences(conn, fixtures + cups, live_availability)
     selection_inputs = {}
     windows = defaultdict(Window)
     team_recent = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [{player: minutes}]
@@ -1433,13 +1528,15 @@ def compute_player_ratings(conn):
                 minutes.update(g)
             _drop_moved(minutes, last_team, away if team == home else home)
             out = injured.get((fid, team), set())
+            more, scale = known.get((fid, team), (set(), {}))
+            out = out | more
             shape = likely_formation(list(team_shapes[team]))
             weight = minutes
             if LINEUP_RULE == "start-model":
                 # each player who played for the team in its last START_HISTORY matches, and
                 # hasn't played for another club since, weighted by his chance of starting
                 hist = list(team_log[team])
-                weight = Counter({p: start_probability(start_features(hist, p, kickoff))
+                weight = Counter({p: start_probability(start_features(hist, p, kickoff)) * scale.get(p, 1)
                                   for p in {p for _, xi, _ in hist for p in xi} if last_team.get(p) == team})
             candidates, scored, predicted = _pick_lineup(weight, out, raw_score, kickoff, shape,
                                                          lambda p: windows[p].roles, weight is not minutes,
@@ -1622,6 +1719,7 @@ def repick_lineups(conn, fixture_ids):
     if not fixtures:
         return 0
     live = availability.load(conn, fixtures)
+    known = known_absences(conn, fixtures, live)
     # the small part first: what each team's latest snapshot excluded, from the rule that can re-pick
     sides = [(f[0], team) for f in fixtures for team in f[2:4]]
     # one snapshot per team, the latest, read through lineup_snapshot_fixture_idx
@@ -1635,7 +1733,7 @@ def repick_lineups(conn, fixture_ids):
         if rule == LINEUP_RULE == "start-model"}
     changed = {}
     for key, (sid, excluded) in stored.items():
-        out = {p for p, state in live.get(key, {}).items() if state['excluded']}
+        out = {p for p, state in live.get(key, {}).items() if state['excluded']} | known.get(key, (set(), {}))[0]
         if out != excluded:
             changed[key] = (sid, out)
     if not changed:

@@ -39,6 +39,10 @@ club/player availability exports:
 
 - API reports apply only to their fixture/team. As before, every listed player,
   including doubtful players, is excluded by the lineup algorithm.
+- Since MC-0064 the line-up model also excludes, for upcoming fixtures only, Premier League players
+  FPL gives no chance and other sides' previous-match Missing Fixture players until the match's
+  own list is out (`player_ratings.known_absences`); they are in `excluded_players`, not in the
+  `availability` evidence, which stays the API and manual merge.
 - Manual entries in `thecornerfc/models/absences.json` add exclusions. Optional `from` and
   `until` dates are inclusive and evaluated against fixture kickoff, not just today's
   date. Without `from`, an entry applies from observation onward; without `until`, it
