@@ -1,0 +1,52 @@
+{
+ "id": "MC-0058",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Possession-adjusted defending",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Each appearance's tackles, interceptions, blocks and times dribbled past are scaled by 0.5 / the opponent's share of the match's passes (and, in a second arm, passes by 0.5 / the team's own share), clamped to 0.5 to 2.0, before Ability is worked out.",
+  "why": "The owner found Maguire (87.4) rated above Saliba (86.1) and Gabriel (84.2) on 2026-12-15: per-90 defensive volumes are lower for defenders whose team has the ball most of the time.",
+  "how": "experiments/possession_adjusted/run.py: the player_club_strength chronological replay run once per arm on club_level_speed's read-only extract, the appearance stats scaled before the replay reads them, percentile tables rebuilt from each.",
+  "hypothesis": "With possession-adjusted defensive counts, the Ability of centre-backs, full-backs, wing-backs and defensive midfielders predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE (CB, FB, WB, DM rows); on 2024-07 onwards those rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results and named players' Ability reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/possession_adjusted",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, CB/FB/WB/DM rows (126698): padj_all (chosen on validation) against production",
+   "metric": "other",
+   "delta": -0.000237,
+   "n": 126698,
+   "baseline": 0.28138,
+   "after": 0.28115,
+   "interval": [
+    -0.000306,
+    -0.000166
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Better but under the bar: 0.08% lower on the primary rows (interval below zero; full-backs 0.19%, centre-backs 0.05%) and all rows not higher, against a 0.5% bar, so as registered it fails. padj_defending: 0.04%. Match results: no difference. Named centre-backs in the replay (Ability at 2026-12-13): production Maguire 91.4, Saliba 90.9, Gabriel 81.1; padj_defending 91.1, 91.7, 84.5; padj_all 91.0, 91.8, 80.6. Saliba moves above Maguire in both arms; Gabriel stays below.",
+   "source": "experiments/possession_adjusted/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}

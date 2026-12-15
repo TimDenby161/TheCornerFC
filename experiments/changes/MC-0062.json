@@ -1,0 +1,58 @@
+{
+ "id": "MC-0062",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Club-tied defenders, possession-adjusted, less weight on duels",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "MC-0061's club40_padj_defending (POSITION_STATS CB .40, FB .40, WB .45, DM .60, CM .70; tackles, interceptions, blocks and times dribbled past scaled by 0.5 / the opponent's share of the match's passes, clamped 0.5 to 2.0) with the centre-back skill mix's duels at .10 in place of .2346, the difference to solidity.",
+  "why": "The owner, 2026-12-15: Saliba and Gabriel must both be in the Premier League's top 10 defenders or it is a bad list. The real model run read-only on production's data put them 3rd and 7th with this, 8th and 10th without the duels change, outside the top 15 in production; the owner chose this one.",
+  "how": "experiments/club_tied_duels/run.py: the player_club_strength chronological replay run once per arm on club_level_speed's read-only extract.",
+  "hypothesis": "Centre-backs', full-backs', wing-backs' and defensive midfielders' Ability stays at least as good a guide to their next-match adjusted provider rating as production.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On 2024-07 onwards CB, FB, WB and DM rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Chosen on where known players land; test data read by four experiments on this question before.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/club_tied_duels",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "no",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, CB/FB/WB/DM rows (126698): club40_padj_duels10 against production",
+   "metric": "other",
+   "delta": -7.4e-05,
+   "n": 126698,
+   "baseline": 0.28138,
+   "after": 0.28131,
+   "interval": [
+    -0.000436,
+    0.000235
+   ],
+   "interval_level": 0.95,
+   "meaningful": "No difference on the registered rule: 0.03% lower on the primary rows with the interval across zero, all rows 0.006% higher (interval across zero), so it fails. By group: full-backs 0.21% better (interval below zero), centre-backs 0.13% worse (interval just across zero), wing-backs and defensive midfielders better within noise. Match results from the predicted XIs: log loss 0.00077 lower, interval below zero. Against MC-0061's club40_padj_defending the duels change costs centre-backs about 0.35%. Test rows read by four experiments before.",
+   "source": "experiments/club_tied_duels/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-15",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner wants Saliba and Gabriel both in the Premier League's top 10 defenders ('otherwise it is a bad list'). Run read-only on production's data this puts Gabriel 3rd and Saliba 7th, Maguire outside the top 15; it predicts next matches about as well as production and match results better. The owner chose it over MC-0061's arm (Gabriel 8th, Saliba 10th) knowing it costs centre-backs a little."
+  }
+ ]
+}

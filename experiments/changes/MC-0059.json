@@ -1,0 +1,52 @@
+{
+ "id": "MC-0059",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Defenders tied more to their team's defence",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The team's xG conceded while he played (team_xga) gets a larger share of the outfield weights: 30% or 50% for centre-backs, 25% or 40% for full-backs, 15% or 25% for wing-backs and defensive midfielders, 10% or 15% for central midfielders; the other stats scaled down to keep each group's total.",
+  "why": "The owner, 2026-12-15: 'defenders need to be stronger linked to teams - if a team has a strong defence and they play regularly and do well they need a higher rating. Same with most positions but especially defenders.'",
+  "how": "experiments/team_defence/run.py: the player_club_strength chronological replay run once per arm on club_level_speed's read-only extract, with only the outfield weights changed; percentile tables rebuilt from each.",
+  "hypothesis": "With a larger team-defence share, the Ability of centre-backs, full-backs, wing-backs and defensive midfielders predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE (CB, FB, WB, DM rows); on 2024-07 onwards those rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results and named players' Ability reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/team_defence",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, CB/FB/WB/DM rows (126698): team_defence_30 (chosen on validation) against production",
+   "metric": "other",
+   "delta": -1.76e-05,
+   "n": 126698,
+   "baseline": 0.28138,
+   "after": 0.28137,
+   "interval": [
+    -5.51e-05,
+    1.71e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "No difference: 0.006% lower on the primary rows with the interval across zero, all rows slightly higher, so it fails. Ability barely moves (mean shift 0.24 for CBs; 0.53 at 50%). Named centre-backs (replay, 2026-12-13): production Maguire 91.4, Saliba 90.9, Gabriel 81.1; 30% 91.4, 91.2, 81.6; 50% 91.5, 91.6, 82.2. The stats score is too small a part of a defender's Ability for a share inside it to tie him to his team.",
+   "source": "experiments/team_defence/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}

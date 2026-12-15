@@ -1,0 +1,52 @@
+{
+ "id": "MC-0061",
+ "registration": {
+  "recorded": "2026-12-15",
+  "retrospective": false,
+  "date": "2026-12-15",
+  "title": "Club-tied defenders with possession-adjusted defending",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "MC-0060's club_tied_40 POSITION_STATS (CB .40, FB .40, WB .45, DM .60, CM .70) together with MC-0058's possession-adjusted defensive counts (and, in a second arm, passing).",
+  "why": "Each helped defenders' Ability a little (0.08% and 0.17%) by changing different things; the owner wants defenders tied more to their teams (2026-12-15).",
+  "how": "experiments/club_tied_padj/run.py: the player_club_strength chronological replay run once per arm on club_level_speed's read-only extract.",
+  "hypothesis": "Together they make centre-backs', full-backs', wing-backs' and defensive midfielders' Ability a better guide to their next-match adjusted provider rating than production.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE (CB, FB, WB, DM rows); on 2024-07 onwards those rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results and named players' Ability reported only. The test data was read by three experiments on this question before.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/club_tied_padj",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-15",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "no",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, CB/FB/WB/DM rows (126698): club40_padj_all (chosen on validation) against production",
+   "metric": "other",
+   "delta": -0.000679,
+   "n": 126698,
+   "baseline": 0.28138,
+   "after": 0.2807,
+   "interval": [
+    -0.001081,
+    -0.00035
+   ],
+   "interval_level": 0.95,
+   "meaningful": "The best of the four on this question but under the bar: 0.24% lower on the primary rows (interval below zero; CB 0.26%, FB 0.37%) and all rows lower (interval below zero), against a 0.5% bar, so as registered it fails. Match results: log loss 0.00086 lower, interval below zero. club40_padj_defending 0.19%. Test rows already read by MC-0058 to MC-0060. Named centre-backs (replay, 2026-12-13): production Maguire 91.4, Saliba 90.9, Gabriel 81.1; padj_all 86.4, 89.1, 82.0; padj_defending 86.5, 89.0, 84.2.",
+   "source": "experiments/club_tied_padj/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}

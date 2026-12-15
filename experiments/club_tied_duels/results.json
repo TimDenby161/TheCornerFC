@@ -1,0 +1,205 @@
+{
+  "generated_at": "2026-12-15T11:14:15.793605+00:00",
+  "environment": "production",
+  "data_extracted_at": "2026-12-14 13:51:52.996986+00:00",
+  "input_sha256": "fc4ac78801ce430b588dde039fd1845c7c6ac3405db8d82403be1461f5b9ad7f",
+  "code_sha256": "c3e80beed2f60e90ecdc34a64c344b2b0880b382451077899537880f0f4c4023",
+  "replay_code_sha256": "d2b8045ec58d1dca5d5dd5b94d057a7f15f12e9e46e8c01d5f039a207765c80a",
+  "model_source_sha256": "c7e3a791829429564b27227d76f222276065695b3682e56d34262e36f865275b",
+  "arms": {
+    "production": null,
+    "club40_padj_duels10": [
+      "tackles",
+      "interceptions",
+      "blocks",
+      "dribbled_past"
+    ]
+  },
+  "clamp": [
+    0.5,
+    2.0
+  ],
+  "position_stats": {
+    "CB": 0.4,
+    "FB": 0.4,
+    "WB": 0.45,
+    "DM": 0.6,
+    "CM": 0.7
+  },
+  "cb_mix": {
+    "passing": 0.2963,
+    "ball_winning": 0.2346,
+    "duels": 0.1,
+    "solidity": 0.3691
+  },
+  "n": {
+    "train": 171339,
+    "validation": 115426,
+    "test": 275158,
+    "test_primary": 126698
+  },
+  "named_latest_ability": {
+    "production": {
+      "Gabriel": {
+        "date": "2026-12-13",
+        "ability": 81.13733786931351
+      },
+      "Guehi": {
+        "date": "2026-12-12",
+        "ability": 96.81052259019533
+      },
+      "Konsa": {
+        "date": "2026-12-13",
+        "ability": 94.77304276081047
+      },
+      "van Dijk": {
+        "date": "2026-12-12",
+        "ability": 96.17868957605346
+      },
+      "Maguire": {
+        "date": "2026-12-13",
+        "ability": 91.37691064786812
+      },
+      "Saliba": {
+        "date": "2026-12-13",
+        "ability": 90.91110666169978
+      }
+    },
+    "club40_padj_duels10": {
+      "Gabriel": {
+        "date": "2026-12-13",
+        "ability": 89.21912476886794
+      },
+      "Guehi": {
+        "date": "2026-12-12",
+        "ability": 93.81860653493501
+      },
+      "Konsa": {
+        "date": "2026-12-13",
+        "ability": 91.3414280244242
+      },
+      "van Dijk": {
+        "date": "2026-12-12",
+        "ability": 91.91150959638641
+      },
+      "Maguire": {
+        "date": "2026-12-13",
+        "ability": 86.04222866299736
+      },
+      "Saliba": {
+        "date": "2026-12-13",
+        "ability": 91.29598056297289
+      }
+    }
+  },
+  "players": {
+    "production": {
+      "validation_mse_primary": 0.21517240778956928,
+      "test_mse_primary": 0.2813829032638408,
+      "test_mse_all": 0.3583116500554817
+    },
+    "club40_padj_duels10": {
+      "validation_mse_primary": 0.21600175938402674,
+      "test_mse_primary": 0.28130872440419336,
+      "test_mse_all": 0.3583711326973359,
+      "delta_all": {
+        "mean": 5.9482641854231905e-05,
+        "clusters": 123,
+        "ci95": [
+          -0.00010298626109764716,
+          0.0002119720800387491
+        ]
+      },
+      "delta_primary": {
+        "mean": -7.417885964750218e-05,
+        "relative": -0.00026362248305451526,
+        "clusters": 123,
+        "ci95": [
+          -0.0004360917213034986,
+          0.0002352498253968751
+        ]
+      },
+      "delta_CB": {
+        "n": 57488,
+        "relative": 0.0013049875665452069,
+        "clusters": 123,
+        "ci95": [
+          -1.5983708085721916e-05,
+          0.0007243247584339123
+        ]
+      },
+      "delta_FB": {
+        "n": 33583,
+        "relative": -0.0020755762625406723,
+        "clusters": 123,
+        "ci95": [
+          -0.0011849853206385656,
+          -0.00010682432064383454
+        ]
+      },
+      "delta_WB": {
+        "n": 15242,
+        "relative": -0.000565015309448418,
+        "clusters": 123,
+        "ci95": [
+          -0.0005544954106301929,
+          0.00020952607595391246
+        ]
+      },
+      "delta_DM": {
+        "n": 20385,
+        "relative": -0.0014668823239899226,
+        "clusters": 123,
+        "ci95": [
+          -0.0008313714528633088,
+          7.105818121105993e-05
+        ]
+      },
+      "ability_shift": {
+        "CB": {
+          "mean": -0.8640408578327438,
+          "mean_abs": 2.2978657932989526
+        },
+        "FB": {
+          "mean": 0.15411955133970864,
+          "mean_abs": 2.2201395703827367
+        },
+        "WB": {
+          "mean": 0.05395116341353506,
+          "mean_abs": 1.739584035081393
+        },
+        "DM": {
+          "mean": -0.8050025011064184,
+          "mean_abs": 1.6595861091465738
+        }
+      }
+    }
+  },
+  "primary": {
+    "chosen_on_validation": "club40_padj_duels10",
+    "primary_relative": -0.00026362248305451526,
+    "primary_ci95": [
+      -0.0004360917213034986,
+      0.0002352498253968751
+    ],
+    "all_mean": 5.9482641854231905e-05,
+    "passes": false
+  },
+  "matches": {
+    "test_n": 12288,
+    "production": {
+      "log_loss": 1.0060580729853568
+    },
+    "club40_padj_duels10": {
+      "log_loss": 1.0052892117326442,
+      "delta": {
+        "mean": -0.0007688612527126945,
+        "clusters": 123,
+        "ci95": [
+          -0.0013851202865876717,
+          -0.00016792655574132337
+        ]
+      }
+    }
+  }
+}
