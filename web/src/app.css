@@ -373,3 +373,15 @@ table.leaderboard.players :is(th, td).col-skill { width: 108px; text-align: cent
 .scout-comparison th:first-child { position: sticky; left: 0; background: var(--surface-1); text-align: left; min-width: 120px; }
 .scout-comparison thead th { font-size: 12px; color: var(--text-secondary); }
 .scout-comparison a { color: var(--text-primary); font-size: 14px; }
+
+.scout-date, .profile-evidence, .profile-ability { color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
+.scout-date { margin: 0 0 8px; }
+.scout-date strong { color: var(--warn-text); margin-left: 6px; }
+.profile-ability, .profile-evidence { border-left: 3px solid var(--text-primary); padding: 6px 12px; margin: 10px 0; background: var(--chip-bg); }
+.profile-ability b, .profile-evidence b { display: block; color: var(--text-primary); font-size: 14px; }
+.profile-heading { margin: 16px 0 4px; font-size: 16px; }
+.profile-table { table-layout: fixed; }
+.profile-table :is(th,td):is(:nth-child(2),:nth-child(3)) { width: 29%; }
+.profile-meter .mc-bar { min-width: 0; width: auto; }
+.profile-table td small { display: block; font-size: 11px; margin: 3px 0 0; }
+.scout-comparison small { color: var(--text-secondary); }

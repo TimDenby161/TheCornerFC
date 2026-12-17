@@ -329,7 +329,7 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     export_injuries(conn, out_dir, listed["free"])
     # the players are rows of site.players: the site asks for the ones a view shows, and needs the
     # order of a row, the seasons and the names of their clubs outside the rankings
-    site.update(player_fields=SITE_PLAYER_FIELDS, player_season_fields=PLAYER_SEASON_FIELDS,
+    site.update(player_fields=SITE_PLAYER_FIELDS, player_season_fields=PLAYER_SEASON_FIELDS, last_player_match=listed.get("last_app"),
                 player_seasons=PLAYER_SEASONS, player_future_seasons=listed["future_seasons"])
     for team, name in listed["teams"].items():
         site["teams"].setdefault(team, name)

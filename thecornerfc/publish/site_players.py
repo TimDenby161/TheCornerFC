@@ -151,7 +151,7 @@ LISTED = """p.current_rank is not null and (p.rank_minutes >= 450 or exists (
       and r.minutes >= 1500) or exists (select 1 from team_squads s where s.player_id = p.player_id))"""
 
 
-def scouting_profiles(positions, apps, fixtures, now):
+def scouting_profiles(positions, apps, fixtures, now, ages=None):
     """Same-role event percentiles, independent of the rating, over recent league appearances.
     Only derived ranks and sample sizes go into the subscriber payload, never the feed's counts.
     """
@@ -170,15 +170,16 @@ def scouting_profiles(positions, apps, fixtures, now):
     fields = {name: i for i, name in enumerate(STATS[3:], 11)}
     profiles, values = {}, {}
     peers = defaultdict(list)
+    age_peers = defaultdict(list)
+    ages = ages or {}
     for pid, rows in recent.items():
         group = GROUPS.get(positions[pid])
-        if not group:
-            continue
         rows = sorted(rows, key=lambda r: (dates[r[0]], r[0]), reverse=True)[:WINDOW_APPS]
         mins = sum(r[3] for r in rows)
         profiles[pid] = {"recent_mins": mins, "recent_apps": len(rows),
                          "recent_last": int(dates[rows[0][0]].strftime("%Y%m%d"))}
-        if mins < SKILL_SAMPLE_MINUTES:
+        profiles[pid]["role_mins"] = sum(r[3] for r in rows if r[4] and group and GROUPS.get(r[6]) == group)
+        if not group or mins < SKILL_SAMPLE_MINUTES:
             continue
 
         # A null event in a covered match commonly means no action. With no observations
@@ -211,6 +212,12 @@ def scouting_profiles(positions, apps, fixtures, now):
         values[pid] = (group, rates)
         for key, rate in rates.items():
             peers[group, key].append(rate)
+            age = ages.get(pid)
+            if age is not None:
+                for target in range(age - 2, age + 3):
+                    age_peers[group, key, target].append(rate)
+    for sample in age_peers.values():
+        sample.sort()
     for sample in peers.values():
         sample.sort()
     for pid, (group, rates) in values.items():
@@ -221,9 +228,26 @@ def scouting_profiles(positions, apps, fixtures, now):
             # Strictly lower, excluding himself. Equal rates tie, including zero goals.
             profiles[pid]["pct_" + key] = round(100 * bisect_left(sample, rate) / (len(sample) - 1))
             profiles[pid]["n_" + key] = len(sample) - 1
+            similar = age_peers.get((group, key, ages.get(pid)), ())
+            if len(similar) >= 20:
+                profiles[pid]["age_pct_" + key] = round(100 * bisect_left(similar, rate) / (len(similar) - 1))
+                profiles[pid]["age_n_" + key] = len(similar) - 1
             if key in ("goals", "assists"):
                 profiles[pid]["rate_" + key] = round(rate, 2)
     return profiles
+
+
+def attach_profiles(site_rows, profiles):
+    """Filter the exact minutes shown in the profile, including for the free slice.
+    The model stores a separate window for its own estimates and forecasts.
+    """
+    index = SITE_PLAYER_FIELDS.index("minutes")
+    for row in site_rows:
+        profile = profiles.get(row["player_id"])
+        minutes = profile["recent_mins"] if profile else 0
+        row["minutes"] = row["data"][index] = row["data_free"][index] = minutes
+        if profile:
+            row["data"][-1] = {**(row["skills"] or {}), **profile}
 
 
 def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
@@ -337,16 +361,15 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     log.info("Exported %d player ranks", len(players))
     site_rows = site_player_rows(rows, rankings, skills, _player_trends(conn, [r[0] for r in players]))
     if evidence is not None:
-        profiles = scouting_profiles({r[0]: r[2] for r in rows}, *evidence)
-        # Only the last, subscriber-only field. Keep the database sort keys separate.
-        for row in site_rows:
-            if profile := profiles.get(row["player_id"]):
-                row["data"][-1] = {**(row["skills"] or {}), **profile}
+        profiles = scouting_profiles({r[0]: r[2] for r in rows}, *evidence, ages={r[0]: r[8] for r in rows})
+        attach_profiles(site_rows, profiles)
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions
     return {r[0]: r[5] for r in players}, {"stored": stored, "future_seasons": future_seasons, "teams": teams,
                                            "free": {p["player_id"] for p in site_rows if p["free"]},
-                                           "rows": site_rows}
+                                           "rows": site_rows,
+                                           "last_app": max((p["recent_last"] for p in profiles.values()), default=None)
+                                           if evidence is not None else None}
 
 
 def shown_position_ranks(position, ability, ranks):

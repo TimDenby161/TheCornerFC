@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 import unittest
 
 from thecornerfc.models.player_ratings import STATS
-from thecornerfc.publish.site_players import scouting_profiles
+from thecornerfc.publish.site_players import SITE_PLAYER_FIELDS, attach_profiles, scouting_profiles
 
 NOW = datetime(2026, 12, 17, tzinfo=timezone.utc)
 
@@ -13,7 +13,7 @@ def row(player, fixture, **stats):
 
 
 class ScoutingTests(unittest.TestCase):
-    def profiles(self, role="ST", n=21):
+    def profiles(self, role="ST", n=21, ages=None):
         fixtures = [(i, NOW - timedelta(days=i), 39) for i in range(1, 23)]
         fixtures.append((600, NOW - timedelta(days=600), 39))
         positions = {p: role for p in range(n)}
@@ -25,7 +25,7 @@ class ScoutingTests(unittest.TestCase):
         apps += [row(0, 21, goals=5), row(1, 600, goals=5)]
         positions[98] = role
         apps += [row(98, 1, goals=5)]
-        return scouting_profiles(positions, apps[::-1], fixtures, NOW)
+        return scouting_profiles(positions, apps[::-1], fixtures, NOW, ages)
 
     def test_time_minutes_role_and_ties(self):
         result = self.profiles()
@@ -51,3 +51,27 @@ class ScoutingTests(unittest.TestCase):
         self.assertIn("pct_save_pct", keeper)
         self.assertIn("pct_conceded", keeper)
         self.assertNotIn("pct_goals", keeper)
+
+    def test_age_bands_include_two_years_either_side_but_require_twenty_eligible_players(self):
+        ages = {p: 20 for p in range(22)}
+        ages.update({0: 18, 1: 22, 20: 23, 21: None})
+        result = self.profiles(n=22, ages=ages)
+        self.assertEqual(result[2]["age_n_goals"], 19)
+        self.assertEqual(result[2]["age_pct_goals"], 11)
+        self.assertNotIn("age_pct_goals", result[0])
+        self.assertNotIn("age_pct_goals", result[21])
+        self.assertEqual(result[2]["role_mins"], 900)
+
+    def test_minutes_agree_for_filters_and_both_access_levels_without_exposing_profiles(self):
+        def entry(pid):
+            return {"player_id": pid, "skills": {"creating": 52}, "minutes": 400,
+                    "data": [None] * len(SITE_PLAYER_FIELDS), "data_free": [None] * len(SITE_PLAYER_FIELDS)}
+        rows = [entry(1), entry(2)]
+        attach_profiles(rows, {1: {"recent_mins": 950, "pct_goals": 93}})
+        for row, expected in zip(rows, [950, 0]):
+            self.assertEqual(row["minutes"], expected)
+            for field in ("data", "data_free"):
+                self.assertEqual(row[field][SITE_PLAYER_FIELDS.index("minutes")], expected)
+            self.assertIsNone(row["data_free"][-1])
+        self.assertEqual(rows[0]["data"][-1]["creating"], 52)
+        self.assertEqual(rows[0]["data"][-1]["pct_goals"], 93)

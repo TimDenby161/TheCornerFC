@@ -4,11 +4,14 @@
 }
 <details class="scout-comparison">
     <summary>Compare recent performance · @Model.Count players</summary>
-    <p class="page-note">Percentiles within each player's position group across leagues. 80 means 80% of peers recorded less. Lower is usually better for ↓. A dash means there is too little evidence. Open a name for the sample behind each figure.</p>
+    <p class="page-note">Percentiles within each player's position group across leagues. 80 means 80% of peers recorded less. Lower is usually better for ↓. A dash means there is too little evidence. The second number compares players within two years of his age. Open a name to check the sample.</p>
     <div class="mc-scroll" role="region" tabindex="0" aria-label="Shortlisted player comparisons">
         <table>
             <thead><tr><th>Per 90 unless %</th>@foreach (var p in Model){<th scope="col"><a href="/player/@p.Id#pl-profile">@p.Name</a><br />@p.Pos · @p.TeamName</th>}</tr></thead>
             <tbody>
+                <tr><th scope="row">Ability</th>@foreach (var p in Model){<td>@(p.Seasons?.FirstOrDefault() is { } ability ? Js.RoundInt(ability).ToString() : "–")</td>}</tr>
+                <tr><th scope="row">Confidence</th>@foreach (var p in Model){<td title="@p.Profile?.Reason">@(p.Profile?.Confidence ?? "–")</td>}</tr>
+                <tr><th scope="row">Last played</th>@foreach (var p in Model){<td>@(p.Profile?.Last ?? "–")</td>}</tr>
                 <tr><th scope="row">Minutes</th>@foreach (var p in Model){<td>@(p.Profile is { } profile ? Js.Num(profile.Minutes) : "–")</td>}</tr>
                 @foreach (var label in labels)
                 {
@@ -20,6 +23,7 @@
                             <td>@if (metric is { } m)
                                 {
                                     <div class="profile-meter" title="@Js.Num(m.Peers) peers"><span class="mc-bar"><span class="mc-fill sw-@m.Percentile"></span></span><b>@m.Percentile</b></div>
+                                    @if (m.AgePercentile is { } ap){<small>Age peers · @ap</small>}
                                 }
                                 else {<text>–</text>}</td>
                         }

@@ -59,7 +59,7 @@ public static partial class Players
     {
         ["ab"] = ("Ability", "Underlying Ability, 0-100: the model's estimate of his level now"),
         ["crank"] = ("Club world rank", "His club's place among every ranked club by Baseline Strength (1 = strongest). Players without a ranked club drop out while this is set"),
-        ["mins"] = ("Minutes", "Minutes over his last 20 appearances, the evidence behind his Ability"),
+        ["mins"] = ("Minutes", "Minutes in up to 20 league appearances in the last 540 days, as shown in Recent performance"),
     };
 
     // Each slider moves over a list of stops: every age and every whole Ability from the lowest to

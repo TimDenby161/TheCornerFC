@@ -7,8 +7,16 @@
         Model.SeasonName, Model.Now?.Minutes, Model.Now?.Apps, Model.Now?.Goals, Model.Now?.Assists, Model.Keeper, Model.Rank, Model.LeagueRank, Model.P.Locked);
     ViewData["Description"] = $"{searched}{(Model.Team is { } t ? $" ({t.Name})" : "")}: Ability rank, this season's minutes, goals and assists, recent appearances and positions.";
     var now = Model.Now;
+    var ageBand = Model.P.Age is { } age ? $"Ages {age - 2}–{age + 2}" : "Age peers";
 }
 <div class="player-summary">@foreach (var line in summary){<p>@line</p>}</div>
+@if (Model.Rank is { } ability && !Model.P.Locked)
+{
+    <div class="profile-ability">
+        <b>Current Ability · @ability/100</b>
+        <span>Club strength sets a starting level. Performance, age and playing time across seasons move the estimate. Small differences can reflect the team a player represents.</span>
+    </div>
+}
 @if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { Status = Model.Status })}
 
 @if (Model.Chips.Count > 0)
@@ -54,6 +62,13 @@
             <div class="modal-section">Recent performance · @sk.GroupName</div>
             <div class="profile-sample"><b>@Js.Num(profile.Minutes) minutes</b> · @profile.Apps league appearances
                 @if (profile.Last != ""){<span> · Last played @profile.Last</span>}</div>
+            <div class="profile-evidence">
+                <b>Evidence confidence · @profile.Confidence</b> @profile.Reason
+                @if (profile.RoleMinutes is { } roleMinutes)
+                {
+                    <span>@Js.Num(roleMinutes) minutes from starts in this position group.</span>
+                }
+            </div>
             @if (profile.Minutes < 900)
             {
                 <p class="page-note">Too few minutes for a position comparison. Players need 900 minutes in their last 20 league appearances within 540 days.</p>
@@ -64,21 +79,36 @@
             }
             else
             {
-                <p class="page-note">Each percentile shows the share of other @sk.Group players with a lower rate. An 80 means 80% recorded less. High volume can reflect team tactics. ↓ marks rates where lower is usually better.</p>
-                <table class="profile-table">
-                    <thead><tr><th>Per 90 unless %</th><th>Percentile</th><th>Peers</th></tr></thead>
-                    <tbody>
-                    @foreach (var line in profile.Lines)
+                <p class="page-note">Each number is the percentage of other @sk.Group players with a lower rate. Compare all ages with players within two years of his age. Peer counts appear below each percentile. ↓ means lower is usually better.</p>
+                @foreach (var block in new[] { (Name: "Performance", Lines: profile.Performance), (Name: "Playing style", Lines: profile.Style) })
+                {
+                    if (!block.Lines.Any()) { continue; }
+                    <h3 class="profile-heading">@block.Name</h3>
+                    @if (block.Name == "Playing style")
                     {
-                        <tr><th scope="row">@line.Label @if (line.Rate is { } rate){<small>@Js.ToFixed(rate, 2)</small>}</th>
-                            <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Percentile"></span></span><b>@line.Percentile</b></div></td>
-                            <td>@Js.Num(line.Peers)</td></tr>
+                        <p class="page-note">These figures describe how often he performs each action. Team tactics and opportunities can drive the numbers.</p>
                     }
-                    </tbody>
-                </table>
+                    <table class="profile-table">
+                        <thead><tr><th>Per 90 unless %</th><th>All ages</th><th>@ageBand</th></tr></thead>
+                        <tbody>
+                        @foreach (var line in block.Lines)
+                        {
+                            <tr><th scope="row">@line.Label @if (line.Rate is { } rate){<small>@Js.ToFixed(rate, 2)</small>}</th>
+                                <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Percentile"></span></span><b>@line.Percentile</b></div><small>@Js.Num(line.Peers) peers</small></td>
+                                <td>@if (line.AgePercentile is { } ap && line.AgePeers is { } peers)
+                                    {
+                                        <div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@ap"></span></span><b>@ap</b></div><small>@Js.Num(peers) peers</small>
+                                    }
+                                    else { <span title="Age missing or fewer than 20 qualifying players">–</span> }</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                }
                 <details class="page-note"><summary>Which players and matches count?</summary>
                     <p>Up to 20 league appearances in the past 540 days, across clubs and roles. Each player needs 900 minutes. We compare players by listed position group across all covered leagues, without adjusting for club, league or possession. Ties share a percentile.</p>
-                    <p>We show a measure when at least 20 players qualify. Pass completion needs 100 attempts@(Model.Keeper ? " and save percentage needs 30 shots on target faced." : ", duel win rate needs 50 duels and dribble success needs 20 attempts.") A missing event can mean no action or incomplete coverage. <a href="/player/@Model.Id/matches">See recent matches</a>.</p>
+                    <p>Each comparison needs at least 20 qualifying players including him. A dash means too few age peers or no age recorded. Pass completion needs 100 attempts@(Model.Keeper ? " and save percentage needs 30 shots on target faced." : ", duel win rate needs 50 duels and dribble success needs 20 attempts.") A missing event can mean no action or incomplete coverage. <a href="/player/@Model.Id/matches">See recent matches</a>.</p>
+                    <p>Confidence describes the sample. Stronger evidence requires at least 1,350 minutes, at least half from starts in this role and a recorded appearance in the past 45 days. One action can still have very few observations.</p>
+                    <p>After a change of club, pass completion and successful dribbles per 90 were more consistent than goals or assists in our study of 1,036 outfield players who stayed in the same role. A player's output can change with his team.</p>
                 </details>
             }
         </div>
