@@ -281,3 +281,25 @@ class MisfitTests(unittest.TestCase):
         placed = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1", roles_of, True)[2]}
         self.assertEqual(placed[9], "AM")
         self.assertNotIn(12, placed)
+
+
+class SlotFitTests(unittest.TestCase):
+    """MC-0067: a midfielder covers full-back, not centre-back (Szoboszlai, Liverpool, 2026-12-17)."""
+
+    def test_a_cb_rb_takes_cb_and_the_extra_midfielder_rb(self):
+        roles = {1: Counter({"GK": 3}), 2: Counter({"LB": 3}), 3: Counter({"CB": 3}),
+                 4: Counter({"RB": 12, "CB": 2}), 5: Counter({"DM": 15}), 6: Counter({"DM": 3}),
+                 7: Counter({"DM": 16}), 8: Counter({"LW": 3}), 9: Counter({"AM": 3}),
+                 10: Counter({"RW": 3}), 11: Counter({"ST": 3})}
+        last = {4: "CB"}
+        predicted = [(p, "GK" if p == 1 else "X", 0.0, 0.9, None) for p in roles]
+        slots = pr.formation_slots("4-2-3-1")
+        placed = {x[0]: x[4] for x in pr._place_best(predicted, slots, roles.get, last.get)}
+        self.assertEqual(placed[4], "CB")
+        self.assertEqual(placed[3], "CB")
+        self.assertEqual(sorted(placed[p] for p in (5, 6, 7)), ["DM", "DM", "RB"])
+
+    def test_the_ranks_keep_their_own_fit(self):
+        self.assertEqual(pr.GROUP_FIT[frozenset(("CB", "DM"))], 0.4)
+        self.assertEqual(pr.GROUP_FIT[frozenset(("FB", "DM"))], 0.2)
+        self.assertGreater(pr.role_fit("DM", "RB"), pr.role_fit("DM", "CB"))

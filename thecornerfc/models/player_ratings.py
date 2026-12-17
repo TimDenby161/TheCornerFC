@@ -1164,6 +1164,12 @@ GROUP_FIT = {frozenset(k): v for k, v in (
 SAME_GROUP_FIT = 0.85      # e.g. a right-back at right wing-back, a DM in the other DM slot
 OFF_ROLE_FIT = 0.05
 WRONG_SIDE = 0.7           # a left-sided player on the right, or the other way round
+# MC-0067 (owner's decision 2026-12-17, released without an experiment): where a predicted XI
+# places its players only (role_fit), not the ranks, a defensive midfielder covers full-back
+# (and wing-back) better than centre-back. Consecutive starts: DM then CB 675, DM then LB/RB 1,126.
+# With GROUP_FIT's 0.4 and 0.2, Liverpool's XI put Szoboszlai at CB and Araujo at RB
+SLOT_GROUP_FIT = {**GROUP_FIT, frozenset(("CB", "DM")): 0.3, frozenset(("FB", "DM")): 0.4,
+                  frozenset(("WB", "DM")): 0.4}
 
 
 def _side(role):
@@ -1177,7 +1183,7 @@ def role_fit(played, slot):
     a, b = role_group(played) or played, role_group(slot)      # played may be a bare group ('W')
     if "GK" in (a, b):
         return 0.0
-    fit = SAME_GROUP_FIT if a == b else GROUP_FIT.get(frozenset((a, b)), OFF_ROLE_FIT)
+    fit = SAME_GROUP_FIT if a == b else SLOT_GROUP_FIT.get(frozenset((a, b)), OFF_ROLE_FIT)
     sa, sb = _side(played), _side(slot)
     return fit * WRONG_SIDE if sa and sb and sa != sb else fit
 

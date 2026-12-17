@@ -1,0 +1,30 @@
+{
+ "id": "MC-0067",
+ "registration": {
+  "recorded": "2026-12-17",
+  "retrospective": false,
+  "date": "2026-12-17",
+  "title": "A predicted XI puts a spare defensive midfielder at full-back, not centre-back",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "Placing the predicted eleven into the formation, a defensive midfielder fits full-back and wing-back 0.4 (was 0.2) and centre-back 0.3 (was 0.4). Only the placement changes (role_fit, SLOT_GROUP_FIT); the ranks keep GROUP_FIT, and who is picked doesn't change.",
+  "why": "The owner, 2026-12-17: Liverpool's predicted XI for Liverpool v Tottenham put Szoboszlai, a DM, at CB and Araujo at RB ('clearly not going to happen'; Araujo at CB, Szoboszlai or Gomez at RB). Araujo fitted CB and RB equally, so the DM's higher CB fit decided it. In every pair of consecutive starts, a DM next started at CB 675 times and at LB or RB 1,126. Released without an experiment at the owner's decision.",
+  "how": "player_ratings.SLOT_GROUP_FIT used by role_fit, which only the line-up placement uses.",
+  "hypothesis": "Predicted XIs that look right on the pitch: a spare midfielder covers full-back and a centre-back stays at centre-back; correct starters unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Watch the Line-up record's right positions against the weeks before; experiments/lineup_slots can score it on the history.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}
