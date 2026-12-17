@@ -95,3 +95,8 @@ WHERE s.source='prospective';
 When comparing with official XIs, choose an explicit observation policy (for example,
 latest official observation per fixture/team) and retain its `captured_at` and source.
 Do not silently substitute future official corrections into an as-known-at-time study.
+
+On Matches, a predicted starter outside the Premier League gets his starting percentage
+from the latest prospective snapshot for that team, fixture and kickoff. The database
+returns this field to entitled visitors before kickoff. It stays blank without matching
+evidence. The Premier League uses the same Fantasy feed as Predicted line-ups.

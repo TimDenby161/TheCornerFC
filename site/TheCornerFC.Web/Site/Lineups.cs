@@ -36,11 +36,13 @@ public static class Lineups
                 ranks ? TrendOf(c.Trend) : null);
         }).ToList();
 
-    // a line-up row from the database: [player, name, role, rank (null where it is for subscribers)]
-    public sealed record XiRow(int Pid, string Name, string? Role, double? Rank, double? Trend = null);
+    // a line-up row from the database: [player, name, role, rank, optional start probability]
+    public sealed record XiRow(int Pid, string Name, string? Role, double? Rank, double? Trend = null, double? StartPct = null);
     public static XiRow ReadRow(System.Text.Json.JsonElement[] r) => new(r[0].GetInt32(), Data.ClubData.PlayerName(r[1].GetString() ?? ""),
         r.Length > 2 && r[2].ValueKind == System.Text.Json.JsonValueKind.String ? r[2].GetString() : null,
-        r.Length > 3 && r[3].ValueKind == System.Text.Json.JsonValueKind.Number ? r[3].GetDouble() : null);
+        r.Length > 3 && r[3].ValueKind == System.Text.Json.JsonValueKind.Number ? r[3].GetDouble() : null,
+        StartPct: r.Length > 4 && r[4].ValueKind == System.Text.Json.JsonValueKind.Number && r[4].GetDouble() is >= 0 and <= 1
+            ? 100 * r[4].GetDouble() : null);
 
     static readonly Dictionary<string, string> LineOfRole = new()
     {

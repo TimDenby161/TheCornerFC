@@ -149,11 +149,27 @@ INSERT INTO public.fixtures (fixture_id, league_id, season, kickoff, status_shor
     (201, 39, 2026, now() + interval '2 days', 'NS', 10, 20),
     (202, 39, 2026, now() - interval '2 days', 'FT', 10, 20);
 INSERT INTO public.predicted_lineups (fixture_id, team_id, player_id, position, player_rank) VALUES (201, 10, 1, 'ST', 90);
+INSERT INTO public.model_versions (model_version_id, model_type, version_name)
+    VALUES ('mv_' || repeat('a',64), 'lineup', 'test');
+INSERT INTO public.lineup_prediction_snapshots
+    (fixture_id, team_id, model_version_id, source, captured_at, effective_at, seconds_to_kickoff,
+     players, selection_inputs, availability, content_hash)
+    SELECT 201, 10, 'mv_' || repeat('a',64), 'prospective', now() - interval '1 hour' * n,
+           kickoff, 172800 + 3600*n,
+           jsonb_build_array(jsonb_build_object('player',1,'predicted_starter',true,'start_probability',chance)),
+           '{}', '{}', n::text
+    FROM public.fixtures CROSS JOIN (VALUES (2,0.1),(1,0.888)) v(n,chance) WHERE fixture_id=201;
 INSERT INTO public.fixture_players (fixture_id, team_id, player_id, minutes, started, position) VALUES (202, 10, 2, 90, true, 'F');
 INSERT INTO public.fixture_player_ranks (fixture_id, player_id, player_rank) VALUES (202, 2, 80);
 
 UPDATE site.settings SET value = 'true' WHERE key = 'paywall';
 """
+
+
+class LineupMigration(unittest.TestCase):
+    def test_start_chances_in_schema(self):
+        migration = ROOT / "db/migrations/20261217_lineup_start_chances.sql"
+        self.assertIn(migration.read_text(), (ROOT / "db/schema.sql").read_text())
 
 
 @unittest.skipUnless(DSN, "needs SITE_DB_TEST_DSN: a throwaway Postgres server (see this file's docstring)")
@@ -294,7 +310,7 @@ class SiteAccess(unittest.TestCase):
                 whole = visitor in ENTITLED
                 coming = self.ask(visitor, "SELECT public.site_lineups(201)::text")
                 self.assertEqual(coming["locked"], not whole)
-                self.assertEqual(coming["xi"], {"10": [[1, "One", "ST", 90.0]]} if whole else None)
+                self.assertEqual(coming["xi"], {"10": [[1, "One", "ST", 90.0, 0.888]]} if whole else None)
                 played = self.ask(visitor, "SELECT public.site_lineups(202)::text")
                 self.assertEqual(played["actual"], {"10": [[2, "Two", "ST", 80.0 if whole else None]]})
                 next_xi = self.ask(visitor, "SELECT public.site_next_xi(10)::text")

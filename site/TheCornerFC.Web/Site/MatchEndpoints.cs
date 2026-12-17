@@ -213,7 +213,7 @@ public static partial class MatchEndpoints
                 : average is { } a ? $"average rank {a}" : "";
             if (exact.GetValueOrDefault(team.ToString()) is { Count: > 0 } listed)
             {
-                var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
+                var xi = listed.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Chance: finished || m.League == 39 ? null : r.StartPct, Trend: r.Trend)).ToList();
                 var predicted = finished ? prematch?.GetValueOrDefault(team.ToString()) : null;
                 object? score = null;
                 if (predicted is { Count: > 0 })
@@ -222,8 +222,8 @@ public static partial class MatchEndpoints
                     xi = markedXi;
                     score = new { hits, of = xi.Count, cls = hits >= 9 ? "good" : hits >= 7 ? "ok" : "poor" };
                 }
-                // a stored prediction to come: the chances of starting are the browser's to ask for, signed in
-                return new { name = site.TeamName(team), team = (int?)team, rating = Rating(Site.Lineups.AverageRank(xi.Select(s => s.Rank))), ranks = true, small = SmallJson(xi), starts = !finished && token is not null, note = "", score };
+                // Keep Premier League chances consistent with the Predicted line-ups page.
+                return new { name = site.TeamName(team), team = (int?)team, rating = Rating(Site.Lineups.AverageRank(xi.Select(s => s.Rank))), ranks = true, small = SmallJson(xi), starts = !finished && token is not null && m.League == 39, note = "", score };
             }
             if (finished) return new { name = site.TeamName(team), team = (int?)team, rating = Rating(null), ranks = true, small = (object?)null,
                 starts = false, score = (object?)null, note = "No line-up" };

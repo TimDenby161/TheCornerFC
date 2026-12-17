@@ -12,6 +12,18 @@ public class PredictedLineupsTests
     static JsonElement[] Row(int fixture, string kickoff, int league, int team, int correct) =>
         JsonSerializer.SerializeToElement(new object[] { fixture, kickoff, league, team, 1, 1, correct }).EnumerateArray().ToArray();
 
+    [Theory]
+    [InlineData("[1,\"Keeper\",\"GK\",66,0.888]", 89)]
+    [InlineData("[1,\"Keeper\",\"GK\",66,0]", 0)]
+    [InlineData("[1,\"Keeper\",\"GK\",66,null]", null)]
+    [InlineData("[1,\"Keeper\",\"GK\",66]", null)]
+    public void Start_chance_survives_the_slot_rank_lookup(string json, int? expected)
+    {
+        var row = Lineups.ReadRow(JsonSerializer.Deserialize<JsonElement[]>(json)!);
+        var result = Lineups.WithSlotRank([row], new Dictionary<int, TheCornerFC.Web.Data.Player>()).Single();
+        Assert.Equal(expected, result.StartPct is { } pct ? Js.RoundInt(pct) : (int?)null);
+    }
+
     [Fact]
     public void The_record_is_every_Premier_League_line_up_of_the_last_30_days_none_picked_out()
     {
