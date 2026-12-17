@@ -25,14 +25,18 @@ function readPins(t: TeamDoc): Record<string, number> {
 export function MyTeamPage({ email }: { email: string | null }) {
 	const owner = useOwner(email);
 	const t = owner.team, d = owner.fpl;
+	// the owner can also plan any other team by its ID, and come back to their own
+	const [other, setOther] = useState(false);
 	const note = (text: string) => <div className="stats-card"><div className="stats-note">{text}</div></div>;
+	const otherButton = <div className="stats-note"><button type="button" className="show-all" id="mt-other-team" onClick={() => setOther(true)}>Plan a different team ID</button></div>;
 	return <div id="myteam-body">
 		{!email ? <SignUp />
 			: owner.status === 'idle' || owner.status === 'busy' ? note('Loading…')
 			: owner.status !== 'ok' ? <Visitor email={email} />
-			: !t ? note('The team appears after the next FPL update.')
+			: other ? <Visitor email={email} onBack={() => setOther(false)} />
+			: !t ? <>{note('The team appears after the next FPL update.')}{otherButton}</>
 			: !d ? note('No predictions for the coming gameweeks yet.')
-			: <Team owner={owner} t={t} d={d} canLock />}
+			: <>{otherButton}<Team owner={owner} t={t} d={d} canLock /></>}
 	</div>;
 }
 
@@ -48,8 +52,9 @@ function SignUp() {
 }
 
 // Any other signed-in visitor: their team by the ID they type (kept in this browser, shared with
-// Fantasy points' My team), planned from the points every signed-in account gets
-function Visitor({ email }: { email: string }) {
+// Fantasy points' My team), planned from the points every signed-in account gets. onBack: the
+// owner's way back to their own team.
+function Visitor({ email, onBack }: { email: string; onBack?: () => void }) {
 	const o = usePoints(email), d = o.fpl;
 	const [entry, setEntry] = useState<number | null>(() => { try { return entryOf(localStorage.getItem(FPL_ENTRY_KEY) ?? ''); } catch { return null; } });
 	const [team, setTeam] = useState<TeamDoc | null>(null);
@@ -67,6 +72,7 @@ function Visitor({ email }: { email: string }) {
 	};
 	useEffect(() => { if (entry) void load(entry); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 	const t = useMemo(() => (team && d ? ourTeam(d, team) : null), [team, d]);
+	const back = onBack ? <div className="stats-note"><button type="button" className="show-all" id="mt-own-team" onClick={onBack}>Back to my team</button></div> : null;
 	const save = (e: FormEvent) => {
 		e.preventDefault();
 		const id = entryOf(typed);
@@ -86,10 +92,12 @@ function Visitor({ email }: { email: string }) {
 			<div className="stats-note">It's the number after /entry/ in the address of your team's Points page. Kept in this browser only.</div>
 		</form>
 		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+		{back}
 	</div>;
 	return <>
+		<div className="stats-note">Team ID {entry}{' '}<button type="button" className="show-all" id="mt-change-team" onClick={() => { setTyped(String(entry ?? '')); setMsg(''); setTeam(null); }}>Change team ID</button></div>
+		{back}
 		<Team owner={o} t={t} d={d} canLock={false} />
-		<div className="stats-note"><button type="button" className="show-all" id="mt-change-team" onClick={() => { setTyped(String(entry ?? '')); setMsg(''); setTeam(null); }}>Change team ID</button></div>
 	</>;
 }
 
