@@ -1,0 +1,30 @@
+{
+ "id": "MC-0068",
+ "registration": {
+  "recorded": "2026-12-17",
+  "retrospective": false,
+  "date": "2026-12-17",
+  "title": "Compare goalkeeper Ability on a five-point lower scale",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Subtract five points from final goalkeeper ratings, floored at zero.",
+  "why": "The owner noticed high goalkeeper ratings. A preliminary comparison found a five-point gap at similar playing time.",
+  "how": "Compare the same full starting elevens and replay scheduled fixtures using their stored forecast inputs.",
+  "hypothesis": "The absolute gap between keepers and teammates with similar minutes shrinks without changing goalkeeper order or match predictions.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 100 matched clubs with a smaller absolute mean gap, unchanged goalkeeper ordering and outfield ratings, and no changes across at least 20 match replays.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_scale",
+   "model_version": null
+  }
+ },
+ "events": []
+}
