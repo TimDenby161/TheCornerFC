@@ -156,14 +156,59 @@ def action_rates(lines, now):
     return out, priors
 
 
-def position_overrides(path=POSITIONS_PATH):
-    """{player id: 'G' / 'D' / 'M' / 'F'} from efl_positions.json (keys starting with '_' are notes)."""
+def _positions_doc(path):
     try:
-        doc = json.loads(path.read_text(encoding='utf-8'))
+        return json.loads(path.read_text(encoding='utf-8'))
     except FileNotFoundError:
         return {}
-    return {int(k): v.upper() for k, v in doc.items()
+
+
+def position_overrides(path=POSITIONS_PATH):
+    """{player id: 'G' / 'D' / 'M' / 'F'} from efl_positions.json (keys starting with '_' aren't players)."""
+    return {int(k): v.upper() for k, v in _positions_doc(path).items()
             if not k.startswith('_') and isinstance(v, str) and v.upper() in fm.GOAL_POINTS}
+
+
+def roster_notes(path=POSITIONS_PATH):
+    """From efl_positions.json: ({duplicate id: the id that holds his matches} from "_same",
+    {club id} from "_clubs_checked": clubs whose whole squad the owner has checked against Fantasy EFL,
+    so every player in their squad is listed, expected to play or not)."""
+    doc = _positions_doc(path)
+    same = {int(k): int(v) for k, v in (doc.get('_same') or {}).items()}
+    return same, {int(t) for t in doc.get('_clubs_checked') or []}
+
+
+SEASON_POSITION = {'Goalkeeper': 'G', 'Defender': 'D', 'Midfielder': 'M', 'Attacker': 'F'}
+
+
+def zero_cells(team, upcoming, gw_of):
+    """A listed player the model doesn't expect to play: a cell of nothing in each of his club's fixtures."""
+    return [[gw_of[f[0]], f[4] if team == f[3] else f[3], team == f[3], 0, 0, 0, 0, 0, [0] * len(PARTS)]
+            for f in upcoming if team in (f[3], f[4])]
+
+
+def collect_players(teams_out, fixtures, gw_of, overrides, same, rates, fallback):
+    """({player: row}, {player: [cell, ...]}) from fantasy_snapshots.build's predictions. A duplicate id
+    (same) counts as the player it duplicates, keeping the copy with more expected minutes in a fixture."""
+    players, by_fixture = {}, defaultdict(dict)
+    for fid, team, _, preds, inputs in teams_out:
+        _, league, _, home, away, *_ = fixtures[fid]
+        for p in preds:
+            own = p['player_id']
+            pid = same.get(own, own)
+            position = overrides.get(pid, p['position'])
+            parts = player_points(position, p, rates.get(own) or rates.get(pid) or fallback)
+            cell = [gw_of[fid], away if team == home else home, team == home, _r(sum(parts.values())),
+                    round(p['exp_minutes']), _r(p['exp_goals']), _r(p['exp_assists']),
+                    _r(p['p_clean_sheet']), [_r(parts[k]) for k in PARTS]]
+            old = by_fixture[pid].get(fid)
+            if old is None or (cell[4], cell[3]) > (old[4], old[3]):
+                by_fixture[pid][fid] = cell
+            if pid not in players:
+                players[pid] = [pid, None, team, position, int(pid in overrides), inputs['availability'].get(str(own))]
+            elif players[pid][5] is None:
+                players[pid][5] = inputs['availability'].get(str(own))
+    return players, {pid: list(got.values()) for pid, got in by_fixture.items()}
 
 
 def gameweek_start(kickoff):
@@ -219,21 +264,34 @@ def payload(conn, now=None, doc=None, gameweeks=GAMEWEEKS):
     rates, priors = action_rates(lines, now)
     fallback = {**priors.get('CM', {k: 0.0 for k in ACTIONS}), 'clearances': 1.0, 'group': 'CM'}
     overrides = position_overrides()
-
-    players, cells = {}, defaultdict(list)
-    for fid, team, _, preds, inputs in teams_out:
-        _, league, _, home, away, *_ = fixtures[fid]
-        for p in preds:
-            pid = p['player_id']
-            position = overrides.get(pid, p['position'])
-            parts = player_points(position, p, rates.get(pid, fallback))
-            if pid not in players:
-                players[pid] = [pid, None, team, position, int(pid in overrides), inputs['availability'].get(str(pid))]
-            cells[pid].append([gw_of[fid], away if team == home else home, team == home, _r(sum(parts.values())),
-                               round(p['exp_minutes']), _r(p['exp_goals']), _r(p['exp_assists']),
-                               _r(p['p_clean_sheet']), [_r(parts[k]) for k in PARTS]])
-    # players with no real chance of playing in any gameweek shown are left out
-    players = {pid: v for pid, v in players.items() if max(c[4] for c in cells[pid]) >= 5}
+    same, checked = roster_notes()
+    players, cells = collect_players(teams_out, fixtures, gw_of, overrides, same, rates, fallback)
+    squads = [(same.get(pid, pid), team) for pid, team in conn.execute(
+        """select distinct on (player_id) player_id, team_id from team_squads
+           where team_id = any(%s) or player_id = any(%s) order by player_id, fetched_at desc""",
+        [list(checked), list(overrides)]).fetchall()]
+    in_checked = {pid for pid, team in squads if team in checked}
+    # players with no real chance of playing in any gameweek shown are left out, unless the owner
+    # listed him or checked his club's whole squad against Fantasy EFL; at a checked club, only
+    # its squad (one who has left is gone)
+    def shown(pid, team):
+        if team in checked:
+            return pid in in_checked
+        return pid in overrides or max(c[4] for c in cells[pid]) >= 5
+    players = {pid: v for pid, v in players.items() if shown(pid, v[2])}
+    # listed players the model has no prediction for (not yet played for the club): nothing in each fixture
+    playing = {t for f in upcoming for t in f[3:5]}
+    missing = {}
+    for pid, team in squads:
+        if pid not in players and pid not in same and team in playing and (team in checked or pid in overrides):
+            missing.setdefault(pid, team)
+    season_pos = dict(conn.execute(
+        """select distinct on (player_id) player_id, position from player_seasons
+           where player_id = any(%s) order by player_id, season desc""", [list(missing)]).fetchall()) if missing else {}
+    for pid, team in missing.items():
+        position = overrides.get(pid) or SEASON_POSITION.get(season_pos.get(pid), 'M')
+        players[pid] = [pid, None, team, position, int(pid in overrides), None]
+        cells[pid] = zero_cells(team, upcoming, gw_of)
     names = dict(conn.execute("select player_id, name from players where player_id = any(%s)", [list(players)]).fetchall())
     for pid, v in players.items():
         v[1] = names.get(pid, str(pid))

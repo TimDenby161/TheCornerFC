@@ -1,5 +1,5 @@
 {
-  "_note": "Position corrections for the EFL Fantasy tab: API-Football player id -> G, D, M or F. Everyone else keeps the position guessed from match data.",
+  "_note": "Corrections for the EFL Fantasy tab: API-Football player id -> G, D, M or F. Everyone else keeps the position guessed from match data. _same: a duplicate id -> the id that holds his matches (shown once). _clubs_checked: clubs whose squad the owner has checked against Fantasy EFL; every player in their squad is listed.",
   "283351": "M",
   "17844": "F",
   "138893": "F",
@@ -11,5 +11,29 @@
   "215873": "F",
   "20344": "D",
   "19772": "F",
-  "553836": "M"
+  "553836": "M",
+  "_same": {
+    "553836": 69651
+  },
+  "_clubs_checked": [
+    1373,
+    1345
+  ],
+  "380688": "F",
+  "546536": "F",
+  "653947": "F",
+  "282132": "M",
+  "69651": "M",
+  "44873": "M",
+  "503576": "M",
+  "322628": "G",
+  "201368": "G",
+  "47899": "G",
+  "129724": "G",
+  "282705": "D",
+  "402633": "M",
+  "400340": "F",
+  "18080": "F",
+  "82432": "F",
+  "557398": "F"
 }

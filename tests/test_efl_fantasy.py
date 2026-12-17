@@ -87,6 +87,37 @@ class EflInputTests(unittest.TestCase):
             self.assertEqual(ef.position_overrides(path), {123: 'D'})
             self.assertEqual(ef.position_overrides(Path(tmp) / 'missing.json'), {})
 
+    def test_roster_notes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'p.json'
+            path.write_text(json.dumps({'_note': 'x', '_same': {'553836': 69651}, '_clubs_checked': [1373], '69651': 'M'}))
+            self.assertEqual(ef.roster_notes(path), ({553836: 69651}, {1373}))
+            self.assertEqual(ef.position_overrides(path), {69651: 'M'})
+            self.assertEqual(ef.roster_notes(Path(tmp) / 'missing.json'), ({}, set()))
+
+    def test_the_real_corrections_file_reads(self):
+        same, checked = ef.roster_notes()
+        overrides = ef.position_overrides()
+        self.assertTrue(all(dup not in overrides or overrides[dup] == overrides.get(real) for dup, real in same.items()))
+        self.assertTrue(all(isinstance(t, int) for t in checked))
+
+    def test_zero_cells_cover_each_fixture_of_his_club(self):
+        upcoming = [(1, 41, 2026, 10, 20), (2, 41, 2026, 30, 10), (3, 41, 2026, 30, 40)]
+        cells = ef.zero_cells(10, upcoming, {1: 5, 2: 6, 3: 6})
+        self.assertEqual([c[:4] for c in cells], [[5, 20, True, 0], [6, 30, False, 0]])
+        self.assertEqual(len(cells[0][8]), len(ef.PARTS))
+
+    def test_a_duplicate_id_counts_once_with_the_better_prediction(self):
+        fixtures = {1: (1, 41, 2026, 10, 20)}
+        pred = lambda pid, mins: dict(comps(exp_minutes=mins), player_id=pid, position='F', p_clean_sheet=0.3)
+        teams_out = [(1, 10, None, [pred(553836, 10.0), pred(69651, 80.0), pred(7, 90.0)], {'availability': {'553836': 'Doubtful'}})]
+        players, cells = ef.collect_players(teams_out, fixtures, {1: 5}, {69651: 'M'}, {553836: 69651}, {}, dict(RATES, group='CM'))
+        self.assertEqual(sorted(players), [7, 69651])
+        self.assertEqual(players[69651][3], 'M')
+        self.assertEqual(players[69651][5], 'Doubtful')
+        self.assertEqual(len(cells[69651]), 1)
+        self.assertEqual(cells[69651][0][4], 80)
+
     def test_action_rates_shrink_toward_role_group(self):
         now = datetime(2026, 9, 30, tzinfo=timezone.utc)
         k = datetime(2026, 9, 1, tzinfo=timezone.utc)
