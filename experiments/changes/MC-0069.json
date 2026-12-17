@@ -1,0 +1,30 @@
+{
+ "id": "MC-0069",
+ "registration": {
+  "recorded": "2026-12-17",
+  "retrospective": false,
+  "date": "2026-12-17",
+  "title": "Lower final goalkeeper Ability by five points",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "Subtract five points from final goalkeeper ratings, floored at zero.",
+  "why": "MC-0068 found a gap of 4.996 points in 172 clubs at comparable playing time.",
+  "how": "player_ratings.published_rank applies GK_RANK_REDUCTION after rounding. The final reduction applies to past and current seasons, projections and match ratings.",
+  "hypothesis": "The absolute gap between keepers and teammates with similar minutes shrinks without changing goalkeeper order or match predictions.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Keeper order and outfield scores hold. The goalkeeper gap at similar minutes is closer to zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_scale",
+   "model_version": null
+  }
+ },
+ "events": []
+}

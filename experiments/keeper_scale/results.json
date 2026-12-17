@@ -1,0 +1,83 @@
+{
+  "all_teams": {
+    "teams": 225,
+    "before": 5.681,
+    "after": 0.681
+  },
+  "matched": {
+    "teams": 172,
+    "before": 4.996,
+    "after": -0.004
+  },
+  "matches": {
+    "fixtures": 193,
+    "changed": 0
+  },
+  "top_ten_keepers": [
+    0,
+    0
+  ],
+  "matched_by_league": {
+    "39": {
+      "teams": 19,
+      "before": 4.72,
+      "after": -0.28
+    },
+    "40": {
+      "teams": 21,
+      "before": 4.908,
+      "after": -0.092
+    },
+    "140": {
+      "teams": 12,
+      "before": 4.424,
+      "after": -0.576
+    },
+    "135": {
+      "teams": 15,
+      "before": 5.669,
+      "after": 0.669
+    },
+    "78": {
+      "teams": 12,
+      "before": 4.529,
+      "after": -0.471
+    },
+    "61": {
+      "teams": 14,
+      "before": 3.376,
+      "after": -1.624
+    },
+    "203": {
+      "teams": 13,
+      "before": 3.681,
+      "after": -1.319
+    },
+    "88": {
+      "teams": 11,
+      "before": 4.468,
+      "after": -0.532
+    },
+    "253": {
+      "teams": 1,
+      "before": -4.5,
+      "after": -9.5
+    },
+    "103": null,
+    "41": {
+      "teams": 20,
+      "before": 6.877,
+      "after": 1.877
+    },
+    "42": {
+      "teams": 22,
+      "before": 6.887,
+      "after": 1.887
+    },
+    "307": {
+      "teams": 12,
+      "before": 3.768,
+      "after": -1.232
+    }
+  }
+}

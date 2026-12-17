@@ -93,7 +93,7 @@ class PositionLevels(unittest.TestCase):
     BORN = ([(p, date(2002, 1, 1)) for p in range(1, 31)] + [(p, date(1992, 1, 1)) for p in range(31, 41)]
             + [(41, date(1994, 1, 1)), (42, date(1990, 1, 1))])
 
-    def model(self, extra=()):
+    def model(self, extra=(), projections=None):
         apps, fid = [], 0
         for season in (2024, 2025):
             for game in range(30):
@@ -109,8 +109,24 @@ class PositionLevels(unittest.TestCase):
         ranks = {}
         rows = pr.season_model(norms, apps, team_rank, born=self.BORN, team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)],
                                careers=[], covered=[(1, 2024), (1, 2025)], team_games=[(1, 2024, 30), (1, 2025, 30)],
-                               position_ranks=ranks)
+                               position_ranks=ranks, projections=projections)
         return rows, ranks
+
+    def test_only_keepers_move_five_points_in_each_season_and_projection(self):
+        old, new = {}, {}
+        with patch.object(pr, "GK_RANK_REDUCTION", 0):
+            before, positions_before = self.model(projections=old)
+        after, positions_after = self.model(projections=new)
+        self.assertEqual(positions_before, positions_after)
+        self.assertEqual(pr.published_rank(3, "GK"), 0)
+        self.assertEqual(pr.published_rank(71.7, "GK"), 66.7)
+        self.assertIn(41, new)
+        for (pid, year, rank, *_), (other, season, updated, *_) in zip(before, after, strict=True):
+            self.assertEqual((pid, year), (other, season))
+            delta = 5 if pid in (41, 42) else 0
+            self.assertAlmostEqual(rank - updated, delta)
+            for y, projected in new[pid].items():
+                self.assertAlmostEqual(old[pid][y] - projected, delta)
 
     def test_each_position_moves_with_this_season(self):
         # player 30, a winger, with one start in central midfield: his rank in each is pulled

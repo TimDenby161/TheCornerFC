@@ -26,5 +26,30 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-17",
+   "type": "result",
+   "evaluation": "development",
+   "unseen": "no",
+   "label": "Goalkeeper minus outfield Ability at similar minutes",
+   "metric": "other",
+   "delta": -5,
+   "n": 172,
+   "baseline": 4.996,
+   "after": -0.004,
+   "interval": null,
+   "interval_level": null,
+   "meaningful": "The average gap closed across 172 clubs. Keeper order and outfield scores held. None of 193 match replays changed. The data informed the size of the adjustment.",
+   "source": "experiments/keeper_scale/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-17",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner requested this five-point calibration. The matched comparison and forecast checks passed."
+  }
+ ]
 }

@@ -43,6 +43,8 @@
 
 The same ceiling applies to keepers.
 
+**Goalkeeper calibration (MC-0068, MC-0069).** The final goalkeeper rank is five points lower, floored at zero, after rounding and any backup discount. This applies to seasons, projections and match ratings. The age curve, skills, chance of starting and outfield ratings keep their existing inputs. Across 172 clubs, the average keeper led his predicted teammates with similar minutes by 5.0 points before this change. The difference was effectively zero afterwards. The goalkeeper line has zero weight in the match margin, and all 193 fixture replays gave the same forecasts. See [the comparison](../experiments/keeper_scale/DESIGN.md).
+
 **Low ranks are lifted more than high ones.** After the ceiling, every rank's gap to 100 is multiplied by 0.85: 95 becomes 95.8, 75 becomes 78.8, and 60 becomes 66. Adding a constant lifted everyone equally, but the lower half of the scale was spread too far down. Squad players at mid-table clubs sat in the 60s, for example Awoniyi at 66. The starting level (64.3) and the hand-set teenage steps (+3.4 a year at 17, +1.7 more for each year younger) are on the same scale. `GAP_SCALE` in `thecornerfc/models/player_ratings.py`.
 
 **Positions aren't worth the same.** Stats are compared within a role group, so without an adjustment a 97th-percentile full-back counted for more than a 94th-percentile striker. That put Davies above Haaland and Alexander-Arnold above Kane. So each role group's stats part is scaled, and a flat offset is added:

@@ -663,9 +663,16 @@ def unsoft_ceiling(r):
 
 
 SQUAD_MARKDOWN = 0.2       # a player under his FULL_SHARE of club minutes is scaled down by up to this
+GK_RANK_REDUCTION = 5.0   # MC-0068: applied once to finished ranks, after fitting the age curve
 GK_CLUB_OFFSET = 6         # keeper rank = 100 x club / CLUB_RANK_MAX - this + GK_RATING_WEIGHT x (pct - 50)
 GK_RATING_WEIGHT = 0.2
 GK_FULL_SHARE = 0.8        # keepers playing less than this share of their club's minutes are scaled down, up to 20% (backups)
+
+
+def published_rank(rank, group):
+    """The common Ability scale for seasons, projections and match-day ranks."""
+    value = round(rank, 1)
+    return max(0.0, round(value - GK_RANK_REDUCTION, 1)) if group == "GK" else value
 
 
 def keeper_rank(pct, club, share=None):
@@ -1039,7 +1046,7 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
                 r += (ev - r) * w / (w + DEVIATION_MINUTES)
             if detail is not None:
                 detail[(player, season)] = (ev, w, level, c)
-            rows.append((player, season, round(min(max(r, 0), 100), 1), 0 if team is not None else int(w),
+            rows.append((player, season, published_rank(min(max(r, 0), 100), g), 0 if team is not None else int(w),
                          team or other_team.get((player, season))))
             # Future seasons: his current rank moved along his age curve (the curve's change from
             # this season's age). The curve is measured in rank points, so a decline is taken off
@@ -1047,7 +1054,7 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
             if projections is not None and season == last_season and player not in (retired or {}):
                 now = min(max(r, 0), 99.9)
                 projections[player] = {
-                    y: round(min(max(now + d if d < 0 else soft_ceiling(unsoft_ceiling(now) + d), 0), 100), 1)
+                    y: published_rank(min(max(now + d if d < 0 else soft_ceiling(unsoft_ceiling(now) + d), 0), 100), g)
                     for y in range(last_season + 1, last_season + FUTURE_SEASONS + 1)
                     for d in [curve(player, y, g) - c]}
 
@@ -1663,14 +1670,14 @@ def compute_player_ratings(conn):
         """(stat score, club rank) -> stat percentile scaled by the club's level."""
         score, club = s
         ref = cdf.get(pos) or pooled
-        return round(final_rank(stretched_pct(score, ref), club, pos), 1)
+        return published_rank(final_rank(stretched_pct(score, ref), club, pos), pos)
 
     def components_of(s, pos):
         """(stat percentile, window club rank, club-scaled rating, club-neutral rating): the same
         formula with club strength fixed at 1000. Captured for evaluation only; never used here."""
         score, club = s
         pct = stretched_pct(score, cdf.get(pos) or pooled)
-        return pct, club, round(final_rank(pct, club, pos), 1), round(final_rank(pct, 1000, pos), 1)
+        return pct, club, published_rank(final_rank(pct, club, pos), pos), published_rank(final_rank(pct, 1000, pos), pos)
     log.info("Player ratings: %d appearances, %d team-fixtures, regulars per position %s, %d retired",
              len(appearance_scores), len(team_rows), {p: len(v) for p, v in cdf.items()}, len(retired))
 
@@ -1715,10 +1722,15 @@ def compute_player_ratings(conn):
                if y == this_season and mins == 0 and team and played[team] >= BACKUP_GAMES
                and p not in unavailable and p in listed and windows[p].label() == "GK"}
     if backups:
-        season_rows = [(p, y, round(r * (1 - SQUAD_MARKDOWN), 1) if y == this_season and p in backups else r, m, t)
+        # Apply the backup discount to the original level, preserving the full five-point shift.
+        def backup_rank(rank):
+            original = round(rank + GK_RANK_REDUCTION, 1)
+            return published_rank(original * (1 - SQUAD_MARKDOWN), "GK")
+
+        season_rows = [(p, y, backup_rank(r) if y == this_season and p in backups else r, m, t)
                        for p, y, r, m, t in season_rows]
         for p in backups & set(projections):
-            projections[p] = {y: round(r * (1 - SQUAD_MARKDOWN), 1) for y, r in projections[p].items()}
+            projections[p] = {y: backup_rank(r) for y, r in projections[p].items()}
         log.info("Player ratings: %d keepers marked down as backups", len(backups))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)
