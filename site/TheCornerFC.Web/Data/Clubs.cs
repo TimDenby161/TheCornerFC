@@ -11,11 +11,13 @@ public sealed record Club(int Team, int League, double Current, double St, doubl
 
     public double? Value(string key) => key switch
     {
-        "lt" => Lt, "current" => Current, "trend" => Trend, "form" => Form, _ => throw new ArgumentException(key),
+        "lt" => Lt, "current" => Current, "trend" => Trend, "form" => Form, "attack" => Attack, "defence" => Defence,
+        _ => throw new ArgumentException(key),
     };
 }
 
-// A club's place by Current Strength among every ranked club, and among the clubs in its league
+// A club's place on a measure (Current Strength unless another is named) among every ranked club,
+// and among the clubs in its league
 public sealed record Place(int World, int? Dom, int? DomOf);
 
 public static class Clubs
@@ -42,24 +44,26 @@ public static class Clubs
         return lo + 1;
     }
 
-    public static Dictionary<int, Place> Places(List<Club> all)
+    // (a club without the measure is placed after every club with it)
+    public static Dictionary<int, Place> Places(List<Club> all, string key = "current")
     {
-        var world = all.Select(c => c.Current).OrderByDescending(x => x).ToList();
-        var by = all.Where(c => c.InLeague).GroupBy(c => c.League).ToDictionary(g => g.Key, g => g.Select(c => c.Current).OrderByDescending(x => x).ToList());
+        double V(Club c) => c.Value(key) ?? -1e9;
+        var world = all.Select(V).OrderByDescending(x => x).ToList();
+        var by = all.Where(c => c.InLeague).GroupBy(c => c.League).ToDictionary(g => g.Key, g => g.Select(V).OrderByDescending(x => x).ToList());
         var places = new Dictionary<int, Place>();
         foreach (var c in all)
         {
             var lg = c.InLeague ? by[c.League] : null;
-            places[c.Team] = new(PlaceIn(world, c.Current), lg is null ? null : PlaceIn(lg, c.Current), lg?.Count);
+            places[c.Team] = new(PlaceIn(world, V(c)), lg is null ? null : PlaceIn(lg, V(c)), lg?.Count);
         }
         return places;
     }
 
-    // The badge colour for a value: its place among every ranked club on that measure. Top 5% is 4
-    // (green), top 20% 3 (amber), top half 2 (orange), the rest 1 (red).
+    // The badge colour for a value: its place among every ranked club on that measure (lt, current,
+    // attack or defence). Top 5% is 4 (green), top 20% 3 (amber), top half 2 (orange), the rest 1 (red).
     public static Func<double, int> Tiers(List<Club> all, string key)
     {
-        var sorted = all.Select(c => key == "lt" ? c.Lt : c.Current).OrderByDescending(x => x).ToList();
+        var sorted = all.Select(c => c.Value(key)).OfType<double>().OrderByDescending(x => x).ToList();
         return v =>
         {
             var share = (double)PlaceIn(sorted, v) / sorted.Count;

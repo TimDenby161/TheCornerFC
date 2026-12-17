@@ -5,10 +5,17 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages;
 
 // Clubs: every club ranked by strength, filtered by competition, country or region, with Exclude
-// and a search, sorted by any rating column (web/src/routes/(app)/clubs).
+// and a search, sorted by any rating column (web/src/routes/(app)/clubs). The OVR / ATT / DEF switch
+// ranks them instead by the attack or defence rating (`view`), World and In lg then counting on it.
 public sealed class ClubsModel(Database db) : PageModel
 {
     public static readonly string[] Sorts = ["lt", "trend", "current", "form"];
+    public static readonly (string Key, string Label, string Field, string Name)[] Views =
+        [("ovr", "OVR", "current", "Overall"), ("att", "ATT", "attack", "Attack"), ("def", "DEF", "defence", "Defence")];
+
+    // the switch's choice: ovr (the full table), att or def
+    public string View { get; private set; } = "ovr";
+    public (string Key, string Label, string Field, string Name) Shown => Views.First(v => v.Key == View);
 
     public string Sort { get; private set; } = "current";
     public string Filter { get; private set; } = "all";
@@ -19,7 +26,7 @@ public sealed class ClubsModel(Database db) : PageModel
     public List<Row> Rows { get; private set; } = [];
 
     public sealed record Row(int Team, string Name, string? Short, int League, string LeagueName, string CountryKey, string Country,
-        Place Place, int Lt, int LtTier, int Current, int CurrentTier, int Trend, int? Form);
+        Place Place, int Lt, int LtTier, int Current, int CurrentTier, int Trend, int? Form, int? Side, int SideTier);
 
     public async Task OnGet()
     {
@@ -35,16 +42,21 @@ public sealed class ClubsModel(Database db) : PageModel
         var asked = q["sort"].ToString();
         // (the table opens sorted by Current Strength, as on the old site)
         Sort = Sorts.Contains(asked) ? asked : "current";
+        View = Views.Any(v => v.Key == q["view"]) ? q["view"].ToString() : "ovr";
+        // (attack and defence have no baseline or movement to sort by: that view sorts on its own)
+        if (View != "ovr") Sort = "current";
+        var by = View == "ovr" ? Sort : Shown.Field;
         Filter = ClubTable.KnownFilter(q["c"], countries) ? q["c"].ToString() : "all";
         var excluded = q["ex"].ToString().Split('|').Where(ClubTable.IsExcludeKey).ToHashSet();
         Excluded = excluded.ToList();
         var search = q["q"].ToString();
         Search = search.Length > 80 ? search[..80] : search;
 
-        var (rows, wide) = ClubTable.Rows(site, all, countries, cupsTask.Result, new(Filter, excluded, Search, Sort));
+        var (rows, wide) = ClubTable.Rows(site, all, countries, cupsTask.Result, new(Filter, excluded, Search, by));
         Wide = wide;
         Menu = ClubTable.Menu(site, countries, Filter, ClubTable.Counts(site, all, countries, cupsTask.Result, excluded), ClubTable.ClubTitles);
-        var places = Clubs.Places(all);
+        var places = Clubs.Places(all, View == "ovr" ? "current" : Shown.Field);
+        var sideTier = View == "ovr" ? null : Clubs.Tiers(all, Shown.Field);
         var baseTier = Clubs.Tiers(all, "lt");
         var currentTier = Clubs.Tiers(all, "current");
         // the same answer for every visitor: a shared cache may keep it for a minute
@@ -57,7 +69,9 @@ public sealed class ClubsModel(Database db) : PageModel
             return new Row(r.Team, site.TeamName(r.Team), Names.ClubShort.GetValueOrDefault(r.Team), r.League, site.LeagueShort(r.League),
                 comp?.Country ?? "", comp is null ? "" : ClubTable.CountryDisplay(comp.Country), places[r.Team],
                 Js.RoundInt(r.Lt), baseTier(r.Lt), Js.RoundInt(r.Current), currentTier(r.Current), r.Trend,
-                r.Form is { } f ? Js.RoundInt(f) : null);
+                r.Form is { } f ? Js.RoundInt(f) : null,
+                r.Value(Shown.Field) is { } v && sideTier is not null ? Js.RoundInt(v) : null,
+                r.Value(Shown.Field) is { } w && sideTier is not null ? sideTier(w) : 0);
         }).ToList();
     }
 
@@ -69,6 +83,7 @@ public sealed class ClubsModel(Database db) : PageModel
         if (Excluded.Count > 0) all["ex"] = string.Join('|', Excluded);
         if (Search != "") all["q"] = Search;
         if (Sort != "current") all["sort"] = Sort;
+        if (View != "ovr") all["view"] = View;
         foreach (var k in without) all.Remove(k);
         return all;
     }

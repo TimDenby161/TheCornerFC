@@ -156,6 +156,13 @@ await until(`location.pathname === '/club/42/matches'`);
 check('a link shared from the old site opens the same page here', (await run('location.pathname')) === '/club/42/matches' && (await run('location.hash')) === '', await run('location.href'));
 await open('/clubs');
 check('Clubs opens sorted by Current, as on the old site', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Current' && (await run('location.search')) === '', await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`));
+// the OVR / ATT / DEF switch ranks the clubs by attack or defence, and back
+await run(`[...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'DEF')?.click()`);
+await until(`location.search === '?view=def' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Defence'`);
+check('Clubs: DEF ranks by defence, the switch showing it', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Defence' && (await run(`document.querySelector('#clubs-view a[aria-pressed="true"]')?.textContent`)) === 'DEF', await run('location.search'));
+await run(`[...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'OVR')?.click()`);
+await until(`location.search === '' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Current'`);
+check('Clubs: OVR goes back to the full table', (await run(`document.querySelectorAll('table.clubs thead th').length`)) === 9, await run('location.search'));
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });

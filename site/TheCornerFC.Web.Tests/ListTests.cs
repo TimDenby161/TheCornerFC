@@ -125,6 +125,15 @@ public class ListTests
     }
 
     [Fact]
+    public void Ranks_and_colours_by_attack_or_defence_when_asked()
+    {
+        var attack = Clubs.Places(Ranked, "attack");
+        Assert.Equal([1, 2, 3, 4], new[] { 157, 50, 42, 900 }.Select(t => attack[t].World));
+        Assert.Equal(new Place(1, 1, 2), Clubs.Places(Ranked, "defence")[42]);
+        Assert.Equal(2, Clubs.Tiers(Ranked, "defence")(1115.9));   // 1st of 4
+    }
+
+    [Fact]
     public void Colours_by_place_among_every_ranked_club()
     {
         var tier = Clubs.Tiers(Ranked, "lt");

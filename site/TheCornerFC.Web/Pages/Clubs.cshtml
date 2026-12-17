@@ -12,6 +12,11 @@
         ("form", "col-recent", "Recent movement: how much the club's Elo rating has changed over its last 6 matches.", "Last 6"),
     ];
     var showMeta = Model.Search != "" || Model.Wide;
+    var side = Model.View != "ovr";
+    var measure = side ? Model.Shown.Name : "Current Strength";
+    var sideTip = Model.View == "att"
+        ? "Attack: how many goals the club is rated to score, on the Elo scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest."
+        : "Defence: how few goals the club is rated to concede, on the Elo scale (higher concedes fewer). Attack and Defence average to Current Strength; 200 points of the other side's attack over this defence is about one more goal against. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.";
 }
 <section class="panel" data-tab="table" data-active="true">
     <div id="table-side">
@@ -25,10 +30,20 @@
             </button>
         </div>
     </div>
-    <form class="contents" method="get" action="/clubs" role="search">
-        @foreach (var (k, v) in Model.Choices("q")) { <input type="hidden" name="@k" value="@v" /> }
-        <input type="search" name="q" id="table-search" class="table-search" placeholder="Search clubs, leagues or countries" aria-label="Search" value="@Model.Search" autocomplete="off" data-live-search="#table-wrap" />
-    </form>
+    <div class="clubs-bar">
+        <form class="contents" method="get" action="/clubs" role="search">
+            @foreach (var (k, v) in Model.Choices("q")) { <input type="hidden" name="@k" value="@v" /> }
+            <input type="search" name="q" id="table-search" class="table-search" placeholder="Search clubs, leagues or countries" aria-label="Search" value="@Model.Search" autocomplete="off" data-live-search="#table-wrap" />
+        </form>
+        <div class="seg" id="clubs-view" role="group" aria-label="Rank clubs by">
+            @foreach (var v in ClubsModel.Views)
+            {
+                var q = Model.Choices("view", "sort");
+                if (v.Key != "ovr") q["view"] = v.Key;
+                <a role="button" class="seg-link" href="@Model.Address(q)" aria-pressed="@(Model.View == v.Key ? "true" : "false")" title="Rank by @v.Name.ToLowerInvariant()@(v.Key == "ovr" ? " (Current Strength)" : "")">@v.Label</a>
+            }
+        </div>
+    </div>
     <div id="table-wrap" data-column-tips data-fit-table="@(showMeta ? "capped" : "")">
         @if (Model.Rows.Count > 0)
         {
@@ -39,16 +54,24 @@
                             <th data-tip="Position in this list, in the current sort order.">#</th>
                             <th data-tip="Club badge. Click a club to open its page."><span class="th-club">Club</span></th>
                             <th data-tip="Club name, with its country and league. Click a club to open its page.">Club</th>
-                            <th class="num col-spare" data-tip="World rank: place among every ranked club by Current Strength, whatever this list is filtered or sorted by.">World</th>
-                            <th class="num col-dom" data-tip="In league: place by Current Strength among the clubs in its league this season. TheCornerFC's ranking, not the league table (that's on the competition's page).">In lg</th>
-                            @foreach (var col in columns)
+                            <th class="num col-spare" data-tip="World rank: place among every ranked club by @measure, whatever this list is filtered or sorted by.">World</th>
+                            <th class="num col-dom" data-tip="In league: place by @measure among the clubs in its league this season. TheCornerFC's ranking, not the league table (that's on the competition's page).">In lg</th>
+                            @if (side)
                             {
-                                var on = Model.Sort == col.Key;
-                                var q = Model.Choices("sort");
-                                if (col.Key != "current") q["sort"] = col.Key;
-                                <th class="num sortable @col.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" data-tip="@col.Tip Click to sort.">
-                                    <a href="@Model.Address(q)">@if (col.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@col.Label}</a>
-                                </th>
+                                <th class="num active" aria-sort="descending" data-tip="@sideTip">@Model.Shown.Name</th>
+                                <th class="num" data-tip="@columns[2].Tip">Current</th>
+                            }
+                            else
+                            {
+                                foreach (var col in columns)
+                                {
+                                    var on = Model.Sort == col.Key;
+                                    var q = Model.Choices("sort");
+                                    if (col.Key != "current") q["sort"] = col.Key;
+                                    <th class="num sortable @col.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" data-tip="@col.Tip Click to sort.">
+                                        <a href="@Model.Address(q)">@if (col.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@col.Label}</a>
+                                    </th>
+                                }
                             }
                         </tr>
                     </thead>
@@ -70,11 +93,19 @@
                                     </div>
                                 </td>
                                 <td class="num col-spare">@Js.Num(r.Place.World)</td>
-                                <td class="num col-dom u-muted" title="@(r.Place.Dom is { } dom ? $"{Markup.Ordinal(dom)} of {r.Place.DomOf} in the {r.LeagueName} by Current Strength" : null)">@r.Place.Dom</td>
-                                <td class="num"><span class="rel-chip rel-@r.LtTier">@r.Lt</span></td>
-                                <td class="num col-gap">@Markup.Move(r.Trend)</td>
-                                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
-                                <td class="num col-recent">@Markup.Move(r.Form)</td>
+                                <td class="num col-dom u-muted" title="@(r.Place.Dom is { } dom ? $"{Markup.Ordinal(dom)} of {r.Place.DomOf} in the {r.LeagueName} by {measure}" : null)">@r.Place.Dom</td>
+                                @if (side)
+                                {
+                                    <td class="num">@if (r.Side is { } sv){<span class="rel-chip rel-@r.SideTier">@sv</span>}else{<span class="u-muted">–</span>}</td>
+                                    <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
+                                }
+                                else
+                                {
+                                    <td class="num"><span class="rel-chip rel-@r.LtTier">@r.Lt</span></td>
+                                    <td class="num col-gap">@Markup.Move(r.Trend)</td>
+                                    <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
+                                    <td class="num col-recent">@Markup.Move(r.Form)</td>
+                                }
                             </tr>
                         }
                     </tbody>

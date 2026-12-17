@@ -310,3 +310,9 @@ body[data-tab="changes"] main { max-width: none; }
 .skill-pick:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 2px; }
 
 table.leaderboard.players :is(th, td).col-skill { width: 108px; text-align: center; white-space: nowrap; padding-left: 2px; padding-right: 2px; }
+/* Clubs: the search box with the OVR / ATT / DEF switch at its right */
+.clubs-bar { display: flex; align-items: flex-start; gap: 8px; }
+.clubs-bar .table-search { flex: 1 1 auto; min-width: 0; }
+.clubs-bar .seg { align-self: stretch; margin-bottom: 10px; }
+.clubs-bar .seg a.seg-link { display: inline-flex; align-items: center; }
+@media (min-width: 1160px) { .clubs-bar .seg { margin-bottom: 8px; } }

@@ -52,6 +52,28 @@ public class ListPageTests
     }
 
     [Fact]
+    public async Task Clubs_ranks_by_defence_on_the_switch_with_world_places_by_defence()
+    {
+        var (status, html) = await Get("/clubs?view=def&sort=lt");
+        Assert.Equal(HttpStatusCode.OK, status);
+        int At(string club) => html.IndexOf($">{club}</a>", StringComparison.Ordinal);
+        Assert.True(At("Arsenal") < At("Manchester United") && At("Manchester United") < At("Bayern München"));   // defence 1116, 1050, 1047
+        Assert.Contains("aria-pressed=\"true\" title=\"Rank by defence\">DEF</a>", html);
+        Assert.Contains("href=\"/clubs\" aria-pressed=\"false\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);   // (the sort is dropped too)
+        Assert.Contains("<span class=\"rel-chip rel-2\">1116</span>", html);
+        Assert.DoesNotContain("Baseline</span>", html);
+        Assert.Contains("1st of 2 in the Premier League by Defence", html);
+    }
+
+    [Fact]
+    public async Task Clubs_ignores_an_unknown_view()
+    {
+        var (_, html) = await Get("/clubs?view=xyz");
+        Assert.Contains("aria-pressed=\"true\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);
+        Assert.Contains("Baseline</span>", html);
+    }
+
+    [Fact]
     public async Task Clubs_keeps_one_league_and_says_so_in_its_title()
     {
         var (_, html) = await Get("/clubs?c=39");
