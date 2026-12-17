@@ -127,6 +127,17 @@ try {
 	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Next 5').click()`); await sleep(400);
 	check('Next 5: gameweek columns', (await run(`document.querySelectorAll('#fpl-list thead th').length`)) === 10, await text('#fpl-list thead tr'));
 	check('frozen column measured', (await run(`document.querySelector('.fpl-table.multi')?.style.getPropertyValue('--fz2')`))?.endsWith('px'));
+	const pickMetric = (label) => run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find(b => b.textContent === '${label}').click()`);
+	for (const [label, total, single, double] of [['Goals', '1.80', '0.30', '0.60'], ['Assists', '1.20', '0.20', '0.40']]) {
+		await pickMetric(label);
+		check(`Next 5: ${label} totals and double gameweek`, await until(`
+			document.querySelector('#fpl-list .fpl-pts')?.textContent === '${total}' &&
+			document.querySelector('#fpl-list .fpl-gw')?.firstChild.textContent === '${single}' &&
+			document.querySelector('#fpl-list .fpl-gw.double')?.firstChild.textContent === '${double}' &&
+			!document.querySelector('#fpl-list .fpl-value')`));
+	}
+	await pickMetric('Points');
+	check('Next 5: points restore value', await until(`!!document.querySelector('#fpl-list td.fpl-value')`));
 	await shot('fpl-multi');
 	// a phone: the Own column is there in both views, and only the table scrolls sideways, not the page
 	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);

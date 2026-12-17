@@ -7,10 +7,9 @@ import { stopIndex } from '../../../web/src/lib/playerFilters.ts';
 import { day, FantasyWho, Scroll, useFrozenColumns } from './FantasyParts.tsx';
 import { askKnown, type Owner } from './owner.ts';
 
-const SORTS: Record<string, [SortKey, string, string][]> = {
-	gw: [['xp', 'Pts', ''], ['minutes', 'Mins', ''], ['goals', 'G', 'Expected goals'], ['assists', 'A', 'Expected assists']],
-	multi: [['xp', 'Total', ''], ['value', 'Pts/£m', '']]
-};
+const METRICS = ['xp', 'goals', 'assists'] as const;
+type Metric = typeof METRICS[number];
+const labels = { xp: 'Points', goals: 'Goals', assists: 'Assists' };
 // Without FPL's name (owner's decision 2026-11-23)
 export function Predictions({ owner }: { owner: Owner }) {
 	const d = owner.fpl;
@@ -20,6 +19,10 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const players = useMemo(() => (d ? predRows(d) : []), [d]);
 	const gws = d?.gameweeks ?? [];
 	const one = v.mode === 'gw';
+	const [selected, setSelected] = useState<Metric>('xp');
+	const metric = one ? 'xp' : selected;
+	const decimals = metric === 'xp' ? 1 : 2;
+	const showValue = !one && metric === 'xp';
 	const span = d ? fplSpan(d, v) : [];
 	// ownership, copied into the points document from the FPL job's team doc (owner's decision 2026-12-13)
 	// (none yet, as where the FPL job hasn't run: no column)
@@ -56,10 +59,13 @@ export function Predictions({ owner }: { owner: Owner }) {
 		if (id) void loadSquad(id); else setTeamMsg("That isn't a team ID: it's a number, up to 8 digits.");
 	};
 	const rows = useMemo(() => (d ? fplList(d, players, v, mine?.marks ?? { get: () => undefined }, owned) : []), [d, players, v, mine, owned]);
-	const sorts: [SortKey, string, string][] = [...SORTS[one ? 'gw' : 'multi']];
+	const sorts: [SortKey, string, string][] = one
+		? [['xp', 'Pts', ''], ['minutes', 'Mins', ''], ['goals', 'G', 'Expected goals'], ['assists', 'A', 'Expected assists']]
+		: [[metric, 'Total', `Total expected ${labels[metric].toLowerCase()}`]];
+	if (showValue) sorts.push(['value', 'Pts/£m', '']);
 	if (owned) sorts.splice(1, 0, ['owned', 'Own', '% of FPL managers who own him']);
 	const list = all ? rows : rows.slice(0, FPL_SHOWN);
-	const cols = (one ? 6 : 4 + span.length) + (owned ? 1 : 0);
+	const cols = 2 + sorts.length + (one ? 0 : span.length);
 	const ids = list.map((r) => r.p.player).join();
 	useEffect(() => { void askKnown(list.map((r) => r.p.player)); }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 	const frozen = useFrozenColumns();
@@ -67,7 +73,11 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const plain = (t: ReturnType<typeof statusTag>) => (t ? { ...t, title: 'Injury news' } : t);
 
 	const gwLabel = (g: Gameweek) => (d?.source === 'fpl' ? `GW${g.id}` : `Round ${g.id}`);
-	const setMode = (mode: string) => change({ mode, ...(!SORTS[mode === 'gw' ? 'gw' : 'multi'].some(([k]) => k === v.sort) && v.sort !== 'owned' ? { sort: 'xp' as const } : {}) });
+	const setMode = (mode: string) => {
+		const enteringMulti = one && mode !== 'gw';
+		const sort = enteringMulti && v.sort !== 'owned' ? selected : mode === 'gw' && v.sort === 'value' ? 'xp' : v.sort;
+		change({ mode, sort });
+	};
 	const step = (by: number) => change({ gw: Math.max(0, Math.min(v.gw + by, gws.length - 1)) }, true);
 
 	// the price slider: one handle, the most to pay (the least is always the cheapest player);
@@ -81,7 +91,7 @@ export function Predictions({ owner }: { owner: Owner }) {
 	if (!d || !d.players.length)
 		return <div className="stats-card" id="fpl-next"><div className="stats-label">Predictions</div><div className="stats-note">No upcoming Premier League gameweeks yet.</div></div>;
 	return <div className="stats-card" id="fpl-next">
-		<div className="stats-label">Predicted points</div>
+		<div className="stats-label">Predicted {labels[metric].toLowerCase()}</div>
 		<div className="fpl-filters">
 			{[['gw', 'Gameweek'], ['2', 'Next 2'], ['5', 'Next 5'], ['10', 'Next 10']].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.mode === k} onClick={() => setMode(k)}>{label}</button>)}
@@ -91,6 +101,10 @@ export function Predictions({ owner }: { owner: Owner }) {
 					<button type="button" className="filter-chip" aria-label="Next gameweek" disabled={v.gw === gws.length - 1} onClick={() => step(1)}>▶</button></span>
 				: <span className="fpl-span">{gwLabel(gws[0])}–{gwLabel(gws[span.length - 1]).replace(/^\D+/, '')}</span>}
 		</div>
+		{!one && <div className="fpl-filters" role="group" aria-label="Expected totals">
+			{METRICS.map((key) => <button key={key} type="button" className="filter-chip" aria-pressed={metric === key}
+				onClick={() => { setSelected(key); change({ sort: key }, true); }}>{labels[key]}</button>)}
+		</div>}
 		<div className="fpl-filters">
 			{[['all', 'All'], ['G', 'GK'], ['D', 'DEF'], ['M', 'MID'], ['F', 'FWD']].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.pos === k} onClick={() => change({ pos: k })}>{label}</button>)}
@@ -148,16 +162,16 @@ export function Predictions({ owner }: { owner: Owner }) {
 					line={one ? versus(pd, r.cells) : teamOf(pd, r.p.team)}
 					meta={<span className="fpl-meta"><span title={FPL_POS[r.p.pos]}>{r.p.pos}{!r.p.fpl_position && <span title="Our own position">*</span>}</span>{r.price > 0 ? ` · £${r.price.toFixed(1)}` : ''}</span>} />
 				<td>{pd.part_fields
-					? <button type="button" className="fpl-pts" aria-expanded={open === r.p.player} title="Where the points come from" onClick={() => setOpen(open === r.p.player ? null : r.p.player)}><b>{r.xp.toFixed(1)}</b></button>
-					: <b>{r.xp.toFixed(1)}</b>}</td>
+					? <button type="button" className="fpl-pts" aria-expanded={open === r.p.player} title="Where the points come from" onClick={() => setOpen(open === r.p.player ? null : r.p.player)}><b>{r[metric].toFixed(decimals)}</b></button>
+					: <b>{r[metric].toFixed(decimals)}</b>}</td>
 				{owned && <td className="fpl-own">{ownedLabel(r.owned)}</td>}
 				{one
 					? <><td>{r.minutes}</td><td>{r.goals.toFixed(2)}</td><td>{r.assists.toFixed(2)}</td></>
-					: <><td className="fpl-value">{r.value > 0 ? r.value.toFixed(2) : '–'}</td>
+					: <>{showValue && <td className="fpl-value">{r.value > 0 ? r.value.toFixed(2) : '–'}</td>}
 						{span.map((g) => {
 							const cs = r.cells.filter((c) => c.gw === g);
 							return cs.length
-								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`}>{cs.reduce((x, c) => x + c.xp, 0).toFixed(1)}<span>{cs.map((c) => oppCode(pd, c)).join(' ')}</span></td>
+								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`}>{cs.reduce((x, c) => x + c[metric], 0).toFixed(decimals)}<span>{cs.map((c) => oppCode(pd, c)).join(' ')}</span></td>
 								: <td key={g} className="fpl-gw dim-text">–</td>;
 						})}</>}
 			</tr>
