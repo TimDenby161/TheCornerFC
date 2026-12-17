@@ -237,6 +237,21 @@ def scouting_profiles(positions, apps, fixtures, now, ages=None):
     return profiles
 
 
+def attach_form(site_rows, forms):
+    """Use the existing named ranking index for server-side sorting before pagination.
+    The two reserved keys never enter position_ranks or the free-slice calculation.
+    """
+    index = SITE_PLAYER_FIELDS.index("form")
+    for row in site_rows:
+        form = forms.get(row["player_id"])
+        row["data"][index] = form
+        ranks = dict(row["pos_ranks"] or {})
+        ranks["_form"] = form[0] if form else row["seasons"][0]
+        if form:
+            ranks["_gain"] = form[1]
+        row["pos_ranks"] = ranks
+
+
 def attach_profiles(site_rows, profiles):
     """Filter the exact minutes shown in the profile, including for the free slice.
     The model stores a separate window for its own estimates and forecasts.
@@ -360,14 +375,18 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
         "select team_id, name from teams where team_id = any(%s)", [list({r[5] for r in players if r[5]})])}
     log.info("Exported %d player ranks", len(players))
     site_rows = site_player_rows(rows, rankings, skills, _player_trends(conn, [r[0] for r in players]))
+    period = None
     if evidence is not None:
+        from ..models.player_form import current_form
+        period, forms = current_form({r[0]: (r[2], r[7][0]) for r in rows}, *evidence)
+        attach_form(site_rows, forms)
         profiles = scouting_profiles({r[0]: r[2] for r in rows}, *evidence, ages={r[0]: r[8] for r in rows})
         attach_profiles(site_rows, profiles)
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions
     return {r[0]: r[5] for r in players}, {"stored": stored, "future_seasons": future_seasons, "teams": teams,
                                            "free": {p["player_id"] for p in site_rows if p["free"]},
-                                           "rows": site_rows,
+                                           "rows": site_rows, "form_period": period,
                                            "last_app": max((p["recent_last"] for p in profiles.values()), default=None)
                                            if evidence is not None else None}
 
@@ -397,7 +416,7 @@ PLAYER_FIELDS = ["id", "name", "position", "rank", "minutes", "team", "league", 
 # and site_players blanks the last one, his skills, for a free-slice player shown to anyone not
 # entitled (20261023_skills_for_subscribers.sql), so skills stay last. trend, added 2026-12-14
 # before them: his Ability's change over 30 days, for the arrow on a predicted line-up)
-SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n", "ord", "trend", "skills"]
+SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n", "ord", "trend", "form", "skills"]
 # The paid tier (db/migrations/20261006_paid_players.sql, 20261007_paid_players_order.sql): the
 # top FREE_WORLD players by Ability, the top FREE_LEAGUE of each league and the top FREE_POSITION
 # of each position on the Players tab's pitch are free (a position's: of the players listed under
@@ -410,7 +429,7 @@ SITE_PLAYER_FIELDS = PLAYER_FIELDS + ["world", "lg", "lg_of", "lg_rank", "lg_n",
 # were put after the ranked ones and a nation's page misled), every league's again and each
 # position's (2026-10-07, with the order kept).
 FREE_WORLD, FREE_LEAGUE, FREE_POSITION = 50, 10, 10
-PLAYER_PAID_FIELDS = ("rank", "seasons", "estimated", "position_ranks", "future", "world", "lg", "lg_rank", "trend",
+PLAYER_PAID_FIELDS = ("rank", "seasons", "estimated", "position_ranks", "future", "world", "lg", "lg_rank", "trend", "form",
                       "skills")
 
 
@@ -503,7 +522,7 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
         data = [*r, world[a] if placed else None,
                 league_place[league][a] if in_league else None, len(by_league[league]) if in_league else None,
                 club_place[league][r[at["rank"]]] if with_club else None, len(club_league[league]) if with_club else None, i,
-                (trends or {}).get(r[at["id"]]), (skills or {}).get(r[at["id"]])]
+                (trends or {}).get(r[at["id"]]), None, (skills or {}).get(r[at["id"]])]
         out.append({
             "free": bool((placed and world[a] <= FREE_WORLD)
                          or (in_league and league_place[league][a] <= FREE_LEAGUE)

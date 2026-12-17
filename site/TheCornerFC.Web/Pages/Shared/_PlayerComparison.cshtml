@@ -9,7 +9,8 @@
         <table>
             <thead><tr><th>Per 90 unless %</th>@foreach (var p in Model){<th scope="col"><a href="/player/@p.Id#pl-profile">@p.Name</a><br />@p.Pos · @p.TeamName</th>}</tr></thead>
             <tbody>
-                <tr><th scope="row">Ability</th>@foreach (var p in Model){<td>@(p.Seasons?.FirstOrDefault() is { } ability ? Js.RoundInt(ability).ToString() : "–")</td>}</tr>
+                <tr><th scope="row">Ability</th>@foreach (var p in Model){<td>@(p.Seasons?.FirstOrDefault() is { } ability ? Js.ToFixed(ability, 1) : "–")</td>}</tr>
+                <tr><th scope="row">Form · 3 months</th>@foreach (var p in Model){<td>@if (p.Form is { } f){<b>@Js.ToFixed(f.Score, 1)</b> <span class="@f.Colour">@f.Delta</span>}else{<text>–</text>}</td>}</tr>
                 <tr><th scope="row">Confidence</th>@foreach (var p in Model){<td title="@p.Profile?.Reason">@(p.Profile?.Confidence ?? "–")</td>}</tr>
                 <tr><th scope="row">Last played</th>@foreach (var p in Model){<td>@(p.Profile?.Last ?? "–")</td>}</tr>
                 <tr><th scope="row">Minutes</th>@foreach (var p in Model){<td>@(p.Profile is { } profile ? Js.Num(profile.Minutes) : "–")</td>}</tr>

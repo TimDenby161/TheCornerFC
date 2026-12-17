@@ -21,8 +21,10 @@ public sealed record SiteDoc(
     [property: JsonPropertyName("player_future_seasons")] int[]? PlayerFutureSeasons = null,
     // each outfield position group's mix of skills, {"CB": {"passing": 0.2963, ...}} (player_ratings.SKILL_MIX)
     [property: JsonPropertyName("skill_mix")] Dictionary<string, Dictionary<string, double>>? SkillMix = null,
-    [property: JsonPropertyName("last_player_match")] int? LastPlayerMatch = null)
+    [property: JsonPropertyName("last_player_match")] int? LastPlayerMatch = null,
+    [property: JsonPropertyName("form_period")] DateOnly[]? FormPeriod = null)
 {
+    public string? FormDates => FormPeriod is [var start, var end] ? $"{start:d MMM yyyy} – {end:d MMM yyyy}" : null;
     public Competition? Comp(int id) => Competitions.GetValueOrDefault(id.ToString());
     public string TeamName(int id) => Teams.GetValueOrDefault(id.ToString()) ?? $"Team {id}";
     public string LeagueShort(int id) => Names.ShortNames.GetValueOrDefault(id) ?? Comp(id)?.Name ?? "";

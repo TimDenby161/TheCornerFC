@@ -178,6 +178,22 @@ public class PlayersTests
     }
 
     [Fact]
+    public void Three_month_form_orders_the_full_list_and_keeps_ability_and_role_available()
+    {
+        Assert.Equal("form", Players.SortKey(null, [2026], [], false, [], true));
+        Assert.Equal("s2026", Players.SortKey("s2026", [2026], [], false, [], true));
+        Assert.Equal("pos", Players.SortKey(null, [2026], [], false, ["CB"], true));
+        Assert.Equal("gain", Players.SortKey("gain", [2026], [], false, ["CB"], true));
+        Assert.Equal("s2026", Players.SortKey("gain", [2026], [], false, [], false));
+        var sort = Ask(Choose(sort: "form"));
+        Assert.Equal("pos", sort["p_sort"]);
+        Assert.Equal(new[] { "_form" }, (string[])sort["p_groups"]!);
+        var gain = Ask(Choose(sort: "gain", positions: ["CB"]));
+        Assert.Equal(new[] { "_gain" }, (string[])gain["p_groups"]!);
+        Assert.Equal("[\"CB\"]", Json(gain["p_positions"]!));
+    }
+
+    [Fact]
     public void A_skill_sorts_the_list_by_its_score_and_an_unknown_one_is_ignored()
     {
         Assert.Equal("k_finishing", Key("k_finishing"));

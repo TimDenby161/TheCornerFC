@@ -385,3 +385,26 @@ table.leaderboard.players :is(th, td).col-skill { width: 108px; text-align: cent
 .profile-meter .mc-bar { min-width: 0; width: auto; }
 .profile-table td small { display: block; font-size: 11px; margin: 3px 0 0; }
 .scout-comparison small { color: var(--text-secondary); }
+
+/* Form is a short-term adjustment to the season estimate. */
+.form-choices { margin-top: 6px; }
+.form-key { margin: 5px 0; font-size: 12px; color: var(--text-secondary); line-height: 1.45; }
+.form-key summary { cursor: pointer; padding-block: 4px; }
+.form-key p { margin: 4px 0 8px; max-width: 76ch; }
+table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px; padding-inline: 3px; font-variant-numeric: tabular-nums; }
+.form-mark { display: inline-grid; line-height: 1.15; gap: 2px; font-size: 13px; }
+.form-mark small { font-size: 11px; }
+.profile-form { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; font-variant-numeric: tabular-nums; }
+.profile-form b { font-size: 25px; }
+.profile-form span { font-size: 13px; color: var(--text-secondary); }
+@container (max-width: 740px) {
+  table.leaderboard.players:not(.years):has(.col-form) .col-lrank { display: none; }
+}
+@container (max-width: 650px) {
+  table.leaderboard.players:not(.years):has(.col-form) .col-wrank { display: none; }
+  table.leaderboard.players:not(.years):has(.col-skill) .col-form { display: none; }
+}
+@container (max-width: 519px) {
+  table.leaderboard.players:not(.years):has(.col-form) .col-ga { display: none; }
+  table.leaderboard.players:not(.years) :is(td, th).col-form { width: 46px; padding-inline: 1px; }
+}

@@ -6,7 +6,7 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages;
 
 // What the list's table needs to draw rows: the page and its "more rows" both use it
-public sealed record PlayerRowsView(List<PlayerRow> Rows, int Offset, bool Years, List<string> Groups, int[] Seasons, int[] Future, string? Skill = null);
+public sealed record PlayerRowsView(List<PlayerRow> Rows, int Offset, bool Years, List<string> Groups, int[] Seasons, int[] Future, string? Skill = null, bool ShowForm = false);
 
 // Players: every ranked player by Ability, with the competition menu, Exclude, ranges, age,
 // position, club and nationality, a search, and a sort on any season (web/src/routes/(app)/players).
@@ -26,7 +26,7 @@ public sealed class PlayersModel(Database db) : PageModel
     public int[] Seasons => B.Site.PlayerSeasons!;
     public int[] Future => B.Site.PlayerFutureSeasons ?? [];
     // with positions picked, his rank in them takes Ability's place and is the default sort
-    public string Now => B.Groups.Count > 0 ? "pos" : $"s{Seasons[0]}";
+    public string Now => B.Groups.Count > 0 ? "pos" : B.Site.FormDates is not null ? "form" : $"s{Seasons[0]}";
 
     public async Task OnGet()
     {
@@ -89,12 +89,12 @@ public sealed class PlayersModel(Database db) : PageModel
     public string YearsHref()
     {
         if (!B.Years) { var q = Choices(); q["y"] = "1"; return Address(q); }
-        return Address(System.Text.RegularExpressions.Regex.IsMatch(Ch.Sort, "^[sf][0-9]") ? Choices("y", "sort") : Choices("y"));
+        return Address(System.Text.RegularExpressions.Regex.IsMatch(Ch.Sort, "^[sf][0-9]") && Ch.Sort != $"s{Seasons[0]}" ? Choices("y", "sort") : Choices("y"));
     }
     public string PosToggled(string pos) =>
         string.Join(',', Ch.Positions.Contains(pos) ? Ch.Positions.Where(x => x != pos) : Ch.Positions.Append(pos));
 
-    public PlayerRowsView RowsView => new(Rows, 0, B.Years, B.Groups, Seasons, Future, Players.SkillOf(Ch.Sort));
+    public PlayerRowsView RowsView => new(Rows, 0, B.Years, B.Groups, Seasons, Future, Players.SkillOf(Ch.Sort), B.Site.FormDates is not null);
     public bool Wide => Ch.Search != "" || Ch.Filter == "all" || !Ch.Filter.All(char.IsAsciiDigit);
 }
 
@@ -109,6 +109,6 @@ public sealed class PlayerRowsModel(Database db) : PageModel
         var b = await Players.Load(db, Request.Query);
         var (_, _, rows) = await Players.Page(db, b, offset, visitor.Token);
         Response.Headers.CacheControl = visitor.Token is not null ? "private, no-store" : "public, max-age=60";
-        return Partial("_PlayerRows", new PlayerRowsView(rows, offset, b.Years, b.Groups, b.Site.PlayerSeasons!, b.Site.PlayerFutureSeasons ?? [], Players.SkillOf(b.Choices.Sort)));
+        return Partial("_PlayerRows", new PlayerRowsView(rows, offset, b.Years, b.Groups, b.Site.PlayerSeasons!, b.Site.PlayerFutureSeasons ?? [], Players.SkillOf(b.Choices.Sort), b.Site.FormDates is not null));
     }
 }

@@ -51,16 +51,20 @@ public class ListPageTests
             if (uri.AbsolutePath.EndsWith("site_players"))
                 return StubHandler.Json("""
                     {"total":2,"counts":[],"paywall":PAYWALL,"rows":[
-                      [1,"Smith","ST",[81],{"recent_mins":950,"recent_apps":15,"pct_goals":92,"n_goals":300}],
-                      [2,"Jones","ST",[74],{"recent_mins":1750,"recent_apps":20,"pct_goals":51,"n_goals":300}]]}
+                      [1,"Smith","ST",[81],[84.5,3.5,540,6,10],{"recent_mins":950,"recent_apps":15,"pct_goals":92,"n_goals":300}],
+                      [2,"Jones","ST",[74],null,{"recent_mins":1750,"recent_apps":20,"pct_goals":51,"n_goals":300}]]}
                     """.Replace("PAYWALL", paywall ? "true" : "false"));
             if (uri.Query.Contains("p_key=site&"))
                 return StubHandler.Json(Site.Insert(Site.IndexOf('{') + 1, """
-                    "player_fields":["id","name","position","seasons","skills"],"player_seasons":[2026],
+                    "player_fields":["id","name","position","seasons","form","skills"],"player_seasons":[2026],"form_period":["2026-07-12","2026-10-11"],
                     """));
             return Answer(r);
         });
         var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/players?list=1,2");
+        Assert.Contains("12 Jul 2026 – 11 Oct 2026", html);
+        Assert.Contains("Biggest lift", html);
+        Assert.Contains("+3.5", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("84.5", html);
         Assert.Equal(!paywall, html.Contains("Compare recent performance"));
         Assert.Equal(!paywall, html.Contains("sw-92"));
         Assert.Equal(!paywall, html.Contains("sw-51"));

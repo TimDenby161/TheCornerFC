@@ -268,7 +268,7 @@ class PaidPlayersTests(unittest.TestCase):
 
     def test_trend_sits_before_skills_and_is_paid(self):
         from thecornerfc.publish import export
-        self.assertEqual(export.SITE_PLAYER_FIELDS[-2:], ["trend", "skills"])      # skills stay the row's last
+        self.assertEqual(export.SITE_PLAYER_FIELDS[-3:], ["trend", "form", "skills"])      # skills stay the row's last
         raw = [[i + 1, f"Player {i:03d}", "CM", 95 - i * 0.5, 900, 100, 39, [95 - i * 0.5, None], 24, [],
                 "England", ["CM"], {"CM": 95 - i * 0.5}, [90.0], [900, 3, 2]] for i in range(120)]
         rows = export.site_player_rows(raw, (), None, {1: 2.4, 71: -1.6})
@@ -323,8 +323,8 @@ class PaidPlayersTests(unittest.TestCase):
         at = export.SITE_PLAYER_FIELDS.index
         # it blanked his place in the export's order too, which 20261007_paid_players_order.sql puts back
         # (skills came after it, 2026-10-21, at the end of the row: the export blanks them in data_free)
-        # (trend came after too, 2026-12-14, just before skills)
-        self.assertIn(f"ARRAY[{','.join(str(i) for i in sorted(at(f) for f in (*export.PLAYER_PAID_FIELDS, 'ord') if f not in ('skills', 'trend')))}]", sql)
+        # (trend came after too, 2026-12-14, followed by form and skills)
+        self.assertIn(f"ARRAY[{','.join(str(i) for i in sorted(at(f) for f in (*export.PLAYER_PAID_FIELDS, 'ord') if f not in ('skills', 'trend', 'form')))}]", sql)
         self.assertIn(f"(p.data->>{at('world')})::integer <= {export.FREE_WORLD}", sql)
         self.assertIn(f"(p.data->>{at('lg')})::integer <= {export.FREE_LEAGUE}", sql)
         self.assertIn("WHERE (whole OR p.free OR p.data_free IS NOT NULL)", sql)      # never the whole row for want of a blanked one

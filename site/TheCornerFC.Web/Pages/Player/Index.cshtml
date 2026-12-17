@@ -17,6 +17,25 @@
         <span>Club strength sets a starting level. Performance, age and playing time across seasons move the estimate. Small differences can reflect the team a player represents.</span>
     </div>
 }
+@if (!Model.P.Locked && Model.Site.FormDates is { } period)
+{
+    <div class="club-section pl-block" id="pl-form">
+        <div class="modal-section">Current form · @period</div>
+        @if (Model.P.Form is { } form)
+        {
+            <div class="profile-form">
+                <b>@Js.ToFixed(form.Score, 1)</b>
+                <strong class="@form.Colour">@form.Delta vs Ability @Js.ToFixed(form.Score - form.Change, 1)</strong>
+                <span>@form.Apps league games · @Js.Num(form.Minutes) minutes</span>
+            </div>
+            <p class="page-note">Compared with @form.Peers other players of similar Ability in his league and position group. We use the role weights below. More minutes give the performances more influence, up to six points either way.</p>
+        }
+        else
+        {
+            <p class="page-note">No reliable form rating for this period. We need 270 minutes in at least three matches, an appearance in the last 45 days of the period and enough peer data.</p>
+        }
+    </div>
+}
 @if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { Status = Model.Status })}
 
 @if (Model.Chips.Count > 0)

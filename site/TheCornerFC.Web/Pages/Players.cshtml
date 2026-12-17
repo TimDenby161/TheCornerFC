@@ -4,7 +4,7 @@
 @{
     var title = Model.Ch.Filter == "all" ? "Players" : $"{Model.Menu.Name} players";
     ViewData["Title"] = $"{title} · The Corner FC";
-    ViewData["Description"] = $"{Js.Num(Model.Total)} players{(Model.Ch.Filter == "all" ? "" : $" ({Model.Menu.Name})")} ranked by Ability, the model's 0 to 100 estimate of how good each one is now.";
+    ViewData["Description"] = $"{Js.Num(Model.Total)} players{(Model.Ch.Filter == "all" ? "" : $" ({Model.Menu.Name})")} with Ability ratings and three-month form by position.";
     var seasons = Model.Seasons;
     var groups = Model.B.Groups;
     var shown = Model.B.Years ? seasons.Length : 1;
@@ -134,6 +134,20 @@
                 <strong role="status">@Js.Num(Model.Total) @(Model.Total == 1 ? "player" : "players")</strong>
                 <button type="button" id="shortlist" hidden></button>
             </div>
+            @if (Model.B.Site.FormDates is { } period)
+            {
+                <div class="scout-line form-choices">
+                    <a href="@Model.SortHref("form")" aria-current="@(Model.Ch.Sort == "form" ? "true" : null)">Current form</a>
+                    <a href="@Model.SortHref("gain")" aria-current="@(Model.Ch.Sort == "gain" ? "true" : null)">Biggest lift</a>
+                    @{ var baseline = groups.Count > 0 ? "pos" : $"s{seasons[0]}"; }
+                    <a href="@Model.SortHref(baseline)" aria-current="@(Model.Ch.Sort == baseline ? "true" : null)">@(groups.Count > 0 ? "Position rating" : "Ability")</a>
+                </div>
+                <details class="form-key">
+                    <summary>Three-month form · @period</summary>
+                    <p>Form moves Ability up or down by up to six points. We compare position-specific match stats with peers of similar Ability in the same league and role. Smaller samples have less influence. Biggest lift sorts by the change from Ability.</p>
+                    <p>Players need 270 minutes across at least three league games, an appearance in the final 45 days and enough comparable data. Without a form score, they keep their Ability in the form ranking. A dash can also mean a subscriber-only rating.</p>
+                </details>
+            }
             <div class="scout-line scout-applied">
                 @if (Model.Ch.Shortlist is not null)
                 {
@@ -153,7 +167,7 @@
                 @if (Model.Ch.Sort != Model.Now)
                 {
                     var sort = Model.Ch.Sort;
-                    var label = sort switch { "age" => "Youngest first", "ga" => "Goals + assists", _ when Players.SkillOf(sort) is { } key => Players.AllSkills.First(x => x.Key == key).Label, _ => SeasonName(int.Parse(sort[1..])) };
+                    var label = sort switch { "form" => "Current form", "gain" => "Biggest lift", _ when sort == $"s{seasons[0]}" => "Ability", "age" => "Youngest first", "ga" => "Goals + assists", _ when Players.SkillOf(sort) is { } key => Players.AllSkills.First(x => x.Key == key).Label, _ => SeasonName(int.Parse(sort[1..])) };
                     <a href="@Model.SortHref(Model.Now)">Sort · @label ×</a>
                 }
                 @if (Model.FiltersOn > 0 || Model.Ch.Search != "" || Model.Ch.Filter != "all" || Model.Ch.Sort != Model.Now)
@@ -195,6 +209,10 @@
                             <th class="num col-wrank" data-tip="World rank: his place among every listed player by Ability, whatever this list is filtered or sorted by.">World</th>
                             <th class="num col-lrank" data-tip="League rank: his place by Ability among the listed players in his club's league.">Lg</th>
                             @{ SortTh("ga", "col-ga", "Goals and assists this season, all his clubs (7G 4A). Sorts by the two added together. Click to sort.", "G/A"); }
+                            @if (Model.B.Site.FormDates is not null)
+                            {
+                                SortTh("form", "col-form", "Current form and change from underlying Ability. Select Biggest lift to find players exceeding their usual level.", "Form");
+                            }
                             @if (Players.SkillOf(Model.Ch.Sort) is { } sk && Players.AllSkills.First(s => s.Key == sk) is var skill)
                             {
                                 SortTh(Model.Ch.Sort, "col-skill", $"{skill.Label}, 0 to 100: {skill.Tip}, over his last 20 appearances, as a percentile among the regulars of the positions that use it (50 is average), allowing for his league and level. Players with few minutes are marked down; players whose position doesn't use it come last.", skill.Label);

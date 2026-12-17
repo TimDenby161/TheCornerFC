@@ -6,10 +6,10 @@
     var shown = Model.Years ? Model.Seasons.Length : 1;
     var future = Model.Years ? Model.Future.Length : 0;
     IHtmlContent Dash() => new HtmlString("<span class=\"dim\">–</span>");
-    IHtmlContent Chip(double? v, bool est = false)
+    IHtmlContent Chip(double? v, bool est = false, bool precise = false)
     {
         if (v is not { } x) return Dash();
-        var chip = $"<span class=\"rel-chip rel-{ClubPage.RankTier(x)}\">{Js.RoundInt(x)}</span>";
+        var chip = $"<span class=\"rel-chip rel-{ClubPage.RankTier(x)}\">{(precise ? Js.ToFixed(x, 1) : Js.RoundInt(x).ToString())}</span>";
         return new HtmlString(est ? $"<span class=\"est\">{chip}</span>" : chip);
     }
     // a skill score to one decimal: percentiles bunch at the top, so whole numbers would read 100 for several
@@ -36,6 +36,18 @@
         <td class="num col-wrank">@if (p.World is { } w){@Js.Num(w)}else{@Dash()}</td>
         <td class="num col-lrank" title="@(p.Lg is { } l and not 0 && p.LgOf is { } of and not 0 ? $"{Markup.Ordinal(l)} of {of} in the {p.League}" : null)">@if (p.Lg is { } lg){@lg}else{@Dash()}</td>
         <td class="num col-ga">@if (p.Ga is { } ga){@($"{ga.Goals}G {ga.Assists}A")}else{@Dash()}</td>
+        @if (Model.ShowForm)
+        {
+            <td class="num col-form">
+                @if (p.Form is { } form)
+                {
+                    <span class="form-mark" title="@form.Apps games · @form.Minutes minutes · @form.Peers peers">
+                        <b>@Js.ToFixed(form.Score, 1)</b><small class="@form.Colour">@form.Delta</small>
+                    </span>
+                }
+                else { @Dash() }
+            </td>
+        }
         @if (Model.Skill is not null){<td class="num col-skill">@SkillChip(p.Skill)</td>}
         @for (var k = shown - 1; k >= 0; k--)
         {
@@ -45,7 +57,7 @@
             }
             else
             {
-                <td class="num col-season col-s@(k) tip-cell@(k == 0 ? " col-now" : "")" data-player="@p.Id" data-back="@k">@Chip(p.Seasons is { } s && k < s.Length ? s[k] : null, p.Estimated.Contains(k))</td>
+                <td class="num col-season col-s@(k) tip-cell@(k == 0 ? " col-now" : "")" data-player="@p.Id" data-back="@k">@Chip(p.Seasons is { } s && k < s.Length ? s[k] : null, p.Estimated.Contains(k), k == 0 && p.Form is not null)</td>
             }
         }
         @for (var j = 0; j < future; j++)

@@ -30,7 +30,7 @@ public sealed record Slider(List<double> Stops, int A, int B);
 // A player's row as the page draws it, names and all
 public sealed record PlayerRow(int Id, string Name, string Short, int? Team, string? TeamName, string League, string? Nat, string? Flag,
     string Pos, int? Age, int? World, int? Lg, int? LgOf, (int? Goals, int? Assists)? Ga,
-    double?[]? Seasons, int[] Estimated, double?[]? Future, double? PosRank, double? Skill = null, PlayerProfile.View? Profile = null);
+    double?[]? Seasons, int[] Estimated, double?[]? Future, double? PosRank, double? Skill = null, PlayerProfile.View? Profile = null, CurrentForm? Form = null);
 
 // The Players table: what it asks the database's site_players for, and its side filters (the
 // ranges and age as two-handled sliders, the position pitch, the club and nationality picks).
@@ -138,9 +138,11 @@ public static partial class Players
     public static readonly (string Key, string Label, string Tip)[] AllSkills = [.. Skills, .. KeeperSkills];
     public static string? SkillOf(string sort) => sort.StartsWith("k_", StringComparison.Ordinal) && AllSkills.Any(s => "k_" + s.Key == sort) ? sort[2..] : null;
 
-    public static string SortKey(string? asked, int[] seasons, int[] future, bool open, List<string> groups)
+    public static string SortKey(string? asked, int[] seasons, int[] future, bool open, List<string> groups, bool hasForm = false)
     {
-        var now = groups.Count > 0 ? "pos" : $"s{seasons[0]}";
+        var now = groups.Count > 0 ? "pos" : hasForm ? "form" : $"s{seasons[0]}";
+        if (hasForm && asked is "form" or "gain") return asked;
+        if (groups.Count == 0 && asked == $"s{seasons[0]}") return asked;
         if (asked is "age" or "ga") return asked;
         if (asked is not null && SkillOf(asked) is not null) return asked;
         if (string.IsNullOrEmpty(asked) || !open || asked == "pos") return now;
@@ -150,7 +152,7 @@ public static partial class Players
     }
     // the same for the database: seasons and projected seasons by their place, newest first
     static string SortParam(string key, int[] seasons, int[] future) =>
-        key is "age" or "ga" or "pos" || SkillOf(key) is not null ? key
+        key is "form" or "gain" ? "pos" : key is "age" or "ga" or "pos" || SkillOf(key) is not null ? key
         : key[0] == 'f' ? $"f{Array.IndexOf(future, int.Parse(key[1..]))}" : $"s{Array.IndexOf(seasons, int.Parse(key[1..]))}";
 
     // ---- The page's choices, as its address has them
@@ -189,7 +191,7 @@ public static partial class Players
             ClubTable.KnownFilter(c, countries) ? c : "all",
             excluded.ToHashSet(), excluded,
             search.Length > 80 ? search[..80] : search,
-            SortKey(q["sort"].ToString(), site.PlayerSeasons!, site.PlayerFutureSeasons ?? [], years, groups),
+            SortKey(q["sort"].ToString(), site.PlayerSeasons!, site.PlayerFutureSeasons ?? [], years, groups, site.FormDates is not null),
             new[] { "age", "ab", "crank", "mins" }.ToDictionary(k => k, k => ParseRange(q[k].ToString())),
             positions,
             q["club"].ToString().Split(',').Select(s => int.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : 0)
@@ -255,6 +257,8 @@ public static partial class Players
         var ex = ExcludedLeagues(site, ch.Excluded);
         if (ex.Count > 0) p["p_not_leagues"] = ex;
         p["p_sort"] = SortParam(ch.Sort, site.PlayerSeasons!, site.PlayerFutureSeasons ?? []);
+        // Reserved index entries are separate from the visible position ratings.
+        if (ch.Sort is "form" or "gain") p["p_groups"] = new[] { "_" + ch.Sort };
         if (ch.Sort == "pos") p["p_groups"] = SelectedGroups(ch.Positions);
         return p;
     }
@@ -314,7 +318,7 @@ public static partial class Players
         // his rank in the positions picked: his best of them, null if he has started in none
         groups.Count > 0 ? PosRank(p.PositionRanks, groups) : null,
         // his score in the skill the list is sorted by
-        SkillScore(p.Skills, skill), compare ? PlayerProfile.Of(p, false) : null);
+        SkillScore(p.Skills, skill), compare ? PlayerProfile.Of(p, false) : null, p.Form);
 
     public static double? SkillScore(Dictionary<string, double>? scores, string? skill) =>
         skill is not null && scores is not null && scores.TryGetValue(skill, out var score) ? score : null;

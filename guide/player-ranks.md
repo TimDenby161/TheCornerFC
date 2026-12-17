@@ -155,3 +155,13 @@ The top 10% of the scale is spread by how far a player's score is above the 90th
 ```bash
 python -m thecornerfc player-ratings   # the nightly job runs this after the club rankings
 ```
+
+## Current form on the scouting list
+
+Each export uses all completed league appearances in the three calendar months ending on the latest match with player data. The page shows the exact dates. A player needs 270 minutes across at least three matches and an appearance in the last 45 days. Keepers need at least ten saves plus goals conceded.
+
+The comparison group uses the listed role and the league where the player logged the most minutes. We standardise observed rates and per-90 counts within that group, cap each at ±2.5 standard deviations and apply the role weights above. These counts use raw defensive actions. Each measure and group needs at least ten players, and each player needs 60% of the role weights covered.
+
+We compare the result with the average of up to 12 nearest neighbours by Ability within 12 points, always including the closest five and ties. Divide the difference by the group's standard deviation (minimum 0.25), multiply by three and scale by minutes / (minutes + 450). The adjustment is limited to ±6 points and the final score to 0–100.
+
+Current form orders the main list. A dash keeps the player's underlying Ability for ordering. Biggest lift orders by the signed adjustment. Ability, world and league ranks, position ratings and forecasts stay unchanged. This measures recent performance relative to peers. Team tactics, opposition and the overlap with Ability's own inputs can influence the result.
