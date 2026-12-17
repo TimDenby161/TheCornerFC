@@ -142,9 +142,19 @@ def _store_fixtures(conn, items):
     upsert(conn, "fixtures", [_fixture_row(f) for f in items], ["fixture_id"])
 
 
+# Rearranged games API-Football still has on their old date, set by hand (owner's request
+# 2026-12-17): fixture id -> new kick-off (UTC). Used only while API-Football says postponed.
+REARRANGED = {
+    1564324: "2026-12-22T19:45:00+00:00",   # Mansfield v Leyton Orient, from 26 Sep
+}
+
+
 def _fixture_row(f):
     fx, lg, teams, goals, score = f["fixture"], f["league"], f["teams"], f["goals"], f["score"]
     venue, status = fx.get("venue") or {}, fx.get("status") or {}
+    if fx["id"] in REARRANGED and status.get("short") == "PST":
+        fx = {**fx, "date": REARRANGED[fx["id"]]}
+        status = {**status, "short": "NS", "long": "Not Started"}
     return {
         "fixture_id": fx["id"],
         "league_id": lg["id"],
