@@ -222,23 +222,25 @@ export function eflBestTeam(rows: FantasyPlayer[], clubs: ClubRow[], gw: number)
 	if (best) best.clubs = clubs.map((c) => ({ c, xp: pts(c.cells) })).filter((r) => r.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 2);
 	return best;
 }
-export type EflView = { pos: string; league: string; q: string; sort: SortKey; mode: string; gw: number };
+// club: 'all' or a team id, for the two lists (the suggested team keeps every club of the division)
+export type EflView = { pos: string; league: string; club: string; q: string; sort: SortKey; mode: string; gw: number };
 // the gameweeks a view covers, by their numbers (an EFL match names its gameweek by number)
 export function eflSpan(d: PredDoc, v: EflView, next: number): number[] {
 	const gws = d.gameweeks;
 	return v.mode === 'gw' ? [gws[v.gw].id] : gws.slice(next, next + Math.min(+v.mode, gws.length - next)).map((g) => g.id);
 }
 const inLeague = (v: EflView, lg: number | undefined) => v.league === 'all' || String(lg) === v.league;
+const inClub = (v: EflView, team: number) => v.club === 'all' || String(team) === v.club;
 export function eflList(d: PredDoc, rows: FantasyPlayer[], v: EflView, span: number[]): ListRow[] {
 	const q = v.q.trim().toLowerCase();
-	return rows.filter((p) => inLeague(v, p.league) && (v.pos === 'all' || p.position === v.pos)
+	return rows.filter((p) => inLeague(v, p.league) && inClub(v, p.team) && (v.pos === 'all' || p.position === v.pos)
 			&& (!q || p.name.toLowerCase().includes(q) || teamOf(d, p.team).toLowerCase().includes(q)))
 		.map((p) => summed(p, p.cells.filter((c) => span.includes(c.gw))))
 		.sort((a, b) => b[v.sort] - a[v.sort] || b.xp - a.xp);
 }
 export function eflClubList(d: PredDoc, clubs: ClubRow[], v: EflView, span: number[]): { c: ClubRow; cells: ClubCell[]; xp: number }[] {
 	const q = v.q.trim().toLowerCase();
-	return clubs.filter((c) => inLeague(v, c.league) && (!q || teamOf(d, c.team).toLowerCase().includes(q)))
+	return clubs.filter((c) => inLeague(v, c.league) && inClub(v, c.team) && (!q || teamOf(d, c.team).toLowerCase().includes(q)))
 		.map((c) => { const cells = c.cells.filter((x) => span.includes(x.gw)); return { c, cells, xp: cells.reduce((a, x) => a + x.xp, 0) }; })
 		.filter((r) => r.cells.length).sort((a, b) => b.xp - a.xp);
 }

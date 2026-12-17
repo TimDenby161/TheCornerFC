@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { eflBestTeam, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
+import { eflBestTeam, eflClubList, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
 	type EflView, type FplView, type PredDoc, type TeamDoc } from './fantasy';
 
 // Three players over two gameweeks: [player, name, team, position, fpl_position, price, fpl_status, fpl_chance, availability]
@@ -119,7 +119,7 @@ describe('EFL Fantasy', () => {
 		club_fields: ['gw', 'opponent', 'home', 'xp', 'p_win', 'p_clean_sheet', 'parts'], club_part_fields: ['win', 'clean_sheet']
 	};
 	const rows = predRows(EFL), clubs = eflClubRows(EFL);
-	const v: EflView = { pos: 'all', league: 'all', q: '', sort: 'xp', mode: 'gw', gw: 1 };
+	const v: EflView = { pos: 'all', league: 'all', club: 'all', q: '', sort: 'xp', mode: 'gw', gw: 1 };
 	test('opens on the next gameweek to start', () => {
 		expect(eflNext(EFL.gameweeks, Date.parse('2026-10-09T00:00:00Z'))).toBe(1);
 		expect(eflNext(EFL.gameweeks, Date.parse('2026-12-01T00:00:00Z'))).toBe(0);
@@ -142,5 +142,9 @@ describe('EFL Fantasy', () => {
 		expect(eflList(EFL, rows, { ...v, pos: 'G' }, [12]).map((r) => r.p.player)).toEqual([100]);
 		expect(eflList(EFL, rows, { ...v, league: '41' }, [12]).every((r) => r.p.league === 41)).toBe(true);
 		expect(eflList(EFL, rows, v, [11, 12])[0].xp).toBe(11);
+	});
+	test('lists: one club', () => {
+		expect(eflList(EFL, rows, { ...v, club: '1' }, [12]).map((r) => r.p.player)).toEqual([101, 104, 107]);
+		expect(eflClubList(EFL, clubs, { ...v, club: '4' }, [12]).map((r) => r.c.team)).toEqual([4]);
 	});
 });

@@ -804,6 +804,9 @@
   .fpl-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 6px; }
   .fpl-search { flex: 1 1 180px; min-width: 0; margin: 0; }
   .fpl-price { max-width: 480px; margin: 8px 0 6px; }
+  /* EFL Fantasy's club picker, sized like the chips beside it */
+  .efl-club { padding: 5px 8px; font-family: inherit; font-size: 12px; font-weight: 600; border: 1px solid var(--border);
+    background: transparent; color: var(--text-secondary); cursor: pointer; }
   /* My team's team ID box */
   .fpl-team-id { margin: 8px 0; }
   .fpl-team-id label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
@@ -2413,7 +2416,7 @@
    cards stay a plain line across the top; photos, crests and dots keep their own shapes. */
 :root { --radius-tag: 4px; --radius-control: 8px; --radius-box: 12px; }
 .filter-chip, .date-input, .nav-btn, .years-btn, .mt-btn, .google-btn, .home-ghost, .skip-link,
-nav.tabs .account-btn, .table-search, .mt-select, .xi-select, .round-nav select, .btm-boxes input,
+nav.tabs .account-btn, .table-search, .mt-select, .xi-select, .efl-club, .round-nav select, .btm-boxes input,
 .xi-slot, .xi-ghost, .xi-sheet-off, .mt-player, .show-all, .menu-trigger, #more-filters, input[type="search"], input[type="text"],
 input[type="email"], input[type="password"], select, textarea { border-radius: var(--radius-control); }
 .status-tag, .squad-badge, .rating-badge, .bet-tag, .fpl-badge, .pos-share, .card-y, .card-r,

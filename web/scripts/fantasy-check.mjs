@@ -195,3 +195,7 @@ try {
 } catch (err) { out.push('FAIL threw: ' + err.message); }
 console.log(out.join('\n')); console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors');
 chrome.kill(); process.exit(0);
+	// one club: the picker offers League One's clubs, and both tables keep only that club
+	await run(`(() => { const s = document.querySelector('#efl-club'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, s.options[1].value); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+	check('a club', await until(`(() => { const s = document.querySelector('#efl-club'), n = s.options[s.selectedIndex].text, t = document.querySelectorAll('#efl-body .fpl-table'); return s.value !== 'all' && t[1].tBodies[0].rows.length === 1 && t[1].tBodies[0].rows[0].textContent.includes(n) && t[0].tBodies[0].rows.length === 9; })()`), await text('#efl-club'));
+	await run(`(() => { const s = document.querySelector('#efl-club'); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'all'); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);

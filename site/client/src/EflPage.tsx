@@ -31,7 +31,7 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 	const gws = d.gameweeks;
 	const next = useMemo(() => eflNext(gws, Date.now()), [gws]);
 	// gw: the gameweek on show, once the pager has moved it off the next one to start
-	const [v, setV] = useState<Omit<EflView, 'gw'>>({ pos: 'all', league: 'all', q: '', sort: 'xp', mode: 'gw' });
+	const [v, setV] = useState<Omit<EflView, 'gw'>>({ pos: 'all', league: 'all', club: 'all', q: '', sort: 'xp', mode: 'gw' });
 	const [gwPicked, setGwPicked] = useState<number | null>(null);
 	const [all, setAll] = useState(false), [clubsAll, setClubsAll] = useState(false), [open, setOpen] = useState<number | null>(null);
 	const change = (c: Partial<EflView>) => { setV((x) => ({ ...x, ...c })); setAll(false); };
@@ -50,6 +50,9 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 	const ids = [...list.map((r) => r.p.player), ...(best?.xi.map((r) => r.p.player) ?? [])];
 	useEffect(() => { void askKnown(ids); }, [ids.join()]); // eslint-disable-line react-hooks/exhaustive-deps
 	const frozenPlayers = useFrozenColumns(), frozenClubs = useFrozenColumns();
+	// the club picker offers the clubs of the division on show, A to Z
+	const clubChoices = useMemo(() => Object.entries(d.teams || {}).filter(([, t]) => v.league === 'all' || String(t[2]) === v.league)
+		.map(([id, t]) => [id, String(t[0])] as const).sort((a, b) => a[1].localeCompare(b[1])), [d.teams, v.league]);
 
 	const clubParts = (cells: ClubCell[]) => (d.club_part_fields || []).map((k, j) => `${EFL_CLUB_PARTS[k]} ${cells.reduce((a, c) => a + c.parts[j], 0).toFixed(2)}`).join(', ');
 	const gwCell = (cs: { xp: number; opponent: number; home: boolean }[], key: number) => cs.length
@@ -70,7 +73,11 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 		</div>
 		<div className="fpl-filters">
 			{[['all', 'All leagues'], ...Object.entries(d.leagues || {})].map(([k, label]) =>
-				<button key={k} type="button" className="filter-chip" aria-pressed={v.league === k} onClick={() => { change({ league: k }); setClubsAll(false); }}>{label}</button>)}
+				<button key={k} type="button" className="filter-chip" aria-pressed={v.league === k} onClick={() => { change({ league: k, club: 'all' }); setClubsAll(false); }}>{label}</button>)}
+			<select id="efl-club" className="efl-club" aria-label="Club" value={v.club} onChange={(e) => { change({ club: e.currentTarget.value }); setClubsAll(false); }}>
+				<option value="all">All clubs</option>
+				{clubChoices.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
+			</select>
 		</div>
 
 		{best && g0 && <div className="stats-card">

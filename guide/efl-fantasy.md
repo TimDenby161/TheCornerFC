@@ -9,4 +9,5 @@ The **EFL Fantasy** tab predicts [Fantasy EFL](https://fantasy.efl.com) points f
 - **Clubs** score from the match model's win and draw chances and Poisson goals.
 - **Gameweeks** run Thursday to Wednesday (UK time), numbered from the week of the season's first match.
 - **Positions** are guessed from match data. To correct one, add `"<API-Football player id>": "D"` to `thecornerfc/fantasy_games/efl_positions.json`.
+- **Filters:** gameweek or the next 3 or 6, division, club (the picker lists the division's clubs; it narrows both tables, not the suggested team), position and a search. No price filter: nothing comes from the Fantasy EFL site, so the tab has no prices (owner, 2026-12-17).
 - **Suggested team:** the tab picks the best 7 + 2 for a gameweek (1-2-2-2, 1-2-3-1 or 1-3-2-1, at most two players a club).
