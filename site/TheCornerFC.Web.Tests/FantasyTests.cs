@@ -43,14 +43,15 @@ public class FantasyTests
     public async Task The_pages_carry_no_fantasy_data_and_show_anyone_signed_out_the_way_in()
     {
         using var site = Make();
-        foreach (var path in new[] { "/my-fpl-team", "/efl-fantasy" })
-        {
-            var html = await (await Client(site).SendAsync(Ask(HttpMethod.Get, path, signedIn: false))).Content.ReadAsStringAsync();
-            Assert.Contains("Shown to the site owner only", html);
-            Assert.Contains("class=\"mt-btn owner-signin\" href=\"/account?view=signin\"", html);
-            Assert.Contains("<meta name=\"robots\" content=\"noindex\"", html);
-        }
-        var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, "/my-fpl-team"));
+        var efl = await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/efl-fantasy", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("Shown to the site owner only", efl);
+        Assert.Contains("<meta name=\"robots\" content=\"noindex\"", efl);
+        // the planner is free with an account: signed out, the way in, and the page may be found
+        var planner = await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/transfer-planner", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("class=\"mt-btn owner-signin\" href=\"/account?view=signin\">Sign up free", planner);
+        Assert.DoesNotContain("Shown to the site owner only", planner);
+        Assert.DoesNotContain("<meta name=\"robots\" content=\"noindex\"", planner);
+        var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, "/transfer-planner"));
         Assert.True(signedIn.Headers.CacheControl is { Private: true, NoStore: true });
         var page = await signedIn.Content.ReadAsStringAsync();
         Assert.Contains("Loading…", page);
@@ -65,6 +66,9 @@ public class FantasyTests
         var r = await Client(site).SendAsync(Ask(HttpMethod.Get, "/fpl"));
         Assert.Equal(System.Net.HttpStatusCode.MovedPermanently, r.StatusCode);
         Assert.Equal("/fantasy-points", r.Headers.Location?.OriginalString);
+        var team = await Client(site).SendAsync(Ask(HttpMethod.Get, "/my-fpl-team"));
+        Assert.Equal(System.Net.HttpStatusCode.MovedPermanently, team.StatusCode);
+        Assert.Equal("/transfer-planner", team.Headers.Location?.OriginalString);
     }
 
     [Fact]
@@ -78,8 +82,9 @@ public class FantasyTests
             return await (await Client(site).SendAsync(m)).Content.ReadAsStringAsync();
         }
         // a browser signed out with the owner cookie still set (an old sign-out, an expired session)
-        Assert.DoesNotContain("href=\"/my-fpl-team\"", await Home(signedIn: false));
-        Assert.Contains("href=\"/my-fpl-team\"", await Home(signedIn: true));
+        Assert.DoesNotContain("href=\"/efl-fantasy\"", await Home(signedIn: false));
+        Assert.Contains("href=\"/efl-fantasy\"", await Home(signedIn: true));
+        Assert.Contains("href=\"/transfer-planner\"", await Home(signedIn: false));     // free with an account: in everyone's menu
     }
 
     [Fact]

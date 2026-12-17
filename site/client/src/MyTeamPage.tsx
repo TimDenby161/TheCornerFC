@@ -1,15 +1,17 @@
-// My FPL team (web/src/routes/(app)/my-fpl-team): the owner's team with a transfer plan and chip
-// advice, worked out here in the browser by fplPlanner.js. "I've made these transfers" saves a lock
-// for the gameweek to the owner's account, and the plan then starts from the squad after them,
-// until an FPL update reads the transfers from FPL itself.
-import { Fragment, useEffect, useMemo, useState } from 'react';
+// My FPL team (web/src/routes/(app)/my-fpl-team): a team with a transfer plan and chip advice,
+// worked out here in the browser by fplPlanner.js. The owner's own team comes from the FPL job
+// (fpl_team), and "I've made these transfers" saves a lock for the gameweek to the owner's account.
+// Any other signed-in visitor types their team ID (owner's decision 2026-12-13: the planner is free
+// for signed-in accounts): the team comes from /fantasy/team, the predictions from /fantasy/points,
+// and there is no lock (the next FPL lookup reads what they did).
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { shortName } from '../../../web/src/lib/club.ts';
-import { CHIP_GAIN, CHIP_NAMES, FPL_POS, FPL_STATUS, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
+import { CHIP_GAIN, CHIP_NAMES, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Move, Plan, PlanPlayer, Prep } from '../../../web/src/lib/fplPlanner.js';
-import { OwnerGate, Scroll } from './FantasyParts.tsx';
+import { Scroll } from './FantasyParts.tsx';
 import { LocalTime } from './LocalTime.tsx';
-import { lockTransfers, setLocks, useOwner, type Owner } from './owner.ts';
+import { lockTransfers, setLocks, useOwner, usePoints, type Owner } from './owner.ts';
 
 type Result = { prep: Prep; plan: Plan; chips: ChipAdvice[]; lock: Lock | null; ft: number };
 const ORDER: Record<string, number> = { G: 0, D: 1, M: 2, F: 3 };
@@ -23,15 +25,75 @@ function readPins(t: TeamDoc): Record<string, number> {
 export function MyTeamPage({ email }: { email: string | null }) {
 	const owner = useOwner(email);
 	const t = owner.team, d = owner.fpl;
+	const note = (text: string) => <div className="stats-card"><div className="stats-note">{text}</div></div>;
 	return <div id="myteam-body">
-		{owner.status !== 'ok' ? <div className="stats-card"><OwnerGate owner={owner} label="My FPL team" signedIn={!!email} /></div>
-			: !t ? <div className="stats-card"><div className="stats-note">The team appears after the next FPL update.</div></div>
-			: !d ? <div className="stats-card"><div className="stats-note">No predictions for the coming gameweeks yet.</div></div>
-			: <Team owner={owner} t={t} d={d} />}
+		{!email ? <SignUp />
+			: owner.status === 'idle' || owner.status === 'busy' ? note('Loading…')
+			: owner.status !== 'ok' ? <Visitor email={email} />
+			: !t ? note('The team appears after the next FPL update.')
+			: !d ? note('No predictions for the coming gameweeks yet.')
+			: <Team owner={owner} t={t} d={d} canLock />}
 	</div>;
 }
 
-function Team({ owner, t, d }: { owner: Owner; t: TeamDoc; d: PredDoc }) {
+// What a signed-out visitor sees: what the planner does, and a free account to get it
+function SignUp() {
+	return <div className="stats-card">
+		<div className="stats-label">Transfer planner</div>
+		<p className="fpl-text">Type your fantasy team ID and get the best transfers for the next six gameweeks, your line-up and captain,
+			and the week to play each chip, from our expected points for every Premier League player.</p>
+		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign up free</a></div>
+		<div className="stats-note">Free with an account. Already have one? The same button signs you in.</div>
+	</div>;
+}
+
+// Any other signed-in visitor: their team by the ID they type (kept in this browser, shared with
+// Fantasy points' My team), planned from the points every signed-in account gets
+function Visitor({ email }: { email: string }) {
+	const o = usePoints(email), d = o.fpl;
+	const [entry, setEntry] = useState<number | null>(() => { try { return entryOf(localStorage.getItem(FPL_ENTRY_KEY) ?? ''); } catch { return null; } });
+	const [team, setTeam] = useState<TeamDoc | null>(null);
+	const [typed, setTyped] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
+	const load = async (id: number) => {
+		setBusy(true); setMsg('');
+		try {
+			const r = await fetch(`/fantasy/team?entry=${id}`);
+			const a = await r.json() as { ok: boolean; error?: string; team?: TeamDoc };
+			if (!a.ok || !a.team) { setMsg(a.error || "Couldn't find that team."); setTeam(null); return; }
+			setTeam(a.team); setEntry(id);
+			try { localStorage.setItem(FPL_ENTRY_KEY, String(id)); } catch { /* private mode: kept for this visit */ }
+		} catch { setMsg("Couldn't reach the site just now. Try again in a minute."); }
+		finally { setBusy(false); }
+	};
+	useEffect(() => { if (entry) void load(entry); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+	const t = useMemo(() => (team && d ? ourTeam(d, team) : null), [team, d]);
+	const save = (e: FormEvent) => {
+		e.preventDefault();
+		const id = entryOf(typed);
+		if (id) void load(id); else setMsg("That isn't a team ID: it's a number, up to 8 digits.");
+	};
+	if (o.points === 'idle' || o.points === 'busy' || (busy && !team)) return <div className="stats-card"><div className="stats-note">Loading…</div></div>;
+	if (o.points === 'no') return <div className="stats-card"><div className="stats-note mt-warn" role="alert">{o.error || "Couldn't load the predictions just now."}</div></div>;
+	if (!d) return <div className="stats-card"><div className="stats-note">No predictions for the coming gameweeks yet.</div></div>;
+	if (!t) return <div className="stats-card">
+		<div className="stats-label">Transfer planner</div>
+		<form className="fpl-team-id" id="mt-team-id" onSubmit={save}>
+			<label htmlFor="mt-entry">Your fantasy team ID</label>
+			<div className="fpl-team-id-row">
+				<input id="mt-entry" className="table-search" inputMode="numeric" autoComplete="off" placeholder="e.g. 1234567" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} />
+				<button type="submit" className="filter-chip" disabled={busy}>Plan</button>
+			</div>
+			<div className="stats-note">It's the number after /entry/ in the address of your team's Points page. Kept in this browser only.</div>
+		</form>
+		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+	</div>;
+	return <>
+		<Team owner={o} t={t} d={d} canLock={false} />
+		<div className="stats-note"><button type="button" className="show-all" id="mt-change-team" onClick={() => { setTyped(String(entry ?? '')); setMsg(''); setTeam(null); }}>Change team ID</button></div>
+	</>;
+}
+
+function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; canLock: boolean }) {
 	const locks = useMemo(() => new Map(owner.locks.filter((x) => x.season === t.season).map((x) => [x.event_id, x])), [owner.locks, t]);
 	// free transfers: FPL's count less any already made there, unless changed here
 	const [ftPicked, setFtPicked] = useState<number | null>(null);
@@ -87,10 +149,10 @@ function Team({ owner, t, d }: { owner: Owner; t: TeamDoc; d: PredDoc }) {
 	return <>
 		<div className="stats-card mt-head">
 			<div className="mt-title"><b>{t.name}</b>{' '}
-				<span>GW{t.next_event} deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" />{passed ? ' · passed: the page catches up at the next FPL update' : ''}</span></div>
+				<span>GW{t.next_event} deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" />{passed ? ' · passed: the page catches up after the deadline' : ''}</span></div>
 			<div className="mt-stats">
 				<div><span className="stats-label">Bank</span><b>{money(t.bank)}</b></div>
-				<div><label className="stats-label" htmlFor="mt-ft" title="Worked out from your FPL history. If FPL shows a different number, change it here.">Free transfers</label>
+				<div><label className="stats-label" htmlFor="mt-ft" title="Worked out from your season so far. If the game shows a different number, change it here.">Free transfers</label>
 					<select id="mt-ft" className="mt-select" value={ftNow} onChange={(e) => { const n = +e.currentTarget.value; setFtPicked(n === ftFpl ? null : n); }}>
 						{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
 				<div><span className="stats-label">Points</span><b>{t.overall_points ?? '–'}</b></div>
@@ -154,7 +216,7 @@ function Team({ owner, t, d }: { owner: Owner; t: TeamDoc; d: PredDoc }) {
 				{r.lock
 					? <div className="mt-locked"><span>✓ Locked in <LocalTime iso={r.lock.locked_at} show="day" />, <LocalTime iso={r.lock.locked_at} show="time" /></span>
 						{!passed && <button type="button" className="filter-chip" id="mt-unlock" disabled={busy} onClick={() => lockIn(true)}>Undo</button>}</div>
-					: !passed && <>
+					: canLock && !passed && <>
 						<div className="mt-lock">
 							<button type="button" className="mt-btn" id="mt-lock" disabled={busy} onClick={() => lockIn(false)}>{w0.moves.length ? "I've made these transfers" : 'Lock in: no transfers'}</button></div>
 						<div className="stats-note">Made different ones? Lock in anyway: the next FPL update (07:00, 13:00 and 19:00 UTC) reads what you actually did.</div>
@@ -237,12 +299,12 @@ function Team({ owner, t, d }: { owner: Owner; t: TeamDoc; d: PredDoc }) {
 			</div>
 
 			<div className="stats-note mt-foot">
-				Expected points are {d.model}'s, from the FPL tab. The plan searches the next {H} gameweeks for the transfers that add the most:
+				Expected points are {d.model}'s, as on Fantasy points. The plan searches the next {H} gameweeks for the transfers that add the most:
 				each week it rolls the free transfer or makes one, two or three moves, and a move beyond the free ones costs 4 points.
-				A player FPL lists as out with no expected points in any of those weeks is sold in the first week, even at a cost.
+				A player listed as out with no expected points in any of those weeks is sold in the first week, even at a cost.
 				A squad is scored by its best line-up with the captain doubled, plus a little for the bench; each later week counts 10% less than the one before,
-				and a free transfer still banked at the end is worth 1.5 points. Selling prices keep half of any rise, as FPL does.
-				Squad, bank, free transfers and chips come from FPL (updated at 07:00, 13:00 and 19:00 UTC). A guide, not advice.</div>
+				and a free transfer still banked at the end is worth 1.5 points. Selling prices keep half of any rise, as the game does.
+				Squad, bank, free transfers and chips come from your team's page in the game{canLock ? ' (updated at 07:00, 13:00 and 19:00 UTC)' : ', read again after an hour'}. A guide, not advice.</div>
 		</>;
 	}
 }

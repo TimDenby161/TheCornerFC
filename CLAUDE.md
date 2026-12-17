@@ -140,7 +140,12 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   doc, which the FPL job now writes before the export) is copied into the points document for any signed-in account.
   The fifth (owner's decision 2026-12-15, MC-0064): the line-up model leaves out of a Premier League
   predicted XI anyone FPL gives no chance and scales a doubtful player's chance of starting by FPL's;
-  only who is picked shows, never FPL's status, chance or news.
+  only who is picked shows, never FPL's status, chance or news. The sixth (owner's decision 2026-12-13,
+  opened 2026-12-17): the Transfer planner (`/transfer-planner`, `/my-fpl-team` redirects there) for any
+  signed-in account: the visitor types their team ID and the server asks FPL for that team
+  (`/fantasy/team`, `Site/FplTeam.cs`: squad, selling prices, bank, free transfers, chips), the browser
+  plans it against `fantasy_points_doc`; never written into a page, without FPL's name. The lock
+  ("I've made these transfers") stays the owner's.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

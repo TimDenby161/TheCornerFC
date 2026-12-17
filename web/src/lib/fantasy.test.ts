@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { eflBestTeam, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
-	type EflView, type FplView, type PredDoc } from './fantasy';
+import { eflBestTeam, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
+	type EflView, type FplView, type PredDoc, type TeamDoc } from './fantasy';
 
 // Three players over two gameweeks: [player, name, team, position, fpl_position, price, fpl_status, fpl_chance, availability]
 const FPL: PredDoc = {
@@ -61,6 +61,13 @@ describe('FPL predictions', () => {
 		expect(fplList(FPL, withIds, view({ mine: true }), s.marks).map((r) => r.p.player)).toEqual([11]);
 		expect(squadMarks(rows, [302]).ready).toBe(false);          // a document from before FPL's ids
 		expect(['3996593', ' 42 ', '0', '123456789', 'abc', ''].map(entryOf)).toEqual([3996593, 42, null, null, null, null]);
+	});
+	test("planner: a visitor's FPL squad is matched to our players by FPL id", () => {
+		const doc = { ...FPL, fields: [...FPL.fields, 'fpl_id'], players: FPL.players.map((r, i) => [...r, [301, 302, null][i]]) };
+		const sq = (fpl: number) => ({ fpl, api: null, name: `P${fpl}`, pos: 'M', fpl_team: 4, price: 50, sell: 50 });
+		const team = { entry: 1, season: 2026, name: 'X', next_event: 8, next_deadline: '', bank: 0, free_transfers: 1, chips: [], made: [], squad: [sq(302), sq(999)] } as TeamDoc;
+		expect(ourTeam(doc, team).squad.map((s) => [s.fpl, s.api, s.team])).toEqual([[302, 11, 1], [999, null, null]]);
+		expect(ourTeam(FPL, team).squad.every((s) => s.api === null)).toBe(true);    // a document from before FPL's ids
 	});
 	test('ownership: on each row from the team doc, sortable, unknown last', () => {
 		const owned = { 10: 3.25, 12: 41.6 };

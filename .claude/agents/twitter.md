@@ -167,6 +167,28 @@ ahead of the ranking (it is that day's Premier League post under "Variety"):
   now (a signed-out visitor sees them locked), so the Predicted XI posts above are for other
   competitions only. Never the words "subscribe", "trial" or a price in the post; the page does that.
 
+## Christmas deadlines, the Transfer planner (owner, 2026-12-17)
+
+Five Premier League fantasy deadlines in 17 days (UK time): GW16 Sat 19 Dec 11:00, GW17 Sat 26 Dec
+11:00, GW18 Tue 29 Dec 18:00, GW19 Fri 1 Jan 18:30, GW20 Tue 5 Jan 18:00. One fixed post per
+deadline, offered in the three on its day ahead of the ranking, to bring people to the free
+Transfer planner (`/transfer-planner`, free with an account):
+
+- **When:** for a morning deadline, 17:00 to 19:00 UK the evening before (GW16: Fri 18 Dec; GW17:
+  Fri 25 Dec); for an evening deadline, 09:00 to 11:00 UK the same day.
+- **Picture:** the planner's "Plan · next 6 gameweeks" table for the owner's team, cropped to that
+  table (`#myteam-body .stats-card:has(.mt-plan)`): gameweek, free transfers, transfers, hit,
+  captain, points. It needs the owner's sign-in, so it is taken in a local run with the owner's
+  Chrome and saved as `audit/x/festive/gw<N>-plan.png` (taken within a day of the deadline). A run
+  without that file for the coming gameweek drops the post and says so in its report; it never
+  uses an older gameweek's picture or the signed-out page.
+- **What:** a hook about the pile-up and the plan's first move ("Two deadlines in four days. The
+  planner says: Saka out, Palmer in, captain Haaland. What does it say for your team?"). From
+  GW20: the second Wildcard opens, and the planner says which week to play it.
+- **Link line:** `Plan your transfers for the next 6 gameweeks, free: https://thecornerfc.com/transfer-planner`.
+- **Never** prices, the bank or the game's name or logo, in the words or the picture; never the
+  words "subscribe", "trial" or a price.
+
 ## Pictures that look like the site (owner, 2026-12-13)
 
 Supersedes the club-colours cards (2026-11-09), "Full cards" and "Nothing unimportant" (2026-11-06),

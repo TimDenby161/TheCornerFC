@@ -57,6 +57,46 @@ public sealed class FplSquadClient(HttpClient http)
         return squad;
     }
 
+    // The planner's team (FplTeam.Build) for any FPL team: FPL's game-wide answer (bootstrap-static,
+    // a megabyte or two) is kept an hour and shared by every visitor; each team's own answers an hour.
+    readonly ConcurrentDictionary<int, (DateTimeOffset At, FplTeam.Doc? Doc)> teams = new();
+    (DateTimeOffset At, JsonElement Doc)? bootstrap;
+    readonly SemaphoreSlim bootstrapGate = new(1, 1);
+
+    async Task<JsonElement> Bootstrap(DateTimeOffset now)
+    {
+        if (bootstrap is { } b && now - b.At < Keep) return b.Doc;
+        await bootstrapGate.WaitAsync();
+        try
+        {
+            if (bootstrap is { } again && now - again.At < Keep) return again.Doc;
+            var doc = await Get("bootstrap-static/");
+            bootstrap = (now, doc);
+            return doc;
+        }
+        finally { bootstrapGate.Release(); }
+    }
+
+    public async Task<FplTeam.Doc?> TeamFor(int entry, DateTimeOffset now)
+    {
+        if (teams.TryGetValue(entry, out var k) && now - k.At < Keep) return k.Doc;
+        var boot = await Bootstrap(now);
+        var team = await Get($"entry/{entry}/");
+        var current = team.TryGetProperty("current_event", out var ce) && ce.ValueKind == JsonValueKind.Number ? ce.GetInt32() : 0;
+        FplTeam.Doc? doc = null;
+        if (current > 0)       // no gameweek played yet: no squad to plan from
+        {
+            var picks = await Get($"entry/{entry}/event/{current}/picks/");
+            if (Read.ActiveChip(picks) == "freehit" && current > 1) picks = await Get($"entry/{entry}/event/{current - 1}/picks/");
+            var history = await Get($"entry/{entry}/history/");
+            var transfers = await Get($"entry/{entry}/transfers/");
+            doc = FplTeam.Build(boot, team, history, transfers, picks, now);
+        }
+        if (teams.Count >= MaxKept) teams.Clear();
+        teams[entry] = (now, doc);
+        return doc;
+    }
+
     async Task<JsonElement> Get(string path)
     {
         using var res = await http.GetAsync(path);
@@ -121,6 +161,43 @@ public sealed class FplSquadClient(HttpClient http)
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
             {
                 app.Logger.LogWarning(e, "Team lookup failed for an entry");
+                return Results.Json(new { ok = false, error = "Couldn't reach the fantasy game just now. Try again in a minute." }, Database.Json);
+            }
+        });
+
+        // The transfer planner's team (My FPL team) for any signed-in visitor, by the team ID they typed.
+        // Same checks and the same allowance of lookups as /fantasy/squad.
+        app.MapGet("/fantasy/team", async (HttpContext c, Database db, FplSquadClient fpl, TimeProvider clock) =>
+        {
+            c.Response.Headers.CacheControl = "private, no-store";
+            if (Visitor.Of(c).Token is not { } token)
+                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            if (!int.TryParse(c.Request.Query["entry"], out var entry) || entry < 1 || entry > MaxEntry)
+                return Results.Json(new { ok = false, error = "That isn't a team ID: it's a number, up to 8 digits." }, Database.Json);
+            try
+            {
+                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
+                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+                    return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json);
+            }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
+            {
+                return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
+            }
+            var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+            if (!fpl.MayAsk(who, clock.GetUtcNow()))
+                return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
+            try
+            {
+                var team = await fpl.TeamFor(entry, clock.GetUtcNow());
+                return team is null
+                    ? Results.Json(new { ok = false, error = "That team has no squad to plan from yet." }, Database.Json)
+                    : Results.Json(new { ok = true, team }, FplTeam.Json);
+            }
+            catch (NoSuchTeam) { return Results.Json(new { ok = false, error = "No team with that ID." }, Database.Json); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                app.Logger.LogWarning(e, "Planner team lookup failed for an entry");
                 return Results.Json(new { ok = false, error = "Couldn't reach the fantasy game just now. Try again in a minute." }, Database.Json);
             }
         });

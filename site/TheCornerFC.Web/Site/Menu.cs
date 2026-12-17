@@ -15,6 +15,8 @@ public static partial class Menu
         // Who starts on it since 2026-12-14) is paid, the rest free with an account (T-095, T-104)
         new("Fantasy", [
             new("predictedlineups", "Predicted line-ups", PredictedLineups.Path),
+            // free with an account since 2026-12-17 (owner's decision 2026-12-13: the planner is free)
+            new("myteam", "Transfer planner", "/transfer-planner"),
             new("fantasypoints", "Fantasy points", "/fantasy-points"),
             new("btm", "Beat the Model", "/beat-the-model"),
         ]),
@@ -39,9 +41,8 @@ public static partial class Menu
         new("changes", "Model Change Tracker", "/admin/changes"),
     ]);
 
-    // The fantasy pages are the site owner's: in the menu for the owner only.
+    // EFL Fantasy is the site owner's: in the menu for the owner only.
     public static readonly MenuGroup Owner = new("Fantasy", [
-        new("myteam", "My FPL team", "/my-fpl-team"),
         new("efl", "EFL Fantasy", "/efl-fantasy"),
     ]);
 

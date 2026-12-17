@@ -150,6 +150,18 @@ export function squadMarks(rows: FantasyPlayer[], fplIds: number[]): { marks: Ma
 	const want = new Set(fplIds), ours = new Set(rows.filter((p) => p.fpl_id != null && want.has(p.fpl_id)).map((p) => p.player));
 	return { marks: { get: (id) => (ours.has(id) ? [true, false] : undefined) }, matched: ours.size, ready: rows.some((p) => p.fpl_id != null) };
 }
+// The transfer planner's team for any visitor (/fantasy/team, FplTeam.cs) comes with FPL's player ids
+// only: each is matched to our player by the fpl_id the points document carries, as the FPL job's
+// team doc does for the owner. One we can't match keeps api null (the planner shows it, no prediction).
+export function ourTeam(d: PredDoc, team: TeamDoc): TeamDoc {
+	const f = Object.fromEntries(d.fields.map((k, i) => [k, i]));
+	const byFpl = new Map<number, unknown[]>();
+	if (f.fpl_id != null) for (const r of d.players) if (r[f.fpl_id] != null) byFpl.set(r[f.fpl_id] as number, r);
+	return { ...team, squad: team.squad.map((s) => {
+		const r = byFpl.get(s.fpl);
+		return { ...s, api: r ? (r[f.player] as number) : null, team: r ? (r[f.team] as number) : null };
+	}) };
+}
 // A team ID as typed: digits only, 1 to 99,999,999 (FplSquad.cs MaxEntry), else null
 export const entryOf = (typed: string) => (/^\d{1,8}$/.test(typed.trim()) && +typed.trim() > 0 ? +typed.trim() : null);
 // A doubt over him: FPL's status first, the club's injury list otherwise

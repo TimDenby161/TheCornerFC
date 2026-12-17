@@ -85,7 +85,7 @@ try {
 	// (the C# site's menu, drawn by the server, has the group from the next page on)
 	// (the owner's browser remembers it is the owner's from My FPL team: Fantasy points never asks)
 	await send('Network.setCookie', { name: 'owner', value: '1', url: base }); await send('Page.reload');
-	check('menu has the Fantasy group, without FPL', await until(`(() => { const t = [...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent); return t.join().includes('My FPL team,EFL Fantasy') && !t.includes('FPL'); })()`));
+	check('menu has the Fantasy group, without FPL', await until(`(() => { const t = [...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent); return t.includes('Transfer planner') && t.includes('EFL Fantasy') && !t.join().includes('FPL'); })()`));
 	check('the table again', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`));
 	check('no Model status card', !(await run(`!!document.querySelector('.fpl-verdict') || document.body.textContent.includes('Model status')`)));
 	check('first row', true, await text('#fpl-list tbody tr'));
@@ -155,8 +155,8 @@ try {
 	await setValue('#fpl-q', 'club c', 'input'); await sleep(300);
 	check('search', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) > 0 && (await run(`document.activeElement?.id !== 'nope'`)), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
 
-	// to My FPL team by the menu (no reload: the data is kept)
-	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'My FPL team').click()`);
+	// to the Transfer planner by the menu (no reload: the data is kept)
+	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'Transfer planner').click()`);
 	check('My team: plans', await until(`!!document.querySelector('.mt-plan tbody tr')`, 20000), await text('.mt-title'));
 	check('this week', true, await text('#myteam-body .stats-card:nth-of-type(2)'));
 	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
@@ -189,7 +189,7 @@ try {
 	await send('Network.clearBrowserCookies');
 	await send('Page.navigate', { url: base + '/fantasy-points' }); await sleep(1500);
 	check('signed out: only the way in', (await text('#points-body'))?.includes('Free with an account') && !!(await run(`!!document.querySelector('.owner-signin')`)) && !(await run(`!!document.querySelector('#fpl-list')`)), await text('#points-body'));
-	check('signed out: no Fantasy group in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('My FPL team'));
+	check('signed out: no EFL Fantasy in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('EFL Fantasy'));
 	await click('.owner-signin'); await sleep(300);
 	check('Sign in opens the account box', await run(`!!document.querySelector('#account-modal')`));
 } catch (err) { out.push('FAIL threw: ' + err.message); }
