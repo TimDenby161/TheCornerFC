@@ -1,0 +1,12 @@
+{
+  "_note": "Squad corrections by hand. same: a duplicate API-Football player id -> the id that holds his matches (shown once, under that id). joined: a player id -> his club id, for a squad member API-Football's squad list leaves out. Read by the Players tab and Fantasy EFL.",
+  "same": {
+    "553836": 69651
+  },
+  "joined": {
+    "457033": 1369,
+    "284280": 1345,
+    "329352": 1345,
+    "337858": 1373
+  }
+}

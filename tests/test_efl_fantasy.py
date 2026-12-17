@@ -90,16 +90,26 @@ class EflInputTests(unittest.TestCase):
     def test_roster_notes(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'p.json'
-            path.write_text(json.dumps({'_note': 'x', '_same': {'553836': 69651}, '_clubs_checked': [1373], '69651': 'M'}))
-            self.assertEqual(ef.roster_notes(path), ({553836: 69651}, {1373}))
+            path.write_text(json.dumps({'_note': 'x', '_clubs_checked': [1373], '69651': 'M'}))
+            self.assertEqual(ef.roster_notes(path), {1373})
             self.assertEqual(ef.position_overrides(path), {69651: 'M'})
-            self.assertEqual(ef.roster_notes(Path(tmp) / 'missing.json'), ({}, set()))
+            self.assertEqual(ef.roster_notes(Path(tmp) / 'missing.json'), set())
 
-    def test_the_real_corrections_file_reads(self):
-        same, checked = ef.roster_notes()
+    def test_squad_corrections(self):
+        from thecornerfc import config
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 's.json'
+            path.write_text(json.dumps({'_note': 'x', 'same': {'553836': 69651}, 'joined': {'457033': 1369}}))
+            self.assertEqual(config.squad_corrections(path), ({553836: 69651}, {457033: 1369}))
+            self.assertEqual(config.squad_corrections(Path(tmp) / 'missing.json'), ({}, {}))
+
+    def test_the_real_corrections_files_read(self):
+        from thecornerfc import config
+        same, joined = config.squad_corrections()
         overrides = ef.position_overrides()
-        self.assertTrue(all(dup not in overrides or overrides[dup] == overrides.get(real) for dup, real in same.items()))
-        self.assertTrue(all(isinstance(t, int) for t in checked))
+        self.assertFalse(set(same) & set(overrides), 'a duplicate id is corrected under the id that holds his matches')
+        self.assertFalse(set(same) & set(joined))
+        self.assertTrue(all(isinstance(t, int) for t in ef.roster_notes()))
 
     def test_zero_cells_cover_each_fixture_of_his_club(self):
         upcoming = [(1, 41, 2026, 10, 20), (2, 41, 2026, 30, 10), (3, 41, 2026, 30, 40)]

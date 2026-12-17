@@ -77,12 +77,14 @@ These are set by judgement. The results data can't measure position value, becau
 Line-up roles are stored in `fixture_players.role` and `fixture_players.grid`, and formations in `fixture_formations`. The site shows player ranks on the Rankings tab (Players view, filterable by role group). Each row has the player's club badge and photo, with his club and nationality under his name. A player is listed if any of these hold:
 - he has 450+ minutes in his last 20 appearances;
 - he has a season with 1,500+ minutes among the seasons shown, which keeps established players who've been injured, such as John Stones;
-- he's in a current squad, which lists new signings straight away.
+- he's in a current squad, which lists new signings straight away. Since 2026-12-17 that holds even if he has never played (owner's decision): he has no rank, shows a dash for Ability, sits at the end of the list and counts in nobody's world or league place.
 
 **His club** comes from, in order:
 1. the squad he's in now: every club in the 13 leagues has its squad fetched nightly from `/players/squads?team=` (`team_squads`, `python -m thecornerfc sync squads`);
 2. the club the weekly current-club check found this season, which is often outside our leagues;
 3. his last appearance, if neither of those is known.
+
+The owner corrects squads by hand in `thecornerfc/squad_corrections.json` (`config.squad_corrections`): `same` folds a duplicate API-Football id into the id that holds his matches (the duplicate isn't listed, and its squad entry counts for the other), and `joined` puts a player in a club API-Football's squad list leaves out, ahead of everything above. An age under 14 or over 50 is taken as a wrong birth date and left blank.
 
 So a player who has left drops off his old club's list, even before he plays for his new one. A nationality can be corrected by hand in `player_overrides`, for example Elliot Anderson as England. The nightly sync would overwrite a change made on `players` itself. Clicking his name opens a **player page** (`#/player/<id>`). A header shows his club, league, position, age, nationality and Ability (his current rank). Under it are key figures: world, league and position rank by Ability (among ranked players in the leagues with player data), this season's league minutes, goals and assists (saves for keepers), and an **evidence level**. The evidence level counts this season's minutes: Current is 900+, Limited is fewer, and Past seasons means none yet, so his Ability rests on earlier seasons and his age curve. Four tabs sit under it:
 - **Overview:**

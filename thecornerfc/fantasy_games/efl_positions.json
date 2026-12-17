@@ -1,5 +1,5 @@
 {
-  "_note": "Corrections for the EFL Fantasy tab: API-Football player id -> G, D, M or F. Everyone else keeps the position guessed from match data. _same: a duplicate id -> the id that holds his matches (shown once). _clubs_checked: clubs whose squad the owner has checked against Fantasy EFL; every player in their squad is listed.",
+  "_note": "Corrections for the EFL Fantasy tab: API-Football player id -> G, D, M or F. Everyone else keeps the position guessed from match data. _clubs_checked: clubs whose squad the owner has checked against Fantasy EFL; every player in their squad is listed (duplicate ids and missing squad members: thecornerfc/squad_corrections.json).",
   "283351": "M",
   "17844": "F",
   "138893": "F",
@@ -11,13 +11,10 @@
   "215873": "F",
   "20344": "D",
   "19772": "F",
-  "553836": "M",
-  "_same": {
-    "553836": 69651
-  },
   "_clubs_checked": [
     1373,
-    1345
+    1345,
+    1369
   ],
   "380688": "F",
   "546536": "F",
@@ -35,5 +32,17 @@
   "400340": "F",
   "18080": "F",
   "82432": "F",
-  "557398": "F"
+  "557398": "F",
+  "284280": "M",
+  "329352": "F",
+  "127118": "G",
+  "668514": "G",
+  "19726": "D",
+  "593008": "D",
+  "615943": "M",
+  "457033": "M",
+  "17965": "F",
+  "18597": "F",
+  "574709": "F",
+  "337858": "F"
 }

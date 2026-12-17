@@ -17,7 +17,9 @@ Clubs: +5 win, +3 draw, +2 more for an away win, +2 clean sheet, +2 for 2+ goals
 4+, from the match model's win / draw chances and Poisson goals.
 
 Not modelled: own goals (-3). Positions are API-Football's G/D/M/F from match data, corrected by
-efl_positions.json ({"player id": "D"}), since Fantasy EFL's own listing isn't read.
+efl_positions.json ({"player id": "D"}), since Fantasy EFL's own listing isn't read; its
+"_clubs_checked" clubs list their whole squad (config.squad_corrections adds the squad members
+API-Football leaves out and folds duplicate ids into one player).
 Gameweeks run Thursday to Wednesday (UK time), numbered from the week of the season's first match.
 """
 from collections import Counter, defaultdict
@@ -170,12 +172,9 @@ def position_overrides(path=POSITIONS_PATH):
 
 
 def roster_notes(path=POSITIONS_PATH):
-    """From efl_positions.json: ({duplicate id: the id that holds his matches} from "_same",
-    {club id} from "_clubs_checked": clubs whose whole squad the owner has checked against Fantasy EFL,
-    so every player in their squad is listed, expected to play or not)."""
-    doc = _positions_doc(path)
-    same = {int(k): int(v) for k, v in (doc.get('_same') or {}).items()}
-    return same, {int(t) for t in doc.get('_clubs_checked') or []}
+    """{club id} from efl_positions.json's "_clubs_checked": clubs whose whole squad the owner has
+    checked against Fantasy EFL, so every player in their squad is listed, expected to play or not."""
+    return {int(t) for t in _positions_doc(path).get('_clubs_checked') or []}
 
 
 SEASON_POSITION = {'Goalkeeper': 'G', 'Defender': 'D', 'Midfielder': 'M', 'Attacker': 'F'}
@@ -264,12 +263,14 @@ def payload(conn, now=None, doc=None, gameweeks=GAMEWEEKS):
     rates, priors = action_rates(lines, now)
     fallback = {**priors.get('CM', {k: 0.0 for k in ACTIONS}), 'clearances': 1.0, 'group': 'CM'}
     overrides = position_overrides()
-    same, checked = roster_notes()
+    from .. import config
+    same, joined = config.squad_corrections()
+    checked = roster_notes()
     players, cells = collect_players(teams_out, fixtures, gw_of, overrides, same, rates, fallback)
     squads = [(same.get(pid, pid), team) for pid, team in conn.execute(
         """select distinct on (player_id) player_id, team_id from team_squads
            where team_id = any(%s) or player_id = any(%s) order by player_id, fetched_at desc""",
-        [list(checked), list(overrides)]).fetchall()]
+        [list(checked), list(overrides)]).fetchall() if pid not in joined] + list(joined.items())
     in_checked = {pid for pid, team in squads if team in checked}
     # players with no real chance of playing in any gameweek shown are left out, unless the owner
     # listed him or checked his club's whole squad against Fantasy EFL; at a checked club, only

@@ -146,9 +146,30 @@ PLAYER_SEASON_FIELDS = ["minutes", "goals", "assists"]     # a player's "season"
 
 POSITION_SHARE = 0.25      # a position counts for the filter at this share of his starting minutes
 
-LISTED = """p.current_rank is not null and (p.rank_minutes >= 450 or exists (
-    select 1 from player_season_ranks r where r.player_id = p.player_id and r.season = any(%s)
-      and r.minutes >= 1500) or exists (select 1 from team_squads s where s.player_id = p.player_id))"""
+# The owner's squad corrections (config.squad_corrections): duplicate ids are left out (his matches
+# are under the other id), and a player API-Football's squad list leaves out counts as in his club's
+SAME, JOINED = config.squad_corrections()
+
+
+def _ids(ids):
+    return ", ".join(str(int(i)) for i in ids) or "null"
+
+
+def _pairs(pairs):
+    """A two-column SQL table of int pairs, written out (they come from the repository's own file)."""
+    pairs = [(int(a), int(b)) for a, b in pairs]
+    return f"(values {', '.join(f'({a}, {b})' for a, b in pairs)})" if pairs else "(select null::int, null::int where false)"
+
+
+# Listed: a ranked player with 450+ minutes in his last 20 appearances or a 1,500+ minute season
+# shown, and anyone in a current squad, ranked or not (owner, 2026-12-17: every squad player is
+# on the Players tab; one who hasn't played has no rank and sits at the end)
+LISTED = f"""p.player_id not in ({_ids(SAME)}) and (
+    (p.current_rank is not null and (p.rank_minutes >= 450 or exists (
+        select 1 from player_season_ranks r where r.player_id = p.player_id and r.season = any(%s)
+          and r.minutes >= 1500)))
+    or exists (select 1 from team_squads s where s.player_id = p.player_id)
+    or p.player_id in ({_ids(JOINED)}))"""
 
 
 def scouting_profiles(positions, apps, fixtures, now, ages=None):
@@ -274,13 +295,17 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     rank. Returns ({player: his club}, {"stored": whether the table was written,
     "future_seasons", "teams": the names of the players' clubs, "free": the players in the paid
     tier's free slice, "rows": site_player_rows' rows, for the social doc})."""
-    # Listed: 450+ minutes in his last 20 appearances, a 1,500+ minute season in the seasons
-    # shown (an established player back from injury, e.g. John Stones), or in a current squad
-    # (a new signing). His club: the squad he's in now (team_squads), else the club the weekly
-    # current-club check found this season (player_career_checks), else his last appearance.
+    # Listed (LISTED): 450+ minutes in his last 20 appearances, a 1,500+ minute season in the
+    # seasons shown (an established player back from injury, e.g. John Stones), or in a current
+    # squad (a new signing, or one yet to play: no rank, listed last). His club: the owner's
+    # correction (squad_corrections.json), else the squad he's in now (team_squads, his duplicate
+    # id's included), else the club the weekly current-club check found this season
+    # (player_career_checks), else his last appearance.
     # Nationality can be corrected by hand in player_overrides
     players = conn.execute(
-        f"""with club_league as (           -- each club's league: its latest league fixture
+        f"""with same(dup, real) as {_pairs(SAME.items())},
+            joined(player_id, team_id) as {_pairs(JOINED.items())},
+            club_league as (           -- each club's league: its latest league fixture
                 select distinct on (team_id) team_id, league_id from (
                     select f.home_team_id team_id, f.league_id, f.kickoff from fixtures f join leagues l using (league_id)
                     where l.type = 'League'
@@ -290,15 +315,24 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
                 order by team_id, kickoff desc),
             this_season as (select max(season) s from fixtures where league_id = any(%s))
            select p.player_id, p.name, p.rank_position, p.current_rank, p.rank_minutes, c.team_id,
-                  coalesce(cl.league_id, f.league_id), extract(year from age(p.birth_date))::int,
+                  coalesce(cl.league_id, f.league_id),
+                  -- no age for a birth date API-Football has wrong (a squad list's youngsters can come dated this year)
+                  case when extract(year from age(p.birth_date)) between 14 and 50 then extract(year from age(p.birth_date))::int end,
                   coalesce(o.nationality, p.nationality)
            from players p
            left join player_overrides o using (player_id)
-           join lateral (select fp.team_id, fp.fixture_id from fixture_players fp
-                         where fp.player_id = p.player_id order by fp.fixture_id desc limit 1) x on true
-           join fixtures f on f.fixture_id = x.fixture_id
-           left join lateral (select s.team_id from team_squads s where s.player_id = p.player_id
-                              order by (s.team_id = x.team_id) desc, s.fetched_at desc limit 1) sq on true
+           left join lateral (select fp.team_id, fp.fixture_id from fixture_players fp
+                              where fp.player_id = p.player_id order by fp.fixture_id desc limit 1) x on true
+           left join fixtures f on f.fixture_id = x.fixture_id
+           -- his club by hand (joined), else his squad entry or a duplicate id's (same)
+           left join lateral (select team_id from (
+                                  select j.team_id, true own, now() fetched_at from joined j where j.player_id = p.player_id
+                                  union all
+                                  select s.team_id, false, s.fetched_at from team_squads s where s.player_id = p.player_id
+                                  union all
+                                  select s.team_id, false, s.fetched_at from same m join team_squads s on s.player_id = m.dup
+                                  where m.real = p.player_id) s
+                              order by s.own desc, (s.team_id = x.team_id) desc, s.fetched_at desc limit 1) sq on true
            left join player_career_checks cc on cc.player_id = p.player_id
                 and cc.season = (select s from this_season) and cc.team_id is not null
            -- his last club, unless we have its current squad and he isn't in it (he has left and his
@@ -308,7 +342,7 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
                      else x.team_id end) team_id) c
            left join club_league cl on cl.team_id = c.team_id
            where {LISTED}
-           order by p.current_rank desc""", [config.MATCH_PLAYER_LEAGUES, PLAYER_SEASONS]).fetchall()
+           order by p.current_rank desc nulls last, p.name""", [config.MATCH_PLAYER_LEAGUES, PLAYER_SEASONS]).fetchall()
     season_ranks, estimated = defaultdict(dict), defaultdict(set)
     for player, season, rank, minutes in conn.execute(
             "select player_id, season, season_rank, minutes from player_season_ranks where season = any(%s)",
@@ -364,7 +398,7 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     if _has_column(conn, "public.players", "skills"):
         skills = dict(conn.execute("select player_id, skills from players where skills is not null and player_id = any(%s)",
                                    [[r[0] for r in players]]).fetchall())
-    rows = [[r[0], r[1], main_pos.get(r[0], r[2]), float(r[3]), r[4], r[5], r[6],
+    rows = [[r[0], r[1], main_pos.get(r[0], r[2]), None if r[3] is None else float(r[3]), r[4], r[5], r[6],
              [season_ranks[r[0]].get(y) for y in PLAYER_SEASONS], r[7],
              [i for i, y in enumerate(PLAYER_SEASONS) if y in estimated[r[0]]], r[8],
              pos_12m.get(r[0], []),
@@ -491,7 +525,7 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
     for r in rows:
         if ability(r) is not None and r[at["league"]] is not None:
             by_league[r[at["league"]]].append(ability(r))
-        if r[at["team"]] and r[at["league"]]:
+        if r[at["team"]] and r[at["league"]] and r[at["rank"]] is not None:
             club_league[r[at["league"]]].append(r[at["rank"]])
     league_place = {lg: _places(v) for lg, v in by_league.items()}
     club_place = {lg: _places(v) for lg, v in club_league.items()}
@@ -512,7 +546,7 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
         a, league, team = ability(r), r[at["league"]], r[at["team"]]
         placed = a is not None
         in_league = placed and league is not None
-        with_club = bool(team and league)
+        with_club = bool(team and league) and r[at["rank"]] is not None
         season = r[at["season"]]
         goals, assists = (season[PLAYER_SEASON_FIELDS.index("goals")], season[PLAYER_SEASON_FIELDS.index("assists")]) if season else (None, None)
         name = _decode(r[at["name"]])
