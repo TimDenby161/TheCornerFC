@@ -1,0 +1,31 @@
+@model List<PlayerRow>
+@{
+    var labels = Model.Where(p => p.Profile is not null).SelectMany(p => p.Profile!.Lines).Select(l => l.Label).Distinct();
+}
+<details class="scout-comparison">
+    <summary>Compare recent performance · @Model.Count players</summary>
+    <p class="page-note">Percentiles within each player's position group across leagues. 80 means 80% of peers recorded less. Lower is usually better for ↓. A dash means there is too little evidence. Open a name for the sample behind each figure.</p>
+    <div class="mc-scroll" role="region" tabindex="0" aria-label="Shortlisted player comparisons">
+        <table>
+            <thead><tr><th>Per 90 unless %</th>@foreach (var p in Model){<th scope="col"><a href="/player/@p.Id#pl-profile">@p.Name</a><br />@p.Pos · @p.TeamName</th>}</tr></thead>
+            <tbody>
+                <tr><th scope="row">Minutes</th>@foreach (var p in Model){<td>@(p.Profile is { } profile ? Js.Num(profile.Minutes) : "–")</td>}</tr>
+                @foreach (var label in labels)
+                {
+                    <tr>
+                        <th scope="row">@label</th>
+                        @foreach (var p in Model)
+                        {
+                            var metric = p.Profile?.Lines.FirstOrDefault(l => l.Label == label);
+                            <td>@if (metric is { } m)
+                                {
+                                    <div class="profile-meter" title="@Js.Num(m.Peers) peers"><span class="mc-bar"><span class="mc-fill sw-@m.Percentile"></span></span><b>@m.Percentile</b></div>
+                                }
+                                else {<text>–</text>}</td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</details>

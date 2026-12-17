@@ -33,8 +33,8 @@
             <div class="team-stat"><div class="team-stat-label">Minutes</div><div class="team-stat-value">@Js.Num(now.Minutes.Value)</div>@if (now.Apps is { } ap){<div class="team-stat-sub">@ap apps@(now.Starts is { } st ? $" · {st} started" : "")</div>}</div>
             @if (!Model.Keeper)
             {
-                <div class="team-stat"><div class="team-stat-label">Goals</div><div class="team-stat-value">@(now.Goals?.ToString() ?? "–")</div></div>
-                <div class="team-stat"><div class="team-stat-label">Assists</div><div class="team-stat-value">@(now.Assists?.ToString() ?? "–")</div></div>
+                <div class="team-stat"><div class="team-stat-label">Goals</div><div class="team-stat-value">@(now.Goals?.ToString() ?? "–")</div>@if (now.Goals is { } g){<div class="team-stat-sub">@Js.ToFixed(90.0 * g / now.Minutes.Value, 2) per 90</div>}</div>
+                <div class="team-stat"><div class="team-stat-label">Assists</div><div class="team-stat-value">@(now.Assists?.ToString() ?? "–")</div>@if (now.Assists is { } a){<div class="team-stat-sub">@Js.ToFixed(90.0 * a / now.Minutes.Value, 2) per 90</div>}</div>
             }
         </div>
         @if (now.Minutes < 900){<div class="page-note">Only @Js.Num(now.Minutes.Value) minutes so far: this season moves his Ability only a little until he plays more.</div>}
@@ -48,10 +48,45 @@
 
 @if (Model.Skills is { } sk)
 {
+    @if (Model.Profile is { } profile)
+    {
+        <div class="club-section pl-block" id="pl-profile">
+            <div class="modal-section">Recent performance · @sk.GroupName</div>
+            <div class="profile-sample"><b>@Js.Num(profile.Minutes) minutes</b> · @profile.Apps league appearances
+                @if (profile.Last != ""){<span> · Last played @profile.Last</span>}</div>
+            @if (profile.Minutes < 900)
+            {
+                <p class="page-note">Too few minutes for a position comparison. Players need 900 minutes in their last 20 league appearances within 540 days.</p>
+            }
+            else if (profile.Lines.Count == 0)
+            {
+                <p class="page-note">Too few comparable players or recorded actions to rank these measures.</p>
+            }
+            else
+            {
+                <p class="page-note">Each percentile shows the share of other @sk.Group players with a lower rate. An 80 means 80% recorded less. High volume can reflect team tactics. ↓ marks rates where lower is usually better.</p>
+                <table class="profile-table">
+                    <thead><tr><th>Per 90 unless %</th><th>Percentile</th><th>Peers</th></tr></thead>
+                    <tbody>
+                    @foreach (var line in profile.Lines)
+                    {
+                        <tr><th scope="row">@line.Label @if (line.Rate is { } rate){<small>@Js.ToFixed(rate, 2)</small>}</th>
+                            <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Percentile"></span></span><b>@line.Percentile</b></div></td>
+                            <td>@Js.Num(line.Peers)</td></tr>
+                    }
+                    </tbody>
+                </table>
+                <details class="page-note"><summary>Which players and matches count?</summary>
+                    <p>Up to 20 league appearances in the past 540 days, across clubs and roles. Each player needs 900 minutes. We compare players by listed position group across all covered leagues, without adjusting for club, league or possession. Ties share a percentile.</p>
+                    <p>We show a measure when at least 20 players qualify. Pass completion needs 100 attempts@(Model.Keeper ? " and save percentage needs 30 shots on target faced." : ", duel win rate needs 50 duels and dribble success needs 20 attempts.") A missing event can mean no action or incomplete coverage. <a href="/player/@Model.Id/matches">See recent matches</a>.</p>
+                </details>
+            }
+        </div>
+    }
     <div class="club-section pl-block" id="pl-skills">
         <div class="modal-section">Skills · as @sk.AGroup</div>
         <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows pl-skills">
-            <thead><tr><th>Skill</th><th>His score</th><th>Counts in his rank</th></tr></thead>
+            <thead><tr><th>Skill</th><th>Adjusted percentile</th><th>Role weight</th></tr></thead>
             <tbody>@foreach (var l in sk.Lines)
             {
                 <tr><td title="@l.Tip">@l.Label</td>
@@ -62,13 +97,15 @@
         {
             <div class="page-note">No skill scores yet: they need enough recent minutes in a league with match-by-match player data.</div>
         }
+        <p class="page-note">Ability estimates his current level from club strength, age, playing time and performances over multiple seasons. The recent skill percentiles above are separate comparisons. They do not add up to Ability.</p>
         @if (sk.Group == "GK")
         {
-            <div class="page-note">Each keeper skill is where he stands among the keepers we rate, 0 to 100, over the same matches as his rank, pulled down if his clubs play below the main leagues' level. Goals prevented is his team's xG conceded less the goals he let in: the data has no post-shot xG, so the defence in front of him counts too. His rank uses save %, pass accuracy and goals conceded per 90. <a href="/methodology#terms">How player ratings work</a>.</div>
+            <p class="page-note">The keeper model weights save percentage at 50%, pass completion at 25% and goals conceded per 90 at 25%. Goals prevented compares team xG conceded with goals allowed. There is no post-shot xG, so the defence in front of him counts too.</p>
         }
         else
         {
-        <div class="page-note">His score in each skill is where he stands among the regulars of the positions that use it, 0 to 100, over the same matches as his rank, after allowing for how much easier or harder his league makes that skill, and pulled down if his clubs play below the main leagues' level. His Ability starts from the strength of the clubs he has been a regular for; his stats then move it up or down, each skill counting by its share in @sk.AGroup's mix: by up to about 15 points, and up to twice that at the strongest clubs. A skill that isn't part of @sk.AGroup's rank shows "–": it is scored only for the positions that use it, against players of those positions. A position rank in another position uses that position's mix. <a href="/methodology#terms">How player ratings work</a>.</div>
+            <p class="page-note">The role weights describe the performance part of the model, with each skill counting by its share in @sk.AGroup's mix. Skill scores compare regulars across roles that use each skill, with adjustments for league, club level and minutes. Goals and shots on target measure scoring output, not finishing relative to chance quality.</p>
         }
+        <a class="page-note" href="/methodology#terms">How player ratings work</a>
     </div>
 }

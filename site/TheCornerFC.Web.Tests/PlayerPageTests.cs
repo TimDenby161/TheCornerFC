@@ -1,4 +1,5 @@
 using System.Net;
+using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Tests;
 
@@ -84,6 +85,30 @@ public class PlayerPageTests
             return StubHandler.Json(r.RequestUri.Query.Contains("p_key=site&") ? SkillSite : "null");
         });
         return await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/player/129033");
+    }
+
+    [Fact]
+    public async Task Same_role_percentiles_show_the_sample_and_keep_zero_distinct_from_missing()
+    {
+        var row = SkillRow.Replace("\"finishing\":40.2", """
+            "recent_apps":20,"recent_mins":1500,"recent_last":20261210,"pct_goals":0,"n_goals":212,"rate_goals":0,"pct_duels_pct":81,"n_duels_pct":193
+            """);
+        var html = await Skills(row);
+        Assert.Contains("Recent performance · centre-back", html);
+        Assert.Contains("1,500 minutes", html);
+        Assert.Contains("10 Dec 2026", html);
+        Assert.Contains("Duel win %", html);
+        Assert.Contains("sw-81", html);
+        Assert.Contains("<td>193</td>", html);
+        Assert.Contains("sw-0\"", html);
+        Assert.DoesNotContain("Successful dribbles", html);
+        var thin = await Skills(row.Replace("1500", "400"));
+        Assert.Contains("Too few minutes", thin);
+        Assert.DoesNotContain("profile-table", thin);
+        Assert.DoesNotContain("profile-table", await Skills(LockedRow));
+        Assert.DoesNotContain("profile-table", await Skills(SkillRow));
+        Assert.Null(Players.SkillScore(new() { ["passing"] = 30 }, "finishing"));
+        Assert.Equal(0, Players.SkillScore(new() { ["finishing"] = 0 }, "finishing"));
     }
 
     [Fact]

@@ -38,6 +38,34 @@ public class ListPageTests
         return (r.StatusCode, await r.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shortlist_compares_same_role_profiles_only_for_subscribers(bool paywall)
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            var uri = r.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("site_player_facets"))
+                return StubHandler.Json("""{"positions":{},"clubs":[],"nats":[],"minutes":1800,"age":[16,42],"ability":[10,95]}""");
+            if (uri.AbsolutePath.EndsWith("site_players"))
+                return StubHandler.Json("""
+                    {"total":2,"counts":[],"paywall":PAYWALL,"rows":[
+                      [1,"Smith","ST",[81],{"recent_mins":950,"recent_apps":15,"pct_goals":92,"n_goals":300}],
+                      [2,"Jones","ST",[74],{"recent_mins":1750,"recent_apps":20,"pct_goals":51,"n_goals":300}]]}
+                    """.Replace("PAYWALL", paywall ? "true" : "false"));
+            if (uri.Query.Contains("p_key=site&"))
+                return StubHandler.Json(Site.Insert(Site.IndexOf('{') + 1, """
+                    "player_fields":["id","name","position","seasons","skills"],"player_seasons":[2026],
+                    """));
+            return Answer(r);
+        });
+        var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/players?list=1,2");
+        Assert.Equal(!paywall, html.Contains("Compare recent performance"));
+        Assert.Equal(!paywall, html.Contains("sw-92"));
+        Assert.Equal(!paywall, html.Contains("sw-51"));
+    }
+
     [Fact]
     public async Task Clubs_lists_every_club_with_its_ratings_and_the_menu()
     {

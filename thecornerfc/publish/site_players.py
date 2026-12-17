@@ -151,7 +151,82 @@ LISTED = """p.current_rank is not null and (p.rank_minutes >= 450 or exists (
       and r.minutes >= 1500) or exists (select 1 from team_squads s where s.player_id = p.player_id))"""
 
 
-def export_players(conn, out_dir=OUT_DIR, rankings=()):
+def scouting_profiles(positions, apps, fixtures, now):
+    """Same-role event percentiles, independent of the rating, over recent league appearances.
+    Only derived ranks and sample sizes go into the subscriber payload, never the feed's counts.
+    """
+    from bisect import bisect_left
+    from datetime import timedelta
+    from ..models.player_ratings import SKILL_SAMPLE_MINUTES, STATS, WINDOW_APPS, WINDOW_DAYS
+    from ..models.positions import GROUPS
+
+    since = now - timedelta(days=WINDOW_DAYS)
+    dates = {f[0]: f[1] for f in fixtures if since <= f[1] <= now and f[2] in config.MATCH_PLAYER_LEAGUES}
+    recent = defaultdict(list)
+    for r in apps:
+        if r[0] in dates and r[2] in positions and r[3] > 0 and r[10] in config.FINISHED_STATUSES:
+            recent[r[2]].append(r)
+
+    fields = {name: i for i, name in enumerate(STATS[3:], 11)}
+    profiles, values = {}, {}
+    peers = defaultdict(list)
+    for pid, rows in recent.items():
+        group = GROUPS.get(positions[pid])
+        if not group:
+            continue
+        rows = sorted(rows, key=lambda r: (dates[r[0]], r[0]), reverse=True)[:WINDOW_APPS]
+        mins = sum(r[3] for r in rows)
+        profiles[pid] = {"recent_mins": mins, "recent_apps": len(rows),
+                         "recent_last": int(dates[rows[0][0]].strftime("%Y%m%d"))}
+        if mins < SKILL_SAMPLE_MINUTES:
+            continue
+
+        # A null event in a covered match commonly means no action. With no observations
+        # anywhere in the window we cannot distinguish no actions from a missing feed.
+        totals = {key: sum(r[i] or 0 for r in rows) for key, i in fields.items()
+                  if any(r[i] is not None for r in rows)}
+        counts = ("passes", "conceded") if group == "GK" else (
+            "goals", "shots_on", "assists", "key_passes", "passes", "dribbles_won",
+            "tackles", "interceptions", "blocks", "duels_won", "dribbled_past")
+        if "goals_conceded" in totals:
+            totals["conceded"] = totals["goals_conceded"]
+        rates = {k: totals[k] * 90 / mins for k in counts if k in totals}
+
+        # Neither a tiny denominator nor impossible completion counts merit a ranking.
+        for key, won, attempts, minimum in (
+                ("pass_acc", "passes_accurate", "passes", 100),
+                ("save_pct", "saves", "goals_conceded", 30),
+                ("duels_pct", "duels_won", "duels", 50),
+                ("dribble_pct", "dribbles_won", "dribbles", 20)):
+            if key != "pass_acc" and (key == "save_pct") != (group == "GK"):
+                continue
+            if won not in totals or attempts not in totals:
+                continue
+            denominator = totals[attempts] + (totals[won] if key == "save_pct" else 0)
+            if key != "save_pct" and any((r[fields[won]] or 0) > (r[fields[attempts]] or 0) for r in rows):
+                continue
+            if denominator >= minimum and 0 <= totals[won] <= denominator:
+                rates[key] = totals[won] / denominator
+
+        values[pid] = (group, rates)
+        for key, rate in rates.items():
+            peers[group, key].append(rate)
+    for sample in peers.values():
+        sample.sort()
+    for pid, (group, rates) in values.items():
+        for key, rate in rates.items():
+            sample = peers[group, key]
+            if len(sample) < 20:
+                continue
+            # Strictly lower, excluding himself. Equal rates tie, including zero goals.
+            profiles[pid]["pct_" + key] = round(100 * bisect_left(sample, rate) / (len(sample) - 1))
+            profiles[pid]["n_" + key] = len(sample) - 1
+            if key in ("goals", "assists"):
+                profiles[pid]["rate_" + key] = round(rate, 2)
+    return profiles
+
+
+def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     """Current player ranks and season ranks, as rows of the site.players table (store_players).
     A season rank is the player's average rank across that season (after each match, weighted by
     minutes; player_season_ranks), blank if he didn't play in these leagues. Line-ups aren't
@@ -261,6 +336,12 @@ def export_players(conn, out_dir=OUT_DIR, rankings=()):
         "select team_id, name from teams where team_id = any(%s)", [list({r[5] for r in players if r[5]})])}
     log.info("Exported %d player ranks", len(players))
     site_rows = site_player_rows(rows, rankings, skills, _player_trends(conn, [r[0] for r in players]))
+    if evidence is not None:
+        profiles = scouting_profiles({r[0]: r[2] for r in rows}, *evidence)
+        # Only the last, subscriber-only field. Keep the database sort keys separate.
+        for row in site_rows:
+            if profile := profiles.get(row["player_id"]):
+                row["data"][-1] = {**(row["skills"] or {}), **profile}
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions
     return {r[0]: r[5] for r in players}, {"stored": stored, "future_seasons": future_seasons, "teams": teams,
@@ -667,7 +748,7 @@ def cut_player_page(page):
             "matches": [[None if i == at else v for i, v in enumerate(m)] for m in page["matches"]], "cut": True}
 
 
-def export_player_pages(conn, out_dir=OUT_DIR, detail=None, free=None):
+def export_player_pages(conn, out_dir=OUT_DIR, detail=None, free=None, evidence=None):
     """One small file per listed player for his page: .export/players/<player_id>.json, with his
     stats per season and club, his last PLAYER_MATCHES appearances (with his rank going into each)
     and his injury status for his next fixture ([fixture, type, ban]: no medical reason), plus his
@@ -677,8 +758,8 @@ def export_player_pages(conn, out_dir=OUT_DIR, detail=None, free=None):
     from ..pipeline.cache import finished_fixtures
     from ..models.player_ratings import _appearances, _other_seasons
     ids = [r[0] for r in conn.execute(f"select player_id from players p where {LISTED}", [PLAYER_SEASONS])]
-    apps, fixtures, other = _appearances(conn), finished_fixtures(conn), _other_seasons(conn)
-    pages = build_player_pages(ids, apps, fixtures, other)
+    apps, fixtures = evidence[:2] if evidence is not None else (_appearances(conn), finished_fixtures(conn))
+    pages = build_player_pages(ids, apps, fixtures, _other_seasons(conn))
     fids = sorted({m[0] for p in pages.values() for m in p["matches"]})
     ranks = {(fid, player): float(rank) for fid, player, rank in conn.execute(
         """select fixture_id, player_id, player_rank from fixture_player_ranks

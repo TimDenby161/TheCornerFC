@@ -15,6 +15,7 @@ public sealed class IndexModel(Database db) : PlayerPageModel(db)
     public NextMatch? Next { get; private set; }
     public (string Cls, string Text)? Status { get; private set; }
     public List<PlayerPage.Chip> Chips { get; private set; } = [];
+    public PlayerProfile.View? Profile { get; private set; }
     public bool Keeper { get; private set; }
     public string? Listed { get; private set; }
     public PlayerSkills.View? Skills { get; private set; }
@@ -56,6 +57,7 @@ public sealed class IndexModel(Database db) : PlayerPageModel(db)
         }
         Chips = PlayerPage.PositionChips(p.Position, p.Rank, p.PositionRanks, Doc?.Positions);
         Keeper = p.Position is not null && Names.GroupOf.GetValueOrDefault(p.Position) == "GK";
+        Profile = PlayerProfile.Of(p, Paywall);
         Listed = inj is null ? null : InjType() == "Questionable" ? "doubtful" : Suspended() ? "suspended" : "out";
         return null;
     }

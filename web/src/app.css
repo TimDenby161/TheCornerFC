@@ -310,9 +310,66 @@ body[data-tab="changes"] main { max-width: none; }
 .skill-pick:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 2px; }
 
 table.leaderboard.players :is(th, td).col-skill { width: 108px; text-align: center; white-space: nowrap; padding-left: 2px; padding-right: 2px; }
+
+  /* Players — keep the current search visible when the filter panel is folded. */
+  .scout-tools { margin-bottom: 10px; color: var(--text-secondary); font-size: 13px; }
+  .scout-line { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+  .scout-line strong { color: var(--text-primary); font-size: 16px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  .scout-line a, .scout-line button { border-radius: 4px; display: inline-flex; align-items: center; min-height: 30px; padding: 3px 8px;
+    font: inherit; font-weight: 600; color: var(--text-primary); background: var(--chip-bg); border: 1px solid transparent;
+    text-decoration: none; cursor: pointer; overflow-wrap: anywhere; }
+  .scout-line .scout-reset { background: transparent; text-decoration: underline; text-underline-offset: 3px; }
+  .scout-quick { margin-top: 7px; }
+  .scout-quick a { background: transparent; border-color: var(--border); }
+  .scout-count button { margin-left: auto; border-color: var(--border); background: transparent; }
+  .scout-applied:not(:empty), .scout-help { margin-top: 6px; }
+  .scout-line button[hidden] { display: none; }
+  .scout-line :is(a,button):is(:hover,:focus-visible,[aria-current],.scout-active) { background: var(--text-primary); color: var(--surface-1); }
+  #scout-note:not(:empty) { padding-top: 8px; }
+  .scout-star { flex: none; width: 26px; height: 30px; padding: 0; border: 0; background: transparent;
+    font: 21px/1 sans-serif; color: var(--text-muted); cursor: pointer; }
+  .scout-star:is(:hover,[aria-pressed=true]) { color: var(--text-primary); background: var(--chip-bg); }
+  @container (max-width: 449px) {
+    table.leaderboard.players:not(.years):has(.col-skill) .col-ga { display: none; }
+    table.leaderboard.players:not(.years) .pl-cell { gap: 4px; }
+    table.leaderboard.players:not(.years) :is(th, td).col-skill { width: 48px; }
+    table.leaderboard.players:not(.years) th.col-skill a { font-size: 0; }
+    table.leaderboard.players:not(.years) th.col-skill a::after { content: "Skill"; font-size: 10px; }
+  }
+  @container (max-width: 379px) {
+    table.leaderboard.players:not(.years) .pl-cell .pl-badge-link,
+    table.leaderboard.players:not(.years) .pl-cell .pl-badge { display: none; }
+  }
+  @container (max-width: 329px) {
+    table.leaderboard.players:not(.years) .pl-cell .pl-flag { display: none; }
+  }
+  @media (max-width: 520px) {
+    .scout-line { font-size: 12px; gap: 4px; }
+    .scout-line a, .scout-line button { padding: 3px 6px; min-height: 34px; }
+  }
 /* Clubs: the search box with the OVR / ATT / DEF switch at its right */
 .clubs-bar { display: flex; align-items: flex-start; gap: 8px; }
 .clubs-bar .table-search { flex: 1 1 auto; min-width: 0; }
 .clubs-bar .seg { align-self: stretch; margin-bottom: 10px; }
 .clubs-bar .seg a.seg-link { display: inline-flex; align-items: center; }
 @media (min-width: 1160px) { .clubs-bar .seg { margin-bottom: 8px; } }
+
+/* Individual action rates and the number of other regulars behind each comparison. */
+.profile-sample { font-size: 13px; color: var(--text-secondary); }
+.profile-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.profile-table :is(td, th) { padding: 8px 2px; border-bottom: 1px solid var(--gridline); text-align: right; }
+.profile-table thead { color: var(--text-secondary); font-size: 12px; }
+.profile-table th:first-child { text-align: left; font-weight: 600; }
+.profile-table small { color: var(--text-secondary); font-size: 12px; margin-left: 4px; }
+.profile-table :nth-child(2):is(th, td) { width: 38%; }
+.profile-meter { display: flex; align-items: center; gap: 6px; }
+.profile-meter b { min-width: 3ch; }
+.profile-meter .mc-bar { flex: 1; }
+#pl-profile summary { cursor: pointer; font-weight: 700; padding-block: 6px; }
+.scout-comparison { border-top: 2px solid var(--text-primary); margin-bottom: 8px; font-size: 13px; }
+.scout-comparison summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+.scout-comparison table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.scout-comparison :is(td,th) { text-align: right; padding: 7px; border-bottom: 1px solid var(--gridline); min-width: 108px; }
+.scout-comparison th:first-child { position: sticky; left: 0; background: var(--surface-1); text-align: left; min-width: 120px; }
+.scout-comparison thead th { font-size: 12px; color: var(--text-secondary); }
+.scout-comparison a { color: var(--text-primary); font-size: 14px; }

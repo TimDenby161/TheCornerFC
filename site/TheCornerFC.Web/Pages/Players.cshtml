@@ -54,11 +54,11 @@
     }
 }
 @* a choice made on the page swaps these parts for the server's new ones, in place (table.js) *@
-<section class="panel" data-tab="table" data-active="true" data-swap-forms data-swap="exclude-filter pos-filter skill-filter table-filters filters-n search-keep">
+<section class="panel" data-tab="table" data-active="true" data-swap-forms data-swap="exclude-filter pos-filter skill-filter table-filters filters-n search-keep scout-summary">
     <div id="table-side">
         <div class="side-stick">
             <div class="more-panel" id="more-panel">
-                @await Html.PartialAsync("_ExcludeChips", (Model.Ch.ExcludedList.ToList(), "/players", Model.Choices("ex", "q"), "player"))
+                @await Html.PartialAsync("_ExcludeChips", (Model.Ch.ExcludedList.ToList(), "/players", Model.Choices("ex"), "player"))
                 <div id="range-filter" data-island="player-ranges">@Props(new { ranges = rangeProps })
                     <div class="pos-head"><span>Ranges</span>
                         <button type="button" class="pos-clear" hidden="@(Model.RangesOn == 0 ? "hidden" : null)">Clear</button></div>
@@ -70,7 +70,7 @@
                 <div id="age-filter" data-island="player-age">@Props(SliderProps("age", "Age", ["age-min", "age-max"]))@{ DualRange("age", "Age", ["age-min", "age-max"]); }</div>
                 <div id="pos-filter">
                     <form class="contents" method="get" action="/players">
-                        @foreach (var (k, v) in Model.Choices("pos", "sort")) { <input type="hidden" name="@k" value="@v" /> }
+                        @foreach (var (k, v) in Model.Choices("pos")) { <input type="hidden" name="@k" value="@v" /> }
                         <div class="pos-head"><span>Position</span>
                             <button type="submit" class="pos-clear" hidden="@(Model.Ch.Positions.Count == 0 ? "hidden" : null)">Clear</button></div>
                         <div class="pitch">
@@ -88,7 +88,7 @@
                 <div id="skill-filter">
                     <form class="contents" method="get" action="/players">
                         @foreach (var (k, v) in Model.Choices("sort")) { <input type="hidden" name="@k" value="@v" /> }
-                        <div class="pos-head"><span>Skill</span>
+                        <div class="pos-head"><span>Sort by skill</span>
                             @if (Players.SkillOf(Model.Ch.Sort) is not null){<button type="submit" name="sort" value="" class="pos-clear">Clear</button>}</div>
                         <div class="skill-picks">
                             @foreach (var s in Players.AllSkills)
@@ -112,7 +112,7 @@
                     <div class="who-chips" id="who-chips">@foreach (var c in Model.Clubs){<button type="button" class="who-chip" title="Remove">@Markup.Crest(c.Id, c.Name)@c.Name<span class="x" aria-hidden="true">×</span></button>}@foreach (var n in Model.Nats){<button type="button" class="who-chip" title="Remove">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}else{<span class="kind">Nat</span>}@n.Name<span class="x" aria-hidden="true">×</span></button>}</div>
                 </div>
             </div>
-            @await Html.PartialAsync("_FilterMenu", (Model.Menu, "table-filters", "/players", Model.Choices("c", "q"), "c"))
+            @await Html.PartialAsync("_FilterMenu", (Model.Menu, "table-filters", "/players", Model.Choices("c"), "c"))
             <button type="button" class="filter-chip" id="more-filters" aria-expanded="false" aria-controls="more-panel">
                 <text>Filters</text><span class="n" id="filters-n" hidden="@(Model.FiltersOn == 0 ? "hidden" : null)">@(Model.FiltersOn == 0 ? "" : Model.FiltersOn)</span><span class="caret" aria-hidden="true">▾</span>
             </button>
@@ -123,16 +123,69 @@
         <span id="search-keep">@foreach (var (k, v) in Model.Choices("q")) { <input type="hidden" name="@k" value="@v" /> }</span>
         <input type="search" name="q" id="table-search" class="table-search" placeholder="Search players or clubs" aria-label="Search" value="@Model.Ch.Search" autocomplete="off" data-live-search="#table-wrap" />
     </form>
+    <div class="scout-tools" id="scout-tools" data-limit="@Players.ShortlistLimit">
+        <div id="scout-summary">
+            <div class="scout-line scout-count">
+                <strong role="status">@Js.Num(Model.Total) @(Model.Total == 1 ? "player" : "players")</strong>
+                <button type="button" id="shortlist" hidden></button>
+            </div>
+            <div class="scout-line scout-applied">
+                @if (Model.Ch.Shortlist is not null)
+                {
+                    <a href="@Model.Address(Model.Choices("list"))" class="scout-active">Shortlist ×</a>
+                }
+                @if (Model.Ch.Filter != "all"){<a href="@Model.Address(Model.Choices("c"))">@Model.Menu.Name ×</a>}
+                @if (Model.Ch.ExcludedList.Count > 0){<a href="@Model.Address(Model.Choices("ex"))">Excluded · @Model.Ch.ExcludedList.Count ×</a>}
+                @foreach (var k in new[] { "age", "mins", "ab", "crank" })
+                {
+                    if (Model.RangeNow(k) is null) { continue; }
+                    var slider = Model.Sliders[k];
+                    <a href="@Model.Address(Model.Choices(k))">@(k == "age" ? "Age" : Players.RangeInfo[k].Label) @Players.RangeLabel(k, slider.Stops, slider.A, slider.B) ×</a>
+                }
+                @if (Model.Ch.Positions.Count > 0){<a href="@Model.Address(Model.Choices("pos"))">@string.Join(" / ", Model.Ch.Positions) ×</a>}
+                @if (Model.Clubs.Count > 0){<a href="@Model.Address(Model.Choices("club"))">@(Model.Clubs.Count == 1 ? Model.Clubs[0].Name : $"{Model.Clubs.Count} clubs") ×</a>}
+                @if (Model.Nats.Count > 0){<a href="@Model.Address(Model.Choices("nat"))">@(Model.Nats.Count == 1 ? Model.Nats[0].Name : $"{Model.Nats.Count} nationalities") ×</a>}
+                @if (Model.Ch.Sort != Model.Now)
+                {
+                    var sort = Model.Ch.Sort;
+                    var label = sort switch { "age" => "Youngest first", "ga" => "Goals + assists", _ when Players.SkillOf(sort) is { } key => Players.AllSkills.First(x => x.Key == key).Label, _ => SeasonName(int.Parse(sort[1..])) };
+                    <a href="@Model.SortHref(Model.Now)">Sort · @label ×</a>
+                }
+                @if (Model.FiltersOn > 0 || Model.Ch.Search != "" || Model.Ch.Filter != "all" || Model.Ch.Sort != Model.Now)
+                {
+                    <a class="scout-reset" href="@Model.Address(Model.Choices("age", "mins", "ab", "crank", "pos", "nat", "club", "ex", "q", "sort", "c"))">Clear filters</a>
+                }
+            </div>
+            <div class="scout-line scout-quick">
+                @foreach (var (key, value, label) in new[] { ("age", "-20", "Under 21"), ("age", "-23", "Under 24"), ("mins", "900-", "900+ mins in last 20") })
+                {
+                    var q = Model.Choices(key);
+                    var active = Model.RangeNow(key) == value;
+                    if (!active) { q[key] = value; }
+                    <a href="@Model.Address(q)" aria-current="@(active ? "true" : null)" title="@(key == "mins" ? "Minutes over the last 20 appearances" : label)">@label</a>
+                }
+            </div>
+            @if (Model.Paywall && Players.SkillOf(Model.Ch.Sort) is not null)
+            {
+                <div class="scout-help">Players are sorted by skill. Scores are visible to subscribers.</div>
+            }
+        </div>
+        <div id="scout-note" role="status"></div>
+    </div>
     <div id="table-wrap" data-column-tips data-season-tips data-fit-table="@(Model.Wide ? "capped" : "")">
         @if (Model.Rows.Count > 0)
         {
+            @if (Model.Ch.Shortlist is not null && Model.Rows.Count > 1 && Model.Rows.Any(p => p.Profile?.Lines.Count > 0))
+            {
+                @await Html.PartialAsync("_PlayerComparison", Model.Rows)
+            }
             <div class="table-scroll">
                 <table class="leaderboard players@(Model.B.Years ? " years" : "")" data-seasons="@string.Join(',', seasons)">
                     <thead>
                         <tr>
                             <th data-tip="Position in this list, in the current sort order.">#</th>
                             <th data-tip="Player, with his club's badge (click it for the club's page) and his country's flag (click it for the national team).">Player</th>
-                            <th class="num" data-tip="Position: the role he has started in most over his last 20 appearances.">Pos</th>
+                            <th class="num" data-tip="Position by starting minutes over the last year, falling back to recent appearances.">Pos</th>
                             @{ SortTh("age", "col-age", "Age today (sorts youngest first). Click to sort.", "Age"); }
                             <th class="num col-wrank" data-tip="World rank: his place among every listed player by Ability, whatever this list is filtered or sorted by.">World</th>
                             <th class="num col-lrank" data-tip="League rank: his place by Ability among the listed players in his club's league.">Lg</th>
@@ -170,7 +223,7 @@
         }
         else
         {
-            <div class="empty-state">No players match these filters.</div>
+            <div class="empty-state">No players match. Try removing a filter or widening the age or minutes range.</div>
         }
     </div>
 </section>

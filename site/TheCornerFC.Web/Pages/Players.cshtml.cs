@@ -65,6 +65,7 @@ public sealed class PlayersModel(Database db) : PageModel
         // frees a slot the next key added takes, so its order would no longer be the address's)
         var q = new Dictionary<string, string>();
         void Add(string k, string v) { if (!without.Contains(k)) q[k] = v; }
+        if (Ch.Shortlist is { } ids) Add("list", ids.Count == 0 ? "0" : string.Join(',', ids));
         if (Ch.Filter != "all") Add("c", Ch.Filter);
         if (Ch.ExcludedList.Count > 0) Add("ex", string.Join('|', Ch.ExcludedList));
         if (Ch.Search != "") Add("q", Ch.Search);

@@ -321,7 +321,11 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     store_matches(conn, matches, explained)
     export_methodology(conn, out_dir, now)
     export_model_changes(conn, out_dir, now, example=worked_example(matches, explained, teams, competitions))
-    player_team, listed = export_players(conn, out_dir, rankings)
+    # The profiles and match logs share one read of the appearance cache.
+    from ..models.player_ratings import _appearances
+    from ..pipeline.cache import finished_fixtures
+    evidence = (_appearances(conn), finished_fixtures(conn), now)
+    player_team, listed = export_players(conn, out_dir, rankings, evidence)
     export_injuries(conn, out_dir, listed["free"])
     # the players are rows of site.players: the site asks for the ones a view shows, and needs the
     # order of a row, the seasons and the names of their clubs outside the rankings
@@ -333,7 +337,8 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     detail = export_player_seasons(conn, out_dir)
     export_clubs(conn, out_dir, _club_positions(player_team, detail["positions"]))
     export_leagues(conn, out_dir)
-    export_player_pages(conn, out_dir, detail, listed["free"])
+    export_player_pages(conn, out_dir, detail, listed["free"], evidence)
+    del evidence
     export_fantasy(conn, out_dir)
     fantasy = export_fantasy_predictions(conn)
     # the figures for the Instagram and X posts, read by the posting run with a secret word

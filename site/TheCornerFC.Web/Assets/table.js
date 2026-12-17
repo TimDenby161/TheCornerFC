@@ -162,7 +162,7 @@
 	// ---- A row opens its club's page, wherever on it the click lands
 	document.addEventListener('click', (e) => {
 		const row = e.target.closest('tr[data-href]');
-		if (row && !e.target.closest('a')) location.href = row.dataset.href;
+		if (row && !e.target.closest('a, button')) location.href = row.dataset.href;
 	});
 
 	// ---- The rest of a long list's rows arrive 100 at a time as its bottom scrolls into view, so
@@ -187,6 +187,7 @@
 				// (a list that has changed meanwhile keeps its own rows)
 				if (location.search !== key || body.rows.length !== at || !sentinel.isConnected) return;
 				const got = rows.content.querySelectorAll('tr').length;
+				paintShortlist(rows.content);
 				body.append(rows.content);
 				if (!got || body.rows.length >= total) { seen.disconnect(); sentinel.remove(); return; }
 			} catch { /* the list stays as it is; scrolling again asks again */ } finally { busy = false; }
@@ -227,6 +228,7 @@
 			document.title = page.title;
 			if (how === 'push') history.pushState({ swapped: true }, '', url);
 			else if (how === 'replace') history.replaceState({ swapped: true }, '', url);
+			paintShortlist();
 			wrap.fitAgain?.();
 			moreRows(wrap);
 		} catch {
@@ -234,6 +236,71 @@
 		}
 	}
 	const address = (q) => { for (const [k, v] of [...q]) if (!v) q.delete(k); return `${location.pathname}${q.size ? `?${q}` : ''}`; };
+
+	// Only IDs are saved. Opening the list asks the normal Players page for current,
+	// access-controlled rows. A link from another scout never overwrites this browser's picks.
+	const tools = document.getElementById('scout-tools');
+	const storageKey = 'fc.shortlist';
+	const saved = new Set();
+	function paintShortlist(root = document) {
+		if (!tools) return;
+		for (const star of root.querySelectorAll('[data-save]')) {
+			const on = saved.has(star.dataset.save);
+			star.hidden = false;
+			star.setAttribute('aria-pressed', String(on));
+			star.textContent = on ? '★' : '☆';
+		}
+		const view = document.getElementById('shortlist');
+		view.hidden = false;
+		view.textContent = '★ My shortlist · ' + saved.size;
+		view.title = 'Show all players starred in this browser';
+	}
+	if (tools) {
+		const note = document.getElementById('scout-note');
+		const limit = Number(tools.dataset.limit);
+		function readSaved() {
+			try {
+				const ids = (localStorage.getItem(storageKey) || '').split(',');
+				saved.clear();
+				for (const id of ids.slice(0, limit)) if (/^[1-9][0-9]{0,9}$/.test(id)) saved.add(id);
+			} catch { /* storage unavailable */ }
+			paintShortlist();
+		}
+		readSaved();
+		addEventListener('pageshow', readSaved);
+		addEventListener('storage', (e) => { if (e.key === storageKey || !e.key) readSaved(); });
+		section.addEventListener('click', (e) => {
+			const star = e.target.closest('[data-save]');
+			const link = e.target.closest('#scout-summary a');
+			if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+				e.preventDefault();
+				swapTo(link.href, { history: 'push' });
+				return;
+			}
+			if (e.target.closest('#shortlist')) {
+				if (!saved.size) { note.textContent = 'Star a player to save them in this browser.'; return; }
+				note.textContent = '';
+				swapTo('/players?list=' + [...saved].join(','), { history: 'push' });
+				return;
+			}
+			if (!star) return;
+			const id = star.dataset.save;
+			const q = new URLSearchParams(location.search);
+			const viewingOwn = q.get('list') === [...saved].join(',');
+			note.textContent = '';
+			if (saved.has(id)) saved.delete(id);
+			else if (saved.size < limit) saved.add(id);
+			else { note.textContent = 'Shortlist full. Remove a player to add another.'; return; }
+			try { localStorage.setItem(storageKey, [...saved].join(',')); }
+			catch { note.textContent = 'Browser storage unavailable. These stars last until you leave the page.'; }
+			paintShortlist();
+			if (viewingOwn) {
+				if (saved.size) q.set('list', [...saved].join(','));
+				else q.delete('list');
+				swapTo(address(q));
+			}
+		});
+	}
 
 	// The search narrows the list as it is typed
 	document.querySelectorAll('input[data-live-search]').forEach((input) => {

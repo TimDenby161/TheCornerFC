@@ -211,24 +211,35 @@ public class PlayersTests
     }
 
     [Fact]
-    public void The_side_filters_go_too_and_a_picked_club_shows_whatever_league_is_selected()
+    public void Shortlists_narrow_both_results_and_counts_and_never_expand_to_everyone()
+    {
+        var ch = Choose("e:2", search: "smith", clubs: [42, 33]) with { Shortlist = Players.ShortlistIds("9,9,-1,0,abc,17") };
+        Assert.Equal("[9,17]", Json(Ask(ch)["p_ids"]!));
+        Assert.Equal("[9,17]", Json(Players.CountParams(Site, ch)["p_ids"]!));
+        Assert.Equal("[42]", Json(Ask(ch)["p_teams"]!));
+        Assert.Equal("[]", Json(Ask(ch with { Shortlist = Players.ShortlistIds("bad") })["p_ids"]!));
+        Assert.Equal(Players.ShortlistLimit, Players.ShortlistIds(string.Join(',', Enumerable.Range(1, 200))).Count);
+    }
+
+    [Fact]
+    public void Club_picks_respect_competitions_and_exclusions()
     {
         Assert.Equal("""{"p_age":[null,21],"p_crank":[null,50],"p_sort":"s0"}""",
             Json(Ask(Choose(ranges: new() { ["age"] = new(null, 21), ["crank"] = new(null, 50) }))));
         Assert.Equal("""{"p_positions":["LB","RB"],"p_nats":["Spain"],"p_sort":"s0"}""", Json(Ask(Choose(positions: ["LB", "RB"], nats: ["Spain"]))));
         var p = Ask(Choose("78", ["England"], clubs: [42]));
         Assert.Equal("[42]", Json(p["p_teams"]!));
-        Assert.False(p.ContainsKey("p_leagues"));
-        Assert.False(p.ContainsKey("p_not_leagues"));
+        Assert.Equal("[78]", Json(p["p_leagues"]!));
+        Assert.Equal("[39]", Json(p["p_not_leagues"]!));
         Assert.Equal("""{"p_positions":["LB","ST"],"p_sort":"pos","p_groups":["FB","ST"]}""", Json(Ask(Choose(positions: ["LB", "ST"], sort: "pos"))));
     }
 
     [Fact]
-    public void A_search_looks_at_every_player_and_finds_the_clubs_each_word_fits()
+    public void Search_keeps_the_scope_and_finds_the_clubs_each_word_fits()
     {
         var p = Ask(Choose("78", ["England"], " Man Utd "));
-        Assert.False(p.ContainsKey("p_leagues"));
-        Assert.False(p.ContainsKey("p_not_leagues"));
+        Assert.Equal("[78]", Json(p["p_leagues"]!));
+        Assert.Equal("[39]", Json(p["p_not_leagues"]!));
         Assert.Equal("man utd", p["p_q"]);
         Assert.Equal(["man|0|33", "utd|0|33"], (List<string>)p["p_words"]!);
         Assert.Equal(["epl|0|42,33"], Players.SearchParams(Site, All, AskFacets, "epl").Words);

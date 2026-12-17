@@ -30,7 +30,7 @@ public sealed record Slider(List<double> Stops, int A, int B);
 // A player's row as the page draws it, names and all
 public sealed record PlayerRow(int Id, string Name, string Short, int? Team, string? TeamName, string League, string? Nat, string? Flag,
     string Pos, int? Age, int? World, int? Lg, int? LgOf, (int? Goals, int? Assists)? Ga,
-    double?[]? Seasons, int[] Estimated, double?[]? Future, double? PosRank, double? Skill = null);
+    double?[]? Seasons, int[] Estimated, double?[]? Future, double? PosRank, double? Skill = null, PlayerProfile.View? Profile = null);
 
 // The Players table: what it asks the database's site_players for, and its side filters (the
 // ranges and age as two-handled sliders, the position pitch, the club and nationality picks).
@@ -155,7 +155,12 @@ public static partial class Players
 
     // ---- The page's choices, as its address has them
     public sealed record Choices(string Filter, IReadOnlySet<string> Excluded, IReadOnlyList<string> ExcludedList, string Search, string Sort,
-        Dictionary<string, PickRange> Ranges, List<string> Positions, List<int> Clubs, List<string> Nats);
+        Dictionary<string, PickRange> Ranges, List<string> Positions, List<int> Clubs, List<string> Nats, List<int>? Shortlist = null);
+
+    public const int ShortlistLimit = 100;
+    public static List<int> ShortlistIds(string value) => value.Split(',')
+        .Select(s => int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0)
+        .Where(id => id > 0).Distinct().Take(ShortlistLimit).ToList();
 
     // What the Players page and its "more rows" requests both start from: the names, the clubs, the
     // cups, what the filters can offer, and the page's choices as its address has them.
@@ -189,7 +194,8 @@ public static partial class Players
             positions,
             q["club"].ToString().Split(',').Select(s => int.TryParse(s, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) ? n : 0)
                 .Where(n => n > 0).Distinct().Take(50).ToList(),
-            q["nat"].ToString().Split('|').Where(n => n.Length is > 0 and <= 60).Distinct().Take(50).ToList());
+            q["nat"].ToString().Split('|').Where(n => n.Length is > 0 and <= 60).Distinct().Take(50).ToList(),
+            q.ContainsKey("list") ? ShortlistIds(q["list"].ToString()) : null);
         return new(site, all, cupsTask.Result, facetsTask.Result, countries, years, choices, groups);
     }
 
@@ -202,6 +208,7 @@ public static partial class Players
     {
         var p = new Dictionary<string, object?>();
         void AddRange(string k) { if (ch.Ranges[k].On) p[$"p_{k}"] = RangeParam(ch.Ranges[k]); }
+        if (ch.Shortlist is not null) p["p_ids"] = ch.Shortlist;
         AddRange("age");
         if (ch.Positions.Count > 0) p["p_positions"] = ch.Positions;
         if (ch.Clubs.Count > 0) p["p_teams"] = ch.Clubs;
@@ -227,8 +234,7 @@ public static partial class Players
         return (q, words);
     }
 
-    // What to ask site_players for the list. A search looks at every player, whatever the menu and
-    // the exclusions say; a club pick shows that club's players whatever league is selected.
+    // What to ask site_players for the list. All filters narrow the same result set.
     public static Dictionary<string, object?> ListParams(Base b)
     {
         var (site, ch) = (b.Site, b.Choices);
@@ -240,13 +246,14 @@ public static partial class Players
             p["p_q"] = pq;
             p["p_words"] = words;
         }
-        else if (ch.Clubs.Count == 0)
+        if (ClubTable.IsCupFilter(ch.Filter))
         {
-            if (ClubTable.IsCupFilter(ch.Filter)) p["p_teams"] = ClubTable.CupTeams(ch.Filter, b.Cups).ToList();
-            else if (ClubTable.FilterLeagues(ch.Filter, b.Countries) is { } ids) p["p_leagues"] = ids;
-            var ex = ExcludedLeagues(site, ch.Excluded);
-            if (ex.Count > 0) p["p_not_leagues"] = ex;
+            var teams = ClubTable.CupTeams(ch.Filter, b.Cups);
+            p["p_teams"] = ch.Clubs.Count == 0 ? teams.ToList() : ch.Clubs.Where(teams.Contains).ToList();
         }
+        else if (ClubTable.FilterLeagues(ch.Filter, b.Countries) is { } ids) p["p_leagues"] = ids;
+        var ex = ExcludedLeagues(site, ch.Excluded);
+        if (ex.Count > 0) p["p_not_leagues"] = ex;
         p["p_sort"] = SortParam(ch.Sort, site.PlayerSeasons!, site.PlayerFutureSeasons ?? []);
         if (ch.Sort == "pos") p["p_groups"] = SelectedGroups(ch.Positions);
         return p;
@@ -293,10 +300,10 @@ public static partial class Players
         p["p_offset"] = offset;
         // the database answers nothing for a list far past any page's size (T-098): an empty page
         var answer = await db.AskAs<PlayersAnswer?>(token, "site_players", p);
-        return (answer?.Total ?? 0, answer?.Paywall == true, ClubData.Players(b.Site, answer?.Rows ?? []).Select(x => RowView(b.Site, x, b.Groups, SkillOf(b.Choices.Sort))).ToList());
+        return (answer?.Total ?? 0, answer?.Paywall == true, ClubData.Players(b.Site, answer?.Rows ?? []).Select(x => RowView(b.Site, x, b.Groups, SkillOf(b.Choices.Sort), b.Choices.Shortlist is not null && answer?.Paywall != true)).ToList());
     }
 
-    static PlayerRow RowView(SiteDoc site, Player p, List<string> groups, string? skill) => new(
+    static PlayerRow RowView(SiteDoc site, Player p, List<string> groups, string? skill, bool compare) => new(
         p.Id, p.Name, ClubPage.ShortName(p.Name), p.Team, p.Team is { } t and not 0 ? site.TeamName(t) : null,
         p.League is { } lg ? site.LeagueShort(lg) : "",
         p.Nationality, p.Nationality is { Length: > 0 } nat
@@ -307,7 +314,10 @@ public static partial class Players
         // his rank in the positions picked: his best of them, null if he has started in none
         groups.Count > 0 ? PosRank(p.PositionRanks, groups) : null,
         // his score in the skill the list is sorted by
-        skill is null ? null : p.Skills?.GetValueOrDefault(skill) is { } v ? v : null);
+        SkillScore(p.Skills, skill), compare ? PlayerProfile.Of(p, false) : null);
+
+    public static double? SkillScore(Dictionary<string, double>? scores, string? skill) =>
+        skill is not null && scores is not null && scores.TryGetValue(skill, out var score) ? score : null;
 
     // ---- Club and nationality: what the two boxes list: clubs (the league added to a name two
     // clubs share), the same clubs under their leagues in the competition menu's order, and the
