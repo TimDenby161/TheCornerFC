@@ -1904,6 +1904,45 @@
   .sq-tile .rel-chip { font-size: 15px; padding: 4px 8px; min-width: 44px; }
   .xi-spot .pp-meta { font-size: 9px; font-weight: 600; color: rgba(255,255,255,0.75); font-variant-numeric: tabular-nums; }
   .xi-spot .pp-name { font-size: 10px; font-weight: 700; color: #fff; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Match cards keep the compact phone layout until both pitches and a central column fit. */
+  .match-markings { display: none; }
+  .plx-sides.match-wide { gap: clamp(10px, 2%, 26px); }
+  .match-wide:has(.match-leaders) { grid-template-columns: minmax(0, 1fr) clamp(192px, 28%, 300px) minmax(0, 1fr); }
+  .match-wide .plx-club { margin-bottom: 8px; font-size: 14px; }
+  .match-wide .plx-rating { margin-left: auto; font-size: 12px; }
+  .match-wide .plx-side .sp-pitch { position: relative; isolation: isolate; max-width: none; padding: 14px 10px;
+    --slot: 72px; background: repeating-linear-gradient(0deg, #ffffff07 0 10%, transparent 10% 20%), linear-gradient(115deg, #0c392a, #146044 50%, #0c392a); }
+  .match-wide .plx-side .sp-pitch[data-fit] { --slot: 82px; }
+  .match-wide .match-markings { display: block; position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; fill: none; stroke: #ffffff38; }
+  .match-wide .sp-line { align-self: center; gap: 3px; }
+  .match-wide .sp-line > .sp-spot { min-width: 0; flex: 1 1 0; max-width: 100px; }
+  .match-wide .sp-box { padding: 4px 2px; background: #071e1fcb; }
+  .match-wide .sp-box:hover, .match-wide .sp-box:focus-visible { background: #06151b; }
+  .match-wide .sp-top { gap: 2px; }
+  .match-wide .sp-name { font-size: 13px; }
+  .match-wide .sp-pct, .match-wide .sp-ab { font-size: 12px; }
+  .match-wide .sp-alt .sp-name, .match-wide .sp-alt .sp-ab { font-size: 10px; }
+  @container (max-width: 320px) {
+    .match-wide .plx-club { font-size: 13px; row-gap: 2px; }
+    .match-wide .plx-rating { order: 1; flex-basis: 100%; margin-left: 0; }
+    .match-wide .plx-side .sp-pitch { padding-inline: 5px; }
+    .match-wide .sp-name { font-size: 12px; }
+    .match-wide .sp-box { padding-inline: 1px; }
+  }
+  .match-leaders { grid-column: 2; grid-row: 1; align-self: center; min-width: 0; display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+  .match-leaders h3 { font-size: 16px; margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+  .ml-group > * { display: grid; grid-template-columns: minmax(0, 1fr) 48px; align-items: baseline; gap: 4px;
+    padding: 6px 0; border-bottom: 1px solid var(--gridline); }
+  .ml-group > :has(span + span) { grid-template-columns: minmax(0, 1fr) 40px 40px; }
+  .ml-head { border-top: 2px solid var(--text-primary); font-size: 12px; color: var(--text-secondary); }
+  .ml-group a { color: var(--text-primary); text-decoration: none; font-size: 14px; }
+  .ml-group a:hover b, .ml-group a:focus-visible b { text-decoration: underline; }
+  .ml-group b { overflow-wrap: anywhere; }
+  .ml-group span { text-align: right; font-weight: 700; }
+  .ml-group span:has(+ span) { color: var(--good-text); }
+  .ml-group span + span { color: var(--blue-text); }
+  .ml-group svg { grid-column: 1 / -1; width: 100%; height: 3px; background: var(--gridline); fill: var(--good-text); }
+  .ml-group rect + rect { fill: var(--series-blue); }
   .fixture-lineup-panel { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); cursor: default; }
   .fixture-lineups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .fixture-lineups .club-section { margin-top: 0; }

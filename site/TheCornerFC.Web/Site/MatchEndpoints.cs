@@ -100,10 +100,11 @@ public static partial class MatchEndpoints
         // before the team sheet. Not kept between openings: a line-up can change before kick-off.
         app.MapGet("/match/{id}/lineups", async (string id, HttpContext c, Database db) =>
         {
-            var token = Visitor.Of(c).Token;
+            var visitor = Visitor.Of(c);
+            var token = visitor.Token;
             if (await Base(db, id, token) is not { } b) return Results.NotFound();
             c.Response.Headers.CacheControl = "private, no-store";
-            return Json(await Lineups(db, b.Site, b.M, b.Paywall, token));
+            return Json(await Lineups(db, b.Site, b.M, b.Paywall, token, visitor.Owner));
         });
     }
 
@@ -154,7 +155,7 @@ public static partial class MatchEndpoints
         return side.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
     }
 
-    static async Task<object> Lineups(Database db, SiteDoc site, Match m, bool paywall, string? token)
+    static async Task<object> Lineups(Database db, SiteDoc site, Match m, bool paywall, string? token, bool owner)
     {
         var done = IsFinished(m);
 
@@ -236,7 +237,17 @@ public static partial class MatchEndpoints
                 note = starters is not null ? "" : "Not predicted yet", small = starters is null ? null : SmallJson(starters) };
         }
         var sides = await Task.WhenAll(Side(m.Home, true), Side(m.Away, false));
-        return new { sides, marked = finished && fx?.Prematch is not null, note = "" };
+        // Only point at the corresponding league forecast before kick-off. The fantasy
+        // endpoints still check the account themselves (EFL is owner-only).
+        var upcoming = !finished && token is not null && !ClubData.NoGame.Contains(m.Status)
+            && !ClubData.Live.Contains(m.Status) && DateTimeOffset.Parse(m.Kickoff) > DateTimeOffset.UtcNow;
+        var forecast = !upcoming ? null : m.League switch
+        {
+            39 => "fpl",
+            40 or 41 or 42 when owner => "efl",
+            _ => null
+        };
+        return new { sides, marked = finished && fx?.Prematch is not null, note = "", forecast };
     }
 
     [GeneratedRegex("^[0-9]{1,10}$")] private static partial Regex IdRe();

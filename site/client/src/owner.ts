@@ -25,7 +25,7 @@ const watch = (w: () => void) => { watchers.add(w); return () => watchers.delete
 
 // The owner's data as it stands, asked for on first use. email: the signed-in visitor's, or null.
 export function useOwner(email: string | null): Owner {
-	useEffect(() => { void loadOwner(email); }, [email]);
+	useEffect(() => { void loadOwner(!!email); }, [email]);
 	return useSyncExternalStore(watch, () => owner);
 }
 export const setLocks = (locks: Lock[]) => set({ locks });
@@ -37,10 +37,10 @@ const remember = (yes: boolean) => {
 };
 
 let asked = false;
-async function loadOwner(email: string | null) {
+async function loadOwner(signedIn: boolean) {
 	if (asked) return;
 	asked = true;
-	if (!email) { set({ status: 'no' }); remember(false); return; }
+	if (!signedIn) { set({ status: 'no' }); remember(false); return; }
 	set({ status: 'busy' });
 	let d: OwnerAnswer;
 	try {
@@ -62,13 +62,13 @@ async function loadOwner(email: string | null) {
 // /fantasy/points. Fills `fpl` and `points`, never `status`: it says nothing about being the owner.
 let pointsAsked = false;
 export function usePoints(email: string | null): Owner {
-	useEffect(() => { void loadPoints(email); }, [email]);
+	useEffect(() => { void loadPoints(!!email); }, [email]);
 	return useSyncExternalStore(watch, () => owner);
 }
-async function loadPoints(email: string | null) {
+async function loadPoints(signedIn: boolean) {
 	if (pointsAsked) return;
 	pointsAsked = true;
-	if (!email) { set({ points: 'no' }); return; }
+	if (!signedIn) { set({ points: 'no' }); return; }
 	set({ points: 'busy' });
 	let d: { ok: boolean; error?: string; doc?: PredDoc | null };
 	try {
@@ -79,6 +79,16 @@ async function loadPoints(email: string | null) {
 	}
 	if (!d.ok) { set({ points: 'no', error: d.error || '' }); return; }
 	set({ fpl: d.doc || null, points: 'ok' });
+}
+
+// An unlocked match can reuse the same document as its fantasy page.
+export function useMatchForecast(source?: 'fpl' | 'efl') {
+	useEffect(() => {
+		if (source === 'fpl') void loadPoints(true);
+		if (source === 'efl') void loadOwner(true);
+	}, [source]);
+	const data = useSyncExternalStore(watch, () => owner);
+	return source ? data[source] : null;
 }
 
 // Which of these players have a page here: asked a screenful at a time, each player once

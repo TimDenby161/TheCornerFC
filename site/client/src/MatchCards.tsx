@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import type { DetailSection } from '../../../web/src/lib/matchDetail.ts';
@@ -15,8 +15,9 @@ import { lines, slot, tier } from './pitchRows.ts';
 // a starter on the smaller pitch: his Ability, name, and his chance of starting or, once the
 // match is played, whether the model named him and its pick instead
 type Small = { id: number; name: string; role: string; rank: number | null; predicted: boolean | null; instead: { id: number; name: string; rank: number | null } | null; pct: number | null };
-type Side = { name: string; team: number | null; rating: string; ranks: boolean; small: Small[] | null; starts: boolean; note: string; score: { hits: number; of: number; cls: string } | null };
-type Lineups = { locked?: boolean; sides?: Side[]; marked?: boolean; note?: string };
+export type Side = { name: string; team: number | null; rating: string; ranks: boolean; small: Small[] | null; starts: boolean; note: string; score: { hits: number; of: number; cls: string } | null };
+const MatchLeaders = lazy(() => import('./MatchLeaders.tsx'));
+type Lineups = { forecast?: 'fpl' | 'efl'; locked?: boolean; sides?: Side[]; marked?: boolean; note?: string };
 type Detail = { locked?: boolean; sections?: DetailSection[]; notes?: string[] };
 type Squad = { attack: number; defence: number; strength: number; recent: number | null; trend: string };
 type Rating = { score: number; label: string; factors: { label: string; weight: string; score: number | null }[] };
@@ -60,6 +61,11 @@ function SmallPitch({ xi, rows, ranks, starts }: { xi: Small[]; rows: number; ra
 		return () => watch.disconnect();
 	}, [xi, starts]);
 	return <div ref={pitch} className={`sp-pitch sp-rows-${rows}`} data-fit={marked ? '' : undefined}>
+		<svg className="match-markings" aria-hidden="true" viewBox="0 0 340 340" preserveAspectRatio="none">
+			<rect x="6" y="5" width="328" height="330" />
+			<path d="M6 170H334M78 5V64H262V5M128 5V27H212V5M78 335V276H262V335M128 335V313H212V335" />
+			<circle cx="170" cy="170" r="40" /><circle cx="170" cy="170" r="2" />
+		</svg>
 		{drawn.map((line, i) => <div key={i} className={`sp-line sp-slot-${slot(i, drawn.length, rows)}`}>
 			{line.map((s) => {
 				const pct = s.pct ?? chance.get(s.id) ?? null;
@@ -87,16 +93,27 @@ function LineupsPanel({ id, finished }: { id: number; finished: boolean }) {
 	const ask = d && d !== 'loading' && (d.sides || []).some((s) => s.starts);
 	useEffect(() => { let live = true; if (ask) void loadStarts().then((a) => live && setStarts(a)); return () => { live = false; }; }, [ask]);
 	const sides = d && d !== 'loading' ? d.sides || [] : [];
+	const panel = useRef<HTMLDivElement>(null);
+	const [wide, setWide] = useState(false);
+	useLayoutEffect(() => {
+		const el = panel.current;
+		if (!el?.closest('#matches-list, .match-page')) return;
+		const observer = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= 640 && window.innerWidth >= 760));
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
 	// both pitches share their rows: as many as the side with more lines, 3 to 6
 	const rows = Math.min(6, Math.max(3, ...sides.map((s) => (s.small ? lines(s.small, (p) => p.role).length : 0))));
 	return (
-		<div className="fixture-lineup-panel">
+		<div className="fixture-lineup-panel" ref={panel}>
 			{d === 'loading' ? <div className="empty-state">Loading {finished ? 'actual line-ups' : 'predicted line-ups'}…</div>
 				: !d ? <div className="empty-state">Couldn't load the line-ups. Try again in a moment.</div>
 				: d.locked ? <p className="plx-locked"><span aria-hidden="true">🔒</span> Both predicted elevens are for subscribers. <Subscriber /></p>
 				: <>
 					{d.marked && <div className="xi-legend plx-legend"><span><i className="xi-key xi-hit"></i>Predicted to start</span><span><i className="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>}
-					<div className="plx-sides">
+					<div className={wide ? 'plx-sides match-wide' : 'plx-sides'}>
+						{wide && sides.length === 2 && sides.every((s) => s.small?.length) &&
+							<Suspense fallback={null}><MatchLeaders sides={sides} source={d.forecast} /></Suspense>}
 						{sides.map((s) => (
 							<div key={s.name} className="plx-side">
 								<p className="plx-club">{s.team != null ? <a href={`/club/${s.team}`}>{s.name}</a> : <span>{s.name}</span>}
