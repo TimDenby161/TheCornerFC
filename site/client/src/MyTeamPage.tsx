@@ -4,9 +4,9 @@
 // Any other signed-in visitor types their team ID (owner's decision 2026-12-13: the planner is free
 // for signed-in accounts): the team comes from /fantasy/team, the predictions from /fantasy/points,
 // and there is no lock (the next FPL lookup reads what they did).
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { shortName } from '../../../web/src/lib/club.ts';
-import { CHIP_GAIN, CHIP_NAMES, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
+import { CHIP_GAIN, CHIP_NAMES, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, kitColours, ourTeam, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Move, Plan, PlanPlayer, Prep } from '../../../web/src/lib/fplPlanner.js';
 import { Scroll } from './FantasyParts.tsx';
@@ -102,6 +102,8 @@ function Visitor({ email, onBack }: { email: string; onBack?: () => void }) {
 }
 
 function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; canLock: boolean }) {
+	const [selectedGW, selectGW] = useState<number | null>(null);
+	const touch = useRef<{ clientX: number; clientY: number } | null>(null);
 	const locks = useMemo(() => new Map(owner.locks.filter((x) => x.season === t.season).map((x) => [x.event_id, x])), [owner.locks, t]);
 	// free transfers: FPL's count less any already made there, unless changed here
 	const [ftPicked, setFtPicked] = useState<number | null>(null);
@@ -202,44 +204,83 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			</details>;
 		};
 		const doubt = (p: PlanPlayer) => tag(p) && <>{' '}<span className="bet-tag warn">{tag(p)}</span></>;
-		const card = (p: PlanPlayer, captain: number, vice: number) =>
-			<div key={p.id} className="mt-player"><span className="mt-nm">{nm(p)}{p.id === captain ? <>{' '}<b className="mt-c" title="Captain">C</b></> : p.id === vice ? <>{' '}<b className="mt-c v" title="Vice-captain">V</b></> : null}</span>
-				<small>{fix(p, 0)} · {p.xp[0].toFixed(1)}</small>{doubt(p)}</div>;
-
-		const w0 = r.plan.weeks[0], H = r.plan.weeks.length, lu = w0.lineup, ctx = r.prep.ctx;
+		const { weeks } = r.plan, H = weeks.length, ctx = r.prep.ctx;
+		const k = Math.max(0, weeks.findIndex((w) => w.gw === selectedGW));
+		const week = weeks[k], lu = week.lineup, locked = k === 0 && r.lock;
+		function step(delta: number) {
+			const target = weeks[k + delta];
+			if (target) selectGW(target.gw);
+		}
+		const card = (p: PlanPlayer) => {
+			const kit = kitColours(d.kits?.[p.team]);
+			const role = p.id === lu.captain ? 'Captain' : p.id === lu.vice ? 'Vice-captain' : null;
+			return <div key={p.id} className="mt-player" title={p.name}>
+				<svg viewBox="0 0 48 40" className="mt-shirt" aria-label={d.teams[p.team]?.[0] || 'Club'} role="img">
+					<path d="M16 2Q24 7 32 2L42 6L47 17L38 21L36 17V38H12V17L10 21L1 17L6 6Z"
+						fill={kit?.shirt || '#eef3fa'} stroke="white" strokeWidth="1.4" strokeLinejoin="round" />
+					<path d="M16 2Q24 15 32 2M3 14L11 18M45 14L37 18" fill="none" stroke={kit?.text || '#142238'} strokeWidth="2" />
+					<text x="24" y="27" textAnchor="middle" fill={kit?.text || '#142238'}>{code(p.team)}</text>
+				</svg>
+				{role && <b className={role === 'Captain' ? 'mt-c' : 'mt-c v'} title={role}>{role[0]}</b>}
+				<span className="mt-nm">{nm(p)}</span>
+				<small>{fix(p, k)} <strong>{p.xp[k].toFixed(1)}</strong></small>{doubt(p)}
+			</div>;
+		};
 		return <>
-			{/* this week */}
+			<div className="stats-card mt-preview">
+				<div className="mt-weeks" role="group" aria-label="Choose gameweek">
+					<button type="button" aria-label="Previous gameweek" disabled={!k} onClick={() => step(-1)}>‹</button>
+					{weeks.map((w) => <button type="button" key={w.gw} aria-pressed={w === week} onClick={() => selectGW(w.gw)}>GW{w.gw}</button>)}
+					<button type="button" aria-label="Next gameweek" disabled={k === H - 1} onClick={() => step(1)}>›</button>
+				</div>
+				<div className="mt-summary" aria-live="polite">
+					<b>GW{week.gw} · {lu.points.toFixed(1)} xPts</b>
+					<span>{week.ft} free · {week.moves.length} planned · {money(week.bank)} left</span>
+				</div>
+				<div className="mt-pitch"
+					onTouchStart={(e) => { touch.current = e.touches.length === 1 ? e.touches[0] : null; }}
+					onTouchCancel={() => { touch.current = null; }}
+					onTouchEnd={(e) => {
+						const start = touch.current, end = e.changedTouches[0];
+						touch.current = null;
+						if (!start) return;
+						const dx = end.clientX - start.clientX;
+						if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(end.clientY - start.clientY)) step(dx < 0 ? 1 : -1);
+					}}>
+					<svg className="mt-lines" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true">
+						<rect x="12" y="6" width="576" height="388" />
+						<path d="M12 200H588M168 6V76H432V6M236 6V32H364V6M168 394V324H432V394M236 394V368H364V394" />
+						<circle cx="300" cy="200" r="54" />
+					</svg>
+					{['G', 'D', 'M', 'F'].map((pos) => <div key={pos} className="mt-row">{lu.xi.map(P).filter((p) => p.pos === pos).map(card)}</div>)}
+				</div>
+				<div className="stats-label mt-sub">Bench, in order</div>
+				<div className="mt-row mt-bench">{lu.bench.map(P).map(card)}</div>
+				<div className="stats-note">UPPERCASE home · lowercase away · xPts = expected points</div>
+			</div>
+
 			<div className="stats-card">
-				<div className="stats-label">GW{w0.gw} transfers{r.lock ? ' · locked in' : ''}</div>
-				{t.made.length > 0 && <div className="stats-note">Already made in FPL: {t.made.map((m) => `${m.out_name} → ${m.in_name}`).join(', ')}.</div>}
-				{w0.moves.length ? w0.moves.map((m) => {
-					const o = P(m.out), i = P(m.in), gain = gainOf(m, 0);
-					return <div key={m.out} className="mt-move"><span><span className="mt-nm">{nm(o)}</span> <small>{FPL_POS[o.pos]} · sell {money(before(0).sell[m.out])}</small></span>
+				<div className="stats-label">GW{week.gw} transfers{locked ? ' · locked in' : ''}</div>
+				{k === 0 && t.made.length > 0 && <div className="stats-note">Already made in FPL: {t.made.map((m) => `${m.out_name} → ${m.in_name}`).join(', ')}.</div>}
+				{week.moves.length ? week.moves.map((m) => {
+					const o = P(m.out), i = P(m.in), gain = gainOf(m, k);
+					return <div key={m.out} className="mt-move"><span><span className="mt-nm">{nm(o)}</span> <small>{FPL_POS[o.pos]} · sell {money(before(k).sell[m.out])}</small></span>
 						<span className="mt-arrow" aria-label="for">→</span>
 						<span><span className="mt-nm">{nm(i)}</span> <small>{code(i.team)} · {money(i.price)}</small>{doubt(i)}</span>
 						{gain != null && <b className="mt-gain" title="Expected points gained over the plan's weeks, this transfer alone">{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b>}</div>;
-				}) : <p className="fpl-text">{r.lock ? 'No more transfers this week.' : `Roll the transfer: nothing gains enough over the next ${H} gameweeks. You'll have ${Math.min(Planner.MAX_FT, ftNow + 1)} free next week.`}</p>}
-				{w0.hits > 0 && <div className="stats-note mt-warn">Costs a {w0.hits}-point hit: worth it over the {H} gameweeks.</div>}
-				<div className="stats-note">Bank after: {money(w0.bank)}.</div>
+				}) : <p className="fpl-text">{locked ? 'No more transfers this week.' : 'No transfers planned.'}</p>}
+				{week.hits > 0 && <div className="stats-note mt-warn">−{week.hits} points for transfers · {week.points.toFixed(1)} expected points after the hit</div>}
+				{k === 0 && <>
 				{r.lock
 					? <div className="mt-locked"><span>✓ Locked in <LocalTime iso={r.lock.locked_at} show="day" />, <LocalTime iso={r.lock.locked_at} show="time" /></span>
 						{!passed && <button type="button" className="filter-chip" id="mt-unlock" disabled={busy} onClick={() => lockIn(true)}>Undo</button>}</div>
 					: canLock && !passed && <>
 						<div className="mt-lock">
-							<button type="button" className="mt-btn" id="mt-lock" disabled={busy} onClick={() => lockIn(false)}>{w0.moves.length ? "I've made these transfers" : 'Lock in: no transfers'}</button></div>
+							<button type="button" className="mt-btn" id="mt-lock" disabled={busy} onClick={() => lockIn(false)}>{week.moves.length ? "I've made these transfers" : 'Lock in: no transfers'}</button></div>
 						<div className="stats-note">Made different ones? Lock in anyway: the next FPL update (07:00, 13:00 and 19:00 UTC) reads what you actually did.</div>
 					</>}
 				{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
-			</div>
-
-			{/* line-up for the coming gameweek */}
-			<div className="stats-card">
-				<div className="stats-label">GW{w0.gw} line-up · {lu.points.toFixed(1)} expected points</div>
-				<div className="mt-pitch">
-					{['G', 'D', 'M', 'F'].map((pos) => <div key={pos} className="mt-row">{lu.xi.map(P).filter((p) => p.pos === pos).map((p) => card(p, lu.captain, lu.vice))}</div>)}
-				</div>
-				<div className="stats-label mt-sub">Bench, in order</div>
-				<div className="mt-row mt-bench">{lu.bench.map(P).map((p) => card(p, lu.captain, lu.vice))}</div>
+				</>}
 			</div>
 
 			{/* the plan */}
@@ -248,7 +289,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				<Scroll><table className="calib-table mt-plan">
 					<thead><tr><th>GW</th><th title="Free transfers that week">Free</th><th>Transfers</th><th>Hit</th><th>Captain</th><th>Pts</th></tr></thead>
 					<tbody>
-						{r.plan.weeks.map((w, k) => <tr key={w.gw}><td>GW{w.gw}{k === 0 && r.lock ? ' ✓' : ''}</td><td>{w.ft}</td>
+						{r.plan.weeks.map((w, k) => <tr key={w.gw} className={w === week ? 'mt-selected' : undefined}><td>GW{w.gw}{k === 0 && r.lock ? ' ✓' : ''}</td><td>{w.ft}</td>
 							<td className="mt-plan-moves">{w.moves.length ? w.moves.map((m, j) => <Fragment key={m.out}>{j > 0 && <br />}{nm(P(m.out))} → {nm(P(m.in))}</Fragment>) : <span className="dim-text">Roll</span>}</td>
 							<td>{w.hits ? `−${w.hits}` : ''}</td><td>{nm(P(w.lineup.captain))}</td><td><b>{w.points.toFixed(1)}</b></td></tr>)}
 					</tbody></table></Scroll>

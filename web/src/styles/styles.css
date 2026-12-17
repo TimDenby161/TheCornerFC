@@ -1120,6 +1120,29 @@
   .mt-c.v { background: var(--text-muted); }
   .mt-sub { margin-top: 10px; }
   .mt-bench { justify-content: flex-start; margin-top: 6px; }
+  .mt-weeks, .mt-summary { display: flex; align-items: center; gap: 4px; }
+  .mt-weeks button { flex: 1; min-width: 0; padding: 0; min-height: 44px; font: inherit; font-size: clamp(11px, 3vw, 15px);
+    font-weight: 700; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary); cursor: pointer; }
+  .mt-weeks button[aria-label] { flex: .75; font-size: 24px; }
+  .mt-weeks button:disabled { opacity: .4; cursor: default; }
+  .mt-weeks button:enabled:hover, .mt-weeks button:focus-visible { border-color: var(--blue-text); }
+  .mt-weeks button[aria-pressed=true] { background: var(--text-primary); color: var(--surface-1); }
+  .mt-summary { justify-content: space-between; flex-wrap: wrap; margin-top: 12px; font-variant-numeric: tabular-nums; }
+  .mt-summary span { color: var(--text-muted); font-size: 13px; }
+  .mt-plan tr.mt-selected td { background: color-mix(in srgb, var(--series-blue) 14%, transparent); }
+  .mt-preview .mt-pitch { position: relative; touch-action: pan-y pinch-zoom; padding: 15px 4px; gap: 14px;
+    background: repeating-linear-gradient(0deg, #ffffff08 0 10%, transparent 10% 20%), linear-gradient(115deg, #104d41, #167458 52%, #104d41); }
+  .mt-lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffffff45; stroke-width: 1.5; }
+  .mt-preview .mt-row { flex-wrap: nowrap; gap: clamp(3px, 1vw, 12px); justify-content: center; }
+  .mt-preview .mt-player { position: relative; flex: 0 1 114px; min-width: 0; padding: 0; border: none; background: transparent; gap: 0; }
+  .mt-shirt { width: clamp(36px, 9vw, 47px); margin-bottom: 3px; font: bold 10px Arial, sans-serif; filter: drop-shadow(0 2px 2px #0004); }
+  .mt-preview .mt-nm, .mt-preview small { width: 100%; line-height: 1.6; font-size: clamp(11px, 2.8vw, 13px); }
+  .mt-preview .mt-nm { background: #122639; color: white; padding: 0 2px; box-sizing: border-box; }
+  .mt-preview small { background: #eef8f3; color: #243e40; }
+  .mt-preview strong { color: #07563e; font-weight: 800; }
+  .mt-preview .mt-c { position: absolute; top: -4px; right: 2%; width: 18px; line-height: 18px; font-size: 12px; background: #ffdc65; color: #122639; box-shadow: 0 1px 4px #0004; }
+  .mt-preview .mt-c.v { background: white; }
+  .mt-preview .bet-tag.warn { background: #ffebcf; color: #7f350c; box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin: 2px 0 0; }
   .mt-plan td, .mt-squad td { vertical-align: top; }
   .mt-plan-moves { font-size: 12px; }
   .fpl-scroll .mt-plan { min-width: 0; }            /* moves wrap: fits a phone without scrolling */
