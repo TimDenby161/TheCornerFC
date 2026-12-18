@@ -56,7 +56,7 @@ for (const path of ['/', '/clubs', '/club-planner', '/club/42/planner', '/player
 	check(`${path} is marked not for search engines`, /noindex/.test(r.headers.get('x-robots-tag') || ''));
 	check(`${path} names production's project nowhere`, !body.includes(production) && !(r.headers.get('content-security-policy') || '').includes(production));
 	if (path === '/club-planner') check('Club Planner offers a club picker', body.includes('data-island="club-picker"'));
-	if (path === '/club/42/planner') check('the club loads its planner', body.includes('data-island="club-planner"'));
+	if (path === '/club/42/planner') check('the planner opens on the current squad', body.includes('class="cp-roster"') && !body.includes('data-island="club-planner"'));
 	if (path === '/') check('the page carries the staging strip', body.includes('staging-strip'));
 }
 const robots = await (await get('/robots.txt')).text();

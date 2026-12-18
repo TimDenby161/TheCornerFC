@@ -2,16 +2,73 @@
 @using System.Text.Json
 @model TheCornerFC.Web.Pages.ClubTabs.PlannerModel
 @{
+    Layout = "/Pages/Shared/_Layout.cshtml";
     ViewData["Title"] = $"{Model.C.Name} Club Planner · The Corner FC";
+    var path = $"/club/{Model.C.Id}/planner";
 }
-<a class="team-link" href="/club-planner">Choose another club</a>
-@if (Model.Props is { } props)
-{
-    <div data-island="club-planner"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, Database.Json).Replace("<", "\\u003c"))</script>
-        <p>Loading the planner…</p><noscript>Enable JavaScript to plan your squad.</noscript>
+<section class="panel" data-tab="club" data-active="true">
+    <div class="cp-heading">
+        @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg")
+        <h2>@Model.C.Name <span>@(Model.Editing ? "Club Planner" : "Current squad")</span></h2>
+        <a class="team-link" href="/club-planner">Change club</a>
+        <a class="cp-switch" href="@(Model.Editing ? path : path + "?edit=true")">@(Model.Editing ? "Current squad" : "Edit plan")</a>
     </div>
-}
-else
-{
-    <p>Could not load the squad or saved plan. Reload to try again.</p>
-}
+    @if (Model.Groups is { Count: > 0 } groups)
+    {
+        <table class="cp-roster">
+            <thead>
+                <tr>
+                    <th scope="col">Player</th>
+                    <th scope="col">Pos</th>
+                    <th scope="col">Age</th>
+                    <th scope="col" class="cp-ability">Ability</th>
+                    <th scope="col">Contract ends</th>
+                    <th scope="col">Est. wage/wk</th>
+                </tr>
+            </thead>
+            @foreach (var group in groups)
+            {
+                <tbody>
+                    <tr class="cp-group"><th scope="rowgroup" colspan="6">@group.Name <span>@group.Members.Count</span></th></tr>
+                    @foreach (var member in group.Members)
+                    {
+                        var p = member.Player;
+                        var deal = member.Deal;
+                        <tr>
+                            <th scope="row"><a class="player-link" href="/player/@p.Id">@p.Name</a></th>
+                            <td>@(p.Position ?? "—")</td>
+                            <td>@(p.Age?.ToString() ?? "—")</td>
+                            <td class="cp-ability">@(p.Locked ? "—" : p.Rank?.ToString("0.0") ?? "—")</td>
+                            <td>@(deal?.Expiry.ToString("d MMM yyyy") ?? "—")</td>
+                            <td>
+                                @if (deal is not null)
+                                {
+                                    <a href="https://www.capology.com/player/@deal.Slug/" title="Capology estimates for @p.Name" rel="noreferrer">@deal.Wage.ToString("C0")</a>
+                                }
+                                else
+                                {
+                                    <text>—</text>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            }
+        </table>
+        <p class="page-note">— means unavailable. Contract dates and estimated weekly wages before bonuses come from Capology, 18 December 2026.</p>
+    }
+    else if (Model.Groups is { Count: 0 })
+    {
+        <p>No players are currently listed for this club.</p>
+    }
+    else if (Model.Props is { } props)
+    {
+        <div data-island="club-planner"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, Database.Json).Replace("<", "\\u003c"))</script>
+            <p>Loading the planner…</p><noscript>Enable JavaScript to plan your squad.</noscript>
+        </div>
+    }
+    else
+    {
+        <p>Could not load @(Model.Editing ? "the saved plan" : "the squad"). Reload to try again.</p>
+    }
+</section>

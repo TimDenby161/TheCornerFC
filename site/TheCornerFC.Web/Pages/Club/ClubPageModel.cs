@@ -26,7 +26,6 @@ public abstract class ClubPageModel(Database db) : PageModel
     public List<FormDot> Form { get; private set; } = [];
     public MiniTable? Table { get; private set; }
     public (int X, string Text)? Style { get; private set; }
-    protected List<Player>? SquadPlayers { get; private set; }
     public List<Best> BestPlayers { get; private set; } = [];
 
     public async Task<IActionResult> OnGet(string id)
@@ -41,7 +40,7 @@ public abstract class ClubPageModel(Database db) : PageModel
         // the club's five best players by Ability: the export's order is by current rank, and a
         // player whose rank is hidden (the paywall) keeps his place in it
         List<Player> players;
-        try { players = SquadPlayers = (await c.Players(Db, Visitor.Token)).List; }
+        try { players = (await c.Players(Db, Visitor.Token)).List; }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException) { players = []; }
         BestPlayers = players.Where(p => p.Rank is not null || p.Locked)
             .OrderBy(p => p.Ord ?? 1e9).ThenBy(p => p.Name, Js.Compare).Take(5)

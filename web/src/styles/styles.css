@@ -2530,3 +2530,28 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .cp-years b { display: block; font-size: 16px; }
 .cp-bar a { color: var(--blue-text); }
 .cp-options { min-height: 82px; align-content: start; }
+
+/* Current squad, before opening the transfer board. */
+.cp-heading { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 20px; font-size: 14px; }
+.cp-heading h2 { margin: 0 auto 0 0; font-stretch: 76%; font-size: 26px; line-height: 1.15; }
+.cp-heading h2 span { display: block; color: var(--text-secondary); font-size: 16px; font-weight: 500; }
+.cp-switch { background: var(--text-primary); color: var(--surface-1); padding: 10px 16px; font-weight: 650; text-decoration: none; }
+.cp-roster { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.cp-roster :is(th, td) { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--gridline); }
+.cp-roster th:first-child { text-align: left; overflow-wrap: anywhere; }
+.cp-roster thead th { color: var(--text-secondary); font-size: 13px; font-weight: 550; }
+.cp-roster .cp-group th { background: var(--chip-bg); border-top: 2px solid; font-stretch: 76%; font-size: 17px; }
+.cp-group span { color: var(--text-muted); margin-left: 6px; font-weight: 500; }
+.cp-roster a { color: inherit; text-decoration: none; }
+.cp-roster a:hover { text-decoration: underline; }
+@media (max-width: 600px) {
+    .cp-heading { gap: 8px; margin-bottom: 8px; }
+    .cp-heading h2 { font-size: 21px; flex: 1 0 65%; }
+    .cp-switch { margin-left: auto; }
+    .cp-roster .cp-ability { display: none; }
+    .cp-roster { font-size: 13px; font-stretch: 85%; }
+    .cp-roster :is(th, td) { padding: 9px 3px; }
+    .cp-roster thead th { font-size: 12px; }
+    .cp-roster th:first-child { width: 34%; }
+    .cp-roster td { white-space: nowrap; }
+}

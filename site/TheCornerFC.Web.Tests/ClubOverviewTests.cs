@@ -42,7 +42,15 @@ public class ClubOverviewTests
         var session = new TheCorner.Core.Session("my-token", "refresh", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com");
         client.DefaultRequestHeaders.Add("Cookie", TheCorner.Core.Sessions.Cookie + "=" +
             Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(session)));
-        var page = await client.GetAsync("/club/42/planner");
+        var squad = await client.GetStringAsync("/club/42/planner");
+        Assert.Contains("Current squad", squad);
+        Assert.Contains("Forwards", squad);
+        Assert.Contains("30 Jun 2030", squad);
+        Assert.Contains("300,000", squad);
+        Assert.DoesNotContain("Renew", squad);
+        Assert.DoesNotContain("data-island=\"club-planner\"", squad);
+        Assert.DoesNotContain("club-mini-table", squad);
+        var page = await client.GetAsync("/club/42/planner?edit=true");
         Assert.True(page.Headers.CacheControl?.NoStore);
         Assert.Contains("Renew", await page.Content.ReadAsStringAsync());
         Assert.Contains("\"saved\":[42]", await client.GetStringAsync("/club-planner"));
@@ -67,7 +75,7 @@ public class ClubOverviewTests
 
     [Theory]
     [InlineData("/club-planner", "club-picker")]
-    [InlineData("/club/42/planner", "club-planner")]
+    [InlineData("/club/42/planner", "cp-roster")]
     [InlineData("/club-planner?handler=Search&q=saka", "Arsenal")]
     public async Task Planner_lists_clubs_and_available_ratings(string path, string expected)
     {
