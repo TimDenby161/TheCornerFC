@@ -28,11 +28,15 @@ public class ClubOverviewTests
     {
         var players = new List<TheCornerFC.Web.Data.Player>
         {
+            new(402633, "Cook", null, null, 1345, null, null, null, null, false),
+            new(496955, "Elliott", null, null, 1345, null, null, null, null, false),
             new(365660, "Dyer", "CM", null, 1345, null, null, null, null, false),
             new(19915, "Grigg", "ST", null, 1345, null, null, null, null, false)
         };
         var loans = new Dictionary<int, TheCornerFC.Web.Data.ClubLoan>();
         TheCornerFC.Web.Site.ChesterfieldSquad.Apply(players, loans, new(2026, 12, 18));
+        Assert.Contains(players, p => p.Name == "Cook" && p.Position == "CM");
+        Assert.Contains(players, p => p.Name == "Elliott" && p.Position == "ST");
         Assert.Equal("Chelsea", loans[365660].ParentName);
         Assert.Equal("Solihull Moors", loans[19542].HostName);
         Assert.DoesNotContain(players, p => p.Id == 19915);
@@ -95,7 +99,9 @@ public class ClubOverviewTests
         Assert.Contains("Forwards", squad);
         Assert.Contains("30 Jun 2030", squad);
         Assert.Contains("300,000", squad);
-        Assert.DoesNotContain("Renew", squad);
+        Assert.Contains("data-island=\"squad-pitch\"", squad);
+        Assert.Contains("Renew", squad);
+        Assert.DoesNotContain("Renew", await client.GetStringAsync("/club/42/planner?list=true"));
         Assert.DoesNotContain("data-island=\"club-planner\"", squad);
         Assert.DoesNotContain("club-mini-table", squad);
         var page = await client.GetAsync("/club/42/planner?edit=true");

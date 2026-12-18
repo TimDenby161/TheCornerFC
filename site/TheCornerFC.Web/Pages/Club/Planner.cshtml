@@ -11,10 +11,19 @@
         @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg")
         <h2>@Model.C.Name <span>@(Model.Editing ? "Club Planner" : "Current squad")</span></h2>
         <a class="team-link" href="/club-planner">Change club</a>
+        @if (!Model.Editing)
+        {
+            <a class="team-link" href="@(Model.Props == null ? path : path + "?list=true")">@(Model.Props == null ? "Pitch" : "Contracts")</a>
+        }
         <a class="cp-switch" href="@(Model.Editing ? path : path + "?edit=true")">@(Model.Editing ? "Current squad" : "Edit plan")</a>
     </div>
     @if (Model.Groups is { Count: > 0 } groups)
     {
+        <div data-island="@(Model.Props != null ? "squad-pitch" : null)">
+        @if (Model.Props is { } pitch)
+        {
+            <script type="application/json">@Html.Raw(JsonSerializer.Serialize(pitch, Database.Json).Replace("<", "\\u003c"))</script>
+        }
         @if (Model.Covered < Model.Total)
         {
             <p class="cp-coverage">@(Model.Covered == 0
@@ -84,6 +93,7 @@
                 <text>For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
             }
             Checked 18 December 2026.</p>
+        </div>
     }
     else if (Model.Groups is { Count: 0 })
     {

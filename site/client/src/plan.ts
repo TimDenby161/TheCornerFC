@@ -18,7 +18,7 @@ export function squad(players: Player[], club: number, plan: Plan, targets: Play
 			...p, extra, report,
 			parentDeal: p.loanParent ? contract(p.id, p.loanParent) : undefined,
 			position: position && positions.includes(position) ? position : 'Other',
-			move: !extra && change.added && change.move === 'Buy' ? 'Keep' as const : change.move ?? 'Keep',
+			move: ((!extra && change.added && change.move === 'Buy') || (p.loanFrom && change.move === 'Sell')) ? 'Keep' as const : change.move ?? 'Keep',
 			wage: change.noWage ? null : change.wage ?? report?.wage,
 			expiry: change.expiry ?? report?.expiry ?? ''
 		};

@@ -71,7 +71,7 @@ function Editor({ row, save, cancel, remove, years }: {
 			</div> : <small>Ability unavailable for this player.</small>}
 			{row.loanFrom ? <small>On loan from {row.loanFrom} · {row.loanTerm && row.loanTerm + ' · '}wage split unknown</small>
 				: row.extra && row.from && <small>From {row.from}</small>}
-			<label>Plan<select name="move" defaultValue={row.move}>{moves.map(m => <option key={m}>{m}</option>)}</select></label>
+			<label>Plan<select name="move" defaultValue={row.move}>{moves.filter(m => !row.loanFrom || m !== 'Sell').map(m => <option key={m}>{m}</option>)}</select></label>
 			<label>Position<select name="position" defaultValue={row.position}>{positions.map(p => <option key={p}>{p}</option>)}</select></label>
 			{row.parentDeal && <small>Parent contract ends {displayExpiry(row.parentDeal.expiry)} · <a href={row.parentDeal.source} target="_blank" rel="noreferrer">{row.parentDeal.label} estimate {money(row.parentDeal.wage)}/wk</a></small>}
 			<label>{row.loanFrom ? 'Planned deal ends' : 'Contract ends'}<input name="expiry" type={row.expiry.length === 7 ? 'month' : 'date'} defaultValue={row.expiry} /></label>
@@ -123,6 +123,9 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 	}
 	function update(id: number, change: Change) {
 		commit({ ...plan, [id]: { ...plan[id], ...change } });
+	}
+	function canDrop(label: string) {
+		return dragging.current !== null && !(label === 'Sell' && rows.find(p => p.id === dragging.current)?.loanFrom);
 	}
 	function endDrag() {
 		dragging.current = null;
@@ -177,13 +180,13 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 				.sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name));
 			return <section key={label} className={over === label ? 'cp-over' : ''}
 				onDragOver={e => {
-					if (dragging.current === null) return;
+					if (!canDrop(label)) return;
 					e.preventDefault();
 					hover(label);
 				}}
 				onDrop={e => {
 					e.preventDefault();
-					if (dragging.current !== null) update(dragging.current, byPosition ? { position: label } : { move: label as Change['move'] });
+					if (dragging.current !== null && canDrop(label)) update(dragging.current, byPosition ? { position: label } : { move: label as Change['move'] });
 					endDrag();
 				}}>
 				<h3>{label} <span>{list.length}</span></h3>

@@ -34,6 +34,16 @@ public static class ChesterfieldSquad
             loans[19542] = new(19542, Club, 1834, new(2026, 9, 29), "Chesterfield", "Solihull Moors",
                 "Chey Dunkley", "CB", 34, "December 2026");
         }
+        // Roles listed by the club when no match position is available.
+        for (var i = 0; i < players.Count; i++)
+            if (string.IsNullOrEmpty(players[i].Position))
+                players[i] = players[i].Id switch
+                {
+                    402633 => players[i] with { Position = "CM" },
+                    496955 => players[i] with { Position = "ST" },
+                    _ => players[i]
+                };
+
         // Club-listed professionals without a feed ID. Local keys never link to player pages.
         void Include(int key, string name, string role)
         {

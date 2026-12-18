@@ -77,7 +77,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             .ThenBy(m => m.Name, Js.Compare).ToList())).ToList();
     }
 
-    public async Task<IActionResult> OnGetAsync(string id, bool edit = false)
+    public async Task<IActionResult> OnGetAsync(string id, bool edit = false, bool list = false)
     {
         var club = await ClubBase.Load(db, id);
         if (club is null) return NotFound();
@@ -90,13 +90,14 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
         {
             var players = (await C.Players(db, visitor.Token)).List;
             var loans = (C.Doc?.Loans ?? []).ToDictionary(l => l.Player);
+            var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             if (C.Id == ChesterfieldSquad.Club)
-                ChesterfieldSquad.Apply(players, loans, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-            // The current squad is independent of every saved transfer, renewal and position change.
+                ChesterfieldSquad.Apply(players, loans, today);
+            players.RemoveAll(p => loans.GetValueOrDefault(p.Id)?.Parent == C.Id);
             if (!edit)
             {
                 Groups = GroupSquad(players, loans);
-                return Page();
+                if (list || Groups.Count == 0) return Page();
             }
 
             ClubPlans.Saved? saved = null;
@@ -104,11 +105,23 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             if (visitor.Token is { } token)
             {
                 saved = await db.SiteAsk<ClubPlans.Saved>("club_plan_get", new { p_club = C.Id }, token);
+            }
+            if (!edit)
+            {
+                Props = new
+                {
+                    club = C.Id, account = visitor.UserId, saved, groups = Groups,
+                    seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)
+                };
+                return Page();
+            }
+            if (saved != null)
+            {
                 var ids = saved.Plan.Where(kv => kv.Value.Added != null && kv.Key is > 0 and <= int.MaxValue)
                     .Select(kv => (int)kv.Key).ToArray();
                 if (ids.Length > 0)
                 {
-                    var answer = await db.SiteAsk<PlayersAnswer>("site_players", new { p_ids = ids, p_limit = ids.Length }, token);
+                    var answer = await db.SiteAsk<PlayersAnswer>("site_players", new { p_ids = ids, p_limit = ids.Length }, visitor.Token!);
                     targets = ClubData.Players(C.Site, answer.Rows);
                 }
             }

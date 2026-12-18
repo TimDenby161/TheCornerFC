@@ -48,3 +48,8 @@ it('uses reported months for Chesterfield deals and excludes the full parent wag
 	expect(rows[1].parentDeal).toMatchObject({ expiry: '2030-06', wage: 8000 });
 	expect(projection(rows).weekly).toBe(1200);
 });
+
+it('keeps borrowed players in the squad even with a stale sale decision', () => {
+	const [row] = squad([{ ...saka, loanFrom: 'Parent' }], 42, { 1460: { move: 'Sell' } });
+	expect(row.move).toBe('Keep');
+});
