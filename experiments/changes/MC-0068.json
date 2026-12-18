@@ -50,6 +50,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner requested this five-point calibration. The matched comparison and forecast checks passed."
+  },
+  {
+   "date": "2026-12-17",
+   "type": "released",
+   "as": "MC-0069",
+   "note": "The tested five-point shift reached main in f52aea0d9."
   }
  ]
 }

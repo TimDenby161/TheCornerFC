@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-17",
+   "type": "deployed",
+   "commit": "6e92ff11a",
+   "note": "Promoted in f52aea0d9. The next scheduled nightly rebuild recalculates goalkeeper ranks and starts the new model versions."
+  }
+ ]
 }
