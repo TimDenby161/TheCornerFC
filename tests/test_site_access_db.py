@@ -71,6 +71,8 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.unlock_fpl_transfers(p_entry integer, p_season integer, p_event integer)",
     # free with an account (T-095, T-104): Beat the Model and Fantasy points
     "public.btm_pick(p_fixture integer, p_home integer, p_away integer)",
+    "public.club_plan_get(p_club integer)",
+    "public.club_plan_save(p_club integer, p_plan jsonb, p_previous uuid, p_revision uuid)",
     "public.btm_round(p_round integer, p_comp integer)",
     "public.btm_set_name(p_name text)",
     "public.btm_table(p_round integer)",
