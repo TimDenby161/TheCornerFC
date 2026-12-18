@@ -24,6 +24,69 @@ public class ClubOverviewTests
         """;
 
     [Fact]
+    public async Task Signed_in_planner_reads_the_visitors_saved_decisions_and_clubs_privately()
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("club_plan_get"))
+            {
+                Assert.Equal("Bearer my-token", r.Headers.Authorization!.ToString());
+                return StubHandler.Json(r.Content!.ReadAsStringAsync().Result.Contains("p_club")
+                    ? """{"plan":{"1460":{"move":"Renew"}},"revision":null}""" : "[42]");
+            }
+            if (r.RequestUri.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
+            var q = r.RequestUri.Query;
+            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : "null");
+        });
+        using var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com"), HandleCookies = false });
+        var session = new TheCorner.Core.Session("my-token", "refresh", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com");
+        client.DefaultRequestHeaders.Add("Cookie", TheCorner.Core.Sessions.Cookie + "=" +
+            Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(session)));
+        var page = await client.GetAsync("/club/42/planner");
+        Assert.True(page.Headers.CacheControl?.NoStore);
+        Assert.Contains("Renew", await page.Content.ReadAsStringAsync());
+        Assert.Contains("\"saved\":[42]", await client.GetStringAsync("/club-planner"));
+    }
+
+    [Fact]
+    public async Task Planner_suggests_other_clubs_players_and_respects_hidden_ability()
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("site_players"))
+                return StubHandler.Json(Players.Replace("[88.1,86,84]", "null"));
+            return StubHandler.Json(r.RequestUri.Query.Contains("p_key=site&") ? Site : Rankings);
+        });
+        var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") });
+        var ours = await client.GetStringAsync("/club-planner?handler=Suggestions&club=42&position=RW");
+        Assert.Equal("[]", ours);
+        var theirs = await client.GetStringAsync("/club-planner?handler=Suggestions&club=50&position=RW");
+        Assert.Contains("1460", theirs);
+        Assert.DoesNotContain("88.1", theirs);
+    }
+
+    [Theory]
+    [InlineData("/club-planner", "club-picker")]
+    [InlineData("/club/42/planner", "club-planner")]
+    [InlineData("/club-planner?handler=Search&q=saka", "Arsenal")]
+    public async Task Planner_lists_clubs_and_available_ratings(string path, string expected)
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
+            var q = r.RequestUri.Query;
+            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : "null");
+        });
+        var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync(path);
+        Assert.Contains(expected, html);
+        if (path != "/club-planner")
+        {
+            Assert.Contains("1460", html);
+            Assert.Contains("88.1", html);
+        }
+    }
+
+    [Fact]
     public async Task The_injury_list_links_only_the_players_who_have_a_page()
     {
         using var site = new SiteFactory("production", r =>

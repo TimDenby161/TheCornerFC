@@ -77,7 +77,7 @@ await run(`(() => { const el = document.querySelector('#table-search'); el.focus
 // every row left is a Haaland (there is more than one: E. and, since December 2026, M.), Erling first
 const allHaaland = `[...document.querySelectorAll('table.players tbody tr')].every((tr) => /haaland/i.test(tr.textContent))`;
 await until(allHaaland);
-check('search narrows as typed', (await rows()) >= 1 && (await run(allHaaland)) && (await first()) === 'E. Haaland', `${await rows()} rows, first ${await first()}`);
+check('search narrows as typed', (await rows()) >= 1 && (await run(allHaaland)) && (await run(`document.querySelector('table.players tbody tr .player-link')?.getAttribute('href')`)) === '/player/1100', `${await rows()} rows, first ${await first()}`);
 // a season's rank says his clubs that season when the pointer is on it (fetched on the first hover)
 await open('/players?c=39');
 await run(`document.querySelector('table.players tbody tr td.tip-cell').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))`);

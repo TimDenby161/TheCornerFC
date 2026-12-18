@@ -22,6 +22,8 @@ const ISLANDS: Record<string, FunctionComponent<any>> = {
 
 // The fantasy pages and the game, fetched only where one of them is on the page
 const LATER: Record<string, () => Promise<FunctionComponent<any>>> = {
+	'club-picker': () => import('./ClubPicker.tsx').then((m) => m.ClubPicker),
+	'club-planner': () => import('./ClubPlanner.tsx').then((m) => m.ClubPlanner),
 	myteam: () => import('./MyTeamPage.tsx').then((m) => m.MyTeamPage),
 	efl: () => import('./EflPage.tsx').then((m) => m.EflPage),
 	'fantasy-points': () => import('./FantasyPointsPage.tsx').then((m) => m.FantasyPointsPage),

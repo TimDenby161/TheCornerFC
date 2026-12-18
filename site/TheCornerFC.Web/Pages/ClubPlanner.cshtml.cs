@@ -1,0 +1,54 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using TheCornerFC.Web.Data;
+using TheCornerFC.Web.Site;
+
+namespace TheCornerFC.Web.Pages;
+
+public sealed class ClubPlannerModel(Database db) : PageModel
+{
+    public int[] Saved { get; private set; } = [];
+
+    public async Task OnGetAsync()
+    {
+        if (Visitor.Of(HttpContext).Token is { } token)
+            Saved = await db.SiteAsk<int[]>("club_plan_get", new { }, token);
+    }
+
+    public async Task<IActionResult> OnGetTargetsAsync(string? ids)
+    {
+        var players = ids?.Split(',') ?? [];
+        if (players.Length is 0 or > 300 || players.Any(id => !int.TryParse(id, out var n) || n <= 0))
+            return BadRequest();
+        var site = await db.KeptDoc<SiteDoc>("site");
+        var answer = await db.SiteAsk<PlayersAnswer>("site_players",
+            new { p_ids = players.Select(int.Parse).ToArray(), p_limit = players.Length }, Visitor.Of(HttpContext).Token);
+        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site)));
+    }
+
+    public async Task<IActionResult> OnGetSuggestionsAsync(int club, string? position, int season = 0)
+    {
+        if (season is < 0 or > 4 || club <= 0 || position is not { Length: >= 2 and <= 4 } || !position.All(char.IsAsciiLetterUpper))
+            return BadRequest();
+        var site = await db.KeptDoc<SiteDoc>("site");
+        var clubs = Clubs.From(await db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current).ToList();
+        var place = clubs.FindIndex(c => c.Team == club) + 1;
+        var answer = await db.AskAs<PlayersAnswer>(Visitor.Of(HttpContext).Token, "site_players", new
+        {
+            p_age = new[] { 16, 25 }, p_positions = new[] { position },
+            p_crank = new int?[] { Math.Max(1, place - 10), null }, p_limit = 30, p_sort = $"f{season}"
+        });
+        return new JsonResult(ClubData.Players(site, answer.Rows).Where(p => p.Team != club)
+            .Select(p => ClubPlans.Profile(p, site)));
+    }
+
+    public async Task<IActionResult> OnGetSearchAsync(string? q)
+    {
+        var query = q?.Trim().ToLowerInvariant();
+        if (query is not { Length: >= 2 and <= 80 }) return BadRequest();
+        var site = await db.KeptDoc<SiteDoc>("site");
+        var answer = await db.AskAs<PlayersAnswer>(Visitor.Of(HttpContext).Token, "site_players",
+            new { p_q = query, p_limit = 12 });
+        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site)));
+    }
+}

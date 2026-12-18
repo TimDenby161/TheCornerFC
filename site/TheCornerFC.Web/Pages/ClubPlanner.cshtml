@@ -1,0 +1,17 @@
+@page "/club-planner"
+@using System.Text.Json
+@model TheCornerFC.Web.Pages.ClubPlannerModel
+@inject Database Db
+@{
+    ViewData["Title"] = "Club Planner · The Corner FC";
+    var site = await Db.KeptDoc<SiteDoc>("site");
+    var clubs = Clubs.From(await Db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current)
+        .Select(c => new { id = c.Team, name = site.TeamName(c.Team), league = site.CompLabel(c.League) });
+}
+<section class="panel" data-tab="clubplanner" data-active="true">
+    <h2>Choose a club</h2>
+    <p>Plan transfers, check contract dates and see how your squad would look by position.</p>
+    <div data-island="club-picker"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { clubs, saved = Model.Saved }, Database.Json).Replace("<", "\\u003c"))</script>
+        <a href="/clubs">Open a club and choose Club Planner</a>
+    </div>
+</section>

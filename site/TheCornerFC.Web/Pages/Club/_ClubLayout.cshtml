@@ -5,7 +5,7 @@
     var d = (ClubPageModel)ViewContext.ViewData.Model!;
     var b = $"/club/{d.C.Id}";
     var tab = (Context.Request.Path.Value ?? "").Split('/').ElementAtOrDefault(3) ?? "";
-    (string Key, string Label)[] tabs = [("", "Overview"), ("xi", "Predicted XI"), ("formations", "Formations"), ("matches", "Matches"), ("history", "History")];
+    (string Key, string Label)[] tabs = [("", "Overview"), ("planner", "Club Planner"), ("xi", "Predicted XI"), ("formations", "Formations"), ("matches", "Matches"), ("history", "History")];
 }
 @functions {
     void HeroRank(string value, string label, int tier, string tip)

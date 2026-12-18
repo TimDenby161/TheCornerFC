@@ -2494,3 +2494,39 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .age-track, .age-fill { border-radius: 2px; }
 .age-slider input::-webkit-slider-thumb { border-radius: 50%; }
 .age-slider input::-moz-range-thumb { border-radius: 50%; }
+
+/* Club Planner */
+.cp { margin: 16px 0; font-variant-numeric: tabular-nums; }
+.cp :is(button, input, select) { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 0; padding: 9px 12px; max-width: 100%; }
+.cp :is(button, summary) { cursor: pointer; font-weight: 650; }
+.cp button:disabled { opacity: .55; cursor: default; }
+.cp button:hover:not(:disabled), .cp-clubs a:hover { background: var(--chip-bg); }
+.cp button:is([aria-pressed=true], .cp-primary):enabled { background: var(--text-primary); color: var(--surface-1); }
+.cp small { display: block; color: var(--text-muted); font-size: 13px; line-height: 1.5; font-weight: 450; }
+.cp-clubs, .cp-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px; margin-top: 16px; }
+.cp-clubs a { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 700; text-decoration: none; padding: 10px 6px; border-top: 1px solid var(--border); }
+.cp-stats { display: flex; gap: 12px 5%; flex-wrap: wrap; border-top: 2px solid; padding: 12px 0; font-size: 14px; }
+.cp-stats strong { display: block; font-size: 28px; font-stretch: 76%; }
+.cp details { margin: 12px 0; font-size: 14px; }
+.cp-add { padding: 12px 0; border-block: 1px solid var(--border); }
+.cp-add :is(button, input) { display: block; width: min(100%, 480px); text-align: left; margin-top: 6px; }
+.cp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; font-size: 14px; }
+.cp-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cp-board section { min-height: 100px; max-height: 46vh; overflow-y: auto; border-top: 2px solid; background: var(--chip-bg); }
+.cp-board h3 { position: sticky; top: 0; display: flex; justify-content: space-between; margin: 0; padding: 10px; font-size: 16px; background: var(--chip-bg); }
+.cp-board section > small { padding: 10px; }
+.cp-board .cp-over { outline: 3px solid var(--good-text); }
+.cp-board button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 15px; border: none; border-top: 1px solid var(--border); padding: 10px 6px; cursor: grab; overflow-wrap: anywhere; }
+.cp-board b { flex: 0 0 44px; text-align: center; font-size: 12px; color: var(--text-secondary); }
+.cp dialog { color: var(--text-primary); background: var(--surface-1); border: 2px solid; width: min(390px, 92vw); padding: 20px; }
+.cp dialog::backdrop { background: rgb(0 0 0 / .5); }
+.cp dialog label { display: grid; gap: 4px; margin: 12px 0; font-size: 14px; }
+.cp dialog a { color: var(--blue-text); }
+@media (max-width: 960px) { .cp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .cp-board { grid-template-columns: 1fr; } }
+.cp-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin: 10px 0; }
+.cp-options button { text-align: left; font-size: 15px; }
+.cp-years { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 13px; }
+.cp-years b { display: block; font-size: 16px; }
+.cp-bar a { color: var(--blue-text); }
+.cp-options { min-height: 82px; align-content: start; }

@@ -1,0 +1,17 @@
+@page "/club/{id}/planner"
+@using System.Text.Json
+@model TheCornerFC.Web.Pages.ClubTabs.PlannerModel
+@{
+    ViewData["Title"] = $"{Model.C.Name} Club Planner · The Corner FC";
+}
+<a class="team-link" href="/club-planner">Choose another club</a>
+@if (Model.Props is { } props)
+{
+    <div data-island="club-planner"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, Database.Json).Replace("<", "\\u003c"))</script>
+        <p>Loading the planner…</p><noscript>Enable JavaScript to plan your squad.</noscript>
+    </div>
+}
+else
+{
+    <p>Could not load the squad or saved plan. Reload to try again.</p>
+}

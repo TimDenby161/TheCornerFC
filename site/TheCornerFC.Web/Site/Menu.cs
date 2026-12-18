@@ -27,6 +27,7 @@ public static partial class Menu
         ]),
         new("Ratings", [
             new("table", "Clubs", "/clubs"),
+            new("clubplanner", "Club Planner", "/club-planner"),
             new("table", "Players", "/players"),
             new("leagues", "Leagues", "/leagues"),
             new("nations", "Nations", "/nations"),
