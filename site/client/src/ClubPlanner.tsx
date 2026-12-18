@@ -1,3 +1,4 @@
+import { displayExpiry } from './contracts.ts';
 import { Signings, ability } from './Signings.tsx';
 import { useClubPlan, type Saved } from './useClubPlan.ts';
 import { useEffect, useRef, useState } from 'react';
@@ -68,13 +69,15 @@ function Editor({ row, save, cancel, remove, years }: {
 				<span>Now<b>{row.rating.toFixed(1)}</b></span>
 				{years.map((year, i) => <span key={year}>{year}<b>{row.future?.[i]?.toFixed(1) ?? '—'}</b></span>)}
 			</div> : <small>Ability unavailable for this player.</small>}
-			{row.from && <small>From {row.from}</small>}
+			{row.loanFrom ? <small>On loan from {row.loanFrom} · {row.loanTerm && row.loanTerm + ' · '}wage split unknown</small>
+				: row.extra && row.from && <small>From {row.from}</small>}
 			<label>Plan<select name="move" defaultValue={row.move}>{moves.map(m => <option key={m}>{m}</option>)}</select></label>
 			<label>Position<select name="position" defaultValue={row.position}>{positions.map(p => <option key={p}>{p}</option>)}</select></label>
-			<label>Contract ends<input name="expiry" type="date" defaultValue={row.expiry} /></label>
-			<label>Weekly wage (£)<input name="wage" type="number" min="0" max="99999999" placeholder="Unknown" defaultValue={row.wage ?? ''} /></label>
-			{row.report && <small><a href={row.report.source} target="_blank" rel="noreferrer">Capology estimate</a>
-				{' · '}{money(row.report.wage)}/wk · ends {row.report.expiry} · 2026/27</small>}
+			{row.parentDeal && <small>Parent contract ends {displayExpiry(row.parentDeal.expiry)} · <a href={row.parentDeal.source} target="_blank" rel="noreferrer">{row.parentDeal.label} estimate {money(row.parentDeal.wage)}/wk</a></small>}
+			<label>{row.loanFrom ? 'Planned deal ends' : 'Contract ends'}<input name="expiry" type={row.expiry.length === 7 ? 'month' : 'date'} defaultValue={row.expiry} /></label>
+			<label>{row.loanFrom ? "Club’s weekly share (£)" : "Weekly wage (£)"}<input name="wage" type="number" min="0" max="99999999" placeholder="Unknown" defaultValue={row.wage ?? ''} /></label>
+			{row.report && <small><a href={row.report.source} target="_blank" rel="noreferrer">{row.report.label} estimate</a>
+				{' · '}{money(row.report.wage)}/wk · ends {displayExpiry(row.report.expiry)} · 2026/27</small>}
 			<div className="cp-bar">
 				<button className="cp-primary">Save</button>
 				<button type="button" onClick={cancel}>Cancel</button>
@@ -137,7 +140,7 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 		<details><summary>Squad and contract coverage</summary>
 			<p>The current squad can include loanees and omit players out on loan. Check ownership before planning.
 				Add missing players and choose Keep to include them.</p>
-			<p>Selected 2026/27 expiry dates and estimated gross wages before bonuses come from Capology (18 December 2026).
+			<p>2026/27 contract dates and estimated weekly wages come from Capology, Salary Sport and club reports (18 December 2026). Incoming loans only count towards wages if you enter a share.
 				Open a player for the source. A target’s figures refer to their existing deal until you edit them. A dash means unknown.
 				Dates don’t automatically remove players.</p>
 		</details>
@@ -193,8 +196,9 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 					}} onDragEnd={endDrag}>
 					<b>{byPosition ? p.move : p.position}</b>
 					<span>{p.name}{p.age ? ' · ' + p.age : ''}
+						{p.loanFrom && <small>On loan from {p.loanFrom}</small>}
 						<small>{ability(p, years, index)}</small>
-						<small>Ends {p.expiry ? new Date(p.expiry + 'T00:00:00').toLocaleDateString('en-GB', { dateStyle: 'medium' }) : '—'}
+						<small>Ends {displayExpiry(p.expiry)}
 							{' · '}{p.wage == null ? '—' : (plan[p.id]?.wage == null ? 'Est. ' : '') + money(p.wage)}/wk</small>
 					</span>
 				</button>)}

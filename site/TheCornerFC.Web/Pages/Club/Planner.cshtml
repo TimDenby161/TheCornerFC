@@ -15,6 +15,12 @@
     </div>
     @if (Model.Groups is { Count: > 0 } groups)
     {
+        @if (Model.Covered < Model.Total)
+        {
+            <p class="cp-coverage">@(Model.Covered == 0
+                ? "No verified contract dates or wage estimates for this squad yet."
+                : $"Contract dates and estimated wages available for {Model.Covered} of {Model.Total} players.")</p>
+        }
         <table class="cp-roster">
             <thead>
                 <tr>
@@ -30,20 +36,26 @@
             {
                 <tbody>
                     <tr class="cp-group"><th scope="rowgroup" colspan="6">@group.Name <span>@group.Members.Count</span></th></tr>
-                    @foreach (var member in group.Members)
+                    @foreach (var p in group.Members)
                     {
-                        var p = member.Player;
-                        var deal = member.Deal;
+                        var deal = p.Deal;
                         <tr>
-                            <th scope="row"><a class="player-link" href="/player/@p.Id">@p.Name</a></th>
+                            <th scope="row">
+                                @if (p.Id > 0) { <a class="player-link" href="/player/@p.Id">@p.Name</a> }
+                                else { @p.Name }
+                                @if (p.Loan is not null)
+                                {
+                                    <span class="cp-loan">@p.Loan@(p.Term is null ? "" : $" · {p.Term}")</span>
+                                }
+                            </th>
                             <td>@(p.Position ?? "—")</td>
                             <td>@(p.Age?.ToString() ?? "—")</td>
-                            <td class="cp-ability">@(p.Locked ? "—" : p.Rank?.ToString("0.0") ?? "—")</td>
-                            <td>@(deal?.Expiry.ToString("d MMM yyyy") ?? "—")</td>
+                            <td class="cp-ability">@(p.Ability?.ToString("0.0") ?? "—")</td>
+                            <td>@(deal?.Ends ?? "—")</td>
                             <td>
                                 @if (deal is not null)
                                 {
-                                    <a href="https://www.capology.com/player/@deal.Slug/" title="Capology estimates for @p.Name" rel="noreferrer">@deal.Wage.ToString("C0")</a>
+                                    <a href="@deal.Link" title="@(deal.Source ?? "Capology") estimate for @p.Name" rel="noreferrer">@deal.Wage.ToString("C0")</a>
                                 }
                                 else
                                 {
@@ -55,7 +67,23 @@
                 </tbody>
             }
         </table>
-        <p class="page-note">— means unavailable. Contract dates and estimated weekly wages before bonuses come from Capology, 18 December 2026.</p>
+        <p class="page-note">— means unavailable. Weekly wages are estimates.
+            @if (Model.C.Id == ChesterfieldSquad.Club)
+            {
+                <text>Sources include <a href="https://salarysport.com/football/league-two/chesterfield/">Salary Sport</a>,
+                <a href="https://psrwatch.com/club/eng-chesterfield/squad">PSRwatch</a> and
+                <a href="https://www.chesterfield-fc.co.uk/teams/">Chesterfield FC</a>. Contract months are reported estimates.
+                Sources disagree on Elliott and Owolabi-Belewu. The table uses Salary Sport for those two.</text>
+            }
+            else
+            {
+                <text>Follow each wage for the source.</text>
+            }
+            @if (groups.Any(g => g.Members.Any(m => m.Loan != null)))
+            {
+                <text>For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
+            }
+            Checked 18 December 2026.</p>
     }
     else if (Model.Groups is { Count: 0 })
     {

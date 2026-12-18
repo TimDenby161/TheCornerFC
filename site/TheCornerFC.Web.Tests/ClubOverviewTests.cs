@@ -24,6 +24,54 @@ public class ClubOverviewTests
         """;
 
     [Fact]
+    public void Chesterfield_reports_cover_missing_players_and_expire_without_changing_other_squads()
+    {
+        var players = new List<TheCornerFC.Web.Data.Player>
+        {
+            new(365660, "Dyer", "CM", null, 1345, null, null, null, null, false),
+            new(19915, "Grigg", "ST", null, 1345, null, null, null, null, false)
+        };
+        var loans = new Dictionary<int, TheCornerFC.Web.Data.ClubLoan>();
+        TheCornerFC.Web.Site.ChesterfieldSquad.Apply(players, loans, new(2026, 12, 18));
+        Assert.Equal("Chelsea", loans[365660].ParentName);
+        Assert.Equal("Solihull Moors", loans[19542].HostName);
+        Assert.DoesNotContain(players, p => p.Id == 19915);
+        Assert.Contains(players, p => p.Name == "James Sissons");
+        loans.Clear();
+        TheCornerFC.Web.Site.ChesterfieldSquad.Apply(players, loans, new(2026, 12, 27));
+        Assert.False(loans.ContainsKey(19542));
+        Assert.Single(players.Where(p => p.Name == "Alex Whitney"));
+    }
+
+    [Fact]
+    public async Task Planner_shows_both_loan_directions_without_treating_a_borrower_as_the_owner()
+    {
+        const string club = """
+            {"id":42,"fields":[],"matches":[],"loans":[
+              {"player":1460,"parent":50,"host":42,"parentName":"City","hostName":"Arsenal","since":"2026-08-01"},
+              {"player":123,"parent":42,"host":51,"parentName":"Arsenal","hostName":"Rovers","since":"2026-08-02",
+               "name":"A. Keeper","position":"GK","age":19}]}
+            """;
+        using var site = new SiteFactory("production", r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
+            var q = r.RequestUri.Query;
+            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : club);
+        });
+        var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") });
+        var html = await client.GetStringAsync("/club/42/planner");
+        Assert.Contains("On loan from City", html);
+        Assert.Contains("Out on loan", html);
+        Assert.Contains("On loan at Rovers", html);
+        Assert.Contains("/player/123", html);
+        Assert.DoesNotContain("300,000", html);
+        Assert.Contains("No verified contract dates", html);
+        var editor = await client.GetStringAsync("/club/42/planner?edit=true");
+        Assert.Contains("\"loanFrom\":\"City\"", editor);
+        Assert.DoesNotContain("Keeper", editor);
+    }
+
+    [Fact]
     public async Task Signed_in_planner_reads_the_visitors_saved_decisions_and_clubs_privately()
     {
         using var site = new SiteFactory("production", r =>

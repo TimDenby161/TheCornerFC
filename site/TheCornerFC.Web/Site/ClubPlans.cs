@@ -10,9 +10,11 @@ public static class ClubPlans
     public sealed record Saved(Dictionary<long, Change> Plan, Guid? Revision);
     public sealed record Write(string Account, Dictionary<long, Change> Plan, Guid? Previous, Guid Revision);
 
-    public static object Profile(Player p, SiteDoc site) => new
+    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null) => new
     {
         id = p.Id, name = p.Name, age = p.Age, position = p.Position, team = p.Team,
+        loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
+        loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
         from = p.Team is int id ? site.TeamName(id) : null,
         rating = p.Locked ? null : p.Rank, future = p.Locked ? null : p.Future
     };

@@ -8,7 +8,10 @@ namespace TheCornerFC.Web.Data;
 // who started where this season ("starts") and each player's minutes by role ("positions").
 public sealed record ClubDoc(
     int Id, double? Start, string[] Fields, JsonElement[][] Matches, Coach? Coach, string[]? Colors,
-    Dictionary<string, string>? Teams, Starts? Starts, Dictionary<string, JsonElement[][]>? Positions);
+    Dictionary<string, string>? Teams, Starts? Starts, Dictionary<string, JsonElement[][]>? Positions,
+    List<ClubLoan>? Loans = null);
+public sealed record ClubLoan(int Player, int Parent, int Host, DateOnly Since, string ParentName, string HostName,
+    string? Name, string? Position, int? Age, string? Term = null);
 public sealed record Coach(int? Id, string? Name, string? Since)
 {
     public string? Name { get; init; } = Name is null ? null : ClubData.PlayerName(Name);   // no initials

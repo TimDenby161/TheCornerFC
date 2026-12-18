@@ -6,10 +6,18 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.ClubTabs;
 
-public sealed class PlannerModel(Database db) : PageModel
+public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
 {
-    public sealed record Contract(int Club, DateOnly Expiry, int Wage, string Slug);
-    public sealed record Member(Player Player, Contract? Deal);
+    public sealed record Contract(int Club, string Expiry, int Wage, string? Slug, string? Source)
+    {
+        public string Link => Source == "Salary Sport" ? "https://salarysport.com/football/league-two/chesterfield/"
+            : $"https://www.capology.com/player/{Slug}/";
+        public string Ends => Expiry.Length == 7
+            ? DateOnly.ParseExact(Expiry + "-01", "yyyy-MM-dd").ToString("MMM yyyy")
+            : DateOnly.ParseExact(Expiry, "yyyy-MM-dd").ToString("d MMM yyyy");
+    }
+    public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
+        string? Loan = null, string? Term = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -33,19 +41,40 @@ public sealed class PlannerModel(Database db) : PageModel
     public object? Props { get; private set; }
     public bool Editing { get; private set; }
 
-    static List<Group> GroupSquad(List<Player> players, int club)
+    public int Covered { get; private set; }
+    public int Total { get; private set; }
+
+    static Contract? Report(int player, int club) =>
+        Reports.GetValueOrDefault(player) is { } deal && deal.Club == club ? deal : null;
+
+    List<Group> GroupSquad(List<Player> players, Dictionary<int, ClubLoan> loans)
     {
         var groups = Positions.Select(pos => new Group(pos.Name, [])).ToList();
+        var current = players.Select(p => p.Id).ToHashSet();
         foreach (var p in players)
         {
             int index = Array.FindIndex(Positions, pos => pos.Roles.Contains(p.Position));
-            var deal = Reports.GetValueOrDefault(p.Id);
-            groups[index < 0 ? groups.Count - 1 : index].Members.Add(new(p, deal?.Club == club ? deal : null));
+            var loan = loans.GetValueOrDefault(p.Id);
+            var incoming = loan?.Host == C.Id;
+            // The borrowing club's loan term and wage share are not the parent contract.
+            groups[index < 0 ? groups.Count - 1 : index].Members.Add(new(p.Id, p.Name, p.Position, p.Age,
+                p.Locked ? null : p.Rank, Report(p.Id, incoming ? loan!.Parent : C.Id),
+                incoming ? $"On loan from {loan!.ParentName}" : null, loan?.Term));
         }
+        var away = new Group("Out on loan", []);
+        foreach (var loan in loans.Values.Where(l => l.Parent == C.Id && !current.Contains(l.Player)))
+        {
+            if (string.IsNullOrWhiteSpace(loan.Name)) continue;
+            away.Members.Add(new(loan.Player, ClubData.PlayerName(loan.Name), loan.Position, loan.Age, null,
+                Report(loan.Player, C.Id), $"On loan at {loan.HostName}", loan.Term));
+        }
+        groups.Add(away);
+        Total = groups.Sum(g => g.Members.Count);
+        Covered = groups.Sum(g => g.Members.Count(m => m.Deal != null));
         return groups.Where(g => g.Members.Count > 0).Select(g => new Group(g.Name, g.Members
-            .OrderBy(m => m.Player.Position)
-            .ThenBy(m => m.Deal?.Expiry ?? DateOnly.MaxValue)
-            .ThenBy(m => m.Player.Name, Js.Compare).ToList())).ToList();
+            .OrderBy(m => m.Position)
+            .ThenBy(m => m.Deal?.Expiry ?? "9999", StringComparer.Ordinal)
+            .ThenBy(m => m.Name, Js.Compare).ToList())).ToList();
     }
 
     public async Task<IActionResult> OnGetAsync(string id, bool edit = false)
@@ -60,10 +89,13 @@ public sealed class PlannerModel(Database db) : PageModel
         try
         {
             var players = (await C.Players(db, visitor.Token)).List;
+            var loans = (C.Doc?.Loans ?? []).ToDictionary(l => l.Player);
+            if (C.Id == ChesterfieldSquad.Club)
+                ChesterfieldSquad.Apply(players, loans, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
             // The current squad is independent of every saved transfer, renewal and position change.
             if (!edit)
             {
-                Groups = GroupSquad(players, C.Id);
+                Groups = GroupSquad(players, loans);
                 return Page();
             }
 
@@ -85,7 +117,7 @@ public sealed class PlannerModel(Database db) : PageModel
                 club = C.Id, account = visitor.UserId, saved,
                 years = C.Site.PlayerFutureSeasons ?? [],
                 targets = targets.Select(p => ClubPlans.Profile(p, C.Site)),
-                players = players.Select(p => ClubPlans.Profile(p, C.Site))
+                players = players.Select(p => ClubPlans.Profile(p, C.Site, loans.GetValueOrDefault(p.Id)))
             };
         }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)

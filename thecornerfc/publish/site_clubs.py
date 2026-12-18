@@ -92,7 +92,40 @@ NEUTRAL_SQL = """
                                and hc.c = lower(trim(split_part(f.venue_city, ',', 1))))))"""
 
 
-def export_clubs(conn, out_dir=OUT_DIR, positions=None):
+def _club_loans(conn, players, names):
+    """Show a recent loan only while the receiving squad and the site's player list agree.
+    A later transfer (including a return), or conflicting reports for the latest day, ends it.
+    A transfer date is not evidence of a contract end date or a wage split.
+    """
+    rows = conn.execute("""
+        with moves as (
+            select distinct player_id, transfer_date, transfer_type, team_out, team_in,
+                   max(transfer_date) over (partition by player_id) as latest
+            from transfer_observations
+            where transfer_date > current_date - interval '1 year' and transfer_date <= current_date
+        ), last_moves as (
+            select *, count(*) over (partition by player_id) as reports
+            from moves where transfer_date = latest
+        )
+        select m.player_id, m.team_out, m.team_in, m.transfer_date
+        from last_moves m
+        join team_squads s on s.player_id = m.player_id and s.team_id = m.team_in
+        where m.reports = 1 and m.transfer_type = 'Loan' and m.team_out <> m.team_in
+          and s.fetched_at::date >= m.transfer_date
+        order by m.player_id""")
+    loans = defaultdict(list)
+    for pid, parent, host, date in rows:
+        player = players.get(pid)
+        if not player or player["team"] != host or not names.get(parent) or not names.get(host):
+            continue
+        entry = {"player": pid, "parent": parent, "host": host, "since": date.isoformat(),
+                 "parentName": names[parent], "hostName": names[host]}
+        loans[host].append(entry)
+        loans[parent].append({**entry, "name": player["name"], "position": player["position"], "age": player["age"]})
+    return loans
+
+
+def export_clubs(conn, out_dir=OUT_DIR, positions=None, squad=None):
     """One small file per active club for its club page: .export/clubs/<team_id>.json.
 
     history: every match since 2020 as [date, rank after, opponent, home (1, 0 away, 2 neutral), goals for, against,
@@ -206,6 +239,7 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None):
         if int(old.stem) not in active:
             old.unlink()
     names = dict(conn.execute("select team_id, name from teams"))
+    loans = _club_loans(conn, squad, names) if squad else {}
     for team in active:
         h = history.get(team, {"start": None, "matches": []})
         opponents = {m[2] for m in h["matches"]}
@@ -215,6 +249,7 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None):
                    "matches": h["matches"], "coach": coaches.get(team),
                    "colors": colors.get(team), "starts": starts.get(team),
                    "positions": (positions or {}).get(team, {}),
+                   "loans": loans.get(team, []),
                    "teams": {o: names.get(o) for o in opponents}}
         (club_dir / f"{team}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     log.info("Exported %d club pages", len(active))

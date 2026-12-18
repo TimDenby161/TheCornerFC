@@ -336,7 +336,10 @@ def _write_site_data(conn, out_dir=OUT_DIR):
         site["teams"].setdefault(team, name)
     (out_dir / "site.json").write_text(json.dumps(site, separators=(",", ":")), encoding="utf-8")
     detail = export_player_seasons(conn, out_dir)
-    export_clubs(conn, out_dir, _club_positions(player_team, detail["positions"]))
+    # Only squad identity fields go into the public loan list. Ratings stay in site_players.
+    fields = {key: SITE_PLAYER_FIELDS.index(key) for key in ("team", "name", "position", "age")}
+    squad = {r["player_id"]: {key: r["data"][i] for key, i in fields.items()} for r in listed["rows"]}
+    export_clubs(conn, out_dir, _club_positions(player_team, detail["positions"]), squad)
     export_leagues(conn, out_dir)
     export_player_pages(conn, out_dir, detail, listed["free"], evidence)
     del evidence

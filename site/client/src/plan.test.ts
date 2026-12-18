@@ -34,3 +34,17 @@ it('recommends replacing a departing player when short in that role', () => {
 	const rows = squad([saka], 42, { 1460: { move: 'Sell' } });
 	expect(need(projection(rows).active, rows)).toBe('RW');
 });
+
+it('keeps wage shares unknown when the current club is borrowing a player', () => {
+	const [row] = squad([{ ...saka, loanFrom: 'Parent' }], 42, {});
+	expect(row.wage).toBeUndefined();
+	expect(row.expiry).toBe('');
+	expect(projection([row]).known).toBe(0);
+});
+
+it('uses reported months for Chesterfield deals and excludes the full parent wage from its budget', () => {
+	const rows = squad([{ id: 18090, name: 'Boot' }, { id: 365660, name: 'Dyer', loanFrom: 'Chelsea', loanParent: 49 }], 1345, {});
+	expect(rows[0]).toMatchObject({ expiry: '2027-06', wage: 1200 });
+	expect(rows[1].parentDeal).toMatchObject({ expiry: '2030-06', wage: 8000 });
+	expect(projection(rows).weekly).toBe(1200);
+});
