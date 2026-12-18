@@ -9,10 +9,24 @@ public sealed class ClubPlannerModel(Database db) : PageModel
 {
     public int[] Saved { get; private set; } = [];
 
-    public async Task OnGetAsync()
+    public int? Preferred { get; private set; }
+    public string? Account { get; private set; }
+
+    public async Task<IActionResult> OnGetAsync(bool change = false)
     {
-        if (Visitor.Of(HttpContext).Token is { } token)
-            Saved = await db.SiteAsk<int[]>("club_plan_get", new { }, token);
+        var visitor = Visitor.Of(HttpContext);
+        if (visitor.Token is not { } token) return Page();
+        Response.Headers.CacheControl = "private, no-store";
+        Account = visitor.UserId;
+        Preferred = await db.PlannerClub(token, HttpContext.RequestAborted);
+        Saved = await db.SiteAsk<int[]>("club_plan_get", new { }, token);
+        if (!change)
+        {
+            var clubs = Clubs.From(await db.KeptDoc<Rankings>("rankings")).Select(c => c.Team).ToHashSet();
+            var club = Preferred is int id && clubs.Contains(id) ? id : Saved.FirstOrDefault(clubs.Contains);
+            if (club > 0) return Redirect($"/club/{club}/planner");
+        }
+        return Page();
     }
 
     public async Task<IActionResult> OnGetTargetsAsync(string? ids)

@@ -17,7 +17,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             : DateOnly.ParseExact(Expiry, "yyyy-MM-dd").ToString("d MMM yyyy");
     }
     public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
-        string? Loan = null, string? Term = null);
+        string? Loan = null, string? Term = null, double?[]? Future = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -59,7 +59,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             // The borrowing club's loan term and wage share are not the parent contract.
             groups[index < 0 ? groups.Count - 1 : index].Members.Add(new(p.Id, p.Name, p.Position, p.Age,
                 p.Locked ? null : p.Rank, Report(p.Id, incoming ? loan!.Parent : C.Id),
-                incoming ? $"On loan from {loan!.ParentName}" : null, loan?.Term));
+                incoming ? $"On loan from {loan!.ParentName}" : null, loan?.Term, p.Locked ? null : p.Future));
         }
         var away = new Group("Out on loan", []);
         foreach (var loan in loans.Values.Where(l => l.Parent == C.Id && !current.Contains(l.Player)))
@@ -110,7 +110,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             {
                 Props = new
                 {
-                    club = C.Id, account = visitor.UserId, saved, groups = Groups,
+                    club = C.Id, account = visitor.UserId, saved, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
                     seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)
                 };
                 return Page();

@@ -51,6 +51,32 @@ public class PlayTests
         Assert.Equal(2, writes);
     }
 
+    [Fact]
+    public async Task Planner_preference_is_private_and_overrides_the_last_saved_club()
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            if (Fn(r) == "site_doc")
+                return StubHandler.Json("""{"fields":["team","league","current","st","lt","played","form","in_league","attack","defence","home","away"],"rankings":[[42,39,1093,1094,1095,333,15,1,1,1,1,1],[1345,39,1093,1094,1095,333,15,1,1,1,1,1]]}""");
+            Assert.Equal("Bearer access-9", r.Headers.Authorization!.ToString());
+            if (Fn(r) == "club_plan_get") return StubHandler.Json("[42]");
+            Assert.Equal("/auth/v1/user", Fn(r));
+            return StubHandler.Json("""{"user_metadata":{"planner_club":1345}}""");
+        });
+        using var client = Client(site);
+        const string path = "/club-planner/preference";
+        const string body = """{"account":"user-9","club":1345}""";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Ask(HttpMethod.Post, path, false, body))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(Ask(HttpMethod.Post, path, true, body.Replace("user-9", "user-8")))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.SendAsync(Ask(HttpMethod.Post, path, true, body.Replace("1345", "999")))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.SendAsync(Ask(HttpMethod.Post, path, true, body))).StatusCode);
+        var write = Assert.Single(site.Handler.Sent, r => r.Method == HttpMethod.Put);
+        Assert.Equal("""{"data":{"planner_club":1345}}""", site.Handler.Bodies[write]);
+        var page = await client.SendAsync(Ask(HttpMethod.Get, "/club-planner"));
+        Assert.Equal("/club/1345/planner", page.Headers.Location?.OriginalString);
+        Assert.True(page.Headers.CacheControl?.NoStore);
+    }
+
     const string Round = """{"ok":true,"season":2026,"round":13,"name":null,"matches":[{"id":5,"kickoff":"2026-11-28T15:00:00Z","home":40,"away":50,"status":"NS","hg":null,"ag":null,"pick":null,"points":null,"model":null,"model_points":null}]}""";
     const string XiRound = """{"ok":true,"season":2026,"round":13,"name":null,"matches":[{"id":5,"kickoff":"2026-11-28T15:00:00Z","close":"2026-11-28T13:30:00Z","home":40,"away":50,"status":"NS","sides":{"40":{"pick":null,"model":null,"started":null,"mine":null,"model_points":null}}}]}""";
     static string stamp = "2026-11-23T01:00:00+00:00";

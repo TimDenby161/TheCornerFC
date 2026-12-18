@@ -1,50 +1,11 @@
+import { AddPlayer } from './AddPlayer.tsx';
 import { displayExpiry } from './contracts.ts';
 import { Signings, ability } from './Signings.tsx';
-import { useClubPlan, type Saved } from './useClubPlan.ts';
+import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 import { useEffect, useRef, useState } from 'react';
 import { moves, positions, projection, squad, type Change, type Plan, type Player, type Row } from './plan.ts';
 
 const money = (amount: number) => '£' + amount.toLocaleString('en-GB');
-function AddPlayer({ rows, add, years, index }: { years: number[]; index: number; rows: Row[]; add: (player: Player) => void }) {
-	const [name, setName] = useState('');
-	const [results, setResults] = useState<Player[]>([]);
-	const [message, setMessage] = useState('');
-	const query = name.trim();
-	useEffect(() => {
-		setResults([]);
-		setMessage('');
-		if (query.length < 2) return;
-		const controller = new AbortController();
-		const timer = setTimeout(async () => {
-			try {
-				const r = await fetch('/club-planner?handler=Search&q=' + encodeURIComponent(query), { signal: controller.signal });
-				if (!r.ok) throw Error();
-				const list: Player[] = await r.json();
-				if (!controller.signal.aborted) {
-					setResults(list);
-					if (!list.length) setMessage('No matches. You can add the name manually.');
-				}
-			} catch {
-				if (!controller.signal.aborted) setMessage('Search unavailable. You can still add a name.');
-			}
-		}, 300);
-		return () => { clearTimeout(timer); controller.abort(); };
-	}, [query]);
-	function choose(p: Player) {
-		add(p);
-		setName('');
-	}
-	return <details className="cp-add">
-		<summary>Add a target or missing player</summary>
-		<input aria-label="Player name" placeholder="Search by surname" maxLength={80} value={name} onChange={e => setName(e.target.value)} />
-		{results.map(p => <button key={p.id} disabled={rows.some(r => r.id === p.id)} onClick={() => choose(p)}>
-			{p.name} · {p.position ?? 'Other'} · {p.from ?? 'Unattached'}<small>{ability(p, years, index)}</small>
-		</button>)}
-		{message && <small>{message}</small>}
-		{query && <button onClick={() => choose({ id: -Date.now(), name: query })}>Add “{query}” manually</button>}
-	</details>;
-}
-
 function Editor({ row, save, cancel, remove, years }: {
 	years: number[];
 	row: Row; save: (change: Change) => void; cancel: () => void; remove: () => void;
@@ -91,18 +52,7 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 	club: number; players: Player[]; years?: number[]; account?: string; saved?: Saved; targets?: Player[];
 }) {
 	const { plan, save, status, retry } = useClubPlan(club, account, saved);
-	const [profiles, setProfiles] = useState(targets);
-	const [guestIds] = useState(() => account ? [] : Object.values(plan)
-		.flatMap(c => c.added && c.added.id > 0 ? [c.added.id] : []));
-	useEffect(() => {
-		if (!guestIds.length) return;
-		const controller = new AbortController();
-		fetch('/club-planner?handler=Targets&ids=' + guestIds.join(','), { signal: controller.signal })
-			.then(r => r.ok ? r.json() : [])
-			.then(list => { if (!controller.signal.aborted) setProfiles(old => [...old, ...list]); })
-			.catch(() => { /* Keep the stored player names when ratings are unavailable. */ });
-		return () => controller.abort();
-	}, [guestIds]);
+	const [profiles, setProfiles] = useTargetProfiles(plan, targets);
 	const [index, selectYear] = useState(Math.min(2, years.length - 1));
 	const [editing, edit] = useState<Row>();
 	const [byPosition, group] = useState(false);

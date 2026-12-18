@@ -2571,7 +2571,7 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-board { display: grid; grid-template-columns: minmax(0,1fr) clamp(180px,18%,250px); gap: 12px; }
 .sp-field {
     display: grid; grid-template-columns: .88fr repeat(3,1fr); align-items: center; gap: 1cqw;
-    min-height: clamp(470px,calc(100dvh - 135px),940px); position: relative; padding: 20px 1.6cqw;
+    min-height: clamp(455px,calc(100dvh - 174px),940px); position: relative; padding: 20px 1.6cqw;
     background: repeating-linear-gradient(90deg,#ffffff08 0 10%,transparent 10% 20%), radial-gradient(ellipse at center,#247854,#104f3e);
     border-radius: 12px; color: #fff;
 }
@@ -2646,4 +2646,47 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
         .sp-card strong { font-size: 12px; }
         .sp-line { gap: 2px; }
     }
+}
+
+.sp-tools, .sp-tools [role=group] { display: flex; align-items: center; }
+.sp-tools { gap: 8px; flex-wrap: wrap; }
+.sp-tools [role=group] { border-radius: 8px; background: var(--chip-bg); padding: 3px; gap: 2px; }
+.sp-tools button, .sp-search button, .sp-search select, .sp-search input {
+    border: 1px solid var(--border); padding: 7px 12px; color: inherit; background: var(--surface-1); border-radius: 6px;
+    font: inherit; font-weight: 600; cursor: pointer;
+}
+.sp-tools [aria-pressed] { background: transparent; border-color: transparent; font-variant-numeric: tabular-nums; }
+.sp-tools [aria-pressed=true], .sp-tools .sp-new { background: var(--text-primary); color: var(--surface-1); }
+.sp-tools .sp-new { margin-left: auto; }
+.sp-tools button:hover, .sp-search button:hover { outline: 1px solid var(--text-secondary); }
+.sp-search { width: min(440px,95vw); font-size: 15px; }
+.sp-search > button { float: right; margin: 0; }
+.sp-search h3 { min-height: 34px; margin-bottom: 12px; }
+.sp-search label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.sp-search input { cursor: text; }
+.sp-search small { display: block; color: var(--text-secondary); font-weight: 450; }
+.sp-search button:disabled { opacity: .55; cursor: default; }
+.sp-card small .sp-buy { background: #ffe29d; color: #674300; }
+@container (max-width: 600px) {
+    .sp-tools { gap: 3px; font-size: 12px; }
+    .sp-tools button { padding: 6px 7px; }
+    .sp-tools > button:not(.sp-new) { order: 3; }
+}
+@media (max-height: 740px) {
+    @container (max-width: 600px) {
+        .sp-key { gap: 3px; font-size: 9px; }
+        .sp-line { gap: 1px; }
+    }
+}
+
+@media (max-height: 740px) and (max-width: 620px) {
+    .panel:has(.sp) .cp-heading { gap: 4px 8px; }
+    .panel:has(.sp) .cp-heading .club-logo-lg { width: 32px; height: 32px; font-size: 12px; }
+    .panel:has(.sp) .cp-heading h2 span { display: none; }
+    .panel:has(.sp) .cp-switch { padding: 6px 12px; }
+}
+@container (max-width: 340px) {
+    .sp-card small { font-size: 9px; }
+    .sp-card small b { font-size: 7px; }
+    .sp-card em { font-size: 9px; right: 1px; }
 }

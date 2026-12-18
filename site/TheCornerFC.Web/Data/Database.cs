@@ -38,6 +38,24 @@ public sealed class Database(HttpClient http, SiteEnvironment env, TimeProvider 
         }
     }
 
+    // Read the current account preference directly. An existing session token can predate a change.
+    public async Task<int?> PlannerClub(string token, CancellationToken stop)
+    {
+        using var response = await Ask(() =>
+        {
+            var request = new HttpRequestMessage(HttpMethod.Get, $"{env.Url}/auth/v1/user");
+            request.Headers.Add("apikey", env.Key);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return request;
+        }, stop);
+        if (!response.IsSuccessStatusCode) return null;
+        using var user = JsonDocument.Parse(await response.Content.ReadAsStringAsync(stop));
+        return user.RootElement.ValueKind == JsonValueKind.Object &&
+            user.RootElement.TryGetProperty("user_metadata", out var meta) && meta.ValueKind == JsonValueKind.Object &&
+            meta.TryGetProperty("planner_club", out var club) && club.ValueKind == JsonValueKind.Number &&
+            club.TryGetInt32(out var id) && id > 0 ? id : null;
+    }
+
     // One row of site.docs by its key ("rankings", "clubs/42"). A key with no row is "not found".
     public async Task<T> SiteDoc<T>(string key, CancellationToken stop = default)
     {

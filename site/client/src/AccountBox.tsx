@@ -199,6 +199,7 @@ export function AccountBox({ user, sub, botCheck, pay, prices, start, onview, on
 				{pay && sub.status && form('manage', <button type="submit" className="mt-btn account-out" disabled={busy}>Manage or cancel subscription</button>, '')}
 			</>
 			: <p className="account-text">No subscription on this account. {link('subscribe', 'What subscribers get')}</p>)}
+		<a className="link-btn" href="/club-planner?change=true">Set my Club Planner club</a>
 		<EmailSwitch />
 		<NewsSwitch />
 		{form('signout', <button type="submit" className="mt-btn account-out" disabled={busy}>Sign out</button>, '')}

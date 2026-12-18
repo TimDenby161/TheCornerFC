@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Plan } from './plan.ts';
+import type { Plan, Player } from './plan.ts';
 
 export type Saved = { plan: Plan; revision: string | null };
 
@@ -68,4 +68,20 @@ export function useClubPlan(club: number, account?: string, saved?: Saved) {
 		} catch { setStatus('failed'); }
 	}
 	return { plan, save, status, retry: flush };
+}
+
+export function useTargetProfiles(plan: Plan, initial: Player[] = []) {
+	const [profiles, setProfiles] = useState(initial);
+	const [ids] = useState(() => Object.values(plan)
+		.flatMap(c => c.added && c.added.id > 0 && !initial.some(p => p.id === c.added?.id) ? [c.added.id] : []));
+	useEffect(() => {
+		if (!ids.length) return;
+		const controller = new AbortController();
+		fetch('/club-planner?handler=Targets&ids=' + ids.join(','), { signal: controller.signal })
+			.then(r => r.ok ? r.json() : [])
+			.then(list => { if (!controller.signal.aborted) setProfiles(old => [...old, ...list]); })
+			.catch(() => { /* Keep the stored player names when ratings are unavailable. */ });
+		return () => controller.abort();
+	}, [ids]);
+	return [profiles, setProfiles] as const;
 }

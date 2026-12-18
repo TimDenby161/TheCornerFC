@@ -90,7 +90,7 @@ public class ClubOverviewTests
             var q = r.RequestUri.Query;
             return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : "null");
         });
-        using var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com"), HandleCookies = false });
+        using var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com"), AllowAutoRedirect = false, HandleCookies = false });
         var session = new TheCorner.Core.Session("my-token", "refresh", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com");
         client.DefaultRequestHeaders.Add("Cookie", TheCorner.Core.Sessions.Cookie + "=" +
             Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(session)));
@@ -107,7 +107,10 @@ public class ClubOverviewTests
         var page = await client.GetAsync("/club/42/planner?edit=true");
         Assert.True(page.Headers.CacheControl?.NoStore);
         Assert.Contains("Renew", await page.Content.ReadAsStringAsync());
-        Assert.Contains("\"saved\":[42]", await client.GetStringAsync("/club-planner"));
+        var landing = await client.GetAsync("/club-planner");
+        Assert.Equal("/club/42/planner", landing.Headers.Location?.OriginalString);
+        Assert.True(landing.Headers.CacheControl?.NoStore);
+        Assert.Contains("\"saved\":[42]", await client.GetStringAsync("/club-planner?change=true"));
     }
 
     [Fact]

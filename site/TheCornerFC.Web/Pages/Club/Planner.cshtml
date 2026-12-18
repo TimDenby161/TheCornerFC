@@ -10,7 +10,7 @@
     <div class="cp-heading">
         @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg")
         <h2>@Model.C.Name <span>@(Model.Editing ? "Club Planner" : "Current squad")</span></h2>
-        <a class="team-link" href="/club-planner">Change club</a>
+        <a class="team-link" href="/club-planner?change=true">Change club</a>
         @if (!Model.Editing)
         {
             <a class="team-link" href="@(Model.Props == null ? path : path + "?list=true")">@(Model.Props == null ? "Pitch" : "Contracts")</a>
