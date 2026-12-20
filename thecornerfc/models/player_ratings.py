@@ -75,12 +75,8 @@ and only leaves it where he has the minutes to (season_model)
                (season_model step 6), each pulled towards this season as his rank is. It
                needn't equal his rank, even in his own position: the site shows his rank as the
                rank of the position it lists him in (site_players.py)
-    keepers  = the manager's current choice (MC-0070): once his club has played BACKUP_GAMES
-               league matches this season, a keeper not injured has his current rank (and
-               projections) scaled by the squad markdown at his share of the club's last
-               RECENT_KEEPER_MATCHES league matches (squad_scale), and his current season's
-               evidence takes no season-share markdown; with none of those minutes that is the
-               old backup discount (compute_player_ratings)
+    backups  = a keeper with no minutes this season once his club has played BACKUP_GAMES, and
+               not injured, is marked down by SQUAD_MARKDOWN (compute_player_ratings)
 
 Team ratings per fixture and team
     predicted XI  = 1 goalkeeper + 10 outfielders with the best chance of starting (start_features,
@@ -154,7 +150,6 @@ FAMILIARITY_PENALTY = 0.0  # rank points off in a position he's never started in
 FAMILIAR_SHARE = 0.4       # ... none once it's this share of his starting minutes, ...
 UNRELATED_MAX = 1.4        # ... x 2 (1 - fit of his usual position to it, GROUP_FIT), at most this
 BACKUP_GAMES = 5           # a keeper with no minutes once his club has played this many is a backup
-RECENT_KEEPER_MATCHES = 5  # MC-0070: a keeper's current share is of his club's last this-many league matches
 ANCHOR_MINUTES = 1500      # a season with this many minutes measures the age curve
 FILL_FROM_SEASON = 2021    # every season from here to now gets a number (estimated where he has no minutes)
 CURVE_MIN_PAIRS = 30       # an age needs this many season pairs to measure the curve there
@@ -680,19 +675,6 @@ def published_rank(rank, group):
     return max(0.0, round(value - GK_RANK_REDUCTION, 1)) if group == "GK" else value
 
 
-def squad_scale(rank, share):
-    """MC-0070: a keeper's published current rank scaled by the squad markdown at his recent
-    share of his club's minutes, applied before the five-point shift (0 = the backup discount)."""
-    original = round(rank + GK_RANK_REDUCTION, 1)
-    factor = min(1.0, 1 - SQUAD_MARKDOWN + SQUAD_MARKDOWN * share / GK_FULL_SHARE)
-    return published_rank(original * factor, "GK")
-
-
-def recent_share(matches, player):
-    """His minutes over these matches ({player: minutes} each) as a share of all of them, at most 1."""
-    return min(sum(m.get(player, 0) or 0 for m in matches) / (90 * len(matches)), 1.0) if matches else 0.0
-
-
 def keeper_rank(pct, club, share=None):
     """Keepers: a keeper's rating percentile is mostly noise (season ratings repeat ~0.3, and
     regular Premier League keepers all sit within 6.8-7.05), so stretching it over the whole
@@ -776,7 +758,7 @@ def _stat_score(sums, pos, norms):
                for k, w in WEIGHTS[pos].items() if m[k] is not None)
 
 
-def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None, keeper_share=None):
+def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None):
     """[(player, season, rank, minutes, gap-season club or None)] (see module docstring).
     team_rank: {(fixture, team): LT ALGO going into the match}."""
     q = lambda sql, p=None: conn.execute(sql, p).fetchall()
@@ -795,7 +777,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
                where league_id = any(%(l)s) and status_short in ('FT', 'AET', 'PEN')) g
            group by 1, 2""", {"l": config.PLAYER_LEAGUES}),
         other_seasons=_other_seasons(conn),
-        retired=retired, position_ranks=position_ranks, projections=projections, keeper_share=keeper_share,
+        retired=retired, position_ranks=position_ranks, projections=projections,
         unrated=q("""select distinct on (i.player_id) i.player_id, coalesce(left(ps.position, 1), 'M')
                      from injuries i join fixtures f using (fixture_id)
                      left join player_seasons ps on ps.player_id = i.player_id
@@ -805,7 +787,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
 
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
-                 projections=None, unrated=(), keeper_share=None):
+                 projections=None, unrated=()):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -815,8 +797,7 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     position_ranks: a dict to fill with {player: {role group: rank}} (see below). projections: a
     dict to fill with {player: {season: rank}} for the FUTURE_SEASONS after the current one.
     unrated: (player, broad position letter) rows; those with no minutes anywhere here are rated
-    from the prior and their age curve alone. keeper_share: {(player, season): share} used in
-    place of his season share of club minutes (MC-0070: 1.0 for keepers rated on recent matches)."""
+    from the prior and their age curve alone."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -841,7 +822,6 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     #    a rotation player at a top club is evidence of being below its regulars, not at them
     raw = {}                   # (player, season) -> (stat score, minutes, role group, club)
     share = {k: min(e["sums"]["minutes"] / (90 * e["games"]), 1.0) for k, e in seasons.items() if e["games"]}
-    share.update(keeper_share or {})
     for (player, season), e in seasons.items():
         mins = e["sums"]["minutes"]
         if mins <= 0 or not e["club"][1]:
@@ -1721,59 +1701,36 @@ def compute_player_ratings(conn):
     # the season model, so it follows the same age curve and minutes weighting as his seasons;
     # role and minutes from his latest window (players with nothing in the window are left off)
     position_ranks, projections = {}, {}
-    # Keepers on the manager's current choice (MC-0070): once his club has played BACKUP_GAMES
-    # league matches this season, a keeper who has played this season and isn't on an upcoming
-    # fixture's injury list is scaled by the squad markdown at his share of the club's last
-    # RECENT_KEEPER_MATCHES league matches (squad_scale), not his share of the whole season; his
-    # current season's evidence takes no share markdown, so it isn't counted twice. Before this
-    # Hemming, who had started Chesterfield's last five, ranked below Boot, who started the first ten
-    season_now = max((f[5] for f in fixtures if not f[4]), default=None)
-    club_matches = defaultdict(list)     # team -> this season's league matches in order, [{player: minutes}]
-    played_now = set()
-    for fid, _, home, away, upcoming, y in fixtures:
-        if upcoming or y != season_now:
-            continue
-        mins = defaultdict(dict)
-        for a in apps.get(fid, ()):
-            mins[a["team"]][a["player"]] = a["minutes"] or 0
-            if a["minutes"]:
-                played_now.add(a["player"])
-        for t in (home, away):
-            club_matches[t].append(mins.get(t, {}))
-    coming = {f[0] for f in fixtures if f[4]}
-    unavailable = {p for (fid, _), out in injured.items() if fid in coming for p in out}
-    recent = {p: recent_share(club_matches[last_team[p]][-RECENT_KEEPER_MATCHES:], p)
-              for p in played_now if p not in retired and p in windows and windows[p].label() == "GK"
-              and p in last_team and len(club_matches[last_team[p]]) >= BACKUP_GAMES and p not in unavailable}
-    season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections,
-                                keeper_share={(p, season_now): 1.0 for p in recent})
+    season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections)
     this_season = max(y for _, y, _, _, _ in season_rows)
-    if recent and this_season == season_now:
-        season_rows = [(p, y, squad_scale(r, recent[p]) if y == this_season and p in recent else r, m, t)
-                       for p, y, r, m, t in season_rows]
-        for p in set(recent) & set(projections):
-            projections[p] = {y: squad_scale(r, recent[p]) for y, r in projections[p].items()}
-        log.info("Player ratings: %d keepers rated on their last %d league matches", len(recent), RECENT_KEEPER_MATCHES)
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):
         if player not in retired:
             s, pos, minutes = raw_score(player, fixtures[-1][1] if fixtures else None)
             if s is not None:
                 listed[player] = (s, pos, minutes)
-    # Backup keepers: a second choice who hasn't played yet would keep his old level (Pope, 18th
-    # in the world while Newcastle's No. 2). A keeper with no minutes this season, at a club in
+    # Backup keepers: the season model only marks a keeper down as a backup in a season he has
+    # some minutes in, so a second choice who hasn't played yet kept his old level (Pope, 18th in
+    # the world while Newcastle's No. 2). A keeper with no minutes this season, at a club in
     # these leagues that has played BACKUP_GAMES or more, and not on an upcoming fixture's
-    # injury list, is scaled down by SQUAD_MARKDOWN: squad_scale at a recent share of 0
+    # injury list, is scaled down by SQUAD_MARKDOWN, as he would be had he played one minute
     played = Counter(t for _, _, home, away, upcoming, y in fixtures if not upcoming and y == this_season
                      for t in (home, away))
+    coming = {f[0] for f in fixtures if f[4]}
+    unavailable = {p for (fid, _), out in injured.items() if fid in coming for p in out}
     backups = {p for p, y, _, mins, team in season_rows
                if y == this_season and mins == 0 and team and played[team] >= BACKUP_GAMES
                and p not in unavailable and p in listed and windows[p].label() == "GK"}
     if backups:
-        season_rows = [(p, y, squad_scale(r, 0.0) if y == this_season and p in backups else r, m, t)
+        # Apply the backup discount to the original level, preserving the full five-point shift.
+        def backup_rank(rank):
+            original = round(rank + GK_RANK_REDUCTION, 1)
+            return published_rank(original * (1 - SQUAD_MARKDOWN), "GK")
+
+        season_rows = [(p, y, backup_rank(r) if y == this_season and p in backups else r, m, t)
                        for p, y, r, m, t in season_rows]
         for p in backups & set(projections):
-            projections[p] = {y: squad_scale(r, 0.0) for y, r in projections[p].items()}
+            projections[p] = {y: backup_rank(r) for y, r in projections[p].items()}
         log.info("Player ratings: %d keepers marked down as backups", len(backups))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)

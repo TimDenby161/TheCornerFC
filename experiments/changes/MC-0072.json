@@ -32,6 +32,11 @@
    "type": "deployed",
    "commit": "ed7c85588",
    "note": "Promoted in 5cbaead41. The next scheduled nightly rebuild recalculates keeper ranks and starts the new player and match model versions."
+  },
+  {
+   "date": "2026-12-20",
+   "type": "reverted",
+   "reason": "The owner judged the 20% markdown too large (Boot would fall to 49.2 against Hemming's 61.0) and asked for keepers to be rated on ability, with only a small capped penalty for being dropped when fit. The keeper rules go back to the season-share markdown and backup rule before the next nightly, while that design is built and tested."
   }
  ]
 }

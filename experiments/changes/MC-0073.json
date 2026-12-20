@@ -50,6 +50,12 @@
     "2026-12-20"
    ],
    "vs_market": null
+  },
+  {
+   "date": "2026-12-20",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Failed its margin (a 5% markdown gave back MC-0070's gain). The owner chose a different design: ability first, injured and dropped told apart from bench appearances, and a small capped penalty for being dropped."
   }
  ]
 }
