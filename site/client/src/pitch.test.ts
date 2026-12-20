@@ -51,9 +51,11 @@ it('preserves the supplied ranking when ability is hidden', () => {
 	expect(rankPlayers([{ id: 1, name: 'A', locked: true, order: 23 }, { id: 2, name: 'B', locked: true, order: 4 }])[0].id).toBe(2);
 });
 
-it('includes a position assigned in Edit plan without losing the main role', () => {
+it('moves a player to a planned position and keeps the listed role as cover', () => {
 	const { lines } = view(2026, { 1: { position: 'RB' } });
-	expect(byRole(lines, true).RB[0].id).toBe(1);
+	expect(byRole(lines, false).RB[0].id).toBe(1);
+	expect(byRole(lines, false).GK).toHaveLength(3);
+	expect(lines.Defenders[0].cover).toEqual(['GK']);
 	expect(byRole(lines, true).GK).toHaveLength(4);
 	expect(groups[0].members[0].cover).toBeUndefined();
 });

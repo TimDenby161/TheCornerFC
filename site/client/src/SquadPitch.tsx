@@ -45,7 +45,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const [selected, select] = useState<Member>();
 	const [preview, show] = useState<Member>();
 	const [drag, dragging] = useState<Member>();
-	const [over, highlight] = useState(false);
+	const [over, highlight] = useState<string>();
 	const current = firstEnd - 1;
 	const [year, setYear] = useState(current);
 	const seasonEnd = year + 1;
@@ -78,24 +78,40 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		show(undefined);
 		dialog.current?.close();
 	}
-	function zone(sell: boolean) {
-		const enabled = drag && listed(drag) !== sell;
+	const isAway = (p: Member) => away.some(a => a.id === p.id);
+	function reposition(p: Member, role: string) {
+		const change = { ...plan[p.id], position: role };
+		if (listed(p)) Object.assign(change, { start: year, move: 'Keep' });
+		save({ ...plan, [p.id]: change });
+		show(undefined);
+	}
+	// 'sell' and 'pitch' switch a sale on and off. Any other key is a position on the pitch.
+	function accepts(p: Member, key: string) {
+		if (key === 'sell') return !p.loan && !p.target && !listed(p);
+		if (key === 'pitch') return listed(p);
+		return !isAway(p) && (listed(p) || p.position !== key);
+	}
+	function zone(key: string) {
+		const enabled = drag && accepts(drag, key);
 		return {
-			'data-drop': enabled ? (over ? 'over' : 'ready') : undefined,
+			'data-drop': enabled ? (over === key ? 'over' : 'ready') : undefined,
 			onDragOver(e: DragEvent) {
 				if (!enabled) return;
 				e.preventDefault();
-				highlight(true);
+				e.stopPropagation();
+				highlight(key);
 			},
 			onDragLeave(e: DragEvent) {
-				if (enabled && !e.currentTarget.contains(e.relatedTarget as Node | null)) highlight(false);
+				if (enabled && !e.currentTarget.contains(e.relatedTarget as Node | null)) highlight(old => old === key ? undefined : old);
 			},
 			onDrop(e: DragEvent) {
 				if (!enabled) return;
 				e.preventDefault();
-				move(drag);
+				e.stopPropagation();
+				if (key === 'sell' || key === 'pitch') move(drag);
+				else reposition(drag, key);
 				dragging(undefined);
-				highlight(false);
+				highlight(undefined);
 			}
 		};
 	}
@@ -106,11 +122,12 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		return <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
 			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p)].filter(Boolean).join(' · ')}
 			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p)].filter(Boolean).join(', ')}
-			draggable={!p.loan && !p.target} onDragStart={e => {
+			draggable={!isAway(p)} onDragStart={e => {
 				e.dataTransfer.setData('text/plain', p.name);
 				e.dataTransfer.effectAllowed = 'move';
-				dragging(p);
-			}} onDragEnd={() => { dragging(undefined); highlight(false); }}
+				// Changing the layout inside dragstart can cancel the drag in Chrome.
+				setTimeout(() => dragging(p));
+			}} onDragEnd={() => { setTimeout(() => dragging(undefined)); highlight(undefined); }}
 			onMouseEnter={() => show(p)} onFocus={() => show(p)}
 			onClick={() => { select(p); dialog.current?.showModal(); }}>
 			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name}</strong><small>{secondary ? '↳ ' : ''}{p.position ?? '—'}{!secondary && !!p.cover?.length && '+'} · {p.age ?? '—'}
@@ -121,11 +138,13 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	}
 	function column(keys: string[]) {
 		return <div className="sp-column">{keys.map(role => {
-			const list = positions[role];
-			if (!list?.length) return null;
-			return <section key={role} className="sp-line">
+			const list = positions[role] ?? [];
+			const open = drag && role !== 'Other' && view !== 'ability';
+			if (!list.length && !open) return null;
+			return <section key={role} className="sp-line" {...(role === 'Other' ? {} : zone(role))}>
 				<h3>{role} <span>{list.length}</span></h3>
 				{list.map(p => card(p, role))}
+				{!list.length && <small className="sp-empty">Drop here</small>}
 			</section>;
 		})}</div>;
 	}
@@ -154,7 +173,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				: account ? 'Account plan' : 'Saved on this device'}</div>
 		</div>
 		<div className="sp-board">
-			<div className="sp-field" data-view={view} {...zone(false)}>
+			<div className="sp-field" data-view={view} {...zone('pitch')}>
 				<svg viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
 					<path d="M1 1H999V699H1Z M500 1V699 M1 142H160V558H1 M1 255H55V445H1 M160 270Q240 350 160 430 M999 142H840V558H999 M999 255H945V445H999 M840 270Q760 350 840 430"/>
 					<circle cx="500" cy="350" r="94"/><circle cx="500" cy="350" r="4"/>
@@ -168,10 +187,10 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				<div className="sp-info">{preview ? <Details p={preview}/> : <>
 					<strong>Squad guide</strong>
 					<span>Position · Age <em>Ability</em></span>
-					All positions shows cover from recent starts and your plan. ↳ marks a second position.
+					Drag a player onto a position to move him. All positions shows cover from recent starts and your plan. ↳ marks a second position.
 					<small>Lock = subscriber rating · — unavailable</small>
 				</>}</div>
-				<section className="sp-sell" {...zone(true)}>
+				<section className="sp-sell" {...zone('sell')}>
 					<h3>Sell <span>{selling.length}</span></h3>
 					{selling.map(p => card(p))}
 					{!selling.length && <small>Drag here or select a player to sell</small>}
@@ -203,6 +222,17 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		<dialog className="sp-dialog" ref={dialog} onClose={() => select(undefined)}>
 			{selected && <>
 				<div className="sp-info"><Details p={selected}/></div>
+				{!isAway(selected) && <label className="sp-move">Position
+					<select value={listed(selected) ? '' : selected.position ?? ''} onChange={e => {
+						reposition(selected, e.target.value);
+						dialog.current?.close();
+					}}>
+						{(listed(selected) || !selected.position) && <option value="" disabled>{listed(selected) ? 'Selling · choose to keep' : 'Choose position'}</option>}
+						{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>
+							{list.map(role => <option key={role}>{role}</option>)}
+						</optgroup>)}
+					</select>
+				</label>}
 				{!selected.loan && <button className="cp-switch" onClick={() => move(selected)}>{selected.target ? 'Remove signing' : listed(selected) ? 'Return to pitch' : 'Move to Sell'}</button>}
 				{selected.id > 0 && <a className="team-link" href={'/player/' + selected.id}>Profile</a>}
 				<button onClick={() => dialog.current?.close()}>Close</button>

@@ -34,8 +34,12 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		const p = { ...member };
 		const change = plan[p.id];
 		const active = (change?.start ?? current) <= year;
-		if (change?.position && active && !p.target && change.position !== p.position && change.position !== 'Other')
-			p.cover = [...new Set([...(p.cover ?? []), change.position])];
+		// A planned position replaces the listed one in every season. The listed role stays as cover.
+		if (change?.position && !p.target && change.position !== p.position && change.position !== 'Other') {
+			const listed = p.position;
+			p.position = change.position;
+			p.cover = [...new Set([...(p.cover ?? []), ...(listed ? [listed] : [])])].filter(r => r !== p.position);
+		}
 		if (offset) {
 			if (p.loan && !out) return;
 			if (out) { delete p.loan; delete p.term; }
