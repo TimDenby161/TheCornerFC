@@ -1,0 +1,30 @@
+{
+ "id": "MC-0073",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Use a 5% keeper markdown for the manager's current choice, not 20%",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "squad_scale uses GK_SQUAD_MARKDOWN = 0.05 for keepers: a keeper with none of his club's last five league matches' minutes (or none this season) loses 5% of his rank before the keeper shift, not 20%.",
+  "why": "The owner judged MC-0070's 20% too much: Boot (Chesterfield) fell from about 62.8 to 49.2 against Hemming's 61.0, where the two should be close.",
+  "how": "MC-0070's weekly replay from July 2024; the same season model run per cutoff, scaled at 20% and at 5%.",
+  "hypothesis": "The higher-rated keeper starts about as often at 5% as at 20%, with first and second choices closer together.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 1,000 club-matches with the 95% club-bootstrap interval of 5% minus 20% above -0.01; regular keepers identical; keeper line weight 0.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_cut",
+   "model_version": null
+  }
+ },
+ "events": []
+}
