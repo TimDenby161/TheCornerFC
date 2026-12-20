@@ -2,7 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 
 import { AddPlayer } from './AddPlayer.tsx';
-import { pitch, roles, seasonLabel, type Group, type Member } from './pitch.ts';
+import { byRole, rankPlayers, pitch, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Player } from './plan.ts';
 
 type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[] };
@@ -13,10 +13,22 @@ function contractSummary(p: Member) {
 		'Est. wage/wk ' + (p.deal?.wage != null ? '£' + p.deal.wage.toLocaleString('en-GB') : 'unknown')].filter(Boolean).join(' · ');
 }
 
+function score(p: Member) {
+	if (p.locked) return 'Locked';
+	return (p.estimate ? '≈' : '') + (p.ability?.toFixed(1) ?? '—');
+}
+
+function starts(p: Member) {
+	return p.starts != null && p.games ? p.starts + '/' + p.games + ' recent league starts' : undefined;
+}
+
 function Details({ p }: { p: Member }) {
 	return <>
 		<strong>{p.name}</strong>
-		<span>{p.position ?? 'Position unknown'} · Age {p.age ?? '—'} · Ability {p.ability?.toFixed(1) ?? '—'}</span>
+		<span>{p.position ?? 'Position unknown'} · Age {p.age ?? '—'} · Ability {score(p)}</span>
+		{p.cover?.length ? <span>Also plays {p.cover.join(' · ')}</span> : null}
+		{starts(p) && <span>{starts(p)}</span>}
+		{p.estimate && <small>≈ {p.estimate}</small>}
 		{p.target && <b>Planned signing{p.from && ' · ' + p.from}</b>}
 		{p.loan && <b>{p.loan}{p.term && ' · ' + p.term}</b>}
 		<dl>
@@ -39,6 +51,9 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const seasonEnd = year + 1;
 	const [profiles, setProfiles] = useTargetProfiles(plan);
 	const { lines, selling, away, unknown } = pitch(groups, plan, current, year, years, profiles);
+	const [view, setView] = useState('position');
+	const positions = byRole(lines, view === 'cover');
+	const ranked = rankPlayers(Object.values(lines).flat());
 	const listed = (p: Member) => selling.some(row => row.id === p.id);
 	const addDialog = useRef<HTMLDialogElement>(null);
 	const unknownDialog = useRef<HTMLDialogElement>(null);
@@ -84,11 +99,13 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			}
 		};
 	}
-	function card(p: Member) {
+	function card(p: Member, role?: string) {
+		const secondary = role && role !== 'Other' && role !== p.position;
 		const expires = p.deal?.expiry;
 		const state = !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
-		return <button type="button" key={p.id} className="sp-card" data-term={state} title={contractSummary(p)}
-			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), 'Ability ' + (p.ability?.toFixed(1) ?? 'unavailable'), contractSummary(p)].filter(Boolean).join(', ')}
+		return <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
+			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p)].filter(Boolean).join(' · ')}
+			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p)].filter(Boolean).join(', ')}
 			draggable={!p.loan && !p.target} onDragStart={e => {
 				e.dataTransfer.setData('text/plain', p.name);
 				e.dataTransfer.effectAllowed = 'move';
@@ -96,19 +113,31 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			}} onDragEnd={() => { dragging(undefined); highlight(false); }}
 			onMouseEnter={() => show(p)} onFocus={() => show(p)}
 			onClick={() => { select(p); dialog.current?.showModal(); }}>
-			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name}</strong><small>{p.position ?? '—'} · {p.age ?? '—'}{p.target && <b className="sp-buy">Buy</b>}{p.loan && !away.includes(p) && <b>Loan</b>}</small></span>
-			<em>{p.ability?.toFixed(1) ?? '—'}</em>
+			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name}</strong><small>{secondary ? '↳ ' : ''}{p.position ?? '—'}{!secondary && !!p.cover?.length && '+'} · {p.age ?? '—'}
+					{p.position === 'GK' && !p.loan && p.starts != null && <span className="sp-starts">{p.starts}/{p.games} starts</span>}
+					{p.target && <b className="sp-buy">Buy</b>}{p.loan && !away.includes(p) && <b>Loan</b>}</small></span>
+			<em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
 		</button>;
 	}
-	function line(name: string, title = name) {
-		const members = lines[name] ?? [];
-		if (!members.length && name === 'Other positions') return null;
-		return <section className="sp-line"><h3>{title} <span>{members.length}</span></h3>{members.map(card)}</section>;
+	function column(keys: string[]) {
+		return <div className="sp-column">{keys.map(role => {
+			const list = positions[role];
+			if (!list?.length) return null;
+			return <section key={role} className="sp-line">
+				<h3>{role} <span>{list.length}</span></h3>
+				{list.map(p => card(p, role))}
+			</section>;
+		})}</div>;
 	}
 	return <div className="sp">
 		<div className="sp-tools">
 			<div role="group" aria-label="Season">{[current, current + 1, current + 2].map(y =>
 				<button key={y} aria-pressed={year === y} onClick={() => { setYear(y); show(undefined); }}>{seasonLabel(y)}</button>)}</div>
+			<select aria-label="Squad view" value={view} onChange={e => { setView(e.target.value); show(undefined); }}>
+				<option value="position">By position</option>
+				<option value="cover">All positions</option>
+				<option value="ability">By ability</option>
+			</select>
 			{unknown.length > 0 && <button onClick={() => unknownDialog.current?.showModal()}>Unknown contracts ({unknown.length})</button>}
 			<button className="sp-new" onClick={() => {
 				setPosition(selling.at(-1)?.position ?? '');
@@ -119,29 +148,32 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		<div className="sp-key">
 			<span data-term="soon">Ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
 			<span>Unknown</span>{year === current ? <b>Loan in</b> : <strong>Projected · July {year}</strong>}
+			<small>≈ Estimate · + Cover</small>
 			<div role="status" data-alert={status !== "ready" || undefined}>{status === 'saving' ? 'Saving…' : status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
 				: status === 'conflict' ? 'Unsaved · reload to update' : status === 'expired' ? 'Unsaved · sign in again'
 				: account ? 'Account plan' : 'Saved on this device'}</div>
 		</div>
 		<div className="sp-board">
-			<div className="sp-field" {...zone(false)}>
+			<div className="sp-field" data-view={view} {...zone(false)}>
 				<svg viewBox="0 0 1000 700" preserveAspectRatio="none" aria-hidden="true">
 					<path d="M1 1H999V699H1Z M500 1V699 M1 142H160V558H1 M1 255H55V445H1 M160 270Q240 350 160 430 M999 142H840V558H999 M999 255H945V445H999 M840 270Q760 350 840 430"/>
 					<circle cx="500" cy="350" r="94"/><circle cx="500" cy="350" r="4"/>
 				</svg>
-				<div className="sp-first">{line('Goalkeepers', 'Keepers')}{line('Other positions', 'Unassigned')}</div>
-				{line('Defenders', 'Defence')}{line('Midfielders', 'Midfield')}{line('Forwards', 'Attack')}
+				{view === 'ability' ? <div className="sp-ranked">{ranked.map(p => card(p))}</div> : <>
+					<div className="sp-first">{column(['GK', 'Other'])}</div>
+					{column(roles.Defenders)}{column(roles.Midfielders)}{column(roles.Forwards)}
+				</>}
 			</div>
 			<aside className="sp-side">
 				<div className="sp-info">{preview ? <Details p={preview}/> : <>
 					<strong>Squad guide</strong>
 					<span>Position · Age <em>Ability</em></span>
-					Hover for contracts and estimated wages. Select a player for more options.
-					<small>— means unavailable</small>
+					All positions shows cover from recent starts and your plan. ↳ marks a second position.
+					<small>Lock = subscriber rating · — unavailable</small>
 				</>}</div>
 				<section className="sp-sell" {...zone(true)}>
 					<h3>Sell <span>{selling.length}</span></h3>
-					{selling.map(card)}
+					{selling.map(p => card(p))}
 					{!selling.length && <small>Drag here or select a player to sell</small>}
 				</section>
 				<section><h3>Out on loan <span>{away.length}</span></h3>

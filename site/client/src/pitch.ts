@@ -1,6 +1,7 @@
 import type { Plan, Player } from './plan.ts';
 
 export type Member = {
+	estimate?: string; locked?: boolean; order?: number; cover?: string[]; starts?: number; games?: number;
 	id: number; name: string; position?: string; age?: number; ability?: number | null;
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
 	future?: (number | null)[]; target?: boolean; from?: string;
@@ -33,11 +34,20 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		const p = { ...member };
 		const change = plan[p.id];
 		const active = (change?.start ?? current) <= year;
+		if (change?.position && active && !p.target && change.position !== p.position && change.position !== 'Other')
+			p.cover = [...new Set([...(p.cover ?? []), change.position])];
 		if (offset) {
 			if (p.loan && !out) return;
 			if (out) { delete p.loan; delete p.term; }
 			if (p.age != null) p.age += offset;
-			p.ability = p.future?.[index];
+			delete p.starts;
+			const projected = p.future?.[index];
+			if (projected != null) {
+				p.ability = projected;
+				delete p.estimate;
+			} else if (p.ability != null) {
+				p.estimate = 'No projection available. Current ability carried forward';
+			}
 		}
 		if (!p.loan && change?.expiry && active)
 			p.deal = { ...p.deal, expiry: change.expiry, ends: dateLabel(change.expiry) };
@@ -56,10 +66,28 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		if (!added || ids.has(added.id) || (change.start ?? current) > year || change.move === 'Release') continue;
 		const profile = profiles.find(p => p.id === added.id);
 		place({ id: added.id, name: added.name, age: added.age, position: change.position ?? added.position ?? undefined,
-			ability: profile?.rating, future: profile?.future ?? undefined, target: true, from: added.from,
+			ability: profile?.rating, estimate: profile?.estimate, order: profile?.order, locked: profile?.locked,
+			cover: profile?.cover, future: profile?.future ?? undefined, target: true, from: added.from,
 			deal: { wage: change.wage ?? undefined } });
 	}
-	for (const line of Object.values(lines))
-		line.sort((a, b) => (a.position ?? '').localeCompare(b.position ?? ''));
+	for (const list of [...Object.values(lines), selling, away, unknown]) rankPlayers(list);
 	return { lines, away, selling, unknown };
+}
+
+// The public export keeps the subscriber's order even when some numbers are hidden.
+export function rankPlayers(list: Member[]) {
+	const hidden = list.some(p => p.locked);
+	return list.sort((a, b) => (hidden ? (a.order ?? Infinity) - (b.order ?? Infinity) : 0)
+		|| (b.ability ?? -1) - (a.ability ?? -1) || a.name.localeCompare(b.name));
+}
+
+export function byRole(lines: Record<string, Member[]>, cover: boolean) {
+	const result: Record<string, Member[]> = {};
+	for (const p of Object.values(lines).flat()) {
+		const primary = p.position && Object.values(roles).flat().includes(p.position) ? p.position : 'Other';
+		for (const role of new Set([primary, ...(cover ? p.cover ?? [] : [])]))
+			(result[role] ??= []).push(p);
+	}
+	for (const list of Object.values(result)) rankPlayers(list);
+	return result;
 }

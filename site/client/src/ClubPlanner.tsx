@@ -27,7 +27,7 @@ function Editor({ row, save, cancel, remove, years }: {
 		}}>
 			<h3>{row.name}</h3>
 			{row.rating != null ? <div className="cp-years">
-				<span>Now<b>{row.rating.toFixed(1)}</b></span>
+				<span title={row.estimate}>Now<b>{row.estimate && '≈'}{row.rating.toFixed(1)}</b></span>
 				{years.map((year, i) => <span key={year}>{year}<b>{row.future?.[i]?.toFixed(1) ?? '—'}</b></span>)}
 			</div> : <small>Ability unavailable for this player.</small>}
 			{row.loanFrom ? <small>On loan from {row.loanFrom} · {row.loanTerm && row.loanTerm + ' · '}wage split unknown</small>
@@ -126,8 +126,10 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 		{!players.length && <p>No squad listed for this club.</p>}
 		{query && !visible.length && <p>No players match this filter.</p>}
 		<div className="cp-board">{(byPosition ? positions : moves).map(label => {
-			const list = visible.filter(p => (byPosition ? p.position : p.move) === label)
-				.sort((a, b) => (a.expiry || '9999').localeCompare(b.expiry || '9999') || a.name.localeCompare(b.name));
+			const list = visible.filter(p => (byPosition ? p.position : p.move) === label);
+			const hidden = list.some(p => p.locked);
+			list.sort((a, b) => (hidden ? (a.order ?? Infinity) - (b.order ?? Infinity) : 0)
+				|| (b.rating ?? -1) - (a.rating ?? -1) || a.name.localeCompare(b.name));
 			return <section key={label} className={over === label ? 'cp-over' : ''}
 				onDragOver={e => {
 					if (!canDrop(label)) return;

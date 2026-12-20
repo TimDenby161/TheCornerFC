@@ -10,14 +10,36 @@ public static class ClubPlans
     public sealed record Saved(Dictionary<long, Change> Plan, Guid? Revision);
     public sealed record Write(string Account, Dictionary<long, Change> Plan, Guid? Previous, Guid Revision);
 
-    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null) => new
+    public sealed record Ability(double? Score, string? Basis);
+
+    public static Ability Assess(Player p)
     {
-        id = p.Id, name = p.Name, age = p.Age, position = p.Position, team = p.Team,
-        loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
-        loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
-        from = p.Team is int id ? site.TeamName(id) : null,
-        rating = p.Locked ? null : p.Rank, future = p.Locked ? null : p.Future
-    };
+        if (p.Locked) return new(null, null);
+        if (p.Rank is double rank)
+            return new(rank, p.Estimated?.Contains(0) == true ? "Season estimate from the age curve" : null);
+        if (p.Seasons?.FirstOrDefault() is double season) return new(season, "Season estimate from the age curve");
+        // Rough age-group medians for young professionals in League One and League Two.
+        // Chesterfield's two academy additions have neither a player history nor a confirmed age.
+        if (p.Seasons?.FirstOrDefault(value => value.HasValue) is double past)
+            return new(past, "Last available season rating carried forward");
+        if (p.Id is -134501 or -134502 || (p.League is 41 or 42 && p.Age is <= 19))
+            return new(p.Position == "GK" ? 55 : 54, "Academy estimate based on young League One and League Two players");
+        return new(null, null);
+    }
+
+    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null)
+    {
+        var ability = Assess(p);
+        return new
+        {
+            id = p.Id, name = p.Name, age = p.Age, position = p.Position, team = p.Team,
+            loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
+            loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
+            from = p.Team is int id ? site.TeamName(id) : null,
+            rating = ability.Score, estimate = ability.Basis, locked = p.Locked, order = p.Ord,
+            cover = p.Positions12m, future = p.Locked ? null : p.Future
+        };
+    }
 
     public sealed record Preference(string Account, int? Club);
 

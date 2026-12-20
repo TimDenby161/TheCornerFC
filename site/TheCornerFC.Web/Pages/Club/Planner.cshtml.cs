@@ -17,7 +17,8 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             : DateOnly.ParseExact(Expiry, "yyyy-MM-dd").ToString("d MMM yyyy");
     }
     public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
-        string? Loan = null, string? Term = null, double?[]? Future = null);
+        string? Loan = null, string? Term = null, double?[]? Future = null, string? Estimate = null,
+        bool Locked = false, double? Order = null, string[]? Cover = null, int? Starts = null, int? Games = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -47,34 +48,62 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     static Contract? Report(int player, int club) =>
         Reports.GetValueOrDefault(player) is { } deal && deal.Club == club ? deal : null;
 
-    List<Group> GroupSquad(List<Player> players, Dictionary<int, ClubLoan> loans)
+    async Task<List<Group>> GroupSquad(List<Player> players, Dictionary<int, ClubLoan> loans, string? token)
     {
         var groups = Positions.Select(pos => new Group(pos.Name, [])).ToList();
-        var current = players.Select(p => p.Id).ToHashSet();
+        var away = new Group("Out on loan", []);
+        var outgoing = loans.Values.Where(l => l.Parent == C.Id).ToArray();
+        if (outgoing.Length > 0)
+        {
+            var ids = outgoing.Select(l => l.Player).ToArray();
+            Dictionary<int, Player> profiles = [];
+            try
+            {
+                var answer = await db.AskAs<PlayersAnswer>(token, "site_players", new { p_ids = ids, p_limit = ids.Length });
+                profiles = ClubData.Players(C.Site, answer.Rows).ToDictionary(p => p.Id);
+            }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
+            {
+                // Keep the roster and loan destinations available if the additional lookup fails.
+            }
+            foreach (var loan in outgoing)
+            {
+                if (profiles.TryGetValue(loan.Player, out var profile))
+                    players.Add(profile with { Position = profile.Position ?? loan.Position, Age = profile.Age ?? loan.Age });
+                else if (!string.IsNullOrWhiteSpace(loan.Name))
+                    players.Add(new(loan.Player, ClubData.PlayerName(loan.Name), loan.Position, null, loan.Host,
+                        null, null, null, null, false, Age: loan.Age));
+            }
+        }
+        var starts = C.Doc?.Starts;
+        var recent = (starts?.Xi ?? []).Where((_, i) => C.Rank != null && starts?.XiLeague?.ElementAtOrDefault(i) == C.Rank.League)
+            .TakeLast(5).ToList();
         foreach (var p in players)
         {
-            int index = Array.FindIndex(Positions, pos => pos.Roles.Contains(p.Position));
             var loan = loans.GetValueOrDefault(p.Id);
             var incoming = loan?.Host == C.Id;
-            // The borrowing club's loan term and wage share are not the parent contract.
-            groups[index < 0 ? groups.Count - 1 : index].Members.Add(new(p.Id, p.Name, p.Position, p.Age,
-                p.Locked ? null : p.Rank, Report(p.Id, incoming ? loan!.Parent : C.Id),
-                incoming ? $"On loan from {loan!.ParentName}" : null, loan?.Term, p.Locked ? null : p.Future));
-        }
-        var away = new Group("Out on loan", []);
-        foreach (var loan in loans.Values.Where(l => l.Parent == C.Id && !current.Contains(l.Player)))
-        {
-            if (string.IsNullOrWhiteSpace(loan.Name)) continue;
-            away.Members.Add(new(loan.Player, ClubData.PlayerName(loan.Name), loan.Position, loan.Age, null,
-                Report(loan.Player, C.Id), $"On loan at {loan.HostName}", loan.Term));
+            var outOnLoan = loan?.Parent == C.Id;
+            var ability = ClubPlans.Assess(p);
+            var cover = Depth.CanPlay(new(p.Id, p.Name, p.Position, p.Rank, p.PositionRanks, p.Positions12m), C.Doc?.Positions)
+                .OfType<string>().Where(r => r != p.Position && Positions.Any(pos => pos.Roles.Contains(r))).Order().ToArray();
+            var games = recent.Count(xi => xi.Any(id => id.ValueKind == JsonValueKind.Number && id.GetInt32() == p.Id));
+            int index = Array.FindIndex(Positions, pos => pos.Roles.Contains(p.Position));
+            var group = outOnLoan ? away : groups[index >= 0 ? index : groups.Count - 1];
+            group.Members.Add(new(p.Id, p.Name, p.Position, p.Age, ability.Score,
+                Report(p.Id, incoming ? loan!.Parent : C.Id),
+                incoming ? $"On loan from {loan!.ParentName}" : outOnLoan ? $"On loan at {loan!.HostName}" : null,
+                loan?.Term, p.Locked ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
+                outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count));
         }
         groups.Add(away);
         Total = groups.Sum(g => g.Members.Count);
         Covered = groups.Sum(g => g.Members.Count(m => m.Deal != null));
-        return groups.Where(g => g.Members.Count > 0).Select(g => new Group(g.Name, g.Members
-            .OrderBy(m => m.Position)
-            .ThenBy(m => m.Deal?.Expiry ?? "9999", StringComparer.Ordinal)
-            .ThenBy(m => m.Name, Js.Compare).ToList())).ToList();
+        return groups.Where(g => g.Members.Count > 0).Select(g =>
+        {
+            var hidden = g.Members.Any(m => m.Locked);
+            return new Group(g.Name, g.Members.OrderBy(m => hidden ? m.Order ?? double.MaxValue : 0)
+                .ThenByDescending(m => m.Ability).ThenBy(m => m.Name, Js.Compare).ToList());
+        }).ToList();
     }
 
     public async Task<IActionResult> OnGetAsync(string id, bool edit = false, bool list = false)
@@ -96,7 +125,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             players.RemoveAll(p => loans.GetValueOrDefault(p.Id)?.Parent == C.Id);
             if (!edit)
             {
-                Groups = GroupSquad(players, loans);
+                Groups = await GroupSquad(players, loans, visitor.Token);
                 if (list || Groups.Count == 0) return Page();
             }
 

@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { pitch, type Group } from './pitch.ts';
+import { byRole, rankPlayers, pitch, type Group } from './pitch.ts';
 import type { Plan } from './plan.ts';
 
 const groups: Group[] = [
@@ -30,4 +30,30 @@ it('schedules sales and additions and preserves the current season', () => {
 	expect(view(2027, plan).selling[0].id).toBe(2);
 	expect(view(2027, plan).lines.Goalkeepers).toMatchObject([{ id: 6, target: true }]);
 	expect(view(2028, plan).lines.Goalkeepers[0].id).toBe(6);
+});
+
+it('orders positions by ability, shares a versatile player and sells him only once', () => {
+	const group = [{ name: 'Defenders', members: [
+		{ id: 1, name: 'One', position: 'LB', ability: 54, cover: ['RB', 'LB'] },
+		{ id: 2, name: 'Two', position: 'RB', ability: 61 },
+		{ id: 3, name: 'Three', position: 'LB', ability: 63 }
+	] }];
+	const { lines } = pitch(group, {}, 2026, 2026, [], []);
+	expect(byRole(lines, false).LB.map(p => p.id)).toEqual([3, 1]);
+	expect(byRole(lines, true).RB.map(p => p.id)).toEqual([2, 1]);
+	expect(byRole(lines, true).LB).toHaveLength(2);
+	const next = pitch(group, { 1: { move: 'Sell' } }, 2026, 2026, [], []);
+	expect(next.selling).toHaveLength(1);
+	expect(Object.values(byRole(next.lines, true)).flat()).toHaveLength(2);
+});
+
+it('preserves the supplied ranking when ability is hidden', () => {
+	expect(rankPlayers([{ id: 1, name: 'A', locked: true, order: 23 }, { id: 2, name: 'B', locked: true, order: 4 }])[0].id).toBe(2);
+});
+
+it('includes a position assigned in Edit plan without losing the main role', () => {
+	const { lines } = view(2026, { 1: { position: 'RB' } });
+	expect(byRole(lines, true).RB[0].id).toBe(1);
+	expect(byRole(lines, true).GK).toHaveLength(4);
+	expect(groups[0].members[0].cover).toBeUndefined();
 });

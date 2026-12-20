@@ -2575,7 +2575,7 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     background: repeating-linear-gradient(90deg,#ffffff08 0 10%,transparent 10% 20%), radial-gradient(ellipse at center,#247854,#104f3e);
     border-radius: 12px; color: #fff;
 }
-.sp-field svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); fill: none; stroke: #ffffff42; stroke-width: 2; pointer-events: none; }
+.sp-field > svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); fill: none; stroke: #ffffff42; stroke-width: 2; pointer-events: none; }
 .sp-first, .sp-line, .sp-side, .sp-side section { display: flex; flex-direction: column; gap: clamp(4px,.75dvh,9px); min-width: 0; position: relative; }
 .sp-first { gap: 24px; }
 .sp h3 { margin: 0 0 3px; gap: 7px; font-size: 14px; line-height: 1.25; text-transform: uppercase; letter-spacing: .06em; font-stretch: 78%; }
@@ -2689,4 +2689,64 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .sp-card small { font-size: 9px; }
     .sp-card small b { font-size: 7px; }
     .sp-card em { font-size: 9px; right: 1px; }
+}
+
+/* Primary roles, overlapping cover and a single squad-wide ability order. */
+.sp-tools select {
+    border: 1px solid var(--border); border-radius: 6px; padding: 7px; background: var(--surface-1);
+    color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
+}
+.sp-key small { font-size: inherit; }
+.sp-column { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.sp-column .sp-line { gap: 3px; }
+.sp-column .sp-line h3 { font-size: 12px; margin: 0; }
+.sp-field { padding-block: 14px; }
+.sp-column .sp-card { height: clamp(36px,5.6dvh,56px); }
+.sp-card em svg { display: block; opacity: .65; }
+.sp-card[data-cover] { background: #d7eddf; }
+.sp-ranked { grid-column: 1/-1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; position: relative; }
+.sp-ranked .sp-card { min-width: 0; }
+@container (min-width: 601px) and (max-width: 810px) {
+    .sp-column .sp-card { height: clamp(34px,4.6dvh,48px); }
+    .sp-column { gap: 5px; }
+}
+@container (max-width: 600px) {
+    .sp-tools select { font-size: 11px; padding: 5px 1px; max-width: 92px; }
+    .sp-tools button { padding-inline: 4px; }
+    .sp-key { gap: 4px; }
+    .sp-key small { display: none; }
+    .sp-field { padding-block: 7px; }
+    .sp-column { gap: 4px; }
+    .sp-column .sp-line { gap: 2px; }
+    .sp-column .sp-line h3 { font-size: 10px; }
+    .sp-column .sp-card { height: clamp(32px,4.2dvh,43px); }
+    .sp-card em svg { width: 9px; height: 10px; }
+    .sp-ranked { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
+    .sp-first .sp-line { display: grid; }
+    .sp-first .sp-line h3 { display: none; }
+}
+@container (max-width: 340px) {
+    .sp-tools button { font-size: 10px; padding-inline: 3px; }
+    .sp-tools select { max-width: 82px; font-size: 10px; }
+    .sp-column .sp-line { gap: 1px; }
+}
+.sp-field[data-view=cover] .sp-column { gap: 4px; }
+.sp-field[data-view=cover] .sp-card { height: clamp(32px,4.6dvh,48px); }
+.sp-field[data-view=cover] .sp-card strong { font-size: 14px; }
+.sp-field[data-view=cover] .sp-card small { font-size: 10px; }
+@container (max-width: 600px) {
+    .sp-field[data-view=cover] .sp-card { height: 31px; }
+    .sp-field[data-view=cover] .sp-card strong { font-size: 12px; }
+    .sp-field[data-view=cover] .sp-card small { font-size: 9px; }
+}
+@container (max-width: 340px) {
+    .sp-tools .sp-new { font-size: 0; padding: 4px 8px; }
+    .sp-tools .sp-new::after { content: "+"; font-size: 14px; }
+    .sp-column .sp-card { height: 29px; }
+    .sp-column .sp-line h3 { line-height: 1; }
+    .sp-column .sp-card small { font-size: 9px; }
+}
+.sp-starts { font-size: 10px; white-space: nowrap; }
+@container (max-width: 850px) {
+    .sp-starts { display: none; }
 }

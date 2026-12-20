@@ -45,6 +45,13 @@ public static class Depth
     // a full-back with no wing-back rank is shown there on his full-back one, and the other way round
     public static readonly IReadOnlyDictionary<string, string> NearGroup = new Dictionary<string, string> { ["FB"] = "WB", ["WB"] = "FB" };
     const double DepthMinutes = 180;
+
+    public static HashSet<string?> CanPlay(SquadPlayer p, IReadOnlyDictionary<string, JsonElement[][]>? positions)
+    {
+        if (positions?.TryGetValue(p.Id.ToString(), out var rows) != true)
+            return [p.Position, .. (p.Positions12m ?? [])];
+        return [p.Position, .. rows!.Where(x => x[0].GetString() != "SUB" && x[1].GetDouble() >= DepthMinutes).Select(x => x[0].GetString())];
+    }
     const double AbilityPull = 0.2;
     // a squad player with no box goes in the nearest one the club uses
     static readonly Dictionary<string, string[]> Near = new()
@@ -92,12 +99,7 @@ public static class Depth
         }
         // who can play where: his main position, or 2+ full matches' worth of starting minutes there
         // over the last 12 months (until those are known, the 25% rule of the position filter)
-        HashSet<string?> CanPlay(SquadPlayer p)
-        {
-            if (positions?.TryGetValue(p.Id.ToString(), out var rows) != true)
-                return [p.Position, .. (p.Positions12m ?? [])];
-            return [p.Position, .. rows!.Where(x => x[0].GetString() != "SUB" && x[1].GetDouble() >= DepthMinutes).Select(x => x[0].GetString())];
-        }
+        HashSet<string?> CanPlay(SquadPlayer p) => Depth.CanPlay(p, positions);
         // only the positions in the formations the club has used (all of them if none are known); a
         // formation used only once this season is left out, unless none has been used more than once
         var formationCount = new Dictionary<string, int>();

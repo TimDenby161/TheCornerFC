@@ -48,17 +48,34 @@ public class ClubOverviewTests
     }
 
     [Fact]
+    public void Planner_estimates_are_explicit_and_never_replace_locked_ratings()
+    {
+        var youth = new TheCornerFC.Web.Data.Player(-134501, "Sissons", "GK", null, 1345, null, null, null, null, false);
+        var other = youth with { Id = -134502, Position = "CB" };
+        Assert.NotNull(TheCornerFC.Web.Site.ClubPlans.Assess(youth).Basis);
+        Assert.NotNull(TheCornerFC.Web.Site.ClubPlans.Assess(other).Score);
+        var gap = youth with { Id = 496955, Seasons = [47.2], Position = "ST" };
+        Assert.Equal(47.2, TheCornerFC.Web.Site.ClubPlans.Assess(gap).Score);
+        Assert.Null(TheCornerFC.Web.Site.ClubPlans.Assess(gap with { Locked = true }).Score);
+        Assert.Equal(59.1, TheCornerFC.Web.Site.ClubPlans.Assess(gap with { Rank = 59.1 }).Score);
+    }
+
+    [Fact]
     public async Task Planner_shows_both_loan_directions_without_treating_a_borrower_as_the_owner()
     {
         const string club = """
-            {"id":42,"fields":[],"matches":[],"loans":[
+            {"id":42,"fields":[],"matches":[],"positions":{"1460":[["LW",180],["RB",179],["SUB",300]]},
+             "starts":{"xi":[[1460,"RW"],[123,"GK"]],"xi_league":[39,39]},"loans":[
               {"player":1460,"parent":50,"host":42,"parentName":"City","hostName":"Arsenal","since":"2026-08-01"},
               {"player":123,"parent":42,"host":51,"parentName":"Arsenal","hostName":"Rovers","since":"2026-08-02",
                "name":"A. Keeper","position":"GK","age":19}]}
             """;
         using var site = new SiteFactory("production", r =>
         {
-            if (r.RequestUri!.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
+            if (r.RequestUri!.AbsolutePath.EndsWith("site_players"))
+                return StubHandler.Json(r.Content!.ReadAsStringAsync().Result.Contains("p_ids")
+                    ? """{"total":1,"rows":[[123,"A. Keeper","GK",62.4,51,39,"England",19,[62.4],[],1,10,{},[300,0,0]]]}"""
+                    : Players);
             var q = r.RequestUri.Query;
             return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : club);
         });
@@ -68,6 +85,9 @@ public class ClubOverviewTests
         Assert.Contains("Out on loan", html);
         Assert.Contains("On loan at Rovers", html);
         Assert.Contains("/player/123", html);
+        Assert.Contains("\"ability\":62.4", html);
+        Assert.Contains("\"cover\":[\"LW\"]", html);
+        Assert.Contains("\"starts\":1,\"games\":2", html);
         Assert.DoesNotContain("300,000", html);
         Assert.Contains("No verified contract dates", html);
         var editor = await client.GetStringAsync("/club/42/planner?edit=true");
