@@ -26,5 +26,36 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Absolute error of unproven players' pre-season estimates against the season they then played, today minus the change",
+   "metric": "mae",
+   "delta": 0.267,
+   "n": 6650,
+   "baseline": 5.656,
+   "after": 5.923,
+   "interval": [
+    -1.145,
+    -0.109
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Did not pass: 0.27 points further off on 6,650 player-seasons at 317 clubs, with the whole 95% interval below 0 (worse in 12 of the 13 leagues scored). The check held (regulars' median move 0.0). It moved 10,112 players (mean -1.8) and cut players with under 90 current-season minutes above their club's median regular from 1,903 to 1,525. Chesterfield at the last run: Cook 60.8 to 56.9, Anisjko 63.3 to 53.1, Lamptey 54.4 to 48.6, Dyer 56.7 to 52.5, Duffy 59.1 to 58.2, Sotiriou 56.5 to 55.0.",
+   "source": "experiments/squad_absence/results.json",
+   "period": [
+    "2022-07-01",
+    "2026-12-20"
+   ],
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-20",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "Did not pass, released anyway at the owner's judgement ('release it as a judgement call'), knowing it made unproven players' pre-season estimates 0.27 points worse in the backtest: Cook and Anisjko read too high to the owner. Released as production change MC-0077."
+  }
+ ]
 }

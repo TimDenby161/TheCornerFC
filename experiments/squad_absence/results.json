@@ -1,0 +1,120 @@
+{
+  "design": "experiments/squad_absence/DESIGN.md",
+  "years": [
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "main": {
+    "player_seasons": 6650,
+    "clubs": 317,
+    "error_today": 5.656,
+    "error_change": 5.923,
+    "difference": -0.267,
+    "interval_95": [
+      -1.145,
+      -0.109
+    ]
+  },
+  "passed": false,
+  "check": {
+    "regulars": 716,
+    "regular_median_move": 0.0
+  },
+  "check_holds": true,
+  "reported": {
+    "players_moved": 10112,
+    "mean_move": -1.84,
+    "mean_abs_move": 1.84,
+    "by_league": {
+      "0": {
+        "n": 5010,
+        "difference": -0.022
+      },
+      "39": {
+        "n": 48,
+        "difference": -1.31
+      },
+      "40": {
+        "n": 129,
+        "difference": -1.538
+      },
+      "41": {
+        "n": 132,
+        "difference": -0.929
+      },
+      "42": {
+        "n": 262,
+        "difference": -0.322
+      },
+      "61": {
+        "n": 139,
+        "difference": -1.061
+      },
+      "78": {
+        "n": 113,
+        "difference": -1.386
+      },
+      "88": {
+        "n": 140,
+        "difference": -1.24
+      },
+      "103": {
+        "n": 96,
+        "difference": -1.608
+      },
+      "135": {
+        "n": 102,
+        "difference": -1.512
+      },
+      "140": {
+        "n": 121,
+        "difference": -1.924
+      },
+      "203": {
+        "n": 122,
+        "difference": -0.592
+      },
+      "253": {
+        "n": 130,
+        "difference": -1.51
+      },
+      "307": {
+        "n": 106,
+        "difference": 0.83
+      }
+    },
+    "thin_above_club_median": {
+      "today": 1903,
+      "change": 1525
+    },
+    "chesterfield": {
+      "Cook": {
+        "today": 60.8,
+        "change": 56.9
+      },
+      "Anisjko": {
+        "today": 63.3,
+        "change": 53.1
+      },
+      "Lamptey": {
+        "today": 54.4,
+        "change": 48.6
+      },
+      "Dyer": {
+        "today": 56.7,
+        "change": 52.5
+      },
+      "Duffy": {
+        "today": 59.1,
+        "change": 58.2
+      },
+      "Sotiriou": {
+        "today": 56.5,
+        "change": 55.0
+      }
+    },
+    "limits": "Only players who went on to play 900+ minutes are scored (leans against the change); the outcome rank starts from club level, as the change does."
+  }
+}
