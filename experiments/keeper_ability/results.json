@@ -1,0 +1,54 @@
+{
+  "design": "experiments/keeper_ability/DESIGN.md",
+  "choose_years": [
+    2022,
+    2023
+  ],
+  "test_years": [
+    2024,
+    2025
+  ],
+  "choose_error_by_size": {
+    "0.0": 4.6316,
+    "1.0": 4.6567,
+    "2.0": 4.6909,
+    "3.0": 4.7443
+  },
+  "main": {
+    "keeper_seasons": 315,
+    "clubs": 222,
+    "size": 0.0,
+    "error_today": 5.235,
+    "error_change": 4.633,
+    "difference": 0.602,
+    "interval_95": [
+      0.276,
+      0.956
+    ]
+  },
+  "passed": true,
+  "improvement": true,
+  "checks": {
+    "outfield_identical": true,
+    "keeper_line_weight": 0.0
+  },
+  "checks_hold": true,
+  "reported": {
+    "mean_gap_top_two": {
+      "today": 11.26,
+      "change": 6.73
+    },
+    "chesterfield": {
+      "Boot": {
+        "today": 61.0,
+        "change": 63.9,
+        "first_choice_share": 0.512
+      },
+      "Hemming": {
+        "today": 58.3,
+        "change": 61.4,
+        "first_choice_share": 0.833
+      }
+    }
+  }
+}

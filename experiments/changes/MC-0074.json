@@ -26,5 +26,30 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Absolute error of keepers' pre-season estimates against their season evidence, today minus the change",
+   "metric": "mae",
+   "delta": -0.602,
+   "n": 315,
+   "baseline": 5.235,
+   "after": 4.633,
+   "interval": [
+    0.276,
+    0.956
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passed and improved: on 2024-25 keeper-seasons the estimates without selection markdowns were 0.60 points closer (95% 0.28 to 0.96) across 222 clubs. The data chose no dropped penalty: on 2022-23 the error rose with every size (4.632 at 0 points, 4.657 at 1, 4.691 at 2, 4.744 at 3). Outfield ranks identical; keeper line weight 0. The mean gap between a club's top two keepers fell from 11.3 to 6.7. Chesterfield at the last cutoff: Boot 61.0 to 63.9 (first choice when fit 0.51), Hemming 58.3 to 61.4 (0.83).",
+   "source": "experiments/keeper_ability/results.json",
+   "period": [
+    "2022-07-01",
+    "2026-12-20"
+   ],
+   "vs_market": null
+  }
+ ]
 }
