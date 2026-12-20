@@ -446,7 +446,7 @@ await run(`document.querySelector('.plx-offer a.mt-btn')?.click()`);
 check('... and its button opens the Subscribe view', await until(`document.querySelector('#account-title')?.textContent === 'Subscribe' || location.search.includes('view=subscribe')`, 4000));
 // ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)
 await open('/');
-check('Home: the Play free band names both, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
+check('Home: the Play free band names all three, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/transfer-planner"]') && !!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
 check('Home: the fantasy lead comes before the hero, with Predicted line-ups', await until(`(() => { const b = document.querySelector('.home-lead'), h = document.querySelector('.home-hero'); return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!b.querySelector('a.home-go[href="/predicted-lineups"]'); })()`));
 await open('/players');
 check('Players: the Fantasy points banner', await until(`!!document.querySelector('.play-banner a[href="/fantasy-points"]')`));

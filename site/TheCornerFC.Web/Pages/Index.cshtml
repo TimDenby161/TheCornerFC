@@ -125,14 +125,20 @@
              the subscription is on the first slide beside its button; on every screen it has its own band below -->
         @if (!Model.SignedIn){<a class="mt-btn home-go home-join" href="/beat-the-model">Play free</a>}
     </div>
-    @* What a free account gives (T-105): Beat the Model and Fantasy points. Each links to its own
-       page, which has the way in, so a visitor who signs up there lands where they can play. *@
+    @* What a free account gives (T-105): the Transfer planner (free for signed-in accounts, owner
+       2026-12-13; on the front page, owner 2026-12-20), Beat the Model and Fantasy points. Each links
+       to its own page, which has the way in, so a visitor who signs up there lands where they can play. *@
     <section class="home-play" aria-labelledby="home-play-title">
         <div class="home-play-head">
             <p class="home-sub-eye">Free with an account</p>
             <h2 class="home-play-title" id="home-play-title">Play along, <em>free.</em></h2>
         </div>
         <div class="home-play-items">
+            <a class="home-play-item" href="/transfer-planner">
+                <span class="home-play-name">Transfer planner</span>
+                <span class="home-play-text">Type your fantasy team ID and plan your transfers for the next few rounds, with expected points, prices, free transfers and chips. Who to sell, who to buy and when.</span>
+                <span class="mt-btn home-go">Plan your transfers</span>
+            </a>
             <a class="home-play-item" href="/beat-the-model">
                 <span class="home-play-name">Beat the Model</span>
                 <span class="home-play-text">Predict the score of every Premier League match before kick-off. 3 points for the exact score, 1 for the result. See how you stack up against our model, and everyone else.</span>
