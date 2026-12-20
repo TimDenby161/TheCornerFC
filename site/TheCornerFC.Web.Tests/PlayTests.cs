@@ -122,6 +122,25 @@ public class PlayTests
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x).StartsWith("btm_") || Fn(x).StartsWith("fantasy_points"));
     }
 
+    // The paid line-ups offer (owner 2026-12-20): every signed-out visitor to Beat the Model is offered
+    // it while subscribing can be bought, with the trial button; without payments, nobody signed out is
+    [Fact]
+    public async Task Beat_the_Model_offers_the_line_ups_to_signed_out_visitors_while_payments_are_on()
+    {
+        var pay = new Dictionary<string, string>
+        {
+            ["STRIPE_SECRET_KEY"] = "sk_test_1", ["STRIPE_WEBHOOK_SECRET"] = "whsec_test", ["STRIPE_PRICE_MONTHLY"] = "price_m",
+            ["STRIPE_PRICE_YEARLY"] = "price_y", ["SUPABASE_SERVICE_KEY"] = "service",
+            ["STRIPE_PRICE_FOUNDER_MONTHLY"] = "price_fm", ["STRIPE_PRICE_FOUNDER_YEARLY"] = "price_fy",
+        };
+        using var on = new SiteFactory("production", _ => StubHandler.Json("null"), pay);
+        var html = await (await Client(on).SendAsync(Ask(HttpMethod.Get, "/beat-the-model", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("\"offer\":true,\"pay\":true", html);
+        using var off = new SiteFactory("production", _ => StubHandler.Json("null"));
+        html = await (await Client(off).SendAsync(Ask(HttpMethod.Get, "/beat-the-model", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("\"offer\":false,\"pay\":false,\"record\":null", html);
+    }
+
     [Fact]
     public async Task Both_are_in_the_menu_for_everyone()
     {

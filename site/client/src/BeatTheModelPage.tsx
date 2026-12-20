@@ -24,7 +24,8 @@ async function ask<T>(path: string, body?: unknown): Promise<T | { ok: false; er
 	} catch { return { ok: false, error: UNREACHABLE }; }
 }
 
-export function BeatTheModelPage({ email, offer = false }: { email: string | null; offer?: boolean }) {
+type XiRecord = { average: string; lineups: number };
+export function BeatTheModelPage({ email, offer = false, pay = false, record = null }: { email: string | null; offer?: boolean; pay?: boolean; record?: XiRecord | null }) {
 	const [round, setRound] = useState<BtmRound | null>(null);
 	const [asked, setAsked] = useState<number | null>(null);
 	const [game, pick] = useGame();
@@ -43,7 +44,7 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 	}, []);
 	useEffect(() => { if (email) void load(asked, comp); }, [email, asked, comp, load]);
 
-	if (!email) return <div id="btm-body"><InviteBanner /><ChallengeBanner /><Preview /></div>;
+	if (!email) return <div id="btm-body"><InviteBanner /><ChallengeBanner /><Preview />{offer && <LineupsOffer pay={pay} record={record} />}</div>;
 	if (!round) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div><div className="stats-note">Loading…</div></div></div>;
 	if (!round.ok) return <div id="btm-body"><div className="stats-card"><div className="stats-label">This round</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div></div>;
@@ -66,7 +67,7 @@ export function BeatTheModelPage({ email, offer = false }: { email: string | nul
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
 			{game !== 'leagues' && <CompSwitch comp={comp} setComp={setComp} />}
-			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer />}
+			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer pay={pay} record={record} />}
 			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} comp={comp} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} comp={comp} key={`board-${round.season}-${comp}-${n}`} />}
@@ -114,12 +115,19 @@ function PickedTable({ round, n, comp }: { round: BtmRound; n: number | null; co
 }
 
 // ---- The predicted line-ups, offered to a player without a subscription once they have picked
-// (T-134): the model's elevens for the round are the subscribers' until picks close
-function LineupsOffer() {
+// (T-134), and to every signed-out visitor under the round to try (owner 2026-12-20): the model's
+// elevens for the round are the subscribers'. With payments on, the button starts the free trial
+// (the Subscribe view, which makes an account first for a signed-out visitor); the record, when
+// there is one, says how often the elevens are right
+function LineupsOffer({ pay, record }: { pay: boolean; record: XiRecord | null }) {
 	return <div className="stats-card" id="btm-lineups-offer">
-		<div className="stats-label">Who starts?</div>
-		<div className="stats-note">The model has already predicted every starting eleven for this round. Subscribers see them now, before the team sheets: new subscribers get the first 7 days free.</div>
-		<div className="mt-lock"><a role="button" className="mt-btn" href="/predicted-lineups">See this round's line-ups</a></div>
+		<div className="stats-label">Pick with the team sheets in front of you</div>
+		<div className="stats-note">The model has already predicted every starting eleven for this round. Subscribers see them now, hours before the clubs announce them.
+			{record && <> Over the last 30 days it named <b>{record.average} of 11</b> Premier League starters correctly on average, across {record.lineups} line-ups.</>}</div>
+		<div className="mt-lock">
+			<a role="button" className="mt-btn" href="/account?view=subscribe">{pay ? '7 days free for new subscribers' : 'What subscribers get'}</a>
+			<a href="/predicted-lineups">See this round's line-ups</a>
+		</div>
 	</div>;
 }
 
