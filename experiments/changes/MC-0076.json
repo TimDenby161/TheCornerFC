@@ -1,0 +1,30 @@
+{
+ "id": "MC-0076",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Count seasons at a club without playing against the player",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A season at a club we track with under 450 minutes adds evidence of the player's own rank that season, cut by the squad markdown at his share of the club's minutes (20% with none), weighted by the minutes he was short of 450. A player with no birth date is read as 21, not peak age.",
+  "why": "The owner judged two Chesterfield squad players far too high. Cook (10 league minutes in four seasons) was 60.8, Anisjko (18 minutes, no birth date) 63.3. MC-0071's club-level start failed and raised Cook.",
+  "how": "MC-0071's amended replay: the season model at 1 July of 2022 to 2025 on seasons before the one estimated, as today and with the change, each arm's pre-season projection for players with under 450 earlier minutes scored against the season they then played (900+ minutes).",
+  "hypothesis": "Pre-season estimates for unproven players come closer to the seasons they go on to play, while regulars barely move.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 500 player-seasons, a positive paired mean reduction in absolute error with its 95% club-bootstrap interval above zero; the median move of 1,500+ minute players with a birth date at most 0.5.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/squad_absence",
+   "model_version": null
+  }
+ },
+ "events": []
+}
