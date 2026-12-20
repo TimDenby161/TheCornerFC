@@ -1,0 +1,30 @@
+{
+ "id": "MC-0075",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "A fit keeper not starting lately loses up to 4 points",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "On top of MC-0074: once his club has played 5 league matches this season, a keeper not on an injury list (his club's last 5 league matches or an upcoming one, manual absences included) loses up to 4 points from his current rank and projections, by the share of those 5 matches he didn't play: 4 x min(1, max(0, (0.8 - share) / 0.8)).",
+  "why": "The owner, 2026-12-20, on Chesterfield: with keepers on ability alone Boot (63.9), who sat out the last five, was above Hemming (61.4), who started them. 'Boot should be just under 60, Hemming just over 60.' Released without an experiment at the owner's decision; MC-0074's replays chose no penalty for being on the bench over whole seasons, which is a different measure from the last five matches.",
+  "how": "player_ratings.recent_share and dropped_penalty(rank, share, RECENT_POINTS) in compute_player_ratings (RECENT_POINTS 4.0, RECENT_KEEPER_MATCHES 5).",
+  "hypothesis": "A club's keepers rank in the manager's current order when their ability is close, without a reserve falling far behind.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Keeper line weight is 0, so match predictions are unchanged; watch keepers' ranks against their next season.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}

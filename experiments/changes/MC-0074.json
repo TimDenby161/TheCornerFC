@@ -50,6 +50,12 @@
     "2026-12-20"
    ],
    "vs_market": null
+  },
+  {
+   "date": "2026-12-20",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner accepted the change on the main result (passed and improved), and asked for a small markdown for a keeper not starting lately on top of it: MC-0075."
   }
  ]
 }

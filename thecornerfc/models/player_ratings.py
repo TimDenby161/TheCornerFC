@@ -79,7 +79,9 @@ and only leaves it where he has the minutes to (season_model)
                backup rule; their current rank and projections lose up to DROPPED_POINTS by
                their share of starts among the league matches they were fit for (starts and
                bench appearances, this season and last; matches missed injured count neither
-               way), nothing at GK_FULL_SHARE or more (dropped_penalty, compute_player_ratings)
+               way), nothing at GK_FULL_SHARE or more (dropped_penalty, compute_player_ratings);
+               and (MC-0075, owner's decision) a fit keeper loses up to RECENT_POINTS for the
+               share of his club's last RECENT_KEEPER_MATCHES league matches he didn't play
 
 Team ratings per fixture and team
     predicted XI  = 1 goalkeeper + 10 outfielders with the best chance of starting (start_features,
@@ -168,6 +170,8 @@ PRIOR_LEVEL = {"GK": 64.3, "OUT": 64.3}   # rank at peak age of a player we know
 LEVEL_DECAY = 0.5          # a season's weight in his level for another season, per year apart
 DEVIATION_MINUTES = 1500   # a season keeps minutes / (minutes + this) of its difference from the curve
 GAP_CLUB_MINUTES = 450     # weight of a gap season's club level (a lower league we have no player data for)
+UNPROVEN_PCT = 25          # MC-0071: an unproven player's season at a club we track reads as its 25th-percentile regular
+ASSUMED_AGE = 21           # MC-0071: a player with no birth date reads as this age in his latest season rated
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
 STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on", "key_passes",
@@ -671,6 +675,8 @@ GK_CLUB_OFFSET = 6         # keeper rank = 100 x club / CLUB_RANK_MAX - this + G
 GK_RATING_WEIGHT = 0.2
 GK_FULL_SHARE = 0.8        # keepers playing less than this share of their club's minutes are scaled down, up to 20% (backups)
 DROPPED_POINTS = 0.0       # MC-0074: most a keeper loses for being on the bench when fit (dropped_penalty); the data chose 0 of 0-3
+RECENT_POINTS = 4.0        # MC-0075 (owner's decision): most a fit keeper loses for not starting his club's recent league matches
+RECENT_KEEPER_MATCHES = 5  # MC-0075: of his club's last this-many league matches this season
 
 
 def published_rank(rank, group):
@@ -685,6 +691,11 @@ def first_choice_share(benches, player, seasons):
     starts = sum(benches.get((player, y), (0, 0))[0] for y in seasons)
     bench = sum(benches.get((player, y), (0, 0))[1] for y in seasons)
     return starts / (starts + bench) if starts + bench else None
+
+
+def recent_share(matches, player):
+    """MC-0075: his minutes over these matches ({player: minutes} each) as a share of all of them, at most 1."""
+    return min(sum(m.get(player, 0) or 0 for m in matches) / (90 * len(matches)), 1.0) if matches else 0.0
 
 
 def dropped_penalty(rank, share, points=None):
@@ -810,7 +821,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
 
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
-                 projections=None, unrated=(), keeper_share_markdown=True):
+                 projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -821,7 +832,11 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     dict to fill with {player: {season: rank}} for the FUTURE_SEASONS after the current one.
     unrated: (player, broad position letter) rows; those with no minutes anywhere here are rated
     from the prior and their age curve alone. keeper_share_markdown=False: keepers' evidence takes
-    no season-share markdown (MC-0074: a keeper is rated on ability, not selection)."""
+    no season-share markdown (MC-0074: a keeper is rated on ability, not selection).
+    unproven_start (MC-0071): a season at a club we track with no minutes, or fewer than
+    GAP_CLUB_MINUTES, reads as that club's UNPROVEN_PCT regular (blended with what he did
+    play), his prior starts there instead of PRIOR_LEVEL, and a player with no birth date reads
+    as ASSUMED_AGE in his latest season, not as peak age."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -1008,8 +1023,12 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         top = max(t.values())
         table[g] = {a: v - top for a, v in t.items()}
 
+    assumed_end = {}                     # MC-0071: player without a birth date -> his latest season rated
+
     def curve(player, season, g):
         a = age(player, season)
+        if a is None and player in assumed_end:
+            a = ASSUMED_AGE - (assumed_end[player] - season)
         return 0.0 if a is None else table.get(g, table["OUT"])[min(max(a, 14), 45)]
 
     # 3. Seasons to rate: every season with minutes, and every season from FILL_FROM_SEASON to
@@ -1020,7 +1039,14 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         career[(p, y)].append(t)
     covered = set(covered)
     by_player = defaultdict(dict)        # player -> {season: (evidence, weight, pos, gap club)}
+    shown_minutes = {}                   # MC-0071: real minutes where the weight was raised
+    unproven = {}                        # MC-0071: player -> {season: u} for his unproven seasons
     for (player, season), (ev, mins, pos) in evidence.items():
+        if unproven_start and mins < GAP_CLUB_MINUTES and (player, season) in raw:
+            u = final_rank(UNPROVEN_PCT, raw[(player, season)][3], pos)
+            unproven.setdefault(player, {})[season] = u
+            shown_minutes[(player, season)] = mins
+            ev, mins = (ev * mins + u * (GAP_CLUB_MINUTES - mins)) / GAP_CLUB_MINUTES, GAP_CLUB_MINUTES
         by_player[player][season] = (ev, mins, pos, None)
     last_season = max(y for _, y in evidence)
     for player, broad in unrated:
@@ -1038,8 +1064,14 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
             team = max(known)[1] if known else 0
             if team and (team, season) not in covered:
                 have[season] = (final_rank(50, team_level[(team, season)][0], pos), GAP_CLUB_MINUTES, pos, team)
+            elif unproven_start and team:  # MC-0071: a club we track where he didn't play
+                u = final_rank(UNPROVEN_PCT, team_level[(team, season)][0], pos)
+                unproven.setdefault(player, {})[season] = u
+                have[season] = (u, GAP_CLUB_MINUTES, pos, team)
             else:                        # no club data, or a club we track where he didn't play
                 have[season] = (None, 0, pos, team)
+        if unproven_start and player not in born:
+            assumed_end[player] = end
 
     # 4. His level off the curve: minutes-weighted average of (evidence - curve) over all his
     #    seasons (weighted LEVEL_DECAY ^ years apart), plus PRIOR_MINUTES of a below-average
@@ -1057,10 +1089,14 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         own[player] = g
         kind = "GK" if g == "GK" else "OUT"
         off = {y: (ev - curve(player, y, g), w) for y, (ev, w, _, _) in have.items() if w > 0}
+        prior = PRIOR_LEVEL[kind]
+        if player in unproven:             # MC-0071: start from his latest unproven season's club level
+            y0 = max(unproven[player])
+            prior = unproven[player][y0] - curve(player, y0, g)
         for season, (ev, w, pos, team) in have.items():
             c = curve(player, season, g)
             wsum = PRIOR_MINUTES
-            level = PRIOR_LEVEL[kind] * PRIOR_MINUTES
+            level = prior * PRIOR_MINUTES
             for y, (o, wy) in off.items():
                 k = wy * LEVEL_DECAY ** abs(y - season)
                 level += o * k
@@ -1071,7 +1107,8 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
                 r += (ev - r) * w / (w + DEVIATION_MINUTES)
             if detail is not None:
                 detail[(player, season)] = (ev, w, level, c)
-            rows.append((player, season, published_rank(min(max(r, 0), 100), g), 0 if team is not None else int(w),
+            rows.append((player, season, published_rank(min(max(r, 0), 100), g),
+                         0 if team is not None else int(shown_minutes.get((player, season), w)),
                          team or other_team.get((player, season))))
             # Future seasons: his current rank moved along his age curve (the curve's change from
             # this season's age). The curve is measured in rank points, so a decline is taken off
@@ -1752,6 +1789,37 @@ def compute_player_ratings(conn):
     for p in set(fit) & set(projections):
         projections[p] = {y: dropped_penalty(r, fit[p]) for y, r in projections[p].items()}
     log.info("Player ratings: %d keepers dropped when fit", sum(1 for f in fit.values() if f is not None and f < GK_FULL_SHARE))
+    # Not starting now (MC-0075, the owner's decision): once his club has played BACKUP_GAMES league
+    # matches this season, a keeper not on an injury list (his club's last RECENT_KEEPER_MATCHES or
+    # an upcoming one, manual absences included) loses up to RECENT_POINTS for the share of those
+    # matches he didn't play, nothing at GK_FULL_SHARE or more. Boot (sat out Chesterfield's last
+    # five) was above Hemming (started them) on ability alone
+    season_now = max((f[5] for f in fixtures if not f[4]), default=None)
+    club_matches = defaultdict(list)     # team -> [(fixture, {player: minutes})] this season, in order
+    for fid, _, home, away, upcoming, y in fixtures:
+        if upcoming or y != season_now:
+            continue
+        mins = defaultdict(dict)
+        for a in apps.get(fid, ()):
+            mins[a["team"]][a["player"]] = a["minutes"] or 0
+        for t in (home, away):
+            club_matches[t].append((fid, mins.get(t, {})))
+    coming = {f[0] for f in fixtures if f[4]}
+    unavailable = {p for (fid, _), out in injured.items() if fid in coming for p in out}
+    recent = {}
+    if this_season == season_now:
+        current_now = {p for p, y, *_ in season_rows if y == this_season}
+        for p in keepers & current_now:
+            last = club_matches.get(last_team.get(p), [])[-RECENT_KEEPER_MATCHES:]
+            if p in retired or len(club_matches.get(last_team.get(p), [])) < BACKUP_GAMES or p in unavailable \
+                    or any(p in injured.get((fid, last_team[p]), ()) for fid, _ in last):
+                continue
+            recent[p] = recent_share([m for _, m in last], p)
+    season_rows = [(p, y, dropped_penalty(r, recent[p], RECENT_POINTS) if y == this_season and p in recent else r, m, t)
+                   for p, y, r, m, t in season_rows]
+    for p in set(recent) & set(projections):
+        projections[p] = {y: dropped_penalty(r, recent[p], RECENT_POINTS) for y, r in projections[p].items()}
+    log.info("Player ratings: %d keepers not starting lately", sum(1 for f in recent.values() if f < GK_FULL_SHARE))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)
     current, components = [], {}

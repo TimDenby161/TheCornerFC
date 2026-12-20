@@ -72,3 +72,9 @@ last run, the number of players with under 90 current-season minutes ranked abov
 latest club's median 600+ minute player, in both arms.
 
 Only summary numbers are saved (`results.json`).
+
+Amended 2026-12-20, before any result: calendar-year leagues (MLS and others) have begun season
+Y by 1 July, so the data known then would make Y the last season and leave no projection for Y.
+Each replay keeps only seasons before Y (`before_season` from `experiments/keeper_ability`, the
+fix MC-0074's evaluator needed for the same reason). The model change itself is written to this
+design: `unproven_start` in `season_model`.

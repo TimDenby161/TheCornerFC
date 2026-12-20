@@ -18,6 +18,7 @@ import psycopg
 from thecornerfc import config
 from thecornerfc.models import player_ratings as pr
 from experiments.keeper_recent.evaluate import load, inputs_at, log
+from experiments.keeper_ability.evaluate import before_season
 
 YEARS = (2022, 2023, 2024, 2025)
 UNPROVEN_MINUTES = 450
@@ -73,6 +74,7 @@ def evaluate(conn):
     for year in YEARS:
         cut = datetime(year, 7, 1, tzinfo=timezone.utc)
         _, known_y, inputs_y = inputs_at(d, cut, None)
+        known_y, inputs_y, _ = before_season(d, known_y, inputs_y, year)   # amended 2026-12-20, DESIGN.md
         before = Counter()
         for r in known_y:
             if fx[r[0]][2] in config.MATCH_PLAYER_LEAGUES:

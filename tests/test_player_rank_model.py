@@ -218,6 +218,46 @@ class KeeperAbility(unittest.TestCase):
         self.assertEqual({k: v for k, v in marked.items() if k[0] <= 40}, {k: v for k, v in unmarked.items() if k[0] <= 40})
 
 
+class KeeperRecent(unittest.TestCase):
+    """MC-0075: a fit keeper loses up to RECENT_POINTS for not playing his club's last matches."""
+
+    def test_recent_share_and_the_four_point_penalty(self):
+        last5 = [{1: 90, 2: 0}] * 2 + [{2: 90}] * 3
+        self.assertEqual(pr.recent_share(last5, 2), 0.6)
+        self.assertEqual(pr.recent_share(last5, 3), 0.0)
+        self.assertEqual(pr.recent_share([], 1), 0.0)
+        self.assertEqual(pr.dropped_penalty(63.9, 0.0, pr.RECENT_POINTS), 59.9)
+        self.assertEqual(pr.dropped_penalty(61.4, 1.0, pr.RECENT_POINTS), 61.4)
+        self.assertEqual(pr.dropped_penalty(61.0, 0.4, pr.RECENT_POINTS), 59.0)
+
+
+class UnprovenStart(unittest.TestCase):
+    """MC-0071: an unproven player starts from his club's level, not the flat prior."""
+
+    def model(self, flag):
+        apps, fid = [], 0
+        for season in (2024, 2025):
+            for game in range(30):
+                fid += 1
+                for player in range(1, 41):
+                    apps.append(app(fid, player, "CM" if player <= 20 else "RW", season, passes=30 + player))
+                apps.append(app(fid, 41, "GK", season, passes=60))
+                apps.append(app(fid, 42, "GK", season, passes=62))
+                if season == 2024 and game == 0:   # player 51: ten minutes once, no birth date
+                    apps.append(app(fid, 51, "CM", season, minutes=10, passes=30))
+        rows = pr.season_model(pr._norms(apps), apps, {(a[0], a[1]): 1000.0 for a in apps},
+                               born=PositionLevels.BORN, team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)],
+                               careers=[(51, 2025, 1)], covered=[(1, 2024), (1, 2025)],
+                               team_games=[(1, 2024, 30), (1, 2025, 30)], unproven_start=flag)
+        return {(p, y): (r, m) for p, y, r, m, _ in rows}
+
+    def test_an_unproven_player_moves_and_regulars_do_not(self):
+        old, new = self.model(False), self.model(True)
+        self.assertNotEqual(old[(51, 2025)][0], new[(51, 2025)][0])
+        self.assertEqual(new[(51, 2024)][1], 10)               # shows the minutes he played
+        self.assertEqual({k: v for k, v in old.items() if k[0] != 51}, {k: v for k, v in new.items() if k[0] != 51})
+
+
 class PossessionAdjusted(unittest.TestCase):
     """Defensive counts scaled by the opponent's share of the match's passes (MC-0062)."""
     at = {k: 11 + i for i, k in enumerate(pr.STATS[3:])}
