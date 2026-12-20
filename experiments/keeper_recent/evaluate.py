@@ -170,7 +170,7 @@ def evaluate(conn):
             starters[(r[0], r[1])] = r[2]
     pairs, by_league = [], defaultdict(list)
     for i, cut in enumerate(cutoffs):
-        season, old, new, recent, latest, *_ = arms(d, cut, d["keepers"], None)
+        season, old, new, recent, latest, *_ = arms(d, cut, None, None)
         end = cut + timedelta(days=7)
         for f, (k, y, lg, h, a) in d["fixtures"].items():
             if not (cut <= k < end) or lg not in config.MATCH_PLAYER_LEAGUES:
@@ -206,18 +206,15 @@ def evaluate(conn):
     # Checks at the last cutoff, with every player
     final = cutoffs[-1] + timedelta(days=7)
     season, old, new, recent, latest, share, season_share, old_rows, new_rows = arms(d, final, None, None)
-    _, old_k, new_k, *_ = arms(d, final, d["keepers"], None)
     outfield_same = all(a == b for a, b in zip(sorted(old_rows), sorted(new_rows))
                         if a[0] not in d["keepers"]) and len(old_rows) == len(new_rows)
     regulars = [p for p, s in share.items() if s >= 0.8 and season_share.get(p, 0) >= 0.8 and p in old and p in new]
     regular_move = max((abs(new[p] - old[p]) for p in regulars), default=0.0)
-    subset_gap = max((abs(old_k[p] - old[p]) for p in old_k if p in old and p in d["keepers"]), default=0.0)
     moved = [new[p] - old[p] for p in d["keepers"] if p in old and p in new and new[p] != old[p]]
     checks = dict(outfield_identical=outfield_same, regular_keepers=len(regulars),
-                  regular_max_move=round(regular_move, 3), keeper_line_weight=predictions.XI_LINE_WEIGHTS[0],
-                  keepers_only_max_gap=round(subset_gap, 3))
+                  regular_max_move=round(regular_move, 3), keeper_line_weight=predictions.XI_LINE_WEIGHTS[0])
     passed = (main["club_matches"] >= MIN_SCORED and main["difference"] > 0 and lo > 0)
-    checks_hold = outfield_same and regular_move <= 0.05 and predictions.XI_LINE_WEIGHTS[0] == 0 and subset_gap <= 0.05
+    checks_hold = outfield_same and regular_move <= 0.05 and predictions.XI_LINE_WEIGHTS[0] == 0
     return dict(
         design="experiments/keeper_recent/DESIGN.md", cutoffs=[str(cutoffs[0].date()), str(cutoffs[-1].date())],
         main=main, passed=passed, checks=checks, checks_hold=checks_hold,

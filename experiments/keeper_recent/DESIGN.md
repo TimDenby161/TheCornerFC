@@ -40,8 +40,8 @@ on production.
 
 **Replay.** Every Monday 00:00 UTC from 2024-07-01 to the last Monday before the run, the
 season model is run on the data known then (appearances, club levels, games played, career
-clubs and other-league seasons before that season), once as today and once with the change.
-The keepers-only run used for speed is checked against a full run at the last cutoff.
+clubs and other-league seasons before that season), once as today and once with the change,
+with every player (a keepers-only run can't fit the age curves).
 
 **Population.** Each club's completed league matches in the 13 leagues in the week after a
 cutoff. A club's keepers are the players who appeared as its keeper in its last 20 league
@@ -64,7 +64,10 @@ better rated in any wider sense.
 1. Outfield season ranks identical in both arms.
 2. Keepers with a recent share and a season share of 0.8 or more move by at most 0.05.
 3. The keeper line's weight in the match margin (`XI_LINE_WEIGHTS[0]`) is 0.
-4. The keepers-only run gives the same keeper ranks as the full run (within 0.05).
+
+Amended 2026-12-20, before any result: the keepers-only replay and its check (4) were dropped
+when a timing run on staging, which scored nothing, showed the age curves can't be fitted
+without outfield players.
 
 **Reported, not judged:** the number of keepers whose rank moves and the mean move, the
 measure by league, and Chesterfield's Boot and Hemming in both arms.
