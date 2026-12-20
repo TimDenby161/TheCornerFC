@@ -77,7 +77,7 @@ def inputs_at(d, cut, subset):
         careers=[c for c in d["careers"] if c[1] <= season],
         covered={(r[1], r[8]) for r in apps[:n]},
         team_games=[(t, y, c) for (t, y), c in games.items()],
-        other_seasons=[o for o in d["other"] if o[4] < season])
+        other_seasons=[o for o in d["other"] if o[3] < season])
 
 
 def club_state(d, known, cut, season):
