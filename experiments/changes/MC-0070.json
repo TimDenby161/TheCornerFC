@@ -56,6 +56,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner accepted the change on the main result: the rating now agrees with the manager's current choice. The missed check (8 regular keepers moving 0.1, from the level and age curve being fitted across keepers and seasons) was judged a minor knock-on effect."
+  },
+  {
+   "date": "2026-12-20",
+   "type": "released",
+   "as": "MC-0072",
+   "note": "The tested change reached main in 5cbaead41, as committed in ed7c85588."
   }
  ]
 }

@@ -1,0 +1,37 @@
+{
+ "id": "MC-0072",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Rate keepers on the manager's current choice over the last five league matches",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "For the current season, a keeper's squad markdown uses his share of his club's last five league matches instead of the whole season, and his current season's evidence takes no season-share markdown.",
+  "why": "MC-0070: the higher-rated of a club's keepers started 80.9% of 15,326 club-matches against 77.8% (+3.1 points, 95% 2.2 to 4.1).",
+  "how": "player_ratings.compute_player_ratings works out each keeper's share of his club's last RECENT_KEEPER_MATCHES league matches once the club has played BACKUP_GAMES, for keepers not on an injury list; season_model takes it as keeper_share and squad_scale scales the current rank and projections.",
+  "hypothesis": "The higher-rated of a club's keepers starts more often, with outfield ranks and match forecasts unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Outfield ranks unchanged; a club's current first-choice keeper rated above the one he replaced.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_recent",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "deployed",
+   "commit": "ed7c85588",
+   "note": "Promoted in 5cbaead41. The next scheduled nightly rebuild recalculates keeper ranks and starts the new player and match model versions."
+  }
+ ]
+}
