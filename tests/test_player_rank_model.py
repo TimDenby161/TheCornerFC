@@ -180,6 +180,44 @@ class PositionLevels(unittest.TestCase):
         self.assertAlmostEqual(full * fit("AM", "WB"), 14.0)
 
 
+class KeeperAbility(unittest.TestCase):
+    """MC-0074: keepers on ability, with a small penalty for being dropped when fit."""
+
+    def test_first_choice_share_counts_starts_against_bench_and_ignores_absences(self):
+        benches = {(1, 2026): [5, 0], (1, 2025): [38, 9], (2, 2026): [10, 5], (2, 2025): [10, 21]}
+        self.assertAlmostEqual(pr.first_choice_share(benches, 1, (2026, 2025)), 43 / 52)
+        self.assertAlmostEqual(pr.first_choice_share(benches, 2, (2026, 2025)), 20 / 46)
+        self.assertIsNone(pr.first_choice_share(benches, 3, (2026, 2025)))
+
+    def test_dropped_penalty_is_small_capped_and_none_for_a_first_choice(self):
+        self.assertEqual(pr.dropped_penalty(61.0, 0.85, 3.0), 61.0)
+        self.assertEqual(pr.dropped_penalty(61.0, 0.8, 3.0), 61.0)
+        self.assertEqual(pr.dropped_penalty(61.0, 0.4, 3.0), 59.5)
+        self.assertEqual(pr.dropped_penalty(61.0, 0.0, 3.0), 58.0)
+        self.assertEqual(pr.dropped_penalty(61.0, None, 3.0), 61.0)
+        self.assertEqual(pr.dropped_penalty(1.0, 0.0, 3.0), 0.0)
+
+    def test_keepers_lose_the_share_markdown_and_outfield_players_keep_it(self):
+        def share_model(flag):
+            apps, fid = [], 0
+            for season in (2024, 2025):
+                for game in range(30):
+                    fid += 1
+                    for player in range(1, 41):
+                        apps.append(app(fid, player, "CM" if player <= 20 else "RW", season, passes=30 + player))
+                    apps.append(app(fid, 41, "GK", season, passes=60))
+                    if game < 10:                      # keeper 42 plays a third of the games
+                        apps.append(app(fid, 42, "GK", season, passes=62))
+            rows = pr.season_model(pr._norms(apps), apps, {(a[0], a[1]): 1000.0 for a in apps},
+                                   born=PositionLevels.BORN, team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)],
+                                   careers=[], covered=[(1, 2024), (1, 2025)], team_games=[(1, 2024, 30), (1, 2025, 30)],
+                                   keeper_share_markdown=flag)
+            return {(p, y): r for p, y, r, *_ in rows}
+        marked, unmarked = share_model(True), share_model(False)
+        self.assertGreater(unmarked[(42, 2025)], marked[(42, 2025)])
+        self.assertEqual({k: v for k, v in marked.items() if k[0] <= 40}, {k: v for k, v in unmarked.items() if k[0] <= 40})
+
+
 class PossessionAdjusted(unittest.TestCase):
     """Defensive counts scaled by the opponent's share of the match's passes (MC-0062)."""
     at = {k: 11 + i for i, k in enumerate(pr.STATS[3:])}

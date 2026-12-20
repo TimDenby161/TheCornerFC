@@ -75,8 +75,11 @@ and only leaves it where he has the minutes to (season_model)
                (season_model step 6), each pulled towards this season as his rank is. It
                needn't equal his rank, even in his own position: the site shows his rank as the
                rank of the position it lists him in (site_players.py)
-    backups  = a keeper with no minutes this season once his club has played BACKUP_GAMES, and
-               not injured, is marked down by SQUAD_MARKDOWN (compute_player_ratings)
+    keepers  = rated on ability (MC-0074): no season-share markdown in their evidence and no
+               backup rule; their current rank and projections lose up to DROPPED_POINTS by
+               their share of starts among the league matches they were fit for (starts and
+               bench appearances, this season and last; matches missed injured count neither
+               way), nothing at GK_FULL_SHARE or more (dropped_penalty, compute_player_ratings)
 
 Team ratings per fixture and team
     predicted XI  = 1 goalkeeper + 10 outfielders with the best chance of starting (start_features,
@@ -667,12 +670,30 @@ GK_RANK_REDUCTION = 5.0   # MC-0068: applied once to finished ranks, after fitti
 GK_CLUB_OFFSET = 6         # keeper rank = 100 x club / CLUB_RANK_MAX - this + GK_RATING_WEIGHT x (pct - 50)
 GK_RATING_WEIGHT = 0.2
 GK_FULL_SHARE = 0.8        # keepers playing less than this share of their club's minutes are scaled down, up to 20% (backups)
+DROPPED_POINTS = 0.0       # MC-0074: most a keeper loses for being on the bench when fit (dropped_penalty); the data chose 0 of 0-3
 
 
 def published_rank(rank, group):
     """The common Ability scale for seasons, projections and match-day ranks."""
     value = round(rank, 1)
     return max(0.0, round(value - GK_RANK_REDUCTION, 1)) if group == "GK" else value
+
+
+def first_choice_share(benches, player, seasons):
+    """MC-0074: a keeper's starts / (starts + bench appearances) over these seasons' league totals
+    ({(player, season): [starts, bench]}); None with neither (injured, away or new)."""
+    starts = sum(benches.get((player, y), (0, 0))[0] for y in seasons)
+    bench = sum(benches.get((player, y), (0, 0))[1] for y in seasons)
+    return starts / (starts + bench) if starts + bench else None
+
+
+def dropped_penalty(rank, share, points=None):
+    """MC-0074: a keeper's published rank less up to `points` (DROPPED_POINTS) for being dropped
+    when fit: nothing at GK_FULL_SHARE of the matches he was fit for or more, all of it at none."""
+    if share is None:
+        return rank
+    cut = DROPPED_POINTS if points is None else points
+    return max(0.0, round(rank - cut * min(1.0, max(0.0, (GK_FULL_SHARE - share) / GK_FULL_SHARE)), 1))
 
 
 def keeper_rank(pct, club, share=None):
@@ -758,7 +779,8 @@ def _stat_score(sums, pos, norms):
                for k, w in WEIGHTS[pos].items() if m[k] is not None)
 
 
-def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None):
+def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None,
+                  keeper_share_markdown=True):
     """[(player, season, rank, minutes, gap-season club or None)] (see module docstring).
     team_rank: {(fixture, team): LT ALGO going into the match}."""
     q = lambda sql, p=None: conn.execute(sql, p).fetchall()
@@ -778,6 +800,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
            group by 1, 2""", {"l": config.PLAYER_LEAGUES}),
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
+        keeper_share_markdown=keeper_share_markdown,
         unrated=q("""select distinct on (i.player_id) i.player_id, coalesce(left(ps.position, 1), 'M')
                      from injuries i join fixtures f using (fixture_id)
                      left join player_seasons ps on ps.player_id = i.player_id
@@ -787,7 +810,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
 
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
-                 projections=None, unrated=()):
+                 projections=None, unrated=(), keeper_share_markdown=True):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -797,7 +820,8 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     position_ranks: a dict to fill with {player: {role group: rank}} (see below). projections: a
     dict to fill with {player: {season: rank}} for the FUTURE_SEASONS after the current one.
     unrated: (player, broad position letter) rows; those with no minutes anywhere here are rated
-    from the prior and their age curve alone."""
+    from the prior and their age curve alone. keeper_share_markdown=False: keepers' evidence takes
+    no season-share markdown (MC-0074: a keeper is rated on ability, not selection)."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -839,7 +863,8 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
 
     def pct(score, pos):
         return stretched_pct(score, ref[pos]) if ref.get(pos) else 50.0
-    evidence = {k: (final_rank(pct(sc, pos), club, pos, share.get(k)), mins, pos)
+    marked = lambda k, pos: None if pos == "GK" and not keeper_share_markdown else share.get(k)
+    evidence = {k: (final_rank(pct(sc, pos), club, pos, marked(k, pos)), mins, pos)
                 for k, (sc, mins, pos, club) in raw.items()}
 
     #    Seasons in leagues without per-match data (Portugal, Belgium, ...) from their season
@@ -896,7 +921,7 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
                 m[k] = None
         sc = sum(w * (m[k] - norms[pos][k][0]) / norms[pos][k][1] for k, w in WEIGHTS[pos].items() if m[k] is not None)
         mins = e["sums"]["minutes"]
-        sh = min(mins / (90 * e["games"]), 1.0) if e["games"] else None
+        sh = min(mins / (90 * e["games"]), 1.0) if e["games"] and (pos != "GK" or keeper_share_markdown) else None
         ev = final_rank(pct(sc, pos), e["club"][0] / e["club"][1], pos, sh)
         if key in evidence:
             ev0, mins0, pos0 = evidence[key]
@@ -1701,7 +1726,8 @@ def compute_player_ratings(conn):
     # the season model, so it follows the same age curve and minutes weighting as his seasons;
     # role and minutes from his latest window (players with nothing in the window are left off)
     position_ranks, projections = {}, {}
-    season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections)
+    season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections,
+                                keeper_share_markdown=False)
     this_season = max(y for _, y, _, _, _ in season_rows)
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):
@@ -1709,29 +1735,23 @@ def compute_player_ratings(conn):
             s, pos, minutes = raw_score(player, fixtures[-1][1] if fixtures else None)
             if s is not None:
                 listed[player] = (s, pos, minutes)
-    # Backup keepers: the season model only marks a keeper down as a backup in a season he has
-    # some minutes in, so a second choice who hasn't played yet kept his old level (Pope, 18th in
-    # the world while Newcastle's No. 2). A keeper with no minutes this season, at a club in
-    # these leagues that has played BACKUP_GAMES or more, and not on an upcoming fixture's
-    # injury list, is scaled down by SQUAD_MARKDOWN, as he would be had he played one minute
-    played = Counter(t for _, _, home, away, upcoming, y in fixtures if not upcoming and y == this_season
-                     for t in (home, away))
-    coming = {f[0] for f in fixtures if f[4]}
-    unavailable = {p for (fid, _), out in injured.items() if fid in coming for p in out}
-    backups = {p for p, y, _, mins, team in season_rows
-               if y == this_season and mins == 0 and team and played[team] >= BACKUP_GAMES
-               and p not in unavailable and p in listed and windows[p].label() == "GK"}
-    if backups:
-        # Apply the backup discount to the original level, preserving the full five-point shift.
-        def backup_rank(rank):
-            original = round(rank + GK_RANK_REDUCTION, 1)
-            return published_rank(original * (1 - SQUAD_MARKDOWN), "GK")
-
-        season_rows = [(p, y, backup_rank(r) if y == this_season and p in backups else r, m, t)
-                       for p, y, r, m, t in season_rows]
-        for p in backups & set(projections):
-            projections[p] = {y: backup_rank(r) for y, r in projections[p].items()}
-        log.info("Player ratings: %d keepers marked down as backups", len(backups))
+    # Keepers on ability (MC-0074): no backup rule (a reserve's rank is his ability), and a small
+    # penalty for being dropped when fit: his share of starts among the league matches he started
+    # or sat on the bench for, this season and last (season totals, any league). A keeper out
+    # injured isn't on the bench, so those matches count neither way
+    benches = defaultdict(lambda: [0, 0])
+    for p, y, starts, bench in conn.execute(
+            """select player_id, season, coalesce(starts, 0), coalesce(bench, 0) from player_seasons
+               where position = 'Goalkeeper' and season >= %s""", [this_season - 1]):
+        benches[(p, y)][0] += starts
+        benches[(p, y)][1] += bench
+    keepers = {p for p in windows if windows[p].label() == "GK"}
+    fit = {p: first_choice_share(benches, p, (this_season, this_season - 1)) for p in keepers}
+    season_rows = [(p, y, dropped_penalty(r, fit[p]) if y == this_season and p in fit else r, m, t)
+                   for p, y, r, m, t in season_rows]
+    for p in set(fit) & set(projections):
+        projections[p] = {y: dropped_penalty(r, fit[p]) for y, r in projections[p].items()}
+    log.info("Player ratings: %d keepers dropped when fit", sum(1 for f in fit.values() if f is not None and f < GK_FULL_SHARE))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)
     current, components = [], {}
