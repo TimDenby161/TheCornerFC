@@ -1,0 +1,110 @@
+{
+  "design": "experiments/keeper_recent/DESIGN.md",
+  "cutoffs": [
+    "2024-07-01",
+    "2026-12-14"
+  ],
+  "main": {
+    "club_matches": 15326,
+    "clubs": 302,
+    "today": 0.7781,
+    "change": 0.8094,
+    "difference": 0.0313,
+    "interval_95": [
+      0.0218,
+      0.0413
+    ]
+  },
+  "passed": true,
+  "checks": {
+    "outfield_identical": true,
+    "regular_keepers": 179,
+    "regular_max_move": 0.1,
+    "keeper_line_weight": 0.0
+  },
+  "checks_hold": false,
+  "reported": {
+    "keepers_moved": 660,
+    "mean_move": -2.73,
+    "mean_abs_move": 3.25,
+    "by_league": {
+      "39": {
+        "n": 940,
+        "today": 0.832,
+        "change": 0.844
+      },
+      "40": {
+        "n": 1468,
+        "today": 0.761,
+        "change": 0.771
+      },
+      "41": {
+        "n": 1823,
+        "today": 0.701,
+        "change": 0.767
+      },
+      "42": {
+        "n": 1557,
+        "today": 0.687,
+        "change": 0.753
+      },
+      "61": {
+        "n": 963,
+        "today": 0.833,
+        "change": 0.847
+      },
+      "78": {
+        "n": 755,
+        "today": 0.851,
+        "change": 0.852
+      },
+      "88": {
+        "n": 1039,
+        "today": 0.838,
+        "change": 0.847
+      },
+      "103": {
+        "n": 680,
+        "today": 0.71,
+        "change": 0.815
+      },
+      "135": {
+        "n": 1163,
+        "today": 0.816,
+        "change": 0.827
+      },
+      "140": {
+        "n": 1045,
+        "today": 0.818,
+        "change": 0.829
+      },
+      "203": {
+        "n": 1156,
+        "today": 0.78,
+        "change": 0.801
+      },
+      "253": {
+        "n": 1650,
+        "today": 0.847,
+        "change": 0.865
+      },
+      "307": {
+        "n": 1087,
+        "today": 0.715,
+        "change": 0.77
+      }
+    },
+    "chesterfield": {
+      "Boot": {
+        "today": 61.0,
+        "change": 49.2,
+        "recent_share": 0.0
+      },
+      "Hemming": {
+        "today": 58.3,
+        "change": 61.0,
+        "recent_share": 1.0
+      }
+    }
+  }
+}

@@ -26,5 +26,30 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "result",
+   "evaluation": "development",
+   "unseen": "no",
+   "label": "Higher-rated keeper started the club's league match",
+   "metric": "other",
+   "delta": 0.0313,
+   "n": 15326,
+   "baseline": 0.7781,
+   "after": 0.8094,
+   "interval": [
+    0.0218,
+    0.0413
+   ],
+   "interval_level": 0.95,
+   "meaningful": "The main measure passed on 15,326 club-matches at 302 clubs (weekly replays 2024-07-01 to 2026-12-14); it is close to circular, as recent starts predict the next start. Outfield ranks were identical and the keeper line weight is 0. One check failed: 8 of 179 regular keepers moved 0.1 against a 0.05 limit, because a keeper's level and the keeper age curve are fitted across keepers and seasons; for the same reason past seasons move a little (an exploratory count after the result: two thirds of keepers' past-season ranks unchanged, most of the rest within 0.4). Chesterfield at the last cutoff: Boot 61.0 to 49.2, Hemming 58.3 to 61.0.",
+   "source": "experiments/keeper_recent/results.json",
+   "period": [
+    "2024-07-01",
+    "2026-12-20"
+   ],
+   "vs_market": null
+  }
+ ]
 }
