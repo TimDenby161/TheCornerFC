@@ -708,6 +708,45 @@ def dropped_penalty(rank, share, points=None):
     return max(0.0, round(rank - cut * min(1.0, max(0.0, (GK_FULL_SHARE - share) / GK_FULL_SHARE)), 1))
 
 
+
+RATING_CAPS_FILE = __import__("pathlib").Path(__file__).with_name("rating_caps.json")
+CAP_RELEASE_MINUTES = 450  # MC-0078: a hand-set cap holds until he plays this many league minutes after it was set
+
+
+def load_rating_caps(path=None):
+    """MC-0078 (the owner's decision): {player: (most his current rating may be, date set)} from the
+    hand-kept rating_caps.json (not fingerprinted; the version configuration records it). No file: no caps."""
+    try:
+        entries = json.loads((path or RATING_CAPS_FILE).read_text())["caps"]
+    except FileNotFoundError:
+        return {}
+    return {int(e["player"]): (float(e["rating"]), date.fromisoformat(e["set"])) for e in entries}
+
+
+def held_caps(caps, fixtures, apps):
+    """The caps still holding: a player's cap lapses once he has played CAP_RELEASE_MINUTES league
+    minutes in matches from the day it was set (specific evidence of his own, which the model then
+    rates). fixtures: (fixture, kickoff, home, away, upcoming, season); apps: {fixture: [appearance]}."""
+    played = Counter()
+    for fid, kick, _, _, upcoming, _ in fixtures:
+        if upcoming:
+            continue
+        for a in apps.get(fid, ()):
+            cap = caps.get(a["player"])
+            if cap and kick.date() >= cap[1]:
+                played[a["player"]] += a["minutes"] or 0
+    return {p: r for p, (r, _) in caps.items() if played[p] < CAP_RELEASE_MINUTES}
+
+
+def apply_caps(held, this_season, season_rows, projections, position_ranks):
+    """His current season rank, projections and position ranks at most his held cap (never raised)."""
+    rows = [(p, y, min(r, held[p]) if y == this_season and p in held else r, m, t) for p, y, r, m, t in season_rows]
+    for p in set(held) & set(projections):
+        projections[p] = {y: min(r, held[p]) for y, r in projections[p].items()}
+    for p in set(held) & set(position_ranks):
+        position_ranks[p] = {g: min(r, held[p]) for g, r in position_ranks[p].items()}
+    return rows
+
 def keeper_rank(pct, club, share=None):
     """Keepers: a keeper's rating percentile is mostly noise (season ratings repeat ~0.3, and
     regular Premier League keepers all sit within 6.8-7.05), so stretching it over the whole
@@ -1847,6 +1886,13 @@ def compute_player_ratings(conn):
     for p in set(recent) & set(projections):
         projections[p] = {y: dropped_penalty(r, recent[p], RECENT_POINTS) for y, r in projections[p].items()}
     log.info("Player ratings: %d keepers not starting lately", sum(1 for f in recent.values() if f < GK_FULL_SHARE))
+    # Hand-set caps (MC-0078, the owner's decision): a player in rating_caps.json is rated at most his
+    # cap until he plays CAP_RELEASE_MINUTES league minutes after it was set. Cook (Chesterfield, 10
+    # league minutes in four seasons) read 56.9 on the model; the owner judges him nearer 42
+    held = held_caps(load_rating_caps(), fixtures, apps)
+    if held and this_season == season_now:
+        season_rows = apply_caps(held, this_season, season_rows, projections, position_ranks)
+        log.info("Player ratings: %d hand-set caps holding", len(held))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)
     current, components = [], {}

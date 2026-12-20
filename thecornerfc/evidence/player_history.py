@@ -8,13 +8,14 @@ from .model_versions import ModelType, current_code_sha, register_model_version,
 
 def register_version(conn):
     from ..models import player_ratings as p
-    names=('WINDOW_DAYS','WINDOW_APPS','SHRINK_MINUTES','MINUTES_PRIOR','PREDICT_MATCHES','GK_RANK_REDUCTION','DROPPED_POINTS','RECENT_POINTS','RECENT_KEEPER_MATCHES','SQUAD_ABSENCE','ASSUMED_AGE')
+    names=('WINDOW_DAYS','WINDOW_APPS','SHRINK_MINUTES','MINUTES_PRIOR','PREDICT_MATCHES','GK_RANK_REDUCTION','DROPPED_POINTS','RECENT_POINTS','RECENT_KEEPER_MATCHES','SQUAD_ABSENCE','ASSUMED_AGE','CAP_RELEASE_MINUTES')
     settings={name:getattr(p,name) for name in names}
     settings['leagues']=list(config.MATCH_PLAYER_LEAGUES)
     settings['reference_leagues']=list(config.RATING_REFERENCE_LEAGUES)
     settings['weights']=p.WEIGHTS
+    settings['rating_caps']={str(k):[r,str(d)] for k,(r,d) in sorted(p.load_rating_caps().items())}
     settings['source_digests']=source_digests(('player_ratings.py','positions.py','player_history.py'))
-    return register_model_version(conn,ModelType.PLAYER,'current-player-rating-squad-absence',
+    return register_model_version(conn,ModelType.PLAYER,'current-player-rating-hand-caps',
         code_sha=current_code_sha(),configuration=settings,
         notes='Daily observed current ranks; world rank means this captured rated population, competition ties.')
 

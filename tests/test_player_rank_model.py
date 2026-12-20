@@ -283,3 +283,39 @@ class PossessionAdjusted(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HandSetCaps(unittest.TestCase):
+    """MC-0078: a hand-set cap holds until CAP_RELEASE_MINUTES league minutes after the set date."""
+
+    def _fixtures(self, minutes_after, minutes_before=0):
+        from datetime import datetime, timezone
+        fx = [(1, datetime(2026, 12, 1, tzinfo=timezone.utc), 10, 11, False, 2026),
+              (2, datetime(2026, 12, 27, tzinfo=timezone.utc), 10, 12, False, 2026),
+              (3, datetime(2027, 1, 3, tzinfo=timezone.utc), 10, 13, True, 2026)]
+        apps = {1: [{"team": 10, "player": 7, "minutes": minutes_before}],
+                2: [{"team": 10, "player": 7, "minutes": minutes_after}],
+                3: [{"team": 10, "player": 7, "minutes": 900}]}
+        return fx, apps
+
+    def test_cap_holds_without_enough_minutes_after_it_was_set(self):
+        fx, apps = self._fixtures(minutes_after=90, minutes_before=2000)
+        held = pr.held_caps({7: (42.0, date(2026, 12, 20))}, fx, apps)
+        self.assertEqual(held, {7: 42.0})
+
+    def test_cap_lapses_after_release_minutes(self):
+        fx, apps = self._fixtures(minutes_after=pr.CAP_RELEASE_MINUTES)
+        self.assertEqual(pr.held_caps({7: (42.0, date(2026, 12, 20))}, fx, apps), {})
+
+    def test_apply_caps_lowers_only_the_current_season_and_never_raises(self):
+        rows = [(7, 2025, 55.0, 0, None), (7, 2026, 56.9, 0, None), (8, 2026, 30.0, 10, None)]
+        proj = {7: {2027: 58.4, 2028: 40.0}}
+        pos = {7: {"CM": 57.0, "DM": 41.0}}
+        out = pr.apply_caps({7: 42.0, 8: 42.0}, 2026, rows, proj, pos)
+        self.assertEqual(out, [(7, 2025, 55.0, 0, None), (7, 2026, 42.0, 0, None), (8, 2026, 30.0, 10, None)])
+        self.assertEqual(proj, {7: {2027: 42.0, 2028: 40.0}})
+        self.assertEqual(pos, {7: {"CM": 42.0, "DM": 41.0}})
+
+    def test_the_shipped_file_loads(self):
+        caps = pr.load_rating_caps()
+        self.assertEqual(caps[402633], (42.0, date(2026, 12, 20)))

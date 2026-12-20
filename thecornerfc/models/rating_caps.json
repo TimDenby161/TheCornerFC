@@ -1,0 +1,13 @@
+{
+  "_about": "Hand-set rating caps (MC-0078, the owner's decision). A listed player's current rating, projections and position ranks are at most his rating here until he has played 450 league minutes in matches from the set date; then the cap lapses and the model rates him on that evidence. Not fingerprinted, but the player model version's configuration records the caps, so an edit here starts a new model version on the next run.",
+  "caps": [
+    {
+      "player": 402633,
+      "name": "C. Cook",
+      "club": 1345,
+      "rating": 42.0,
+      "set": "2026-12-20",
+      "why": "10 league minutes in four seasons at Chesterfield; the model read 56.9 after MC-0077"
+    }
+  ]
+}

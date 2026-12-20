@@ -1,0 +1,30 @@
+{
+ "id": "MC-0078",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Hand-set rating caps that hold until a player shows otherwise",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "A hand-kept list (thecornerfc/models/rating_caps.json) caps a player's current rating, projections and position ranks at the owner's figure until he plays 450 league minutes in matches from the date it was set; then the model rates him on that evidence. First entry: C. Cook (Chesterfield) at 42, set 2026-12-20.",
+  "why": "The owner, 2026-12-20: Cook (10 league minutes in four seasons) read 56.9 after MC-0077; 'he should be low 40s maybe 42', and he should 'stay at 42 unless there is specific evidence that he has improved'. No rule reached that without sinking thousands of other players.",
+  "how": "player_ratings.load_rating_caps, held_caps and apply_caps in compute_player_ratings, after the keeper markdown (CAP_RELEASE_MINUTES 450); player version current-player-rating-hand-caps, whose configuration records the caps.",
+  "hypothesis": "Named players the owner judges over-rated read at his figure until their own minutes say otherwise.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}
