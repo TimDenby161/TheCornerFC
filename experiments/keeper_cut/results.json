@@ -1,0 +1,43 @@
+{
+  "design": "experiments/keeper_cut/DESIGN.md",
+  "cutoffs": [
+    "2024-07-01",
+    "2026-12-14"
+  ],
+  "main": {
+    "club_matches": 15326,
+    "clubs": 302,
+    "live_20": 0.8094,
+    "candidate_5": 0.7772,
+    "difference": -0.0322,
+    "interval_95": [
+      -0.0416,
+      -0.0229
+    ]
+  },
+  "passed": false,
+  "checks": {
+    "regular_keepers": 248,
+    "regulars_identical": true,
+    "keeper_line_weight": 0.0
+  },
+  "checks_hold": true,
+  "reported": {
+    "mean_gap_top_two": {
+      "live": 12.02,
+      "candidate": 7.0
+    },
+    "chesterfield": {
+      "Boot": {
+        "live_20": 49.2,
+        "candidate_5": 59.3,
+        "recent_share": 0.0
+      },
+      "Hemming": {
+        "live_20": 61.0,
+        "candidate_5": 61.0,
+        "recent_share": 1.0
+      }
+    }
+  }
+}
