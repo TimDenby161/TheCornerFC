@@ -51,3 +51,7 @@ top two keepers at the last cutoff in both arms; Chesterfield's Boot and Hemming
 at the last cutoff, with f.
 
 Only summary numbers are saved (`results.json`).
+
+Amended 2026-12-20, before any result: the first production run scored nothing and stopped,
+because calendar-year leagues have begun season Y by 1 July, which made Y the current season for
+every keeper. Each replay now uses only seasons before Y.

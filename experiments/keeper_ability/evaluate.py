@@ -33,6 +33,20 @@ def bench_rows(conn):
     return out
 
 
+def before_season(d, known, inputs, year):
+    """Only seasons before Y: calendar-year leagues (MLS, ...) have begun season Y by 1 July, which
+    would make Y the current season for every keeper (amended before any result, DESIGN.md)."""
+    fx = d["fixtures"]
+    known = [r for r in known if fx[r[0]][1] < year]
+    inputs = dict(inputs, apps=[r for r in inputs["apps"] if fx[r[0]][1] < year],
+                  team_level=[x for x in inputs["team_level"] if x[1] < year],
+                  team_games=[x for x in inputs["team_games"] if x[1] < year],
+                  covered={x for x in inputs["covered"] if x[1] < year},
+                  careers=[x for x in inputs["careers"] if x[1] < year],
+                  other_seasons=[o for o in inputs["other_seasons"] if o[3] < year])
+    return known, inputs, year - 1
+
+
 def today(inputs, d, known, season):
     """Live model: season ranks and projections, with the backup rule as it runs now."""
     proj = {}
@@ -100,6 +114,7 @@ def evaluate(conn):
     for year in CHOOSE + TEST:
         cut = datetime(year, 7, 1, tzinfo=timezone.utc)
         season, known_y, inputs_y = base.inputs_at(d, cut, None)
+        known_y, inputs_y, season = before_season(d, known_y, inputs_y, year)
         _, _, old_p, top = today(inputs_y, d, known_y, season)
         _, arms, _ = change(inputs_y, d, benches, top, SIZES)
         for size, (_, new_p) in arms.items():
