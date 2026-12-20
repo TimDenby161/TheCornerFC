@@ -45,10 +45,12 @@ public static class ChesterfieldSquad
                 };
 
         // Club-listed professionals without a feed ID. Local keys never link to player pages.
+        // Shown by surname, as every feed player is (ClubData.PlayerName drops the initials).
         void Include(int key, string name, string role, string? nationality = null)
         {
-            if (!players.Any(p => p.Name.EndsWith(name.Split(' ')[1], StringComparison.OrdinalIgnoreCase)))
-                players.Add(new(key, name, role, null, Club, null, null, null, null, false, Nationality: nationality));
+            var surname = name.Split(' ')[^1];
+            if (!players.Any(p => p.Name.EndsWith(surname, StringComparison.OrdinalIgnoreCase)))
+                players.Add(new(key, surname, role, null, Club, null, null, null, null, false, Nationality: nationality));
         }
         Include(-134501, "James Sissons", "GK", "Malta");
         Include(-134502, "Alex Whitney", "CB", "England");
