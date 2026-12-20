@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "deployed",
+   "commit": "2ba4f4794",
+   "note": "Promoted to main in 2ba4f4794, before the 01:17 UTC nightly, which applies Cook's cap and starts the player version current-player-rating-hand-caps. The owner's one-off SQL (Cook 42) holds the same value until then."
+  }
+ ]
 }
