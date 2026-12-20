@@ -93,7 +93,7 @@ class PositionLevels(unittest.TestCase):
     BORN = ([(p, date(2002, 1, 1)) for p in range(1, 31)] + [(p, date(1992, 1, 1)) for p in range(31, 41)]
             + [(41, date(1994, 1, 1)), (42, date(1990, 1, 1))])
 
-    def model(self, extra=(), projections=None):
+    def model(self, extra=(), projections=None, keeper_share=None):
         apps, fid = [], 0
         for season in (2024, 2025):
             for game in range(30):
@@ -109,7 +109,7 @@ class PositionLevels(unittest.TestCase):
         ranks = {}
         rows = pr.season_model(norms, apps, team_rank, born=self.BORN, team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)],
                                careers=[], covered=[(1, 2024), (1, 2025)], team_games=[(1, 2024, 30), (1, 2025, 30)],
-                               position_ranks=ranks, projections=projections)
+                               position_ranks=ranks, projections=projections, keeper_share=keeper_share)
         return rows, ranks
 
     def test_only_keepers_move_five_points_in_each_season_and_projection(self):
@@ -178,6 +178,34 @@ class PositionLevels(unittest.TestCase):
         self.assertAlmostEqual(full * fit("FB", "WB"), 3.0)
         self.assertAlmostEqual(full * fit("W", "WB"), 10.0)
         self.assertAlmostEqual(full * fit("AM", "WB"), 14.0)
+
+
+class RecentKeepers(unittest.TestCase):
+    """MC-0070: a keeper's current rank follows his share of the club's last five league matches."""
+
+    def test_recent_share_counts_his_minutes_over_the_matches(self):
+        matches = [{1: 90, 2: 0}, {1: 90}, {2: 90}, {2: 90}, {2: 45, 1: 45}]
+        self.assertAlmostEqual(pr.recent_share(matches, 2), 225 / 450)
+        self.assertAlmostEqual(pr.recent_share(matches, 1), 225 / 450)
+        self.assertEqual(pr.recent_share(matches, 3), 0.0)
+        self.assertEqual(pr.recent_share([], 1), 0.0)
+        self.assertEqual(pr.recent_share([{1: 95}], 1), 1.0)
+
+    def test_squad_scale_is_the_backup_discount_at_zero_and_nothing_from_the_full_share(self):
+        # 60.0 published is 65.0 before the five-point keeper shift
+        self.assertEqual(pr.squad_scale(60.0, 0.0), round(65.0 * 0.8 - 5, 1))
+        self.assertEqual(pr.squad_scale(60.0, pr.GK_FULL_SHARE), 60.0)
+        self.assertEqual(pr.squad_scale(60.0, 1.0), 60.0)
+        self.assertEqual(pr.squad_scale(60.0, 0.4), round(65.0 * 0.9 - 5, 1))
+
+    def test_keeper_share_replaces_the_season_share_it_names_and_leaves_outfield_alone(self):
+        before, _ = PositionLevels().model()
+        after, _ = PositionLevels().model(keeper_share={(41, 2025): 0.0})
+        old = {(p, y): r for p, y, r, *_ in before}
+        new = {(p, y): r for p, y, r, *_ in after}
+        self.assertLess(new[(41, 2025)], old[(41, 2025)])
+        self.assertEqual({k: v for k, v in old.items() if k[0] <= 40}, {k: v for k, v in new.items() if k[0] <= 40})
+        self.assertEqual(PositionLevels().model(keeper_share={(41, 2025): 1.0})[0], before)
 
 
 class PossessionAdjusted(unittest.TestCase):
