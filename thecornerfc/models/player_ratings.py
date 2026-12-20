@@ -172,6 +172,7 @@ DEVIATION_MINUTES = 1500   # a season keeps minutes / (minutes + this) of its di
 GAP_CLUB_MINUTES = 450     # weight of a gap season's club level (a lower league we have no player data for)
 UNPROVEN_PCT = 25          # MC-0071: an unproven player's season at a club we track reads as its 25th-percentile regular
 ASSUMED_AGE = 21           # MC-0071: a player with no birth date reads as this age in his latest season rated
+SQUAD_ABSENCE = True       # MC-0077 (owner's judgement, MC-0076 did not pass): seasons at a club without playing count against him
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
 STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on", "key_passes",
@@ -811,7 +812,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
            group by 1, 2""", {"l": config.PLAYER_LEAGUES}),
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
-        keeper_share_markdown=keeper_share_markdown,
+        keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
         unrated=q("""select distinct on (i.player_id) i.player_id, coalesce(left(ps.position, 1), 'M')
                      from injuries i join fixtures f using (fixture_id)
                      left join player_seasons ps on ps.player_id = i.player_id

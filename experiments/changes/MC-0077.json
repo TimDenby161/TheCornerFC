@@ -1,0 +1,30 @@
+{
+ "id": "MC-0077",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Seasons at a club without playing count against a player",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "MC-0076 switched on (SQUAD_ABSENCE = True): an outfield season at a club we track with under 450 minutes adds evidence of the player's own rank that season, cut by the squad markdown at his share of the club's minutes (20% with none), weighted by the minutes he was short of 450; a player with no birth date reads as 21 in his latest season, not peak age.",
+  "why": "The owner, 2026-12-20, on Chesterfield: Cook (10 league minutes in four seasons, 60.8) and Anisjko (18 minutes, no birth date, 63.3) read far too high. Released at the owner's judgement although MC-0076 did not pass (0.27 points worse on 6,650 player-seasons, interval -1.15 to -0.11), as MC-0033 was.",
+  "how": "player_ratings.season_model(squad_absence=SQUAD_ABSENCE) from _season_ranks; player version current-player-rating-squad-absence.",
+  "hypothesis": "Squad players who rarely play rank below their club's regulars, as the owner judges they should.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No passing experiment (owner's judgement). Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them. Watch unproven players' ranks against their next season.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/squad_absence",
+   "model_version": null
+  }
+ },
+ "events": []
+}
