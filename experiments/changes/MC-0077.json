@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "deployed",
+   "commit": "f73e6458f",
+   "note": "Promoted to main in f73e6458f (with ab9245777, records only). The next nightly (01:17 UTC) recalculates every rating and starts the player version current-player-rating-squad-absence; until then the owner's one-off SQL for 9,823 outfield players, computed by the model on production's data, holds the same values."
+  }
+ ]
 }

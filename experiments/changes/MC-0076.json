@@ -56,6 +56,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "Did not pass, released anyway at the owner's judgement ('release it as a judgement call'), knowing it made unproven players' pre-season estimates 0.27 points worse in the backtest: Cook and Anisjko read too high to the owner. Released as production change MC-0077."
+  },
+  {
+   "date": "2026-12-20",
+   "type": "released",
+   "as": "MC-0077",
+   "note": "Switched on as tested (SQUAD_ABSENCE = True) in f73e6458f, released at the owner's judgement although it did not pass."
   }
  ]
 }
