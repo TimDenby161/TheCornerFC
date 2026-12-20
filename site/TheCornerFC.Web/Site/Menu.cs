@@ -2,50 +2,51 @@ using System.Text.RegularExpressions;
 
 namespace TheCornerFC.Web.Site;
 
-// The menu, in the old site's groups (web/src/lib/menu.ts). `Tab` is the name the stylesheet
-// knows the section by (body[data-tab]).
+// Tab is the name the stylesheet uses for body[data-tab].
 public sealed record Section(string Tab, string Label, string Path);
 public sealed record MenuGroup(string Label, IReadOnlyList<Section> Sections);
 
 public static partial class Menu
 {
-    public static readonly IReadOnlyList<MenuGroup> Main =
-    [
-        // the fantasy team helper first (owner, 2026-12-13: FC's focus); Predicted line-ups (with
-        // Who starts on it since 2026-12-14) is paid, the rest free with an account (T-095, T-104)
-        new("Fantasy", [
-            new("predictedlineups", "Predicted line-ups", PredictedLineups.Path),
-            // free with an account since 2026-12-17 (owner's decision 2026-12-13: the planner is free)
-            new("myteam", "Transfer planner", "/transfer-planner"),
-            new("fantasypoints", "Fantasy points", "/fantasy-points"),
-            new("btm", "Beat the Model", "/beat-the-model"),
-        ]),
-        new("Predictions", [
-            new("matches", "Matches", "/matches"),
-            new("stats", "Stats", "/stats"),
-            new("lineups", "Line-up record", "/lineups"),
-        ]),
-        new("Ratings", [
-            new("table", "Clubs", "/clubs"),
-            new("clubplanner", "Club Planner", "/club-planner"),
-            new("table", "Players", "/players"),
-            new("leagues", "Leagues", "/leagues"),
-            new("nations", "Nations", "/nations"),
-        ]),
-    ];
-
-    // The Admin area is the site administrator's: in the menu for them only, and every address
-    // under /admin is refused to anyone else by the server and by the database.
-    // (Research merged into the tracker; Model vs Market, Paper Simulation and X posts retired:
-    // owner, 2026-12-14)
-    public static readonly MenuGroup Admin = new("Admin", [
+    static readonly MenuGroup Primary = new("", [
+        new("matches", "Matches", "/matches"),
+        new("predictedlineups", "Predicted line-ups", PredictedLineups.Path),
+        new("clubplanner", "Club Planner", "/club-planner"),
+    ]);
+    static readonly MenuGroup Ratings = new("Ratings", [
+        new("table", "Clubs", "/clubs"),
+        new("table", "Players", "/players"),
+        new("leagues", "Leagues", "/leagues"),
+        new("nations", "Nations", "/nations"),
+    ]);
+    static readonly Section Points = new("fantasypoints", "Fantasy points", "/fantasy-points");
+    static readonly Section Efl = new("efl", "EFL Fantasy", "/efl-fantasy");
+    static readonly Section Transfers = new("myteam", "Transfer planner", "/transfer-planner");
+    static readonly MenuGroup Fantasy = new("Fantasy", [Points, Transfers]);
+    static readonly MenuGroup OwnerFantasy = new("Fantasy", [Points, Efl, Transfers]);
+    static readonly MenuGroup Stats = new("Stats", [
+        new("stats", "Stats", "/stats"),
+        new("lineups", "Line-up record", "/lineups"),
+    ]);
+    static readonly MenuGroup OwnerStats = new("Stats", [
+        .. Stats.Sections, new("fantasyrecord", "Fantasy record", "/fantasy-record"),
+    ]);
+    static readonly MenuGroup Games = new("Games", [
+        new("btm", "Beat the Model", "/beat-the-model"),
+    ]);
+    static readonly MenuGroup Results = new("Results", [
         new("changes", "Model Change Tracker", "/admin/changes"),
     ]);
 
-    // EFL Fantasy is the site owner's: in the menu for the owner only.
-    public static readonly MenuGroup Owner = new("Fantasy", [
-        new("efl", "EFL Fantasy", "/efl-fantasy"),
-    ]);
+    public static IEnumerable<MenuGroup> For(bool owner, bool admin)
+    {
+        yield return Primary;
+        yield return Ratings;
+        yield return owner || admin ? OwnerFantasy : Fantasy;
+        yield return owner || admin ? OwnerStats : Stats;
+        yield return Games;
+        if (admin) yield return Results;
+    }
 
     // Pages kept but not in any menu (owner, 2026-12-14: the Prediction record, reached from How the
     // models work, X posts and search), still named as their own section.
@@ -53,7 +54,8 @@ public static partial class Menu
         new("record", "Prediction record", "/record"),
     ]);
 
-    static IEnumerable<Section> Every => Main.Append(Owner).Append(Admin).Append(Unlisted).SelectMany(g => g.Sections);
+    static readonly Section[] Every = For(owner: true, admin: true).Append(Unlisted)
+        .SelectMany(g => g.Sections).ToArray();
 
     // The section a page belongs to: its menu entry, or for a club's, player's, competition's,
     // country's, nation's or match's page "club"; anything else is "home".

@@ -13,7 +13,7 @@
     var fresh = await Freshness.Read(Db);
     // (the Admin links: the database's answer for this visitor's own token, asked once a request)
     var admin = visitor.Admin || (visitor.SignedIn && await Admin.IsAdmin(Db, Context));
-    var menu = Menu.Main.Concat(admin || visitor.Owner ? [Menu.Owner] : []).Concat(admin ? [Menu.Admin] : []);
+    var menu = Menu.For(visitor.Owner, admin);
     var nonce = Context.Nonce();
     var mark = (visitor.Email ?? "").Trim() is { Length: > 0 } email ? char.ToUpperInvariant(email[0]).ToString() : "";
     // what the account box (React, AccountBox.tsx) opens with: who is signed in and what the
@@ -56,7 +56,10 @@
         <div class="menu-links">
             @foreach (var group in menu)
             {
-                <p class="nav-label">@group.Label</p>
+                @if (group.Label.Length > 0)
+                {
+                    <p class="nav-label">@group.Label</p>
+                }
                 @foreach (var s in group.Sections)
                 {
                     <a class="menu-link" href="@s.Path" aria-current="@(s == current ? "page" : null)">@s.Label</a>

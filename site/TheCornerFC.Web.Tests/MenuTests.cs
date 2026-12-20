@@ -17,18 +17,31 @@ public class MenuTests
     public void Names_the_section_a_page_belongs_to_for_the_stylesheet(string path, string tab) =>
         Assert.Equal(tab, Menu.TabFor(path));
 
-    [Fact]
-    public void Keeps_every_admin_page_out_of_the_menus_anyone_else_is_shown()
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void Groups_the_menu_for_each_visitor(bool owner, bool admin)
     {
-        var shown = Menu.Main.Append(Menu.Owner).SelectMany(g => g.Sections);
-        Assert.DoesNotContain(shown, s => s.Path.StartsWith("/admin") || s.Label is "Model Change Tracker");
-        Assert.Equal(["Model Change Tracker"], Menu.Admin.Sections.Select(s => s.Label));
-        Assert.All(Menu.Admin.Sections, s => Assert.StartsWith("/admin/", s.Path));
+        var groups = Menu.For(owner, admin).ToArray();
+        string[] labels = ["", "Ratings", "Fantasy", "Stats", "Games"];
+        Assert.Equal(admin ? labels.Append("Results") : labels, groups.Select(g => g.Label));
+        Assert.Equal(["/matches", "/predicted-lineups", "/club-planner"], groups[0].Sections.Select(s => s.Path));
+        Assert.Equal(["/clubs", "/players", "/leagues", "/nations"], groups[1].Sections.Select(s => s.Path));
+        string[] fantasy = owner || admin ? ["/fantasy-points", "/efl-fantasy", "/transfer-planner"]
+            : ["/fantasy-points", "/transfer-planner"];
+        Assert.Equal(fantasy, groups[2].Sections.Select(s => s.Path));
+        string[] stats = owner || admin ? ["/stats", "/lineups", "/fantasy-record"] : ["/stats", "/lineups"];
+        Assert.Equal(stats, groups[3].Sections.Select(s => s.Path));
+        Assert.Equal("/beat-the-model", Assert.Single(groups[4].Sections).Path);
+        if (admin) Assert.Equal("/admin/changes", Assert.Single(groups[5].Sections).Path);
+        else Assert.DoesNotContain(groups.SelectMany(g => g.Sections), s => s.Path.StartsWith("/admin"));
     }
 
     [Fact]
     public void Keeps_the_prediction_record_out_of_the_menu() =>
-        Assert.DoesNotContain(Menu.Main.SelectMany(g => g.Sections), s => s.Path == "/record");
+        Assert.DoesNotContain(Menu.For(owner: true, admin: true).SelectMany(g => g.Sections), s => s.Path == "/record");
 
     [Fact]
     public void Links_every_kind_of_page()

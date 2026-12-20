@@ -13,6 +13,8 @@ import { Scroll } from './FantasyParts.tsx';
 import { LocalTime } from './LocalTime.tsx';
 import { lockTransfers, setLocks, useOwner, usePoints, type Owner } from './owner.ts';
 
+import { historyFor, learning, rememberPlan, scores } from './review.ts';
+
 type Result = { prep: Prep; plan: Plan; chips: ChipAdvice[]; lock: Lock | null; ft: number };
 const ORDER: Record<string, number> = { G: 0, D: 1, M: 2, F: 3 };
 const money = (tenths: number) => `£${(tenths / 10).toFixed(1)}m`;
@@ -44,7 +46,7 @@ export function MyTeamPage({ email }: { email: string | null }) {
 function SignUp() {
 	return <div className="stats-card">
 		<div className="stats-label">Transfer planner</div>
-		<p className="fpl-text">Type your fantasy team ID and get the best transfers for the next six gameweeks, your line-up and captain,
+		<p className="fpl-text">Type your fantasy team ID and get the best transfers for up to ten gameweeks ahead, your line-up and captain,
 			and the week to play each chip, from our expected points for every Premier League player.</p>
 		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign up free</a></div>
 		<div className="stats-note">Free with an account. Already have one? The same button signs you in.</div>
@@ -102,6 +104,9 @@ function Visitor({ email, onBack }: { email: string; onBack?: () => void }) {
 }
 
 function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; canLock: boolean }) {
+	const feedback = useMemo(() => canLock && t.record?.model === d.model
+		? learning(historyFor(t), scores(t.record.weeks)) : null, [canLock, t, d]);
+	const [recorded, setRecorded] = useState(false);
 	const [selectedGW, selectGW] = useState<number | null>(null);
 	const touch = useRef<{ clientX: number; clientY: number } | null>(null);
 	const locks = useMemo(() => new Map(owner.locks.filter((x) => x.season === t.season).map((x) => [x.event_id, x])), [owner.locks, t]);
@@ -132,12 +137,13 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 					first = t.made.length ? [] : lock.transfers.map((m) => ({ out: m.out, in: m.in }));
 					if (first.length && !Planner.apply(prep.ctx, prep.start, first)) first = [];
 				}
-				const plan = Planner.plan(prep, { ft: ftWanted, first });
+				const plan = Planner.plan(prep, { ft: ftWanted, first, caution: feedback?.caution });
+				if (canLock && !lock && ftWanted === ftFpl) setRecorded(rememberPlan(t, prep, plan.weeks[0]));
 				setR({ prep, plan, chips: Planner.chipAdvice(prep, plan, t.chips, { locked: !!lock, fixed: pins }), lock, ft: ftWanted });
 			} catch (err) { console.error(err); setR(false); }
 		}, 20);
 		return () => clearTimeout(timer);
-	}, [t, d, lock, ftWanted, pins]);
+	}, [t, d, lock, ftWanted, pins, canLock, ftFpl, feedback]);
 
 	const passed = new Date(t.next_deadline) <= new Date();
 	const ftNow = r ? r.ft : ftWanted;
@@ -230,7 +236,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			<div className="stats-card mt-preview">
 				<div className="mt-weeks" role="group" aria-label="Choose gameweek">
 					<button type="button" aria-label="Previous gameweek" disabled={!k} onClick={() => step(-1)}>‹</button>
-					{weeks.map((w) => <button type="button" key={w.gw} aria-pressed={w === week} onClick={() => selectGW(w.gw)}>GW{w.gw}</button>)}
+					<div className="mt-week-grid">{weeks.map((w) => <button type="button" key={w.gw} aria-pressed={w === week} onClick={() => selectGW(w.gw)}>GW{w.gw}</button>)}</div>
 					<button type="button" aria-label="Next gameweek" disabled={k === H - 1} onClick={() => step(1)}>›</button>
 				</div>
 				<div className="mt-summary" aria-live="polite">
@@ -256,17 +262,24 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				</div>
 				<div className="stats-label mt-sub">Bench, in order</div>
 				<div className="mt-row mt-bench">{lu.bench.map(P).map(card)}</div>
+				{lu.bench.map(P).filter(p => p.penalty[k] >= 0.15).map(p =>
+					<div key={p.id} className="stats-note mt-warn">Check {nm(p)} on the bench. Penalties already contribute {p.penalty[k].toFixed(2)} of his {p.xp[k].toFixed(2)} expected points.</div>)}
 				<div className="stats-note">UPPERCASE home · lowercase away · xPts = expected points</div>
 			</div>
 
 			<div className="stats-card">
 				<div className="stats-label">GW{week.gw} transfers{locked ? ' · locked in' : ''}</div>
+				{canLock && !k && <p className="stats-note">
+					<a className="team-link" href="/fantasy-record">Review past decisions</a>
+					{recorded && ' · Default advice saved on this device.'}
+					{!!feedback?.caution && ' Recent losses add a ' + feedback.caution.toFixed(2) + ' point margin per optional transfer.'}
+				</p>}
 				{k === 0 && t.made.length > 0 && <div className="stats-note">Already made in FPL: {t.made.map((m) => `${m.out_name} → ${m.in_name}`).join(', ')}.</div>}
 				{week.moves.length ? week.moves.map((m) => {
 					const o = P(m.out), i = P(m.in), gain = gainOf(m, k);
-					return <div key={m.out} className="mt-move"><span><span className="mt-nm">{nm(o)}</span> <small>{FPL_POS[o.pos]} · sell {money(before(k).sell[m.out])}</small></span>
+					return <div key={m.out} className="mt-move"><span><span className="mt-nm">{nm(o)}</span> <small>{FPL_POS[o.pos]} · sell {money(before(k).sell[m.out])} · {o.xp[k].toFixed(1)} xPts</small></span>
 						<span className="mt-arrow" aria-label="for">→</span>
-						<span><span className="mt-nm">{nm(i)}</span> <small>{code(i.team)} · {money(i.price)}</small>{doubt(i)}</span>
+						<span><span className="mt-nm">{nm(i)}</span> <small>{code(i.team)} · {money(i.price)} · {i.xp[k].toFixed(1)} xPts</small>{doubt(i)}</span>
 						{gain != null && <b className="mt-gain" title="Expected points gained over the plan's weeks, this transfer alone">{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b>}</div>;
 				}) : <p className="fpl-text">{locked ? 'No more transfers this week.' : 'No transfers planned.'}</p>}
 				{week.hits > 0 && <div className="stats-note mt-warn">−{week.hits} points for transfers · {week.points.toFixed(1)} expected points after the hit</div>}

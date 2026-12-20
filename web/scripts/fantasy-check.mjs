@@ -17,7 +17,7 @@ const send = (method, params = {}) => new Promise((r) => { const n = ++id; waiti
 
 // ---- made-up data
 const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-const GW = [8, 9, 10, 11, 12, 13, 14, 15];
+const GW = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 const teams = {}; for (let t = 1; t <= 20; t++) teams[t] = [`Club ${String.fromCharCode(64 + t)}`, `C${String.fromCharCode(64 + t)}${String.fromCharCode(64 + t)}`];
 const fields = ['player', 'name', 'team', 'position', 'fpl_position', 'price', 'fpl_status', 'fpl_chance', 'availability', 'fpl_id'];
 const cell_fields = ['gw', 'opponent', 'home', 'xp', 'minutes', 'goals', 'assists', 'p_clean_sheet', 'np_goals', 'pen_goals', 'pen_misses', 'fpl_pen_assists', 'fpl_other_assists', 'parts'];
@@ -46,6 +46,8 @@ const efl_predictions = { model: 'efl fantasy v1', gameweeks: [11, 12, 13].map((
 	clubs, club_fields: ['gw', 'opponent', 'home', 'xp', 'p_win', 'p_clean_sheet', 'parts'], club_part_fields: ['win', 'draw', 'away_win', 'clean_sheet', 'goals_2', 'goals_4'] };
 // the points document every signed-in account gets (/fantasy/points), with the ownership the export copies in
 const points = { ok: true, updated_at: '2026-10-08T10:00:00Z', doc: { ...fpl_predictions, owned: fpl_team.owned } };
+fpl_team.record = { model: fpl_predictions.model, weeks: [{ gw: 8, final: true, captured: '2026-10-01T00:00:00Z',
+	rows: players.map(([id, name, , pos], i) => [id, name, pos, 3, 75, i === 0 ? 12 : 0, 90]) }] };
 const answer = { ok: true, docs: { fpl_predictions, fpl_team, efl_predictions }, locks: [], marks: [[201, true, false], [302, false, true]] };
 
 const posted = [];
@@ -158,19 +160,19 @@ try {
 	// to the Transfer planner by the menu (no reload: the data is kept)
 	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'Transfer planner').click()`);
 	check('My team: plans', await until(`!!document.querySelector('.mt-plan tbody tr')`, 20000), await text('.mt-title'));
-	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks button:first-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW8')`));
+	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks > button:first-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW8')`));
 	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
 	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip > div:first-child')].map((d) => d.textContent).join(' | ')`));
 	check('squad table', (await run(`document.querySelectorAll('.mt-squad tbody tr').length`)) === 15);
 	await shot('myteam');
 	const firstPitch = await text('.mt-preview .mt-pitch');
-	await click('.mt-weeks button:last-child');
+	await click('.mt-weeks > button:last-child');
 	check('next week updates pitch and transfers without a lock', await until(`document.querySelector('.mt-summary').textContent.includes('GW9') && document.querySelector('.mt-preview + .stats-card').textContent.includes('GW9 transfers') && !document.querySelector('#mt-lock')`) && firstPitch !== await text('.mt-preview .mt-pitch'));
-	await click('.mt-weeks button:nth-last-child(2)');
-	check('last planned week', await until(`document.querySelector('.mt-weeks button:last-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW13')`));
-	await click('.mt-weeks button:first-child');
-	check('previous gameweek', await until(`document.querySelector('.mt-summary').textContent.includes('GW12')`));
-	await click('.mt-weeks button:nth-child(2)');
+	await click('.mt-week-grid button:last-child');
+	check('last planned week', await until(`document.querySelector('.mt-weeks > button:last-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW17')`));
+	await click('.mt-weeks > button:first-child');
+	check('previous gameweek', await until(`document.querySelector('.mt-summary').textContent.includes('GW16')`));
+	await click('.mt-week-grid button:first-child');
 	check('return to first week', await until(`!!document.querySelector('#mt-lock')`) && firstPitch === await text('.mt-preview .mt-pitch'));
 	await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
@@ -195,6 +197,12 @@ try {
 	await click('#mt-unlock'); check('undo', await until(`!!document.querySelector('#mt-lock')`, 20000));
 	await setValue('#mt-ft', '0', 'change');
 	check('free transfers changed: replans', await until(`document.querySelector('.mt-plan tbody tr td:nth-child(2)')?.textContent === '0'`, 20000));
+
+	await click('nav a[href="/fantasy-record"]');
+	check('record shows saved bench and scored players', await until(`document.querySelectorAll('#fantasy-record td button').length === 300 && document.querySelector('#fantasy-record').textContent.includes('Bench alternatives')`));
+	await click('#fantasy-record td button');
+	await click('#fantasy-record tbody tr:nth-child(2) td button');
+	check('compares the replacement with the outgoing player', await until(`document.querySelector('#fantasy-record [role=status]')?.textContent.includes('-12.00 actual')`));
 
 	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'EFL Fantasy').click()`);
 	check('EFL: draws', await until(`document.querySelectorAll('#efl-body .fpl-table').length === 2`), await text('#efl-body .fpl-pager .fpl-span'));

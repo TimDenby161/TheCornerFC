@@ -2767,3 +2767,17 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-deals button { border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: inherit; }
 .sp-deal button { flex: none; max-width: 45%; font-size: 13px; font-weight: 600; }
 .sp-deals > button { background: var(--text-primary); color: var(--surface-1); }
+
+.mt-weeks .mt-week-grid { flex: 10; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(45px, 1fr)); gap: 4px; }
+.mt-weeks button[aria-label] { flex: 0 0 38px; align-self: stretch; }
+@media (max-width: 600px) {
+    .mt-weeks .mt-week-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .mt-weeks button[aria-label] { flex-basis: 30px; }
+}
+#fantasy-record { max-width: 920px; margin-inline: auto; }
+#fantasy-record .fr-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+#fantasy-record .fr-tools input { flex: 1 1 150px; min-width: 0; }
+#fantasy-record select { padding: 8px; background: var(--surface-1); color: inherit; border: 1px solid var(--border); font: inherit; }
+#fantasy-record td button { color: inherit; font: inherit; font-weight: 650; background: transparent; border: 0; padding: 8px 4px; cursor: pointer; text-align: left; white-space: nowrap; }
+#fantasy-record .fr-selected, #fantasy-record td button[aria-pressed=true] { background: var(--chip-bg); }
+#fantasy-record td button:hover, #fantasy-record td button[aria-pressed=true] { text-decoration: underline; }

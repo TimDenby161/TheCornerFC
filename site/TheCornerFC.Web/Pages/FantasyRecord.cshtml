@@ -1,0 +1,10 @@
+@page "/fantasy-record"
+@{
+    ViewData["Title"] = "Fantasy record · The Corner FC";
+    ViewData["NoIndex"] = true;
+    ViewData["TabHead"] = TabHead.For("Fantasy record", "fantasyrecord");
+}
+<section class="panel" data-tab="fantasyrecord" data-active="true">
+    @await Html.PartialAsync("_OwnerIsland", new OwnerIslandModel("fantasyrecord", "fantasy-record", "Fantasy record",
+        new { email = Visitor.Of(HttpContext).Email }, "it includes private gameweek results and team recommendations"))
+</section>

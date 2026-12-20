@@ -76,7 +76,7 @@ test("plan rolls when nothing gains, and free transfers build to at most five", 
   const prep = P.prepare(world(SQUAD), team());
   const plan = P.plan(prep, { ft: 4 });
   assert.ok(plan.weeks.every((w) => !w.moves.length));
-  assert.deepEqual(plan.weeks.map((w) => w.ft), [4, 5, 5, 5, 5, 5]);
+  assert.deepEqual(plan.weeks.map((w) => w.ft), [4, 5, 5, 5, 5, 5, 5, 5]);
 });
 
 test("a locked-in week keeps its transfers; the next week's free transfers follow FPL's rule", () => {
@@ -215,4 +215,25 @@ test("the Free Hit advice holds the week's best squad, not one a few transfers f
   const w = planned.weeks[0], budget = w.bank + w.squad.reduce((a, id) => a + w.sell[id], 0);
   expect(P.lineup(prep.ctx, opt.squad, 0).points).toBeCloseTo(bruteFreeHit(prep.ctx, budget, 0), 9);
   expect(opt.gain).toBeCloseTo(P.lineup(prep.ctx, opt.squad, 0).points - w.lineup.points, 9);
+});
+
+test('uses ten forecast weeks, retains penalty context and rejects a missing opening week', () => {
+  const pred = world(SQUAD);
+  pred.gameweeks.push({ id: 14 }, { id: 15 }, { id: 16 });
+  pred.part_fields = ['goal', 'penalty'];
+  pred.cell_fields.push('parts');
+  pred.cells[0][0].push([0, 0.37]);
+  const prep = P.prepare(pred, team());
+  expect(prep.ctx.players.get(1).penalty[0]).toBe(0.37);
+  expect(P.plan(prep, { ft: 1 }).weeks.map(w => w.gw)).toEqual([...GWS, 14, 15]);
+  expect(P.prepare(pred, team({ next_event: 5 }))).toBeNull();
+});
+
+test('a learned margin can turn a marginal move into a roll without inventing a points hit', () => {
+  const prep = P.prepare(world([...SQUAD, [66, 'M', 202, 50, 2.08]]), team());
+  const free = P.plan(prep, { ft: 5 });
+  expect(free.weeks[0].moves.length).toBe(1);
+  const careful = P.plan(prep, { ft: 5, caution: 1.5 });
+  expect(careful.weeks[0].moves).toEqual([]);
+  expect(careful.total).toBe(careful.hold);
 });

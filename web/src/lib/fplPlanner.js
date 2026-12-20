@@ -7,7 +7,7 @@
 // free transfer, or make the best one, two or (with 3+ free) three transfers; a transfer beyond
 // the free ones costs HIT points. A squad is scored by its best legal XI (captain doubled) plus a
 // little for the bench, later weeks weighted down by DECAY. The constants are judgment, not fitted.
-const HORIZON = 6;          // weeks the transfer plan looks ahead
+const HORIZON = 10;          // weeks the transfer plan looks ahead
 const DECAY = 0.9;          // weight of each later week: predictions further out assume today's form and fitness
 const BENCH_WEIGHT = 0.1;   // bench points count a little: they come on when a starter doesn't play
 const FT_VALUE = 1.5;       // a free transfer still banked at the end of the plan
@@ -31,13 +31,13 @@ const WILDCARD_WEEKS = 4;   // wildcard gain is checked for the first few weeks 
 function prepare(pred, team) {
   const start = team.next_event;
   const weeks = pred.gameweeks.map((g, idx) => ({ id: g.id, first_kickoff: g.first_kickoff, idx })).filter((g) => g.id >= start);
-  if (!weeks.length) return null;
+  if (!weeks.length || weeks[0].id !== start) return null;
   const H = Math.min(HORIZON, weeks.length);
   const kOf = new Map(weeks.map((g, k) => [g.idx, k]));
   const f = Object.fromEntries(pred.fields.map((k, i) => [k, i]));
   const c = Object.fromEntries(pred.cell_fields.map((k, i) => [k, i]));
   const players = new Map();
-  const blank = () => ({ xp: new Array(weeks.length).fill(0), fixtures: weeks.map(() => []) });
+  const blank = () => ({ penalty: new Array(weeks.length).fill(0), xp: new Array(weeks.length).fill(0), fixtures: weeks.map(() => []) });
   pred.players.forEach((r, i) => {
     if (!r[f.fpl_position] || r[f.price] == null) return;       // FPL doesn't list him: can't be bought
     const p = { id: r[f.player], name: r[f.name], pos: r[f.fpl_position], team: r[f.team], price: r[f.price],
@@ -46,6 +46,7 @@ function prepare(pred, team) {
       const k = kOf.get(cell[c.gw]);
       if (k == null) continue;
       p.xp[k] += cell[c.xp];
+      p.penalty[k] += cell[c.parts]?.[pred.part_fields?.indexOf("penalty")] ?? 0;
       p.fixtures[k].push({ opponent: cell[c.opponent], home: cell[c.home] });
     }
     players.set(p.id, p);
@@ -222,7 +223,7 @@ function replaceAll(ctx, st, out, obj, quick) {
 }
 // ft: free transfers for the first week (after any already made in FPL). first: moves fixed for
 // the first week (the transfers locked in; [] = locked with none), or null to plan it too.
-function plan(prep, { ft, first = null } = {}) {
+function plan(prep, { ft, first = null, caution = 0 } = {}) {
   const { ctx, start } = prep;
   const H = ctx.H;
   const key = (s) => [...s.squad].sort((a, b) => a - b).join() + `|${s.ft}`;
@@ -244,7 +245,9 @@ function plan(prep, { ft, first = null } = {}) {
         const n = opt.moves.length;
         const hits = Math.max(0, n - s.ft) * HIT;
         const ftNext = Math.min(MAX_FT, Math.max(s.ft - n, 0) + 1);
-        const acc = s.acc + DECAY ** k * lineup(ctx, st.squad, k).score - hits;
+        // A learned margin affects ranking only. Never count it as an actual points hit.
+        const margin = forced.length || (k === 0 && first) ? 0 : caution * n;
+        const acc = s.acc + DECAY ** k * (lineup(ctx, st.squad, k).score - margin) - hits;
         const cand = { squad: st.squad, sell: st.sell, bank: st.bank, ft: ftNext, acc,
           steps: [...s.steps, { moves: opt.moves, hits, ft: s.ft }],
           est: acc + weighted(ctx, st.squad, k + 1, H) + FT_VALUE * ftNext };

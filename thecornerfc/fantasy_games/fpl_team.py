@@ -139,6 +139,12 @@ def export_team(client, conn, entry_id):
     season = fpl.season_of(fpl.gameweeks(bootstrap))
     payload = team_payload(bootstrap, entry, history, transfers, picks,
                            _mapping(conn, season, 'player'), _mapping(conn, season, 'team'))
+    from .fantasy_record import record
+    try:
+        with conn.transaction():
+            payload['record'] = record(conn, season)
+    except Exception:
+        log.exception('Fantasy record unavailable. Continue updating the squad.')
     store_owner_doc(conn, 'fpl_team', payload)
     unmapped = [p['name'] for p in payload['squad'] if p['api'] is None]
     log.info('FPL team %d: GW%s, %d free transfers, bank £%.1fm%s', entry_id, payload['next_event'],

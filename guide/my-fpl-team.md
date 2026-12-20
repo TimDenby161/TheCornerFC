@@ -1,7 +1,7 @@
 # My FPL team
 
 The **My FPL team** page runs the owner's own FPL team (entry 3996593, `FPL_TEAM_ENTRY`): it
-suggests this week's transfers, plans the next six gameweeks, sets the line-up and captain, and
+suggests this week's transfers, plans up to ten gameweeks ahead, sets the line-up and captain, and
 says when to play each chip left. **Owner's decision, 2026-09-30:** read FPL's manager endpoints
 for this entry (`entry/{id}/`, `entry/{id}/history/`, `entry/{id}/transfers/`,
 `entry/{id}/event/{gw}/picks/`) and show the squad, plan and chip advice publicly. It's a new FPL
@@ -16,13 +16,13 @@ signed in in that browser ([Accounts](accounts.md)).
   a Wildcard or Free Hit week keeps them), chips with their windows from `bootstrap-static`, and
   the season's history. API-Football ids come from `fpl_id_map_current`.
 - The planning runs in the browser (`web/src/lib/fplPlanner.js`, tested by
-  `web/src/lib/fplPlanner.test.ts`) from `fpl_predictions`. It's a beam search over six weeks.
+  `web/src/lib/fplPlanner.test.ts`) from `fpl_predictions`. It's a beam search over up to ten weeks.
   Each week it rolls the free transfer or makes the best one, two or three moves, and a move
   beyond the free ones costs 4 points. A squad scores its best legal XI with the captain doubled,
   plus 0.1 of the bench. Each later week is weighted 0.9 of the one before, and a free transfer
   still banked at the end is worth 1.5 points. Chips: Triple Captain's gain is the captain's
   points, Bench Boost's the bench's, Free Hit's the best one-week squad over the planned one, and
-  Wildcard's the best squad over six weeks against the plan (first four weeks only). A chip is
+  Wildcard's the best squad over up to ten weeks against the plan (first four weeks only). A chip is
   advised once its week's gain reaches 10 / 18 / 12 / 15, which usually takes a double
   gameweek. Otherwise it's held, unless its window closes within the predictions. All of these
   numbers are judgment, not fitted.
@@ -54,3 +54,27 @@ signed in in that browser ([Accounts](accounts.md)).
      also in `db/schema.sql`).
   4. Run `db/migrations/20261004_fpl_owner_login.sql` (applied 2026-10-04, also in `db/schema.sql`), then say whose sign-in is the owner's:
      `INSERT INTO fpl_team_owners VALUES (3996593, 'owner@example.com') ON CONFLICT (entry_id) DO UPDATE SET email = EXCLUDED.email;`
+
+
+## Fantasy record
+
+The signed-in owner opens Stats → Fantasy record. The team job attaches the latest 12
+post-deadline gameweeks to the private team document. Each uses the last prospective snapshot
+of the published fantasy model for the observed deadline and the latest checked result for
+that gameweek. The error column is actual minus forecast. Missing results never count as zero.
+The comparison with repeating the previous week's final score is retrospective and uses only
+player-weeks scored in both weeks.
+
+The owner's default transfer plan saves its first week in this browser before the deadline.
+Reopening it updates the suggestion until a transfer is made or locked. No history is inferred
+from a squad after the deadline. Bench comparisons consider one legal swap at a time.
+They exclude captaincy, chips and automatic substitutions.
+
+For each complete set of recommendations, compare the incoming players' raw scores with
+the outgoing players' over three consecutive weeks and subtract transfer hits once. This
+assumes both sides were held. It cannot measure the effect of later transfers or extra cash.
+After three complete sets, if most lost points and the overall gain is negative, divide the
+loss by the number of moves plus six and cap at 1.5 points per move. This experimental margin
+reduces the planner's preference for optional transfers. The choice of window, shrinkage and cap
+is judgement. It leaves the forecasts, actual hits and locked moves intact. The margin can fall
+again as new results arrive. Clearing this browser's site storage removes the saved advice.

@@ -25,6 +25,7 @@ const LATER: Record<string, () => Promise<FunctionComponent<any>>> = {
 	'club-picker': () => import('./ClubPicker.tsx').then((m) => m.ClubPicker),
 	'squad-pitch': () => import('./SquadPitch.tsx').then(m => m.SquadPitch),
 	'club-planner': () => import('./ClubPlanner.tsx').then((m) => m.ClubPlanner),
+	fantasyrecord: () => import('./FantasyRecord.tsx').then((m) => m.FantasyRecord),
 	myteam: () => import('./MyTeamPage.tsx').then((m) => m.MyTeamPage),
 	efl: () => import('./EflPage.tsx').then((m) => m.EflPage),
 	'fantasy-points': () => import('./FantasyPointsPage.tsx').then((m) => m.FantasyPointsPage),

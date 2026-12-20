@@ -43,7 +43,10 @@ export type PredDoc = {
 	leagues?: Record<string, string>; clubs?: Record<string, unknown[][]>; club_fields?: string[]; club_part_fields?: string[];
 };
 export type Chip = { name: string; start: number; stop: number; played: number | null };
+export type RecordRow = [id: number, name: string, position: string | null, xp: number, minutes: number | null, actual: number | null, played: number | null];
+export type RecordWeek = { gw: number; captured: string; final: boolean; rows: RecordRow[] };
 export type TeamDoc = {
+	record?: { model: string; weeks: RecordWeek[] };
 	entry: number; season: number | string; name: string; next_event: number; next_deadline: string; bank: number; free_transfers: number;
 	overall_points?: number | null; overall_rank?: number | null; chips: Chip[];
 	// % of FPL managers who own each player, by our player id (refreshed with the team, three times a day)
