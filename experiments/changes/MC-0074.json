@@ -1,0 +1,30 @@
+{
+ "id": "MC-0074",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Rate keepers on ability, with a small capped penalty for being dropped when fit",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Keepers lose the season-share markdown and the backup rule. Their current rank and projections lose up to P points (P from 0-3, chosen by the data) by their share of starts among the league matches they were fit for (starts and bench appearances) this season and last; matches missed injured count neither way.",
+  "why": "The owner asked for keepers to be rated on ability, with injured keepers still first choice and dropped keepers close behind, after MC-0070's 20% and MC-0073's 5% markdowns.",
+  "how": "Pre-season estimates at 1 July 2022-2025 from the season model on the data known then, today against the change; P chosen on 2022-23, tested on 2024-25 against each keeper's evidence that season.",
+  "hypothesis": "Keepers' pre-season estimates are at least as accurate as today's, with a club's top two keepers closer together.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 200 keeper-seasons in 2024-25 with the 95% club-bootstrap interval of the paired absolute-error difference above -0.25; outfield ranks identical; keeper line weight 0.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_ability",
+   "model_version": null
+  }
+ },
+ "events": []
+}
