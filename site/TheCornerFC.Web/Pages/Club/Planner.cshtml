@@ -59,7 +59,7 @@
                             </th>
                             <td>@(p.Position ?? "—")</td>
                             <td>@(p.Age?.ToString() ?? "—")</td>
-                            <td class="cp-ability" title="@p.Estimate">@(p.Estimate != null ? "≈" : "")@(p.Ability?.ToString("0.0") ?? (p.Locked ? "Locked" : "—"))</td>
+                            <td class="cp-ability" title="@p.Estimate">@(p.Ability?.ToString("0.0") ?? (p.Locked ? "Locked" : "—"))</td>
                             <td>@(deal?.Ends ?? "—")</td>
                             <td>
                                 @if (deal is not null)
@@ -76,7 +76,7 @@
                 </tbody>
             }
         </table>
-        <p class="page-note">≈ marks an estimate. — means unavailable. Weekly wages are estimates.
+        <p class="page-note">— means unavailable. Weekly wages are estimates.
             @if (Model.C.Id == ChesterfieldSquad.Club)
             {
                 <text>Sources include <a href="https://salarysport.com/football/league-two/chesterfield/">Salary Sport</a>,

@@ -45,12 +45,30 @@ public static class ChesterfieldSquad
                 };
 
         // Club-listed professionals without a feed ID. Local keys never link to player pages.
-        void Include(int key, string name, string role)
+        void Include(int key, string name, string role, string? nationality = null)
         {
             if (!players.Any(p => p.Name.EndsWith(name.Split(' ')[1], StringComparison.OrdinalIgnoreCase)))
-                players.Add(new(key, name, role, null, Club, null, null, null, null, false));
+                players.Add(new(key, name, role, null, Club, null, null, null, null, false, Nationality: nationality));
         }
-        Include(-134501, "James Sissons", "GK");
-        Include(-134502, "Alex Whitney", "CB");
+        Include(-134501, "James Sissons", "GK", "Malta");
+        Include(-134502, "Alex Whitney", "CB", "England");
+
+        // Birth dates the feed lacks, given by Tim on 20 Dec 2026.
+        for (var i = 0; i < players.Count; i++)
+            if (players[i].Age == null && Born(players[i]) is { } born)
+                players[i] = players[i] with { Age = AgeOn(born, today) };
+        // Danny Anisjko is Latvian (Tim, 20 Dec 2026); the feed has no nationality.
+        for (var i = 0; i < players.Count; i++)
+            if (players[i].Id == 557398 && string.IsNullOrEmpty(players[i].Nationality))
+                players[i] = players[i] with { Nationality = "Latvia" };
     }
+
+    static DateOnly? Born(Player p) =>
+        p.Id == 557398 ? new(2006, 1, 11) // Danny Anisjko
+        : p.Name.EndsWith("Sissons", StringComparison.OrdinalIgnoreCase) ? new(2007, 3, 26)
+        : p.Name.EndsWith("Whitney", StringComparison.OrdinalIgnoreCase) ? new(2008, 6, 19)
+        : null;
+
+    static int AgeOn(DateOnly born, DateOnly today) =>
+        today.Year - born.Year - (today < born.AddYears(today.Year - born.Year) ? 1 : 0);
 }

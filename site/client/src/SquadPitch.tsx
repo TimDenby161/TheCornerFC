@@ -13,22 +13,38 @@ function contractSummary(p: Member) {
 		'Est. wage/wk ' + (p.deal?.wage != null ? '£' + p.deal.wage.toLocaleString('en-GB') : 'unknown')].filter(Boolean).join(' · ');
 }
 
+// The pitch shows one central midfield group. Cards keep the listed DM or CM.
+const columns = [['LB', 'LWB', 'CB', 'RB', 'RWB'], ['CM'], ['LW', 'LM', 'AM', 'RM', 'RW'], ['ST']];
+const shown = (role?: string) => role === 'DM' ? 'CM' : role;
+
 function score(p: Member) {
 	if (p.locked) return 'Locked';
-	return (p.estimate ? '≈' : '') + (p.ability?.toFixed(1) ?? '—');
+	return (p.ability?.toFixed(1) ?? '—');
+}
+
+const wage = (p: Member) => p.deal?.wage == null ? '£—'
+	: p.deal.wage >= 1000 ? '£' + +(p.deal.wage / 1000).toFixed(1) + 'k' : '£' + p.deal.wage;
+
+// This season so far, all his clubs. Projected seasons have none.
+function season(p: Member) {
+	if (p.minutes == null) return;
+	return { minutes: p.minutes.toLocaleString('en-GB'), goals: p.goals ?? 0, assists: p.assists ?? 0 };
 }
 
 function starts(p: Member) {
 	return p.starts != null && p.games ? p.starts + '/' + p.games + ' recent league starts' : undefined;
 }
 
+const flag = (p: Member) => p.flag && <img className="flag" src={`https://flagcdn.com/w40/${p.flag}.png`} alt="" loading="lazy" />;
+
 function Details({ p }: { p: Member }) {
 	return <>
-		<strong>{p.name}</strong>
+		<strong>{p.name} {flag(p)}</strong>
 		<span>{p.position ?? 'Position unknown'} · Age {p.age ?? '—'} · Ability {score(p)}</span>
 		{p.cover?.length ? <span>Also plays {p.cover.join(' · ')}</span> : null}
 		{starts(p) && <span>{starts(p)}</span>}
-		{p.estimate && <small>≈ {p.estimate}</small>}
+		{season(p) && <span>This season: {season(p)!.minutes} min · {season(p)!.goals} goals · {season(p)!.assists} assists</span>}
+		{p.estimate && <small>{p.estimate}</small>}
 		{p.target && <b>Planned signing{p.from && ' · ' + p.from}</b>}
 		{p.loan && <b>{p.loan}{p.term && ' · ' + p.term}</b>}
 		<dl>
@@ -52,7 +68,12 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const [profiles, setProfiles] = useTargetProfiles(plan);
 	const { lines, selling, away, unknown } = pitch(groups, plan, current, year, years, profiles);
 	const [view, setView] = useState('position');
-	const positions = byRole(lines, view === 'cover');
+	const positions: Record<string, Member[]> = {};
+	for (const [role, list] of Object.entries(byRole(lines, view === 'cover'))) {
+		const group = positions[shown(role)!] ??= [];
+		for (const p of list) if (!group.some(g => g.id === p.id)) group.push(p);
+	}
+	for (const list of Object.values(positions)) rankPlayers(list);
 	const ranked = rankPlayers(Object.values(lines).flat());
 	const listed = (p: Member) => selling.some(row => row.id === p.id);
 	const addDialog = useRef<HTMLDialogElement>(null);
@@ -80,7 +101,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	}
 	const isAway = (p: Member) => away.some(a => a.id === p.id);
 	function reposition(p: Member, role: string) {
-		const change = { ...plan[p.id], position: role };
+		const change = { ...plan[p.id], position: shown(p.position) === role ? p.position : role };
 		if (listed(p)) Object.assign(change, { start: year, move: 'Keep' });
 		save({ ...plan, [p.id]: change });
 		show(undefined);
@@ -89,7 +110,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	function accepts(p: Member, key: string) {
 		if (key === 'sell') return !p.loan && !p.target && !listed(p);
 		if (key === 'pitch') return listed(p);
-		return !isAway(p) && (listed(p) || p.position !== key);
+		return !isAway(p) && (listed(p) || shown(p.position) !== key);
 	}
 	function zone(key: string) {
 		const enabled = drag && accepts(drag, key);
@@ -116,12 +137,13 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		};
 	}
 	function card(p: Member, role?: string) {
-		const secondary = role && role !== 'Other' && role !== p.position;
+		const secondary = role && role !== 'Other' && role !== shown(p.position);
 		const expires = p.deal?.expiry;
+		const stats = season(p);
 		const state = !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
 		return <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
-			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p)].filter(Boolean).join(' · ')}
-			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p)].filter(Boolean).join(', ')}
+			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} min, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(' · ')}
+			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} minutes, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(', ')}
 			draggable={!isAway(p)} onDragStart={e => {
 				e.dataTransfer.setData('text/plain', p.name);
 				e.dataTransfer.effectAllowed = 'move';
@@ -130,14 +152,15 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			}} onDragEnd={() => { setTimeout(() => dragging(undefined)); highlight(undefined); }}
 			onMouseEnter={() => show(p)} onFocus={() => show(p)}
 			onClick={() => { select(p); dialog.current?.showModal(); }}>
-			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name}</strong><small>{secondary ? '↳ ' : ''}{p.position ?? '—'}{!secondary && !!p.cover?.length && '+'} · {p.age ?? '—'}
+			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name} {flag(p)}</strong><small>{secondary ? '↳ ' : ''}{p.position ?? '—'}{!secondary && !!p.cover?.length && '+'} · {p.age ?? '—'}
 					{p.position === 'GK' && !p.loan && p.starts != null && <span className="sp-starts">{p.starts}/{p.games} starts</span>}
 					{p.target && <b className="sp-buy">Buy</b>}{p.loan && !away.includes(p) && <b>Loan</b>}</small></span>
 			<em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
+			<small className="sp-stats">{wage(p)}/wk{stats && <> · {stats.minutes}′ · {stats.goals}G&nbsp;{stats.assists}A</>}</small>
 		</button>;
 	}
 	function column(keys: string[]) {
-		return <div className="sp-column">{keys.map(role => {
+		return <div className="sp-column" key={keys.join()}>{keys.map(role => {
 			const list = positions[role] ?? [];
 			const open = drag && role !== 'Other' && view !== 'ability';
 			if (!list.length && !open) return null;
@@ -167,7 +190,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		<div className="sp-key">
 			<span data-term="soon">Ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
 			<span>Unknown</span>{year === current ? <b>Loan in</b> : <strong>Projected · July {year}</strong>}
-			<small>≈ Estimate · + Cover</small>
+			<small>+ Cover</small>
 			<div role="status" data-alert={status !== "ready" || undefined}>{status === 'saving' ? 'Saving…' : status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
 				: status === 'conflict' ? 'Unsaved · reload to update' : status === 'expired' ? 'Unsaved · sign in again'
 				: account ? 'Account plan' : 'Saved on this device'}</div>
@@ -180,7 +203,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				</svg>
 				{view === 'ability' ? <div className="sp-ranked">{ranked.map(p => card(p))}</div> : <>
 					<div className="sp-first">{column(['GK', 'Other'])}</div>
-					{column(roles.Defenders)}{column(roles.Midfielders)}{column(roles.Forwards)}
+					{columns.map(column)}
 				</>}
 			</div>
 			<aside className="sp-side">

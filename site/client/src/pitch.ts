@@ -2,7 +2,8 @@ import type { Plan, Player } from './plan.ts';
 
 export type Member = {
 	estimate?: string; locked?: boolean; order?: number; cover?: string[]; starts?: number; games?: number;
-	id: number; name: string; position?: string; age?: number; ability?: number | null;
+	id: number; name: string; position?: string; age?: number; flag?: string | null; ability?: number | null;
+	minutes?: number | null; goals?: number | null; assists?: number | null;
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
 	future?: (number | null)[]; target?: boolean; from?: string;
 };
@@ -45,6 +46,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			if (out) { delete p.loan; delete p.term; }
 			if (p.age != null) p.age += offset;
 			delete p.starts;
+			delete p.minutes; delete p.goals; delete p.assists;
 			const projected = p.future?.[index];
 			if (projected != null) {
 				p.ability = projected;
@@ -69,7 +71,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		const added = change.added;
 		if (!added || ids.has(added.id) || (change.start ?? current) > year || change.move === 'Release') continue;
 		const profile = profiles.find(p => p.id === added.id);
-		place({ id: added.id, name: added.name, age: added.age, position: change.position ?? added.position ?? undefined,
+		place({ id: added.id, name: added.name, age: added.age, flag: profile?.flag, position: change.position ?? added.position ?? undefined,
 			ability: profile?.rating, estimate: profile?.estimate, order: profile?.order, locked: profile?.locked,
 			cover: profile?.cover, future: profile?.future ?? undefined, target: true, from: added.from,
 			deal: { wage: change.wage ?? undefined } });

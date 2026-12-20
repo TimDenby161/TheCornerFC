@@ -27,12 +27,16 @@ public static class ClubPlans
         return new(null, null);
     }
 
+    // flagcdn code for a nationality, as the players table finds it.
+    public static string? FlagCode(string? nat) => nat is { Length: > 0 }
+        ? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(nat)) ?? Names.FlagCodes.GetValueOrDefault(nat) : null;
+
     public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null)
     {
         var ability = Assess(p);
         return new
         {
-            id = p.Id, name = p.Name, age = p.Age, position = p.Position, team = p.Team,
+            id = p.Id, name = p.Name, age = p.Age, flag = FlagCode(p.Nationality), position = p.Position, team = p.Team,
             loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
             loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
             from = p.Team is int id ? site.TeamName(id) : null,

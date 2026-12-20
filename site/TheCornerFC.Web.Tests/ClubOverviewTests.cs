@@ -40,7 +40,8 @@ public class ClubOverviewTests
         Assert.Equal("Chelsea", loans[365660].ParentName);
         Assert.Equal("Solihull Moors", loans[19542].HostName);
         Assert.DoesNotContain(players, p => p.Id == 19915);
-        Assert.Contains(players, p => p.Name == "James Sissons");
+        Assert.Contains(players, p => p.Name == "James Sissons" && p.Age == 19);
+        Assert.Contains(players, p => p.Name == "Alex Whitney" && p.Age == 18 && p.Nationality == "England");
         loans.Clear();
         TheCornerFC.Web.Site.ChesterfieldSquad.Apply(players, loans, new(2026, 12, 27));
         Assert.False(loans.ContainsKey(19542));

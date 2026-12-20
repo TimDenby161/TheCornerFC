@@ -27,7 +27,7 @@ function Editor({ row, save, cancel, remove, years }: {
 		}}>
 			<h3>{row.name}</h3>
 			{row.rating != null ? <div className="cp-years">
-				<span title={row.estimate}>Now<b>{row.estimate && '≈'}{row.rating.toFixed(1)}</b></span>
+				<span title={row.estimate}>Now<b>{row.rating.toFixed(1)}</b></span>
 				{years.map((year, i) => <span key={year}>{year}<b>{row.future?.[i]?.toFixed(1) ?? '—'}</b></span>)}
 			</div> : <small>Ability unavailable for this player.</small>}
 			{row.loanFrom ? <small>On loan from {row.loanFrom} · {row.loanTerm && row.loanTerm + ' · '}wage split unknown</small>

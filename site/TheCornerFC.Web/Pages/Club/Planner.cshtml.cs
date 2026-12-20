@@ -18,7 +18,8 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     }
     public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
         string? Loan = null, string? Term = null, double?[]? Future = null, string? Estimate = null,
-        bool Locked = false, double? Order = null, string[]? Cover = null, int? Starts = null, int? Games = null);
+        bool Locked = false, double? Order = null, string[]? Cover = null, int? Starts = null, int? Games = null,
+        int? Minutes = null, int? Goals = null, int? Assists = null, string? Flag = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -93,7 +94,8 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
                 Report(p.Id, incoming ? loan!.Parent : C.Id),
                 incoming ? $"On loan from {loan!.ParentName}" : outOnLoan ? $"On loan at {loan!.HostName}" : null,
                 loan?.Term, p.Locked ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
-                outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count));
+                outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count,
+                p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality)));
         }
         groups.Add(away);
         Total = groups.Sum(g => g.Members.Count);

@@ -1,0 +1,30 @@
+{
+ "id": "MC-0071",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Start players with little evidence from their club's level, not a flat 64.3",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A player with under 450 minutes in a season at a club we track takes, as evidence, the rank of a 25th-percentile regular of that club. His prior starts there, not at 64.3. A player with no birth date is read as 21, not peak age.",
+  "why": "The owner judged two Chesterfield squad players far too high. Cook (10 league minutes in four seasons) was 60.8, above Lamptey and Dyer. Anisjko (18 minutes, no birth date) was 63.3, above Duffy and Sotiriou.",
+  "how": "Replay the season model at 1 July of 2022 to 2025 on the data known then, as today and with the change, and score each arm's pre-season projection for players with under 450 earlier minutes against the season they then played (900+ minutes).",
+  "hypothesis": "Pre-season estimates for unproven players come closer to the seasons they go on to play, while regulars barely move.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 500 player-seasons, a positive paired mean reduction in absolute error with its 95% club-bootstrap interval above zero; the median move of 1,500+ minute players with a birth date at most 0.5.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/unproven_start",
+   "model_version": null
+  }
+ },
+ "events": []
+}

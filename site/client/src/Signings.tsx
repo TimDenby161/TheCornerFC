@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { positions, type Player, type Row } from './plan.ts';
 
 export function ability(player: Player, years: number[], index: number) {
-	const now = player.locked ? 'Locked' : (player.estimate ? '≈' : '') + (player.rating?.toFixed(1) ?? '—');
+	const now = player.locked ? 'Locked' : (player.rating?.toFixed(1) ?? '—');
 	return years[index] ? 'Now ' + now + ' → ' + years[index] + ' ' + (player.future?.[index]?.toFixed(1) ?? '—') : 'Now ' + now;
 }
 
