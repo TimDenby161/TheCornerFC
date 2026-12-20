@@ -56,6 +56,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner accepted the change on the main result (passed and improved), and asked for a small markdown for a keeper not starting lately on top of it: MC-0075."
+  },
+  {
+   "date": "2026-12-20",
+   "type": "released",
+   "as": "MC-0075",
+   "note": "The tested change (c739e6938) reached main in ba91b9f7a together with MC-0075, the owner's recent-start markdown on top of it."
   }
  ]
 }

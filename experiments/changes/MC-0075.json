@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-20",
+   "type": "deployed",
+   "commit": "af8f350b1",
+   "note": "Promoted in ba91b9f7a with MC-0074 (c739e6938), before the 01:17 UTC nightly, which recalculates keeper ranks and starts the player version current-player-rating-keeper-recent. The owner's one-off SQL for all keepers (Boot 59.9, Hemming 61.4) holds the same values until then."
+  }
+ ]
 }
