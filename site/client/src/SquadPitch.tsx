@@ -140,7 +140,9 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		const secondary = role && role !== 'Other' && role !== shown(p.position);
 		const expires = p.deal?.expiry;
 		const stats = season(p);
-		const state = !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
+		// A loan in runs to the end of this season, whatever the parent contract says.
+		const loanIn = p.loan && !isAway(p);
+		const state = loanIn ? 'soon' : !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
 		return <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
 			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} min, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(' · ')}
 			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} minutes, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(', ')}
@@ -188,7 +190,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			}}>+ Add player</button>
 		</div>
 		<div className="sp-key">
-			<span data-term="soon">Ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
+			<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
 			<span>Unknown</span>{year === current ? <b>Loan in</b> : <strong>Projected · July {year}</strong>}
 			<small>+ Cover</small>
 			<div role="status" data-alert={status !== "ready" || undefined}>{status === 'saving' ? 'Saving…' : status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
