@@ -821,7 +821,8 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
 
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
-                 projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False):
+                 projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False,
+                 squad_absence=False):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -836,7 +837,11 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     unproven_start (MC-0071): a season at a club we track with no minutes, or fewer than
     GAP_CLUB_MINUTES, reads as that club's UNPROVEN_PCT regular (blended with what he did
     play), his prior starts there instead of PRIOR_LEVEL, and a player with no birth date reads
-    as ASSUMED_AGE in his latest season, not as peak age."""
+    as ASSUMED_AGE in his latest season, not as peak age.
+    squad_absence (MC-0076): an outfield season at a club we track with under GAP_CLUB_MINUTES
+    adds evidence of his own level + curve that season, times the squad markdown at his share of
+    the club's minutes (0.8 with none), weighted GAP_CLUB_MINUTES less his minutes, so seasons
+    without playing count against him; a player with no birth date reads as ASSUMED_AGE."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -1041,7 +1046,10 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     by_player = defaultdict(dict)        # player -> {season: (evidence, weight, pos, gap club)}
     shown_minutes = {}                   # MC-0071: real minutes where the weight was raised
     unproven = {}                        # MC-0071: player -> {season: u} for his unproven seasons
+    absent = {}                          # MC-0076: player -> {season: (minutes, share of club minutes)}
     for (player, season), (ev, mins, pos) in evidence.items():
+        if squad_absence and mins < GAP_CLUB_MINUTES and (player, season) in raw and pos != "GK":
+            absent.setdefault(player, {})[season] = (mins, share.get((player, season), 0.0))
         if unproven_start and mins < GAP_CLUB_MINUTES and (player, season) in raw:
             u = final_rank(UNPROVEN_PCT, raw[(player, season)][3], pos)
             unproven.setdefault(player, {})[season] = u
@@ -1070,7 +1078,9 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
                 have[season] = (u, GAP_CLUB_MINUTES, pos, team)
             else:                        # no club data, or a club we track where he didn't play
                 have[season] = (None, 0, pos, team)
-        if unproven_start and player not in born:
+                if squad_absence and team and pos != "GK":   # MC-0076: in a squad we track, no minutes
+                    absent.setdefault(player, {})[season] = (0, 0.0)
+        if (unproven_start or squad_absence) and player not in born:
             assumed_end[player] = end
 
     # 4. His level off the curve: minutes-weighted average of (evidence - curve) over all his
@@ -1093,6 +1103,22 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         if player in unproven:             # MC-0071: start from his latest unproven season's club level
             y0 = max(unproven[player])
             prior = unproven[player][y0] - curve(player, y0, g)
+        if player in absent and kind == "OUT":   # MC-0076: each absent season, his own level marked down
+            def level_at(season):
+                t, ws = prior * PRIOR_MINUTES, PRIOR_MINUTES
+                for y, (o, wy) in off.items():
+                    k = wy * LEVEL_DECAY ** abs(y - season)
+                    t += o * k
+                    ws += k
+                return t / ws
+            extra = {}
+            for y, (m, s) in absent[player].items():
+                c = curve(player, y, g)
+                e = (level_at(y) + c) * min(1.0, 1 - SQUAD_MARKDOWN + SQUAD_MARKDOWN * s / OUT_FULL_SHARE)
+                extra[y] = (e - c, GAP_CLUB_MINUTES - m)
+            for y, (o, w) in extra.items():
+                o0, w0 = off.get(y, (0.0, 0))
+                off[y] = ((o0 * w0 + o * w) / (w0 + w), w0 + w)
         for season, (ev, w, pos, team) in have.items():
             c = curve(player, season, g)
             wsum = PRIOR_MINUTES
