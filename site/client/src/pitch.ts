@@ -5,7 +5,7 @@ export type Member = {
 	id: number; name: string; position?: string; age?: number; flag?: string | null; ability?: number | null;
 	minutes?: number | null; goals?: number | null; assists?: number | null;
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
-	future?: (number | null)[]; target?: boolean; from?: string;
+	future?: (number | null)[]; target?: boolean; retained?: 'Renew' | 'Buy'; from?: string;
 };
 export type Group = { name: string; members: Member[] };
 
@@ -20,10 +20,26 @@ function dateLabel(value?: string) {
 	return new Date(value.slice(0, 7) + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 }
 
-// Season years refer to July starts. Only the parent club can retain a returning loanee.
+export type Departure = { player: Member; loan: boolean; end?: string; planned?: string };
+
+export function retain(plan: Plan, departure: Departure, year: number, finalEnd: number): Plan {
+	const id = departure.player.id;
+	return { ...plan, [id]: { ...plan[id], start: year, move: departure.loan ? 'Buy' : 'Renew', expiry: finalEnd + '-06' } };
+}
+
+export function undoDeal(plan: Plan, id: number): Plan {
+	const next = { ...plan };
+	const { start, move, expiry, ...rest } = plan[id];
+	if (Object.values(rest).some(value => value != null)) next[id] = rest;
+	else delete next[id];
+	return next;
+}
+
+// Season years refer to July starts.
 export function pitch(groups: Group[], plan: Plan, current: number, year: number, years: number[], profiles: Player[]) {
 	const lines: Record<string, Member[]> = {};
 	const unknown: Member[] = [];
+	const departures: Departure[] = [];
 	const selling: Member[] = [];
 	const away: Member[] = [];
 	const index = years.indexOf(year);
@@ -42,8 +58,6 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			p.cover = [...new Set([...(p.cover ?? []), ...(listed ? [listed] : [])])].filter(r => r !== p.position);
 		}
 		if (offset) {
-			if (p.loan && !out) return;
-			if (out) { delete p.loan; delete p.term; }
 			if (p.age != null) p.age += offset;
 			delete p.starts;
 			delete p.minutes; delete p.goals; delete p.assists;
@@ -54,6 +68,18 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			} else if (p.ability != null) {
 				p.estimate = 'No projection available. Current ability carried forward';
 			}
+		}
+		if (offset && !p.target) {
+			const loan = !!p.loan && !out;
+			const end = p.deal?.expiry?.slice(0, 7);
+			const planned = active && change?.move === (loan ? 'Buy' : 'Renew') ? change.expiry : undefined;
+			const due = loan ? offset === 1 : end && end >= (year - 1) + '-07' && end < year + '-07';
+			if (due && change?.move !== 'Sell' && change?.move !== 'Release')
+				departures.push({ player: { ...p }, loan, end: loan ? undefined : dateLabel(end), planned: dateLabel(planned) });
+			if (loan && !planned) return;
+			if (planned && (loan || (end && end < year + '-07'))) p.retained = loan ? 'Buy' : 'Renew';
+			if (loan || out) { delete p.loan; delete p.term; }
+			if (loan) p.deal = { wage: change.wage ?? undefined };
 		}
 		if (!p.loan && change?.expiry && active)
 			p.deal = { ...p.deal, expiry: change.expiry, ends: dateLabel(change.expiry) };
@@ -77,7 +103,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			deal: { wage: change.wage ?? undefined } });
 	}
 	for (const list of [...Object.values(lines), selling, away, unknown]) rankPlayers(list);
-	return { lines, away, selling, unknown };
+	return { lines, away, selling, unknown, departures };
 }
 
 // The public export keeps the subscriber's order even when some numbers are hidden.

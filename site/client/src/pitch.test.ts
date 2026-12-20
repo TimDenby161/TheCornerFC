@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { byRole, rankPlayers, pitch, type Group } from './pitch.ts';
+import { byRole, rankPlayers, pitch, retain, undoDeal, type Group } from './pitch.ts';
 import type { Plan } from './plan.ts';
 
 const groups: Group[] = [
@@ -58,4 +58,32 @@ it('moves a player to a planned position and keeps the listed role as cover', ()
 	expect(lines.Defenders[0].cover).toEqual(['GK']);
 	expect(byRole(lines, true).GK).toHaveLength(4);
 	expect(groups[0].members[0].cover).toBeUndefined();
+});
+
+it('lists only the previous season’s expiries and incoming loans, regardless of parent contract', () => {
+	expect(view(2026).departures).toEqual([]);
+	expect(view(2027).departures).toMatchObject([
+		{ player: { id: 1 }, loan: false, end: 'Jun 2027' },
+		{ player: { id: 3 }, loan: true }
+	]);
+	expect(view(2028).departures.map(d => d.player.id)).toEqual([2]);
+	expect(view(2028, { 2: { move: 'Sell', start: 2027 } }).departures).toEqual([]);
+});
+
+it('keeps new deals in the projected squad only and undoes them independently', () => {
+	const original: Plan = { 1: { position: 'RB' } };
+	const [own, loan] = view(2027, original).departures;
+	const renewed = retain(original, own, 2027, 2029);
+	const signed = retain(renewed, loan, 2027, 2029);
+	expect(view(2026, signed)).toEqual(view(2026, original));
+	expect(view(2027, signed).departures.map(d => d.planned)).toEqual(['Jun 2029', 'Jun 2029']);
+	for (const year of [2027, 2028]) {
+		const players = Object.values(view(year, signed).lines).flat();
+		expect(players.find(p => p.id === 1)).toMatchObject({ position: 'RB', retained: 'Renew', deal: { expiry: '2029-06' } });
+		const bought = players.filter(p => p.id === 3);
+		expect(bought).toMatchObject([{ retained: 'Buy', deal: { expiry: '2029-06' } }]);
+		expect(bought[0].loan).toBeUndefined();
+	}
+	expect(undoDeal(signed, 3)).toEqual(renewed);
+	expect(undoDeal(renewed, 1)).toEqual(original);
 });

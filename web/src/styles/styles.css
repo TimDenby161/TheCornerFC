@@ -2759,3 +2759,11 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 @container (max-width: 850px) {
     .sp-starts { display: none; }
 }
+
+.sp-deals { width: min(500px, 95vw); }
+.sp-deal { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.sp-deal small { display: block; color: var(--text-secondary); }
+.sp-deal [role=status] { color: var(--text-primary); font-weight: 600; }
+.sp-deals button { border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: inherit; }
+.sp-deal button { flex: none; max-width: 45%; font-size: 13px; font-weight: 600; }
+.sp-deals > button { background: var(--text-primary); color: var(--surface-1); }
