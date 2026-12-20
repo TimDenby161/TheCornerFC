@@ -1,0 +1,30 @@
+{
+ "id": "MC-0070",
+ "registration": {
+  "recorded": "2026-12-20",
+  "retrospective": false,
+  "date": "2026-12-20",
+  "title": "Rate keepers on the manager's current choice over the last five league matches",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "For the current season, a keeper's squad markdown uses his share of his club's last five league matches instead of the whole season, and replaces the backup rule's no-minutes-this-season test.",
+  "why": "The owner noticed Chesterfield's first-choice keeper, who started the last five league matches, ranked below the keeper he replaced, because both rules look at the whole season.",
+  "how": "Replay the season model every Monday from July 2024 on the data known then, as today and with the change, and score whether the higher-rated keeper started each club's league matches that week.",
+  "hypothesis": "The higher-rated of a club's keepers starts more often, with outfield ranks, regular keepers and match forecasts unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "At least 1,000 club-matches, a positive paired mean difference with its 95% club-bootstrap interval above zero; outfield ranks identical, regular keepers within 0.05, keeper line weight 0.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_recent",
+   "model_version": null
+  }
+ },
+ "events": []
+}
