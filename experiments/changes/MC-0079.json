@@ -1,0 +1,30 @@
+{
+ "id": "MC-0079",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Squad players with no minutes are rated from the prior",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "season_model's unrated players (rated from nothing) are no longer only those on a recent injury list: every current squad member (team_squads) with no minutes in the player-data leagues joins them, with his club this season and his broad position from the club's latest squad list (else his latest player_seasons row; Attacker read as F). An outfield squad member takes MC-0077's no-minutes markdown at his club; keepers don't. Injury-list attackers are now read as forwards, not central mids.",
+  "why": "The owner, 2026-12-21: 'research Annous, Clarke and Porter at Arsenal so they aren't just blank'; then 'build it as a model release'. Academy players whose only senior minutes are in cups had no season ranks, positions or projections, and so no club history fetched either.",
+  "how": "player_ratings.UNRATED_SQL (injury list plus team_squads, with squad_snapshots positions); season_model seeds each with his club for the current season and adds it to the MC-0077 absent seasons (outfield only); player version current-player-rating-squad-unrated.",
+  "hypothesis": "Every player a club page lists has a rating, and no player already rated moves.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}

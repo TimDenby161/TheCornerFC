@@ -56,10 +56,12 @@ and only leaves it where he has the minutes to (season_model)
                level + curve (stored with minutes = 0, shown as an estimate). His club that season
                comes from player_career_teams; one we have fixtures for but no player data (a
                lower league) adds its level as a little evidence (GAP_CLUB_MINUTES)
-    unrated  = players on a recent injury list with no minutes in these leagues at all (a
-               youngster out on loan in a lower league, Buchmann at Bayern) get the same estimate
-               from nothing: PRIOR_LEVEL on the age curve for his broad position, plus any gap-season
-               club level, so the club page can show a rank for everyone it lists
+    unrated  = players on a recent injury list or in a current squad (MC-0079) with no minutes in
+               these leagues at all (a youngster out on loan in a lower league, Buchmann at Bayern,
+               an academy player on the bench) get the same estimate from nothing: PRIOR_LEVEL on
+               the age curve for his broad position, plus any gap-season club level, and a squad
+               member the no-minutes markdown at his club (SQUAD_ABSENCE), so the club page can
+               show a rank for everyone it lists
     future   = the FUTURE_SEASONS after the current one (player_projected_ranks): his current rank
                moved by his curve's change from this season's age to that season's: a decline as
                it is, growth added before the soft ceiling (so a 97 at 19 heads towards the high
@@ -852,11 +854,27 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
         keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
-        unrated=q("""select distinct on (i.player_id) i.player_id, coalesce(left(ps.position, 1), 'M')
-                     from injuries i join fixtures f using (fixture_id)
-                     left join player_seasons ps on ps.player_id = i.player_id
-                     where f.kickoff > now() - interval '60 days'
-                     order by i.player_id, ps.season desc nulls last"""))
+        unrated=q(UNRATED_SQL))
+
+
+# Players to rate from nothing if they have no minutes here (season_model's unrated): anyone on an
+# injury list in the last 60 days, and every current squad member (MC-0079) with his club. Broad
+# position from his club's latest squad list, else his latest player_seasons row; Attacker is F
+UNRATED_SQL = """
+    with candidates as (
+             select i.player_id, null::int as team_id from injuries i join fixtures f using (fixture_id)
+             where f.kickoff > now() - interval '60 days'
+             union all
+             select player_id, team_id from team_squads),
+         latest as (select distinct on (team_id) team_id, players from squad_snapshots
+                    order by team_id, captured_at desc, snapshot_id desc),
+         listed as (select (x->>'player')::int as player_id, left(x->>'position', 1) as broad
+                    from latest, jsonb_array_elements(players) x where x->>'player' is not null),
+         recent as (select distinct on (player_id) player_id, left(position, 1) as broad from player_seasons
+                    where player_id in (select player_id from candidates) order by player_id, season desc)
+    select distinct on (c.player_id) c.player_id, translate(coalesce(l.broad, r.broad, 'M'), 'A', 'F'), c.team_id
+    from candidates c left join listed l using (player_id) left join recent r using (player_id)
+    order by c.player_id, c.team_id nulls last"""
 
 
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
@@ -1097,9 +1115,13 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
             ev, mins = (ev * mins + u * (GAP_CLUB_MINUTES - mins)) / GAP_CLUB_MINUTES, GAP_CLUB_MINUTES
         by_player[player][season] = (ev, mins, pos, None)
     last_season = max(y for _, y in evidence)
-    for player, broad in unrated:
+    for player, broad, *club in unrated:
         if player not in by_player and player not in (retired or {}):
-            by_player[player] = {last_season: (None, 0, FALLBACK.get(broad, "CM"), 0)}
+            pos = FALLBACK.get(broad, "CM")
+            team = club[0] if club and club[0] and (club[0], last_season) in team_level else 0
+            by_player[player] = {last_season: (None, 0, pos, team)}
+            if squad_absence and team and pos != "GK":   # MC-0079: in a squad we track, no minutes
+                absent.setdefault(player, {})[last_season] = (0, 0.0)
     for player, have in by_player.items():
         real = sorted(have)
         end = (retired or {}).get(player, last_season)   # retired: nothing after his last season

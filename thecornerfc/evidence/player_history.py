@@ -15,7 +15,7 @@ def register_version(conn):
     settings['weights']=p.WEIGHTS
     settings['rating_caps']={str(k):[r,str(d)] for k,(r,d) in sorted(p.load_rating_caps().items())}
     settings['source_digests']=source_digests(('player_ratings.py','positions.py','player_history.py'))
-    return register_model_version(conn,ModelType.PLAYER,'current-player-rating-hand-caps',
+    return register_model_version(conn,ModelType.PLAYER,'current-player-rating-squad-unrated',
         code_sha=current_code_sha(),configuration=settings,
         notes='Daily observed current ranks; world rank means this captured rated population, competition ties.')
 

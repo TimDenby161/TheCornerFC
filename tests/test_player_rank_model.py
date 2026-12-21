@@ -319,3 +319,50 @@ class HandSetCaps(unittest.TestCase):
     def test_the_shipped_file_loads(self):
         caps = pr.load_rating_caps()
         self.assertEqual(caps[402633], (42.0, date(2026, 12, 20)))
+
+
+class SquadMembersWithoutMinutes(unittest.TestCase):
+    """MC-0079: a current squad member with no minutes here is rated from nothing, marked down
+    for not playing at his club, and placed by his broad position (a keeper as a keeper)."""
+
+    def model(self, unrated):
+        apps, fid = [], 0
+        for season in (2024, 2025):
+            for game in range(30):
+                fid += 1
+                for player in range(1, 41):
+                    apps.append(app(fid, player, "CM" if player <= 20 else "RW", season, passes=30 + player))
+                for keeper in (41, 42):
+                    apps.append(app(fid, keeper, "GK", season, passes=20 + keeper))
+        born = PositionLevels.BORN + [(90, date(2008, 7, 1)), (91, date(2007, 12, 27))]
+        proj = {}
+        rows = pr.season_model(pr._norms(apps), apps, {(a[0], a[1]): 1000.0 for a in apps}, born=born,
+                               team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)], careers=[],
+                               covered=[(1, 2024), (1, 2025)], team_games=[(1, 2024, 30), (1, 2025, 30)],
+                               projections=proj, unrated=unrated, squad_absence=True)
+        return {(r[0], r[1]): r for r in rows}, proj
+
+    def test_every_season_and_a_projection(self):
+        rows, proj = self.model([(90, "G", 1), (91, "F", 1)])
+        for p in (90, 91):
+            self.assertEqual(sorted(y for q, y in rows if q == p), list(range(pr.FILL_FROM_SEASON, 2026)))
+            self.assertIn(p, proj)
+        self.assertEqual(rows[(91, 2025)][4], 1)         # this season shown at his club, no minutes
+        self.assertEqual(rows[(91, 2025)][3], 0)
+
+    def test_marked_down_at_his_club_and_not_without_one(self):
+        at_club, _ = self.model([(91, "F", 1)])
+        no_club, _ = self.model([(91, "F", None)])
+        injured, _ = self.model([(91, "F")])              # injury-list rows carry no club
+        self.assertLess(at_club[(91, 2025)][2], no_club[(91, 2025)][2])
+        self.assertEqual(injured[(91, 2025)][2], no_club[(91, 2025)][2])
+
+    def test_keepers_take_no_squad_markdown(self):
+        at_club, _ = self.model([(90, "G", 1)])
+        no_club, _ = self.model([(90, "G", None)])
+        self.assertEqual(at_club[(90, 2025)][2], no_club[(90, 2025)][2])
+
+    def test_the_query_reads_squads_and_maps_attackers(self):
+        self.assertIn("team_squads", pr.UNRATED_SQL)
+        self.assertIn("squad_snapshots", pr.UNRATED_SQL)
+        self.assertIn("translate(", pr.UNRATED_SQL)
