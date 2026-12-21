@@ -362,7 +362,8 @@ if not 0 < HEALTH_COLLAPSE_RATIO < 1 or HEALTH_MIN_BASELINE < 1 or HEALTH_STALE_
 # Squad corrections the owner makes by hand (squad_corrections.json): "same", a duplicate
 # API-Football player id -> the id that holds his matches (he is shown once, under that id, in
 # the club the duplicate's squad entry names); "joined", a player -> his club, for a squad
-# member API-Football's squad list leaves out. Read by the Players tab and Fantasy EFL.
+# member API-Football's squad list leaves out; "positions", a player -> his position when he has
+# no league starts to read it from. Read by the Players tab and Fantasy EFL.
 SQUAD_CORRECTIONS_PATH = os.path.join(os.path.dirname(__file__), "squad_corrections.json")
 
 
@@ -376,3 +377,15 @@ def squad_corrections(path=SQUAD_CORRECTIONS_PATH):
         return {}, {}
     return ({int(k): int(v) for k, v in (doc.get("same") or {}).items()},
             {int(k): int(v) for k, v in (doc.get("joined") or {}).items()})
+
+
+def squad_positions(path=SQUAD_CORRECTIONS_PATH):
+    """{player id: position} from squad_corrections.json's "positions": the owner's position for a
+    player with no league starts to place him by (academy players whose minutes are all in cups)."""
+    import json
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+    except FileNotFoundError:
+        return {}
+    return {int(k): str(v) for k, v in (doc.get("positions") or {}).items()}

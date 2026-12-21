@@ -102,6 +102,16 @@ class EflInputTests(unittest.TestCase):
             path.write_text(json.dumps({'_note': 'x', 'same': {'553836': 69651}, 'joined': {'457033': 1369}}))
             self.assertEqual(config.squad_corrections(path), ({553836: 69651}, {457033: 1369}))
             self.assertEqual(config.squad_corrections(Path(tmp) / 'missing.json'), ({}, {}))
+            path.write_text(json.dumps({'positions': {'457731': 'ST'}}))
+            self.assertEqual(config.squad_positions(path), {457731: 'ST'})
+            self.assertEqual(config.squad_positions(Path(tmp) / 'missing.json'), {})
+
+    def test_hand_set_positions_are_known_roles(self):
+        from thecornerfc import config
+        from thecornerfc.models.positions import GROUPS
+        positions = config.squad_positions()
+        self.assertEqual(positions.get(457731), 'ST')
+        self.assertTrue(all(p in GROUPS for p in positions.values()), positions)
 
     def test_the_real_corrections_files_read(self):
         from thecornerfc import config

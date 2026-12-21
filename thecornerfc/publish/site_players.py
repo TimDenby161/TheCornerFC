@@ -149,6 +149,7 @@ POSITION_SHARE = 0.25      # a position counts for the filter at this share of h
 # The owner's squad corrections (config.squad_corrections): duplicate ids are left out (his matches
 # are under the other id), and a player API-Football's squad list leaves out counts as in his club's
 SAME, JOINED = config.squad_corrections()
+HAND_POSITIONS = config.squad_positions()   # shown when he has no league starts in 12 months
 
 
 def _ids(ids):
@@ -370,6 +371,9 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     # his position on the site: where he's started most minutes over the last 12 months (his
     # latest rating window's most common start if he hasn't started in that time)
     main_pos = {p: max(rm, key=rm.get) for p, rm in role_mins.items()}
+    # else the owner's hand-set one (squad_corrections.json), for a player whose only senior
+    # minutes are in cups (Arsenal's Annous, Clarke and Porter), before the model's
+    main_pos.update({p: pos for p, pos in HAND_POSITIONS.items() if p not in main_pos})
     pos_ranks = defaultdict(dict)        # {player: {role group: rank as that position}}
     for player, g, r in conn.execute("select player_id, role_group, position_rank from player_position_ranks"):
         pos_ranks[player][g] = float(r)

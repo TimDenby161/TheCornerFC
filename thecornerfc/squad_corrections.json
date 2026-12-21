@@ -1,5 +1,5 @@
 {
-  "_note": "Squad corrections by hand. same: a duplicate API-Football player id -> the id that holds his matches (shown once, under that id). joined: a player id -> his club id, for a squad member API-Football's squad list leaves out. Read by the Players tab and Fantasy EFL.",
+  "_note": "Squad corrections by hand. positions: a player id -> his position (GK, CB, LB, RB, DM, CM, AM, LW, RW, ST ...), shown on the site when he has no league starts in the last 12 months, checked against his club's site. same: a duplicate API-Football player id -> the id that holds his matches (shown once, under that id). joined: a player id -> his club id, for a squad member API-Football's squad list leaves out. Read by the Players tab and Fantasy EFL.",
   "same": {
     "553836": 69651
   },
@@ -8,5 +8,10 @@
     "284280": 1345,
     "329352": 1345,
     "337858": 1373
+  },
+  "positions": {
+    "457731": "ST",
+    "348818": "CB",
+    "416697": "GK"
   }
 }
