@@ -24,11 +24,19 @@ public class ListPageTests
           {"name":"Brazil","flag":"br","confed":"CONMEBOL","current":2050,"year_ago":null,"played":900,"w":6,"d":3,"l":2,"last":{"date":"2026-10-10","opp":"Chile","gf":1,"ga":1,"comp":"WCQ"}}]}
         """;
 
+    const string ManagersJson = """
+        {"generated_at":"2026-10-18T01:40:00+00:00","min_matches":20,
+         "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted"],
+         "managers":[[1,"M. Arteta",42,39,"2019-12-20","2021-04-23",272,165,48,59,1100.2,1150.6,50.4,10.2,40.2],
+                     [2,"V. Kompany",157,78,"2024-07-01",null,90,60,15,15,1100,1130,30,-5,35],
+                     [3,"R. Amorim",33,39,"2024-11-11",null,40,15,10,15,1060,1040,-20,0,-20]]}
+        """;
+
     static HttpResponseMessage Answer(HttpRequestMessage r)
     {
         var q = r.RequestUri!.Query;
         if (r.RequestUri.AbsolutePath.EndsWith("site_player_facets")) return StubHandler.Json("""{"nats":["Spain"]}""");
-        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : "null");
+        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : q.Contains("p_key=managers") ? ManagersJson : "null");
     }
 
     static async Task<(HttpStatusCode, string)> Get(string path)
@@ -141,5 +149,39 @@ public class ListPageTests
         Assert.Contains("<span class=\"team-link\">Brazil</span>", html);
         Assert.Contains("World #1 · Last 12 months: 8W 2D 1L · Last match: 2–1 v Italy (Friendly, 14 Oct 2026)", html);
         Assert.DoesNotContain("Elo ratings from every men", html);                             // no footnote (owner, 2026-12-14)
+    }
+
+    [Fact]
+    public async Task Managers_ranks_current_managers_by_the_league_adjusted_change_and_filters_by_league()
+    {
+        var (status, html) = await Get("/managers");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim"));
+        Assert.Contains("<span class=\"team-link\">M. Arteta</span> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
+        Assert.Contains("In charge since Dec 2019 · ", html);
+        Assert.Contains("<span class=\"form-up\">+40</span>", html);
+        Assert.Contains("Measured from Apr 2021", html);
+        Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
+        Assert.Contains(" 1151 (+50) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("<option value=\"39\">Premier League (2)</option>", html);
+        Assert.DoesNotContain("tab-intro", html);                                              // no intro at the top
+
+        (_, html) = await Get("/managers?c=78");
+        Assert.Contains("V. Kompany", html);
+        Assert.DoesNotContain("M. Arteta", html);
+        Assert.Contains("<option value=\"78\" selected=\"selected\">Bundesliga (1)</option>", html);
+
+        (_, html) = await Get("/managers?sort=rate&c=nowhere");
+        Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("M. Arteta"));                 // 35 in 90 beats 40 in 272
+        Assert.Contains("<input type=\"hidden\" name=\"sort\" value=\"rate\" />", html);
+    }
+
+    [Fact]
+    public async Task Managers_before_its_first_export_shows_an_empty_list_not_a_fault()
+    {
+        using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.Query.Contains("p_key=site&") ? Site : "null"));
+        var res = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetAsync("/managers");
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Assert.Contains("No manager has been in charge long enough to be ranked yet.", await res.Content.ReadAsStringAsync());
     }
 }

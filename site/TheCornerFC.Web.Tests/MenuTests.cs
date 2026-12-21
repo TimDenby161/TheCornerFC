@@ -28,7 +28,7 @@ public class MenuTests
         string[] labels = ["", "Ratings", "Fantasy", "Stats", "Games"];
         Assert.Equal(admin ? labels.Append("Results") : labels, groups.Select(g => g.Label));
         Assert.Equal(["/matches", "/predicted-lineups", "/club-planner"], groups[0].Sections.Select(s => s.Path));
-        Assert.Equal(["/clubs", "/players", "/leagues", "/nations"], groups[1].Sections.Select(s => s.Path));
+        Assert.Equal(["/clubs", "/players", "/leagues", "/nations", "/managers"], groups[1].Sections.Select(s => s.Path));
         string[] fantasy = owner || admin ? ["/fantasy-points", "/efl-fantasy", "/transfer-planner"]
             : ["/fantasy-points", "/transfer-planner"];
         Assert.Equal(fantasy, groups[2].Sections.Select(s => s.Path));

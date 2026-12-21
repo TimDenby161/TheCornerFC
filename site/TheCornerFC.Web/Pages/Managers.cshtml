@@ -1,0 +1,54 @@
+@page "/managers"
+@model ManagersModel
+@{
+    var league = Model.League is { } id ? Model.Leagues.First(l => l.Id == id).Name : null;
+    ViewData["Title"] = $"{(league is null ? "Managers" : $"{league} managers")} · The Corner FC";
+    ViewData["Description"] = "Football managers ranked by how much stronger their club has become since they took over, allowing for their league.";
+}
+<section class="panel" data-tab="managers" data-active="true">
+    <div id="managers-body" data-fit-table="">
+        <form class="filter-row u-mb10" method="get">
+            @if (Model.Sort != "adjusted") { <input type="hidden" name="sort" value="@Model.Sort" /> }
+            <select class="date-input" name="c" aria-label="League" data-submit-on-change>
+                <option value="all">Every league</option>
+                @foreach (var l in Model.Leagues) { <option value="@l.Id" selected="@(Model.League == l.Id)">@l.Name (@l.Count)</option> }
+            </select>
+            <noscript><button type="submit">Show</button></noscript>
+        </form>
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="muted">No manager has been in charge long enough to be ranked yet.</p>
+        }
+        else
+        {
+        <div class="table-scroll"><table class="leaderboard clubs managers">
+            <thead><tr>
+                <th title="Position in this list, in the current sort order.">#</th>
+                <th><span class="th-club">Manager</span></th>
+                <th title="The manager, his club and its league. Hover a row for his record and how the figure is made.">Manager</th>
+                <th class="num" title="Matches in charge, in every competition.">P</th>
+                <th class="num col-gap" title="The club's strength when he took over and now (each an average over 10 matches).">Strength</th>
+                <th class="num sortable@(Model.Sort == "adjusted" ? " active" : "")" aria-sort="@(Model.Sort == "adjusted" ? "descending" : null)" title="How far the club's strength has moved since he took over, less how far the rest of its league moved. Click to sort."><a href="@Model.Address(sort: "adjusted")">+/-</a></th>
+                <th class="num col-gap sortable@(Model.Sort == "rate" ? " active" : "")" aria-sort="@(Model.Sort == "rate" ? "descending" : null)" title="+/- spread over a 38-match season. Click to sort."><a href="@Model.Address(sort: "rate")">Per 38</a></th>
+            </tr></thead>
+            <tbody>
+                @foreach (var m in Model.Rows)
+                {
+                    <tr title="@m.Tip">
+                        <td>@m.Place</td>
+                        <td>@Markup.Crest(m.Team, m.Club, href: Menu.PageHref("club", m.Team.ToString()))</td>
+                        <td><div class="club-cell"><span class="team-link">@m.Name</span> <span class="club-meta"><a class="nat-link" href="@Menu.PageHref("club", m.Team.ToString())">@m.Club</a>@(m.LeagueName != "" ? $" · {m.LeagueName}" : "")</span></div></td>
+                        <td class="num">@m.Matches</td>
+                        <td class="num col-gap">@m.Start → @m.Now</td>
+                        <td class="num">@Markup.Move(m.Adjusted)</td>
+                        <td class="num col-gap">@Markup.Move(m.PerSeason)</td>
+                    </tr>
+                }
+            </tbody>
+        </table></div>
+        }
+    </div>
+</section>
+@section Scripts {
+    <script src="/table.js" nonce="@HttpContext.Nonce()"></script>
+}

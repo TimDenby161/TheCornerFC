@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import shutil
+from bisect import bisect_left
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -225,7 +226,9 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None, squad=None):
         ef, ea = shot_xg.get((fid, team)), shot_xg.get((fid, opp))
         return (_r(ef, 2), _r(ea, 2), 1) if ef is not None and ea is not None else (None, None, 0)
     history = {}
-    club_rows = sorted((r for r in rank_history(conn) if r[1] in active), key=lambda r: (r[1], r[2]))
+    rank_rows = rank_history(conn)
+    export_managers(conn, out_dir, rank_rows, now)
+    club_rows = sorted((r for r in rank_rows if r[1] in active), key=lambda r: (r[1], r[2]))
     for fid, team, _, kickoff, is_home, opp, rank_before, rank_after, _, hg, ag, league, att, dfn, *_ in club_rows:
         rows = history.setdefault(team, {"start": round(rank_before), "matches": []})["matches"]
         gf, ga = (hg, ag) if is_home else (ag, hg)
@@ -254,6 +257,115 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None, squad=None):
         (club_dir / f"{team}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     log.info("Exported %d club pages", len(active))
 
+
+
+# Manager rankings (.export/managers.json, the Managers page): each current manager by how far
+# his club's Current Strength has moved since he took over, less how far the rest of its league
+# moved over the same dates.
+MANAGER_MIN_MATCHES = 20     # matches in charge before a manager is ranked: about half a season
+MANAGER_BURN_IN = 38         # a club's first rated matches, while its rating settles from its
+                             # league's starting level: a spell is measured from after them
+MANAGER_SMOOTH = 10          # each end is the club's average strength over this many matches
+MANAGER_ACTIVE_DAYS = 150    # the club has played within this (a summer break is ~90 days)
+MANAGER_MIN_PEERS = 3        # league clubs needed to measure the league's own drift
+MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches", "w", "d", "l",
+                  "start", "now", "change", "league_change", "adjusted"]
+
+
+def _strength_move(rows, i):
+    """(strength before match i, strength now, the move) for one club's rank rows, oldest first:
+    the average of its strength after each of the MANAGER_SMOOTH matches before match i, and
+    after each of its latest MANAGER_SMOOTH. One match moves a rating by up to ~30 points, so a
+    single match at either end would say more about that match than about the club."""
+    before = [r[2] for r in rows[max(0, i - MANAGER_SMOOTH):i]]
+    latest = [r[2] for r in rows[-MANAGER_SMOOTH:]]
+    start, now = sum(before) / len(before), sum(latest) / len(latest)
+    return start, now, now - start
+
+
+def manager_table(rank_rows, coaches, league_ids, now):
+    """The Managers page's rows (MANAGER_FIELDS), best first.
+
+    rank_rows: rank_history() rows. coaches: {team: (coach id, name, since: date)}, each club's
+    current manager and the day he took over (team_coaches, whose start dates the coach sync
+    already checks against the line-ups). league_ids: the competitions that are leagues.
+
+    A spell is the club's rated matches (every competition) from his start date. A club that
+    hasn't played for MANAGER_ACTIVE_DAYS, and a spell under MANAGER_MIN_MATCHES, are left out.
+    The change runs from the club's strength going into the spell (or, when the spell began
+    inside the club's first MANAGER_BURN_IN rated matches, going into the first match after
+    them: `from`, else None) to its strength now, each end smoothed (_strength_move). The league change is
+    the same move for the other active clubs in the club's league now (each past its own burn-in
+    by then), averaged: what the whole league did. Adjusted, the ranking, is the change less it."""
+    by_team = defaultdict(list)       # team -> [(kickoff, before, after, is_home, hg, ag, league)]
+    for r in rank_rows:
+        by_team[r[1]].append((r[3], r[6], r[7], r[4], r[9], r[10], r[11]))
+    for rows in by_team.values():
+        rows.sort(key=lambda x: x[0])
+    kicks = {t: [r[0] for r in rows] for t, rows in by_team.items()}
+    recent = now - timedelta(days=MANAGER_ACTIVE_DAYS)
+    league_now, members = {}, defaultdict(list)
+    for team, rows in by_team.items():
+        league = next((r[6] for r in reversed(rows) if r[6] in league_ids), None)
+        if league is not None and rows[-1][0] >= recent:
+            league_now[team] = league
+            members[league].append(team)
+
+    def league_change(team, frm):
+        moves = []
+        for peer in members.get(league_now.get(team), []):
+            i = bisect_left(kicks[peer], frm)
+            if peer != team and MANAGER_BURN_IN <= i < len(kicks[peer]):
+                moves.append(_strength_move(by_team[peer], i)[2])
+        return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else None
+
+    out = []
+    for team, (coach, name, since) in coaches.items():
+        rows = by_team.get(team)
+        if not rows or not name or since is None or rows[-1][0] < recent:
+            continue
+        i = bisect_left(kicks[team], datetime(since.year, since.month, since.day, tzinfo=timezone.utc))
+        spell = rows[i:]
+        j = max(i, MANAGER_BURN_IN)
+        if len(spell) < MANAGER_MIN_MATCHES or len(rows) - j < MANAGER_MIN_MATCHES:
+            continue
+        w = d = l = 0
+        for _, _, _, home, hg, ag, _ in spell:
+            if hg is None or ag is None:
+                continue
+            gf, ga = (hg, ag) if home else (ag, hg)
+            w, d, l = w + (gf > ga), d + (gf == ga), l + (gf < ga)
+        start, strength, change = _strength_move(rows, j)
+        drift = league_change(team, rows[j][0])
+        out.append([coach, name, team, league_now.get(team), since.isoformat(),
+                    rows[j][0].date().isoformat() if j > i else None,
+                    len(spell), w, d, l, round(start, 1), round(strength, 1), round(change, 1),
+                    _r(drift, 1), round(change - (drift or 0), 1)])
+    out.sort(key=lambda m: (-m[-1], m[1]))
+    return out
+
+
+def export_managers(conn, out_dir, rank_rows, now):
+    """.export/managers.json (manager_table), from the club ratings the club pages already read
+    and two small tables. Not critical: if it fails, the last published file is kept."""
+    from ..privacy import suppression
+    try:
+        hidden = suppression.load()["coaches"]
+        coaches = {t: (c, n, s) for t, c, n, s in conn.execute(
+            "select team_id, coach_id, name, since from team_coaches where coach_id is not null")
+            if c not in hidden}
+        league_ids = {lid for (lid,) in conn.execute("select league_id from leagues where type = 'League'")}
+        rows = manager_table(rank_rows, coaches, league_ids, now)
+        payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
+                   "fields": MANAGER_FIELDS, "managers": rows}
+        (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+        log.info("Exported %d managers", len(rows))
+    except Exception:
+        log.exception("Managers export failed; keeping the last published managers.json")
+        conn.rollback()
+        old, new = OUT_DIR / "managers.json", Path(out_dir) / "managers.json"
+        if old.exists() and old.resolve() != new.resolve():
+            shutil.copy2(old, new)
 
 XG_RECENT = 5   # league games behind the tables' xG and xG conceded per 90
 FREE_DAYS = 7                # how far ahead the model's chances are free (the owner's line, 2026-10-04)

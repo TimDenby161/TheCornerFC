@@ -91,6 +91,28 @@
 			]
 		]
 	},
+	"managers": {
+		"intro": "",
+		"more": "managers",
+		"key": [
+			[
+				"+/-",
+				"How far the club's strength has moved since he took over, less how far the rest of its league moved over the same dates. 100 points is about one goal a game."
+			],
+			[
+				"Strength",
+				"The club's average Current Strength over the 10 matches before he took over, and over its latest 10."
+			],
+			[
+				"Per 38",
+				"+/- spread over a 38-match season, for comparing short spells with long ones."
+			],
+			[
+				"P",
+				"Matches in charge, in every competition. Managers with fewer than 20 are not ranked."
+			]
+		]
+	},
 	"matches": {
 		"intro": "",
 		"more": "terms",

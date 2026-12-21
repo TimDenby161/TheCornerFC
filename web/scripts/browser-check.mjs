@@ -166,7 +166,7 @@ check('Clubs: OVR goes back to the full table', (await run(`document.querySelect
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
-for (const [path, what] of [['/clubs', 'Clubs'], ['/leagues', 'Leagues'], ['/nations', 'Nations']]) {
+for (const [path, what] of [['/clubs', 'Clubs'], ['/leagues', 'Leagues'], ['/nations', 'Nations'], ['/managers', 'Managers']]) {
 	await open(path);
 	await until(`document.querySelectorAll('table.clubs tbody tr').length > 5`);
 	const named = await run(`(() => { const a = document.querySelector('table.clubs tbody .club-cell .team-link'), m = document.querySelector('main'); return { w: Math.round(a?.getBoundingClientRect().width || 0), over: m.scrollWidth - m.clientWidth }; })()`);
@@ -277,6 +277,15 @@ await open('/nations');
 check('the national team ranking', (await run(`document.querySelectorAll('#nations-body tbody tr').length`)) > 150);
 await run(`[...document.querySelectorAll('#nations-body .filter-chip')].find((a) => a.textContent === 'CONMEBOL')?.click()`); await sleep(1500);
 check('one confederation', (await run('location.search')) === '?c=CONMEBOL' && (await run(`document.querySelectorAll('#nations-body tbody tr').length`)) === 10, `${await run(`document.querySelectorAll('#nations-body tbody tr').length`)} nations`);
+// Managers: the ranking, one league from the menu, then sorted per 38 matches with the league kept
+await open('/managers');
+const managerRows = `document.querySelectorAll('#managers-body tbody tr').length`;
+check('the manager ranking', await until(`${managerRows} > 10`), `${await run(managerRows)} managers`);
+await run(`(() => { const s = document.querySelector('#managers-body select[name="c"]'); s.value = '39'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+const onePl = `location.search === '?c=39' && (() => { const lg = document.querySelector('#managers-body select[name="c"]').selectedOptions[0].textContent.replace(/ \\(\\d+\\)$/, ''), rows = [...document.querySelectorAll('#managers-body tbody tr')]; return rows.length > 3 && rows.every((r) => r.cells[2].textContent.includes(lg)); })()`;
+check('one league\'s managers, chosen from the menu', await until(onePl), await run('location.search'));
+await run(`[...document.querySelectorAll('#managers-body th a')].find((a) => a.textContent === 'Per 38')?.click()`);
+check('... sorted per 38 matches, still that league', await until(`location.search === '?c=39&sort=rate' && document.querySelector('#managers-body th.active')?.textContent.trim() === 'Per 38'`), await run('location.search'));
 await open('/nation/England');
 check('a nation\'s best players on a pitch, and every ranked player under it', (await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)) > 20 && (await run(`document.querySelectorAll('#nat-tab .team-row').length`)) === 100, `${await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)} on the pitch`);
 await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Predicted XI')?.click()`); await sleep(1800);

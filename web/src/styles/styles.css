@@ -2462,7 +2462,7 @@
      ads-on on the body (ADS), and only on the free public pages: never Home, the two betting tabs,
      the owner's fantasy tabs or the text pages. ?ads=preview draws them as marked boxes */
   .ad-slot { display: none; }
-  body.ads-on:is([data-tab="table"], [data-tab="leagues"], [data-tab="nations"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="club"]) .ad-slot {
+  body.ads-on:is([data-tab="table"], [data-tab="leagues"], [data-tab="nations"], [data-tab="managers"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="club"]) .ad-slot {
     display: flex; align-items: center; justify-content: center; box-sizing: content-box; overflow: hidden; }
   body.booting .ad-slot { display: none; }
   .ad-top { width: 320px; max-width: 100%; height: 50px; margin: 0 auto 12px; }

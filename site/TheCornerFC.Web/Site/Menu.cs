@@ -18,6 +18,7 @@ public static partial class Menu
         new("table", "Players", "/players"),
         new("leagues", "Leagues", "/leagues"),
         new("nations", "Nations", "/nations"),
+        new("managers", "Managers", Managers.Path),
     ]);
     static readonly Section Points = new("fantasypoints", "Fantasy points", "/fantasy-points");
     static readonly Section Efl = new("efl", "EFL Fantasy", "/efl-fantasy");
