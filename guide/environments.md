@@ -64,7 +64,7 @@ SvelteKit site). It prints no value and never touches git.
 ## Day to day
 
 1. `python scripts/environment.py staging`, and work on the `staging` branch.
-2. Run the checks (`/pre-push`) and push to `staging`. Cloudflare builds the staging site from
+2. Push to `staging` (`/pre-push`); GitHub runs the tests. Cloudflare builds the staging site from
    the push; the **Staging** workflow waits for that build and checks it
    (`web/scripts/staging-smoke.mjs`): the site serves this commit, says it is staging, reads the
    staging database, and is closed to anyone without the Access token.

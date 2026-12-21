@@ -1,6 +1,6 @@
 ---
 name: cost-checker
-description: Prices a planned or finished change for The Corner FC on every service it touches - API-Football calls a day, Supabase storage, Disk IO, egress and compute, Cloudflare requests and the timer Worker, the Azure B1 plan, GitHub - and says whether it adds cost. Use proactively, without being asked, before building any change to a job, the database, the site or hosting, and when the owner asks what something would cost. Read-only.
+description: Prices a planned or finished change for The Corner FC on every service it touches - API-Football calls a day, Supabase storage, Disk IO, egress and compute, Cloudflare requests and the timer Worker, the Azure B1 plan, GitHub - and says whether it adds cost. Use proactively, without being asked, before building any change to a scheduled job, the database or hosting (not page, style, text or model-logic changes), and when the owner asks what something would cost. Read-only.
 tools: Read, Grep, Glob, Bash
 ---
 

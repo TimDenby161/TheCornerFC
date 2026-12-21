@@ -72,8 +72,9 @@ dotnet run --urls http://127.0.0.1:5280         # from site/TheCornerFC.Web
 node web/scripts/browser-check.mjs http://127.0.0.1:5280   # drives the pages in headless Chrome
 ```
 
-Run the site checks before a push (`/pre-push` runs everything and reports each result line).
-The deploy workflow runs the React and C# tests before it publishes, which is what gates a deploy.
+Don't run these suites before a push: GitHub runs every one of them on the push to `staging`
+(`Tests`, the C# site workflow, `staging-check`), and those checks gate the promotion to `main`
+(owner, 2026-12-21: speed over local checks). Run one locally only to debug a failure.
 `browser-check.mjs` catches crashes that fetching a page can't: add a step to it for each new
 interactive piece, and wait with its `until()`, not a fixed sleep. `scripts/fantasy-check.mjs`
 covers the fantasy pages.
@@ -86,7 +87,8 @@ service), `public-repo-guard` (nothing private in a commit or on a page), `migra
 (a migration before the owner applies it); and `twitter`, which drafts, ranks and times the
 X posts with their cards (a cloud routine runs it at 07:30, 11:30 and 16:30 UK time onto the X Desk page and pings the owner's phone; the owner
 picks with a comment and posts). Run them without being asked: `cost-checker`
-before building a change to a job, the database, the site or hosting; `public-repo-guard`
+before building a change to a scheduled job, the database or hosting (not page, style, text or
+model-logic changes); `public-repo-guard`
 before every commit or push; `migration-reviewer` after a migration file is written or changed.
 `/pre-push` and `/new-migration` call them as steps. Their reports come back to Claude, not
 the owner: put each agent's verdict in the reply on its own line (`cost-checker: Adds nothing`),
@@ -116,9 +118,10 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
 - **Go easy on the live database.** No repeated full exports, whole-table copies or looped heavy
   calls against it for testing. Test a new function on a local Postgres that holds every table
   it joins at full size, then call it twenty at once live after it is applied.
-- **Push only when the tests have passed**, checked on their own `OK` line, not through a pipe
-  whose last command can succeed on its own. A push to `staging` deploys the staging site; a
-  promotion to `main` deploys the live one.
+- **Push finished work to `staging` without asking** (`/pre-push`; owner's standing yes,
+  2026-12-21) once `public-repo-guard` passes; GitHub's checks are the test. A push to `staging`
+  deploys the staging site; a promotion to `main` deploys the live one, and needs the owner's
+  yes each time.
 - **Fantasy game data is owner-only.** Anything derived from FPL or Fantasy EFL goes only where
   the owner's sign-in can read it (`fpl_owner_data`): never into a public table, file, page or
   server-rendered HTML. Any new use of that data is the owner's decision: ask first. The one
@@ -177,4 +180,5 @@ Commits: one plain sentence saying what the site or job now does, as in `git log
 ## Working with the owner
 
 - Put decisions to the owner as plain multiple-choice questions, one at a time.
-- Never commit, push or run anything that writes to production without being asked.
+- Never promote to `main` or run anything that writes to production without being asked.
+  Committing and pushing finished work to `staging` needs no asking.
