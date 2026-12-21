@@ -1,5 +1,10 @@
 @page "/player/{id}"
 @model TheCornerFC.Web.Pages.PlayerTabs.IndexModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     var searched = Model.Doc?.FullName is { Length: > 0 } full ? full : Model.P.Name;
     ViewData["Title"] = $"{searched}: rating, stats and position rank · The Corner FC";
@@ -36,7 +41,7 @@
         }
     </div>
 }
-@if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { Status = Model.Status })}
+@if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { Status = Model.Status, OppKit = kits.Kit(Model.Next.Opp) })}
 
 @if (Model.Chips.Count > 0)
 {

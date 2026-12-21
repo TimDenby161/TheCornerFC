@@ -1,5 +1,10 @@
 @page "/player/{id}/stats"
 @model TheCornerFC.Web.Pages.PlayerTabs.StatsModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     ViewData["Title"] = $"{Model.P.Name} stats · The Corner FC";
     ViewData["Description"] = $"{Model.P.Name}'s league appearances, minutes, goals, assists and cards, season by season.";
@@ -28,7 +33,7 @@ else
     <div class="season-clubs">
         @foreach (var c in Model.ClubLines)
         {
-            <div class="season-club">@Markup.Crest(c.Team, c.Name, href: $"/club/{c.Team}")
+            <div class="season-club">@Markup.Crest(c.Team, c.Name, href: $"/club/{c.Team}", kit: kits.Kit(c.Team))
                 <a class="team-link" href="/club/@c.Team">@c.Name</a><span class="dim"> · @c.Comp · @c.Apps apps · @(Js.Num(c.Minutes))′</span></div>
         }
     </div>

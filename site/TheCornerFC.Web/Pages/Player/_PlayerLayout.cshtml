@@ -1,4 +1,9 @@
 @using TheCornerFC.Web.Pages.PlayerTabs
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     // The header every tab of a player's page shares (the Svelte (app)/player/[id] layout)
     Layout = "_Layout";
@@ -28,7 +33,7 @@
             @Markup.PersonChip(d.P.Name, "player-photo-lg")
             <div class="pl-hero-main">
                 <h2>@d.P.Name</h2>
-                <div class="pl-hero-club">@if (d.Team is { } t){@Markup.Crest(t.Id, t.Name, href: $"/club/{t.Id}")}
+                <div class="pl-hero-club">@if (d.Team is { } t){@Markup.Crest(t.Id, t.Name, href: $"/club/{t.Id}", kit: kits.Kit(t.Id))}
                     <span>@if (d.Team is { } t2){<a class="team-link" href="/club/@t2.Id">@t2.Name</a>}else{<span class="dim-text">club not known</span>}@if (d.League is { } lg){<span class="dim-sep"> · </span><a class="pl-league team-link" href="@Menu.PageHref("league", lg.Id.ToString())">@lg.Name</a>}</span></div>
                 <div class="pl-hero-club pl-hero-nat">
                     @if (d.Nationality is { } nat){@if (nat.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(nat.Flag).png" alt="" loading="lazy" />}<span><a class="nat-link" href="@Menu.PageHref("nation", nat.Name)">@nat.Name</a></span><span class="dim-sep">·</span>}

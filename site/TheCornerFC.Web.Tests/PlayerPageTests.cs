@@ -29,6 +29,7 @@ public class PlayerPageTests
         if (path.EndsWith("site_players")) return StubHandler.Json(body.Contains("129033") ? Row : """{"total":0,"rows":[]}""");
         if (path.EndsWith("site_player_page")) return StubHandler.Json(Doc);
         if (path.EndsWith("site_matches")) return StubHandler.Json("""{"matches":[]}""");
+        if (r.RequestUri.Query.Contains("p_key=kits")) return StubHandler.Json("""{"kits":{"50":["6cabdd","ffffff"]}}""");
         return StubHandler.Json(r.RequestUri.Query.Contains("p_key=site&") ? Site : "null");
     }
 
@@ -61,6 +62,7 @@ public class PlayerPageTests
         Assert.Contains("of 600 in Premier League", html);
         Assert.Contains("<span class=\"pos-chip-pos\">FB</span><span class=\"pos-chip-rank\">93</span>", html);
         Assert.Contains("Only 459 minutes so far", html);
+        Assert.Contains(" kit\" data-kit=\"6cabdd,ffffff\" href=\"/club/50\"", html);      // his club's chip in its kit
     }
 
     [Fact]
