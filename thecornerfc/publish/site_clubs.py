@@ -345,6 +345,10 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
                 moves.append(_strength_move(by_team[peer], i)[2])
         return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else None
 
+    # (an id of 0 is the feed's blank, not a manager)
+    lineups = [l for l in lineups if l[2]]
+    careers = [c for c in careers if c[0]]
+    coaches, lineups, careers, coach_names = _merge_coach_ids(coaches, lineups, careers, coach_names or {})
     career = manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names or {}, national)
     out, placed = [], set()
     for team, (coach, name, since) in coaches.items():
@@ -400,6 +404,62 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
     rating, adjusted = MANAGER_FIELDS.index("rating"), MANAGER_FIELDS.index("adjusted")
     out.sort(key=lambda m: (m[rating] is None, -(m[rating] or 0), -(m[adjusted] or 0), m[1]))
     return out
+
+
+def _person(name):
+    """(surname, first initial) of a manager's name, so "J. Klopp" and "Jürgen Klopp" match."""
+    parts = (name or "").lower().replace(".", " ").split()
+    return (parts[-1], parts[0][0]) if len(parts) > 1 else None
+
+
+def _merge_coach_ids(coaches, lineups, careers, coach_names):
+    """One id per manager. API-Football sometimes holds a manager twice (Klopp: one id on his
+    line-ups, another for the jobs it lists), which would split his career in two. Two ids are
+    the same manager when their names match (_person) and both turn up at the same club, by a
+    line-up, a listed job or a current job. The id kept is the one in a current job, else the one
+    on the most line-ups, else the lowest. Returns (coaches, lineups, careers, coach_names) with
+    every id replaced by the kept one."""
+    names = {c: n for c, n in coach_names.items() if c}
+    for coach, name, _ in coaches.values():
+        if coach is not None and name:
+            names[coach] = name
+    teams, on_lineups = defaultdict(set), defaultdict(int)
+    for team, _, coach in lineups:
+        teams[coach].add(team)
+        on_lineups[coach] += 1
+    for coach, team, *_ in careers:
+        teams[coach].add(team)
+    for team, (coach, _, _) in coaches.items():
+        teams[coach].add(team)
+    in_job = {c for c, _, _ in coaches.values()}
+    by_person = defaultdict(list)
+    for coach, name in names.items():
+        if _person(name):
+            by_person[_person(name)].append(coach)
+    alias = {}
+    for ids in by_person.values():
+        if len(ids) < 2:
+            continue
+        groups = []                     # ids joined by a shared club, transitively
+        for c in sorted(i for i in ids if i):
+            joined = [g for g in groups if any(teams[c] & teams[o] for o in g)]
+            merged = {c}.union(*joined) if joined else {c}
+            groups = [g for g in groups if g not in joined] + [merged]
+        for g in groups:
+            if len(g) > 1:
+                keep = min(g, key=lambda c: (c not in in_job, -on_lineups[c], c))
+                alias.update({c: keep for c in g if c != keep})
+    if not alias:
+        return coaches, lineups, careers, coach_names
+    log.info("Managers: %d coach ids merged into the same manager's other id", len(alias))
+    a = lambda c: alias.get(c, c)
+    coaches = {t: (a(c), n, s) for t, (c, n, s) in coaches.items()}
+    lineups = [(t, k, a(c)) for t, k, c in lineups]
+    careers = [(a(c), *rest) for c, *rest in careers]
+    merged_names = {}
+    for c, n in coach_names.items():
+        merged_names.setdefault(a(c), n)
+    return coaches, lineups, careers, merged_names
 
 
 def _record(spell):

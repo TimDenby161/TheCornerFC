@@ -220,6 +220,27 @@ class CareerTests(unittest.TestCase):
         self.assertGreaterEqual(two[0][4], 79)                # every match from his first cup tie to his last
         self.assertEqual(two[0][7], 1200.0)
 
+    def test_one_manager_under_two_ids_is_one_manager(self):
+        # the API holds him twice: 7 on his line-ups and current job, 70 for the jobs it lists
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0)
+        since = (self.start + timedelta(weeks=130)).date()
+        lineups = self.lineups(2, 7, 40, 120)
+        careers = [(70, 2, date(2015, 10, 8), self.kicks[120].date(), "Two"),
+                   (70, 9, date(2008, 7, 1), date(2015, 6, 30), "Dortmund"),
+                   (71, 3, date(2010, 1, 1), date(2012, 1, 1), "Elsewhere")]    # same name, no shared club
+        names = {70: "Jürgen Klopp", 71: "Jan Klopp"}
+        table = manager_table(rows, {1: (7, "J. Klopp", since)}, {LEAGUE}, NOW, lineups, careers, coach_names=names)
+        [m] = [m for m in table if at(m, "coach") == 7]
+        self.assertEqual([(s[0], s[2]) for s in at(m, "spells")],
+                         [(1, self.kicks[130].date().isoformat()), (2, "2015-10-08"), (9, "2008-07-01")])
+        self.assertNotIn(70, [at(x, "coach") for x in table])
+        self.assertNotIn(3, [s[0] for s in at(m, "spells")])          # Jan Klopp stays someone else
+        # the feed's blank id 0 is nobody: never merged into, never a manager
+        blank = [(2, k, 0) for _, k, _ in self.lineups(2, 0, 121, 125)]
+        table = manager_table(rows, {1: (7, "J. Klopp", since)}, {LEAGUE}, NOW, lineups + blank, careers,
+                              coach_names={**names, 0: "Jürgen Klopp"})
+        self.assertNotIn(0, [at(x, "coach") for x in table])
+
     def test_a_manager_out_of_work_is_listed_and_loses_a_tenth_a_year(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0)
         since = (self.start + timedelta(weeks=101)).date()
