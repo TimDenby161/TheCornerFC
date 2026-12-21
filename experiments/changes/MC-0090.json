@@ -1,0 +1,30 @@
+{
+ "id": "MC-0090",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Equal ranks ordered by rank before matching",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The player ratings store each listed player's current-season rank before MC-0082's spreads are matched (players.rank_unmatched), and the export orders players with the same Ability by it, then by name (it was by name alone). The ranks themselves don't change.",
+  "why": "MC-0089: every position's best shares the top rank (18 at 97.6 on 2026-12-14's data), listed alphabetically; no order tested predicted next season, and the owner chose the rank before matching.",
+  "how": "player_ratings.season_model(unmatched=...), _write; publish/site_players.export_players; db/migrations/20261221_player_rank_unmatched.sql; guide/player-ranks.md.",
+  "hypothesis": "No change to any rank; the top of the lists in the order of club strength and stats.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the migration and the next nightly run and export, the players list's players sharing the top Ability are in descending rank_unmatched order.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/ceiling_ties",
+   "model_version": null
+  }
+ },
+ "events": []
+}

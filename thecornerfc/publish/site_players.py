@@ -308,7 +308,10 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     # correction (squad_corrections.json), else the squad he's in now (team_squads, his duplicate
     # id's included), else the club the weekly current-club check found this season
     # (player_career_checks), else his last appearance.
-    # Nationality can be corrected by hand in player_overrides
+    # Nationality can be corrected by hand in player_overrides. Equal ranks are in the order of
+    # his rank before the positions' spreads are matched (MC-0090, the owner's decision), once
+    # db/migrations/20261221_player_rank_unmatched.sql is applied; then by name
+    tie = "p.rank_unmatched desc nulls last, " if _has_column(conn, "public.players", "rank_unmatched") else ""
     players = conn.execute(
         f"""with same(dup, real) as {_pairs(SAME.items())},
             joined(player_id, team_id) as {_pairs(JOINED.items())},
@@ -349,7 +352,7 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
                      else x.team_id end) team_id) c
            left join club_league cl on cl.team_id = c.team_id
            where {LISTED}
-           order by p.current_rank desc nulls last, p.name""", [config.MATCH_PLAYER_LEAGUES, PLAYER_SEASONS]).fetchall()
+           order by p.current_rank desc nulls last, {tie}p.name""", [config.MATCH_PLAYER_LEAGUES, PLAYER_SEASONS]).fetchall()
     season_ranks, estimated = defaultdict(dict), defaultdict(set)
     for player, season, rank, minutes in conn.execute(
             "select player_id, season, season_rank, minutes from player_season_ranks where season = any(%s)",

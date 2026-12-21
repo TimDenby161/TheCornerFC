@@ -173,6 +173,25 @@ class PositionLevels(unittest.TestCase):
         _, ranks = self.model()
         self.assertLess(ranks[30]["CB"], ranks[30]["W"])          # a winger is still lower at centre-back
 
+    def test_ranks_before_matching_are_handed_back(self):
+        # MC-0090: the latest season's ranks before the spreads are matched, which order equal ranks
+        apps, fid = [], 0
+        for season in (2024, 2025):
+            for game in range(30):
+                fid += 1
+                for player in range(1, 41):
+                    apps.append(app(fid, player, "CM" if player <= 20 else "RW", season,
+                                    goals=player % 3 == 0, key_passes=player % 5, passes=30 + player))
+                for keeper in (41, 42):
+                    apps.append(app(fid, keeper, "GK", season, passes=20 + keeper))
+        args = dict(born=self.BORN, team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)], careers=[],
+                    covered=[(1, 2024), (1, 2025)], team_games=[(1, 2024, 30), (1, 2025, 30)])
+        team_rank = {(a[0], a[1]): 1000.0 for a in apps}
+        plain = pr.season_model(pr._norms(apps), apps, team_rank, **args)
+        unmatched = {}
+        pr.season_model(pr._norms(apps), apps, team_rank, match_spreads=True, unmatched=unmatched, **args)
+        self.assertEqual(unmatched, {p: r for p, y, r, *_ in plain if y == 2025})
+
     def test_related_positions_pay_less(self):
         full = 10.0
         fit = lambda a, b: min(2 * (1 - pr.GROUP_FIT.get(frozenset((a, b)), pr.OFF_ROLE_FIT)), pr.UNRELATED_MAX)
@@ -280,6 +299,15 @@ class PossessionAdjusted(unittest.TestCase):
         self.assertAlmostEqual(out[0][self.at["tackles"]], 2.0)
         self.assertAlmostEqual(out[1][self.at["tackles"]], 0.5 / 0.95)
         self.assertEqual(out[2][self.at["tackles"]], 3)
+
+
+class RankUnmatchedMigration(unittest.TestCase):
+    def test_the_migration_is_in_the_schema(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        text = (root / "db/migrations/20261221_player_rank_unmatched.sql").read_text()
+        self.assertIn(text, (root / "db/schema.sql").read_text())
+        self.assertIn("rank_unmatched numeric(4,1)", text)
 
 
 class PlayerXg(unittest.TestCase):

@@ -47,6 +47,12 @@
    "source": "experiments/ceiling_ties/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-21",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner chose to order the players who share a rank by their rank before the spreads are matched (raw), as a judgement: no order passed, and raw was the best eye test (Yamal, Haaland, Mbappe, Wirtz, Vitinha, Kimmich at the top of the current season)."
   }
  ]
 }

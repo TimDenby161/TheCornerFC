@@ -890,7 +890,7 @@ def _stat_score(sums, pos, norms):
 
 
 def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None,
-                  keeper_share_markdown=True):
+                  keeper_share_markdown=True, unmatched=None):
     """[(player, season, rank, minutes, gap-season club or None)] (see module docstring).
     team_rank: {(fixture, team): LT ALGO going into the match}."""
     q = lambda sql, p=None: conn.execute(sql, p).fetchall()
@@ -911,7 +911,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
         keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
-        exact_role_pct=EXACT_ROLE_PCT, match_spreads=MATCH_SPREADS, unrated=q(UNRATED_SQL))
+        exact_role_pct=EXACT_ROLE_PCT, match_spreads=MATCH_SPREADS, unrated=q(UNRATED_SQL), unmatched=unmatched)
 
 
 # Players to rate from nothing if they have no minutes here (season_model's unrated): anyone on an
@@ -937,7 +937,7 @@ UNRATED_SQL = """
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
                  projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False,
-                 squad_absence=False, exact_role_pct=False, match_spreads=False):
+                 squad_absence=False, exact_role_pct=False, match_spreads=False, unmatched=None):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -1355,6 +1355,8 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     if match_spreads:                     # each season's group: the one he started most minutes in, else his own
         group_of = {(p, y): season_group(seasons[(p, y)]) if (p, y) in seasons else None for p, y, *_ in rows}
         group_of = {(p, y): g or own.get(p) for (p, y), g in group_of.items()}
+        if unmatched is not None:         # MC-0090: the latest season's ranks before matching, to order equal ranks
+            unmatched.update({p: r for p, y, r, *_ in rows if y == last_season})
         rows = _match_spreads(rows, group_of, last_season, projections, position_ranks)
     return rows
 
@@ -2014,8 +2016,9 @@ def compute_player_ratings(conn):
     # the season model, so it follows the same age curve and minutes weighting as his seasons;
     # role and minutes from his latest window (players with nothing in the window are left off)
     position_ranks, projections = {}, {}
+    unmatched = {}                         # MC-0090: {player: this season's rank before matching}
     season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections,
-                                keeper_share_markdown=False)
+                                keeper_share_markdown=False, unmatched=unmatched)
     this_season = max(y for _, y, _, _, _ in season_rows)
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):
@@ -2097,7 +2100,7 @@ def compute_player_ratings(conn):
     lineup_snapshots.capture_predictions(conn, fixtures + cups, lineups, selection_inputs, live_availability,
                                          teams=cup_teams)
     _write(conn, appearance_scores, to_rank, team_out, lineups, current, season_rows, position_ranks, projections,
-           components, history, skills)
+           components, history, skills, unmatched)
 
 
 def repick_lineups(conn, fixture_ids, every=False):
@@ -2168,7 +2171,7 @@ def repick_lineups(conn, fixture_ids, every=False):
 
 
 def _write(conn, appearance_scores, to_rank, team_out, lineups, current, season_rows, position_ranks, projections,
-           components=None, history=None, skills=None):
+           components=None, history=None, skills=None, unmatched=None):
     with conn.cursor() as cur:
         # Rebuilt with truncate + copy rather than updating fixture_players, so the big table
         # isn't rewritten (and bloated with dead rows) on every run
@@ -2213,6 +2216,18 @@ def _write(conn, appearance_scores, to_rank, team_out, lineups, current, season_
         cur.execute("""update players pl set current_rank = t.r, rank_position = t.pos, rank_minutes = t.mins"""
                     + (", skills = t.skills" if with_skills else "") + """
                        from tmp_cur t where pl.player_id = t.player_id""")
+        # MC-0090: his rank before the spreads are matched, which orders equal ranks on the lists;
+        # skipped until db/migrations/20261221_player_rank_unmatched.sql is applied
+        if unmatched is not None and cur.execute(
+                """select 1 from information_schema.columns where table_schema = 'public' and table_name = 'players'
+                   and column_name = 'rank_unmatched'""").fetchone() is not None:
+            cur.execute("update players set rank_unmatched = null where rank_unmatched is not null")
+            cur.execute("create temp table tmp_unm (player_id int, r numeric(4,1)) on commit drop")
+            listed = {p for p, *_ in current}
+            with cur.copy("copy tmp_unm from stdin") as cp:
+                cp.write("".join(f"{p}\t{round(min(max(r, 0.0), 100.0), 1)}\n" for p, r in unmatched.items()
+                                 if p in listed))
+            cur.execute("update players pl set rank_unmatched = t.r from tmp_unm t where pl.player_id = t.player_id")
         cur.execute("truncate player_season_ranks")
         with cur.copy("copy player_season_ranks (player_id, season, season_rank, minutes, team_id) from stdin") as cp:
             cp.write("".join(f"{p}\t{y}\t{r}\t{m}\t{t if t else chr(92) + 'N'}\n" for p, y, r, m, t in season_rows))
