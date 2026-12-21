@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-21",
+   "type": "deployed",
+   "commit": "8042fe5f0",
+   "note": "Reached main 2026-12-21; the next nightly run registers the new player model version and writes the capped ranks."
+  }
+ ]
 }
