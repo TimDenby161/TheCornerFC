@@ -16,6 +16,7 @@ public sealed class ManagersModel(Database db) : PageModel
     public Dictionary<string, string> Keep { get; } = new();
     public List<Managers.Row> Rows { get; private set; } = [];
     public (ManagersDoc.Manager Manager, List<Managers.CareerRow> Rows)? Career { get; private set; }
+    public ManagersDoc Doc { get; private set; } = new([], [], 20);
 
     public async Task OnGet()
     {
@@ -28,6 +29,7 @@ public sealed class ManagersModel(Database db) : PageModel
         Func<double, int> tier = rankingsTask.Result is { } rk ? Clubs.Tiers(Clubs.From(rk), "current") : _ => 0;
         // (none until the first export after this page went live: an empty list until then)
         var (site, doc) = (siteTask.Result, docTask.Result ?? new ManagersDoc([], [], 20));
+        Doc = doc;
         var asked = Request.Query["sort"].ToString();
         Sort = Managers.Sorts.Contains(asked) ? asked : "rating";
         var who = Request.Query["w"].ToString();

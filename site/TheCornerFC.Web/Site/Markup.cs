@@ -37,14 +37,17 @@ public static partial class Markup
 
     public static int CrestHue(int id) => (int)Js.Round(id * 137.508 % 360) % 360;
 
-    public static IHtmlContent Crest(int id, string name, string size = "club-logo", bool league = false, string? href = null, string? label = null, string? title = null)
+    // `kit`: [shirt, number] colours (six hex digits each), painted by site.js: the chip in the
+    // club's shirt colour with its initials in the number's colour
+    public static IHtmlContent Crest(int id, string name, string size = "club-logo", bool league = false, string? href = null, string? label = null, string? title = null, string[]? kit = null)
     {
-        var cls = $"{size} crest crest-h{CrestHue(league ? id + 7 : id)}";
+        var cls = $"{size} crest crest-h{CrestHue(league ? id + 7 : id)}{(kit is [_, _] ? " kit" : "")}";
+        var data = kit is [var shirt, var number] ? $" data-kit=\"{E(shirt)},{E(number)}\"" : "";
         var text = E(CrestInitials(name, !league));
         title ??= name;
         return new HtmlString(href is not null
-            ? $"<a class=\"{cls}\" href=\"{E(href)}\" title=\"{E(title)}\" aria-label=\"{E(label ?? name)}\"><b>{text}</b></a>"
-            : $"<span class=\"{cls}\" title=\"{E(title)}\"{(label is not null ? $" role=\"img\" aria-label=\"{E(label)}\"" : " aria-hidden=\"true\"")}><b>{text}</b></span>");
+            ? $"<a class=\"{cls}\"{data} href=\"{E(href)}\" title=\"{E(title)}\" aria-label=\"{E(label ?? name)}\"><b>{text}</b></a>"
+            : $"<span class=\"{cls}\"{data} title=\"{E(title)}\"{(label is not null ? $" role=\"img\" aria-label=\"{E(label)}\"" : " aria-hidden=\"true\"")}><b>{text}</b></span>");
     }
 
     // A country's flag, linking to its page (its name where there is no flag; Flag.svelte). `key`

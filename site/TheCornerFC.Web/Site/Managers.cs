@@ -11,8 +11,27 @@ namespace TheCornerFC.Web.Site;
 // in the order `fields` names them. A doc from before the career figures reads them as missing.
 public sealed record ManagersDoc(
     string[] Fields, [property: JsonPropertyName("managers")] JsonElement[][] Rows,
-    [property: JsonPropertyName("min_matches")] int MinMatches)
+    [property: JsonPropertyName("min_matches")] int MinMatches,
+    [property: JsonPropertyName("kits")] Dictionary<string, string?[]>? Kits = null)
 {
+    // A team's kit, [shirt, number], for its chip; a missing number colour is white or black,
+    // whichever reads on the shirt. Null where we have no shirt colour.
+    public string[]? Kit(int team)
+    {
+        if (Kits?.GetValueOrDefault(team.ToString()) is not [{ } shirt, ..] k || !Hex(shirt)) return null;
+        var number = k.Length > 1 && k[1] is { } n && Hex(n) ? n : null;
+        return [shirt, number ?? (Light(shirt) ? "111111" : "ffffff")];
+    }
+
+    static bool Hex(string s) => s.Length == 6 && s.All(Uri.IsHexDigit);
+
+    // relative luminance over 0.5 (WCAG's weights, without the gamma step: enough to pick a colour)
+    static bool Light(string hex)
+    {
+        double C(int i) => Convert.ToInt32(hex.Substring(i, 2), 16) / 255.0;
+        return 0.2126 * C(0) + 0.7152 * C(2) + 0.0722 * C(4) > 0.5;
+    }
+
     // one job: To null while he is still there; Level, Lift and Score null when we can't rate it
     public sealed record Spell(int Team, string? Club, string From, string? To, int? Matches, double? Level, double? Lift, double? Score);
 

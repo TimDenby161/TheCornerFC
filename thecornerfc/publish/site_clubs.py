@@ -801,8 +801,13 @@ def export_managers(conn, out_dir, rank_rows, now):
         nation = MANAGER_FIELDS.index("nation")
         for r in rows:
             r[nation] = nats.get(r[0]) or by_name.get(r[1])
+        # each listed team's kit, [shirt, number] (_kit_colors), for its chip on the page
+        spells = MANAGER_FIELDS.index("spells")
+        teams = {r[2] for r in rows} | {s[0] for r in rows for s in r[spells]}
+        kits = {str(t): k for t, sh, nu in conn.execute("select team_id, shirt, number from team_colors")
+                if t in teams and (k := _kit_colors(sh, nu))}
         payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
-                   "fields": MANAGER_FIELDS, "managers": rows}
+                   "fields": MANAGER_FIELDS, "managers": rows, "kits": kits}
         (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
         log.info("Exported %d managers", len(rows))
     except Exception:

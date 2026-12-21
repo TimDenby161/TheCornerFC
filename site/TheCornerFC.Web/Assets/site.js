@@ -72,7 +72,8 @@
 	});
 
 	// A pitch in a club's own kit colours: they can't be classes, so they are set here
-	document.querySelectorAll('.pitch[data-kit]').forEach((p) => {
+	// (and a club's chip, the same way)
+	document.querySelectorAll('.pitch[data-kit], .crest[data-kit]').forEach((p) => {
 		const [shirt, number] = p.dataset.kit.split(',');
 		if (/^[0-9a-f]{6}$/i.test(shirt) && /^[0-9a-f]{6}$/i.test(number)) { p.style.setProperty('--kit', `#${shirt}`); p.style.setProperty('--kit2', `#${number}`); }
 	});

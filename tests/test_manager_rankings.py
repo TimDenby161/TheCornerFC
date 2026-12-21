@@ -379,6 +379,8 @@ class ExportManagersTests(unittest.TestCase):
                 return Mock(fetchone=lambda: ("t" if there else None,))
             if "coach_nationalities" in sql:
                 return nats
+            if "team_colors" in sql:
+                return [(1, "C8102E", "ffffff"), (2, "bad", None), (99, "000000", "ffffff")]
             if "coach_careers" in sql:
                 return careers
             if "from teams" in sql:
@@ -427,6 +429,8 @@ class ExportManagersTests(unittest.TestCase):
             doc = json.loads((Path(out) / "managers.json").read_text())
             nation = {m[1]: m[MANAGER_FIELDS.index("nation")] for m in doc["managers"]}
             self.assertEqual(nation, {"Kept": "England", "Other": None})
+            # kits for the listed teams only, and none where the shirt colour is bad
+            self.assertEqual(doc["kits"], {"1": ["c8102e", "ffffff"]})
             # before the migration: every row still has the field, empty
             export_managers(self.conn(coaches), Path(out), rows, NOW)
             doc = json.loads((Path(out) / "managers.json").read_text())

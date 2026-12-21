@@ -565,6 +565,9 @@
   .crest, .person-chip { display: inline-grid; place-items: center; container-type: size; overflow: hidden;
     user-select: none; line-height: 1; }
   .crest { border-radius: 2px 2px 50% 50% / 2px 2px 34% 34%; color: #fff; background: hsl(var(--crest-h, 210) 42% 32%); }
+  /* a chip in the club's shirt colour (--kit) with its initials in the number's (--kit2), set by
+     site.js; the edge keeps a white or black shirt visible on either theme */
+  .crest.kit { background: var(--kit, hsl(var(--crest-h, 210) 42% 32%)); color: var(--kit2, #fff); box-shadow: inset 0 0 0 1px rgba(127,127,127,0.45); }
   .club-logo.crest, .club-logo-lg.crest { display: grid; }
   .person-chip { border-radius: 50%; color: var(--text-muted); background: var(--chip-bg); }
   :is(.crest, .person-chip) b { font-size: clamp(6px, 36cqw, 22px); font-weight: 700; letter-spacing: -0.02em; }
