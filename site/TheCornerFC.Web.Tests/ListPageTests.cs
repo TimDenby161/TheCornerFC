@@ -26,7 +26,7 @@ public class ListPageTests
 
     const string ManagersJson = """
         {"generated_at":"2026-10-18T01:40:00+00:00","min_matches":20,
-         "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","rating","level","rated_matches","spells"],
+         "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","rating","level","rated_matches","spells","status","last"],
          "managers":[[1,"M. Arteta",42,39,"2019-12-20","2021-04-23",272,165,48,59,1100.2,1150.6,50.4,10.2,40.2,1140.4,1120,234,
                        [[42,"Arsenal","2019-12-20",null,272,1120,40.8,1140.4]]],
                      [2,"V. Kompany",157,78,"2024-07-01",null,90,60,15,15,1100,1130,30,-5,35,1050,1020,150,
@@ -34,7 +34,11 @@ public class ListPageTests
                         [569,"Anderlecht","2020-08-01","2022-06-30",null,null,null,null]]],
                      [3,"R. Amorim",33,39,"2024-11-11",null,40,15,10,15,1060,1040,-20,0,-20,1080,1070,140,
                        [[33,"Manchester United","2024-11-11",null,40,1040,-20,1030]]],
-                     [4,"N. Newman",48,39,"2026-12-01",null,4,2,1,1,null,null,null,null,null,1000,1000,30,[]]]}
+                     [4,"N. Newman",48,39,"2026-12-01",null,4,2,1,1,null,null,null,null,null,1000,1000,30,[]],
+                     [5,"J. Klopp",25,null,"2026-07-01",null,3,2,1,0,null,null,null,null,null,1172.5,1150,175,
+                       [[25,"Germany","2026-07-01",null,3,null,null,null],[40,"Liverpool","2015-10-08","2024-05-19",175,1150,45,1172.5]],"national",null],
+                     [6,"P. Guardiola",50,null,null,null,0,0,0,0,null,null,null,null,null,1090,1150,250,
+                       [[50,"Manchester City","2016-07-01","2025-05-25",250,1150,-20,1140]],"free","2025-05-25"]]}
         """;
 
     static HttpResponseMessage Answer(HttpRequestMessage r)
@@ -161,9 +165,13 @@ public class ListPageTests
     {
         var (status, html) = await Get("/managers");
         Assert.Equal(HttpStatusCode.OK, status);
-        // the career rating ranks: Amorim (1080) above Kompany (1050), though Kompany has done more at his club
-        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
+        // the career rating ranks: Amorim (1080) above Kompany (1050), though Kompany has done more at his club;
+        // Klopp (Germany) and Guardiola (out of work) are on it too
+        Assert.True(html.IndexOf("J. Klopp") < html.IndexOf("M. Arteta") && html.IndexOf("M. Arteta") < html.IndexOf("P. Guardiola")
+            && html.IndexOf("P. Guardiola") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
             && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman"));
+        Assert.Contains("<a class=\"nat-link\" href=\"/nation/Germany\">Germany</a> · National team</span>", html);
+        Assert.Contains("Last: <a class=\"nat-link\" href=\"/club/50\">Manchester City</a> · Out of work since May 2025</span>", html);
         Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
         Assert.Contains("<td class=\"num\">1140</td>", html);
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
@@ -180,6 +188,15 @@ public class ListPageTests
         Assert.Contains("V. Kompany", html);
         Assert.DoesNotContain("M. Arteta", html);
         Assert.Contains("<option value=\"78\" selected=\"selected\">Bundesliga (1)</option>", html);
+
+        (_, html) = await Get("/managers?w=free");
+        Assert.Contains("P. Guardiola", html);
+        Assert.DoesNotContain("M. Arteta", html);
+        Assert.Contains("<option value=\"free\" selected=\"selected\">Out of work</option>", html);
+        Assert.Contains("href=\"?w=free&amp;m=6\"", html);                                   // his career keeps the filter
+        (_, html) = await Get("/managers?w=national");
+        Assert.Contains("J. Klopp", html);
+        Assert.DoesNotContain("P. Guardiola", html);
 
         (_, html) = await Get("/managers?sort=adjusted");
         Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim")

@@ -13,6 +13,9 @@
                 <option value="all">Every league</option>
                 @foreach (var l in Model.Leagues) { <option value="@l.Id" selected="@(Model.League == l.Id)">@l.Name (@l.Count)</option> }
             </select>
+            <select class="date-input" name="w" aria-label="Who" data-submit-on-change>
+                @foreach (var w in Managers.Whos) { <option value="@w.Key" selected="@(Model.Who == w.Key)">@w.Label</option> }
+            </select>
             <noscript><button type="submit">Show</button></noscript>
         </form>
         @if (Model.Career is { } career)
@@ -67,10 +70,10 @@
                 {
                     <tr title="@m.Tip">
                         <td>@m.Place</td>
-                        <td>@Markup.Crest(m.Team, m.Club, href: Menu.PageHref("club", m.Team.ToString()))</td>
-                        <td><div class="club-cell"><a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a> <span class="club-meta"><a class="nat-link" href="@Menu.PageHref("club", m.Team.ToString())">@m.Club</a>@(m.LeagueName != "" ? $" · {m.LeagueName}" : "")</span></div></td>
+                        <td>@Markup.Crest(m.Team, m.Club, href: m.TeamHref)</td>
+                        <td><div class="club-cell"><a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a> <span class="club-meta">@(m.Status == "free" ? "Last: " : "")<a class="nat-link" href="@m.TeamHref">@m.Club</a>@(m.Meta != "" ? $" · {m.Meta}" : "")</span></div></td>
                         <td class="num">@(m.Rating?.ToString() ?? "–")</td>
-                        <td class="num col-gap">@m.Matches</td>
+                        <td class="num col-gap">@(m.Status == "free" ? "–" : m.Matches.ToString())</td>
                         <td class="num col-gap">@(m.Start is { } st && m.Now is { } nw ? $"{st} → {nw}" : "–")</td>
                         <td class="num">@Markup.Move(m.Adjusted)</td>
                         <td class="num col-gap">@Markup.Move(m.PerSeason)</td>

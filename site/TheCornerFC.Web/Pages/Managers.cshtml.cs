@@ -11,6 +11,7 @@ public sealed class ManagersModel(Database db) : PageModel
 {
     public string Sort { get; private set; } = "rating";
     public int? League { get; private set; }
+    public string Who { get; private set; } = "";
     public List<(int Id, string Name, int Count)> Leagues { get; private set; } = [];
     public List<Managers.Row> Rows { get; private set; } = [];
     public (ManagersDoc.Manager Manager, List<Managers.CareerRow> Rows)? Career { get; private set; }
@@ -26,7 +27,9 @@ public sealed class ManagersModel(Database db) : PageModel
         Sort = Managers.Sorts.Contains(asked) ? asked : "rating";
         Leagues = Managers.Leagues(doc, site);
         League = int.TryParse(Request.Query["c"], out var c) && Leagues.Any(l => l.Id == c) ? c : null;
-        Rows = Managers.Rows(doc, site, League, Sort);
+        var who = Request.Query["w"].ToString();
+        Who = Managers.Whos.Any(w => w.Key == who) ? who : "";
+        Rows = Managers.Rows(doc, site, League, Sort, Who);
         Career = int.TryParse(Request.Query["m"], out var m) ? Managers.Career(doc, site, m) : null;
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Managers", "managers");
@@ -38,6 +41,7 @@ public sealed class ManagersModel(Database db) : PageModel
         var lg = league == -1 ? League : league;
         var q = new Dictionary<string, string>();
         if (lg is { } l) q["c"] = l.ToString();
+        if (Who != "") q["w"] = Who;
         if (sort != "rating") q["sort"] = sort;
         if (manager is { } mg) q["m"] = mg.ToString();
         return q.Count > 0 ? "?" + Markup.Query(q) : Request.Path.Value!;

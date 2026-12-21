@@ -272,9 +272,16 @@ MANAGER_MIN_PEERS = 3        # league clubs needed to measure the league's own d
 MANAGER_LIFT_WEIGHT = 0.5    # a spell's score: the club's average strength + this x its league-adjusted move
 MANAGER_GAP = 3              # matches under someone else inside one manager's spell still his (a ban, a caretaker)
 MANAGER_HALF_LIFE = 4.0      # years: a spell that ended this long ago counts half as much as one running now
+MANAGER_IDLE_LOSS = 0.10     # a manager out of work loses this share of his rating a year (owner, 2026-12-21)
+MANAGER_IDLE_YEARS = 3       # out of work longer than this: off the list
+MANAGER_NATION_ACTIVE_DAYS = 365   # a national team plays a few times a year, so it is active for longer
+MANAGER_NATION_FROM = date(2020, 1, 1)   # national spells are rated from here, as the club ratings start in 2020
+MANAGER_TOP = 10             # national ratings are moved onto the club scale: the top 10 of each level
 MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches", "w", "d", "l",
                   "start", "now", "change", "league_change", "adjusted",
-                  "rating", "level", "rated_matches", "spells"]
+                  "rating", "level", "rated_matches", "spells", "status", "last"]
+# status: "club", "national" (a national team's head coach) or "free" (out of work: team is his
+# last rated job, last the day of its last match, his rating less MANAGER_IDLE_LOSS a year since)
 # each of "spells": [team, club name, from, to (None: still there), matches, level, lift, score],
 # newest first; level, lift and score None for a spell we can't rate (a club outside the data, a
 # spell before 2020, or one too short)
@@ -285,14 +292,19 @@ def _strength_move(rows, i):
     the average of its strength after each of the MANAGER_SMOOTH matches before match i, and
     after each of its latest MANAGER_SMOOTH. One match moves a rating by up to ~30 points, so a
     single match at either end would say more about that match than about the club."""
-    before = [r[2] for r in rows[max(0, i - MANAGER_SMOOTH):i]]
+    before = [r[2] for r in rows[max(0, i - MANAGER_SMOOTH):i]] or [rows[i][1]]   # (the first match: its rating going in)
     latest = [r[2] for r in rows[-MANAGER_SMOOTH:]]
     start, now = sum(before) / len(before), sum(latest) / len(latest)
     return start, now, now - start
 
 
-def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), team_names=None):
+def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), team_names=None,
+                  national=frozenset(), coach_names=None):
     """The Managers page's rows (MANAGER_FIELDS), best career rating first.
+
+    national: the team ids in rank_rows that are national teams (national_manager_rows: their
+    ratings on the club scale, no burn-in, no league). coach_names: {coach: name} for managers
+    not in a job now, who are listed from their past spells (status "free").
 
     lineups: (team, kickoff, coach) for every line-up that names its manager. careers: (coach,
     team, start: date, end: date | None, club name) for every job API-Football lists for a coach
@@ -317,6 +329,7 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
         rows.sort(key=lambda x: x[0])
     kicks = {t: [r[0] for r in rows] for t, rows in by_team.items()}
     recent = now - timedelta(days=MANAGER_ACTIVE_DAYS)
+    nation_recent = now - timedelta(days=MANAGER_NATION_ACTIVE_DAYS)
     league_now, members = {}, defaultdict(list)
     for team, rows in by_team.items():
         league = next((r[6] for r in reversed(rows) if r[6] in league_ids), None)
@@ -332,28 +345,58 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
                 moves.append(_strength_move(by_team[peer], i)[2])
         return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else None
 
-    career = manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names or {})
-    out = []
+    career = manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names or {}, national)
+    out, placed = [], set()
     for team, (coach, name, since) in coaches.items():
         rows = by_team.get(team)
-        if not rows or not name or since is None or rows[-1][0] < recent:
+        status = "national" if team in national else "club"
+        if not rows or not name or since is None or rows[-1][0] < (nation_recent if team in national else recent):
             continue
+        placed.add(coach)
         rating, level, rated, spells = career.get(coach, (None, None, 0, []))
         i = bisect_left(kicks[team], datetime(since.year, since.month, since.day, tzinfo=timezone.utc))
         spell = rows[i:]
-        j = max(i, MANAGER_BURN_IN)
+        j = max(i, 0 if team in national else MANAGER_BURN_IN)
         if len(spell) < MANAGER_MIN_MATCHES or len(rows) - j < MANAGER_MIN_MATCHES:
             # too short at his current club to measure there, ranked on his career if it is long enough
             if rating is not None:
                 out.append([coach, name, team, league_now.get(team), since.isoformat(), None, len(spell),
-                            *_record(spell), None, None, None, None, None, rating, level, rated, spells])
+                            *_record(spell), None, None, None, None, None, rating, level, rated, spells,
+                            status, None])
             continue
         start, strength, change = _strength_move(rows, j)
         drift = league_change(team, rows[j][0])
         out.append([coach, name, team, league_now.get(team), since.isoformat(),
                     rows[j][0].date().isoformat() if j > i else None,
                     len(spell), *_record(spell), round(start, 1), round(strength, 1), round(change, 1),
-                    _r(drift, 1), round(change - (drift or 0), 1), rating, level, rated, spells])
+                    _r(drift, 1), round(change - (drift or 0), 1), rating, level, rated, spells, status, None])
+    # out of work: listed on his past spells, losing MANAGER_IDLE_LOSS of his rating a year since his last match
+    in_job = {c for c, _, _ in coaches.values()}
+    for coach, (rating, level, rated, spells) in career.items():
+        name = (coach_names or {}).get(coach)
+        if coach in in_job or rating is None or not name:
+            continue
+        ended = [s for s in spells if s[4] and s[3]]
+        if not ended:
+            continue
+        last = max(ended, key=lambda s: s[3])
+        if any(s[4] is None and s[3] is None and s[2] > last[3] for s in spells):
+            continue                  # a newer job at a club we don't rate, by the API: not out of work
+        team_rows = by_team.get(last[0])
+        if team_rows and team_rows[-1][0].date().isoformat() == last[3] \
+                and team_rows[-1][0] >= (nation_recent if last[0] in national else recent):
+            # his team's latest match was his, and it still plays: in the job, though the coach
+            # sync hasn't listed him (a national team it doesn't check)
+            out.append([coach, name, last[0], league_now.get(last[0]), last[2], None, last[4] or 0, 0, 0, 0,
+                        None, None, None, None, None, rating, level, rated, spells,
+                        "national" if last[0] in national else "club", None])
+            continue
+        years = (now.date() - date.fromisoformat(last[3])).days / 365.25
+        if years > MANAGER_IDLE_YEARS:
+            continue
+        idle = round(rating * (1 - MANAGER_IDLE_LOSS) ** years, 1)
+        out.append([coach, name, last[0], None, None, None, 0, 0, 0, 0, None, None, None, None, None,
+                    idle, level, rated, spells, "free", last[3]])
     rating, adjusted = MANAGER_FIELDS.index("rating"), MANAGER_FIELDS.index("adjusted")
     out.sort(key=lambda m: (m[rating] is None, -(m[rating] or 0), -(m[adjusted] or 0), m[1]))
     return out
@@ -370,9 +413,11 @@ def _record(spell):
     return w, d, l
 
 
-def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names):
-    """{coach: (rating, level, rated matches, spells)} for each current manager (coaches), his
-    whole career as far as the data shows it. See MANAGER_FIELDS for a spell's shape.
+def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names, national=frozenset()):
+    """{coach: (rating, level, rated matches, spells)} for every manager the data names (each
+    club's current one, and every one on a line-up or in a listed career), his whole career as
+    far as the data shows it. See MANAGER_FIELDS for a spell's shape. National teams (national)
+    have no burn-in: their ratings go back long before the matches given.
 
     Who ran each rated match of a club: its current manager from the day he took over; before
     that, the manager its line-up names; else the API's career listing that covers the date (the
@@ -391,15 +436,13 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
     matches and halved for every MANAGER_HALF_LIFE years since it ended. Jobs the API lists that
     match no rated spell are listed with no figures."""
     current = {c: (t, s) for t, (c, _, s) in coaches.items() if c is not None and s is not None}
-    if not current:
-        return {}
     named = {}
     for team, kickoff, coach in lineups:
         named[(team, kickoff)] = coach
     far = date(9999, 12, 31)
     jobs = defaultdict(list)            # coach -> [(start, end, team, club name)], by start
     for coach, team, start, end, club_name in careers:
-        if coach in current and start is not None:
+        if coach is not None and start is not None:
             jobs[coach].append((start, end, team, club_name))
     listed = defaultdict(list)          # team -> [(start, end, coach)], open ends closed
     for coach, js in jobs.items():
@@ -450,7 +493,7 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             j = i
             while j + 1 < len(who) and who[j + 1] == who[i]:
                 j += 1
-            if who[i] in current:
+            if who[i] is not None:
                 spells[who[i]].append((team, i, j))
             i = j + 1
 
@@ -485,20 +528,20 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
         return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else 0.0
 
     out = {}
-    for coach in current:
+    for coach in set(spells) | set(jobs):
         listing, total, weight, lv, rated = [], 0.0, 0.0, 0.0, 0
         for team, i, j in spells.get(coach, ()):
             rows = by_team[team]
-            a = max(i, MANAGER_BURN_IN)
+            a = max(i, 0 if team in national else MANAGER_BURN_IN)
             frm, to = rows[i][0].date().isoformat(), rows[j][0].date().isoformat()
-            if j == len(rows) - 1 and current[coach][0] == team:
+            if j == len(rows) - 1 and current.get(coach, (None,))[0] == team:
                 to = None
             name = team_names.get(team)
             if j - a + 1 < MANAGER_MIN_MATCHES:
                 listing.append([team, name, frm, to, j - i + 1, None, None, None])
                 continue
             level = sum(r[2] for r in rows[a:j + 1]) / (j - a + 1)
-            before = [r[2] for r in rows[max(0, a - MANAGER_SMOOTH):a]]
+            before = [r[2] for r in rows[max(0, a - MANAGER_SMOOTH):a]] or [rows[a][1]]
             after = [r[2] for r in rows[max(a, j + 1 - MANAGER_SMOOTH):j + 1]]
             lift = sum(after) / len(after) - sum(before) / len(before)
             league = league_of(team, a, j)
@@ -519,7 +562,7 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             if hit:
                 first = min(hit, key=lambda s: s[2])
                 first[2] = min(first[2], start.isoformat())
-            elif not (team == current[coach][0] and end is None):
+            elif not (team == current.get(coach, (None,))[0] and end is None):
                 listing.append([team, club_name or team_names.get(team), start.isoformat(),
                                 end.isoformat() if end else None, None, None, None, None])
         listing.sort(key=lambda s: (s[3] or "9999", s[2]), reverse=True)
@@ -528,6 +571,90 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
         else:
             out[coach] = (None, None, 0, listing)
     return out
+
+
+def national_manager_rows(matches, history, api_ids, lineups, rank_rows, now):
+    """National teams as manager_table reads clubs: (rank rows, line-ups, the shift).
+
+    matches, history: nations.load() and nations.replay(matches), the Nations tab's own ratings.
+    api_ids: {dataset name: API-Football team id}, the national teams we have fixtures for.
+    lineups: (team, kickoff, coach) from national_fixture_formations.
+
+    A national rating is on the same 100-points-a-goal scale as a club's but from another
+    starting point, so each is moved by one shift: the average of the top MANAGER_TOP clubs'
+    current strength (clubs that played in the last year) less that of the top MANAGER_TOP
+    national teams (on api_ids). The best nations then sit level with the best clubs. Matches
+    from MANAGER_NATION_FROM; each kickoff is the day (the results dataset has no times), and a
+    line-up's day is matched to its team's match within a day either side."""
+    year_ago = now - timedelta(days=365)
+    latest = {}
+    for r in rank_rows:
+        if r[3] >= year_ago and (r[1] not in latest or r[3] > latest[r[1]][0]):
+            latest[r[1]] = (r[3], r[7])
+    nation_now = sorted((h[-1] for n, h in history.items() if n in api_ids), reverse=True)[:MANAGER_TOP]
+    club_now = sorted((v for _, v in latest.values()), reverse=True)[:MANAGER_TOP]
+    if not nation_now or not club_now:
+        return [], [], None
+    shift = sum(club_now) / len(club_now) - sum(nation_now) / len(nation_now)
+    from ..models import nations
+    idx, rows, days = defaultdict(int), [], defaultdict(set)
+    frm = MANAGER_NATION_FROM.isoformat()
+    for m in matches:
+        if nations.tier(m.tournament) is None:
+            continue
+        for side, home, gf, ga in ((m.home, True, m.home_goals, m.away_goals), (m.away, False, m.away_goals, m.home_goals)):
+            idx[side] += 1
+            team = api_ids.get(side)
+            if team is None or m.day < frm:
+                continue
+            before, after = history[side][idx[side] - 1] + shift, history[side][idx[side]] + shift
+            day = date.fromisoformat(m.day)
+            kick = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+            days[team].add(day)
+            # (fixture, team, match no, kickoff, is_home, opp, before, after, lt, home goals, away goals, league)
+            rows.append((None, team, idx[side], kick, True, None, before, after, None, gf, ga, None,
+                         None, None, None, None, None))
+    out_lineups = []
+    for team, kickoff, coach in lineups:
+        d = kickoff.date()
+        hit = next((x for x in (d, d - timedelta(days=1), d + timedelta(days=1)) if x in days.get(team, ())), None)
+        if hit:
+            out_lineups.append((team, datetime(hit.year, hit.month, hit.day, tzinfo=timezone.utc), coach))
+    return rows, out_lineups, shift
+
+
+def _national_inputs(conn, rank_rows, now, hidden):
+    """(rows, line-ups, {coach: name}, {team: name}): national_manager_rows from the database and
+    the Nations tab's ratings, the national line-ups' manager names and the rated national teams'
+    names. Empty when the results can't be had: managers then go without their national spells."""
+    from ..models import nations
+    if not conn.execute("select to_regclass('public.national_fixtures')").fetchone()[0]:
+        return [], [], {}, {}
+    try:
+        matches = nations.load(conn)
+    except Exception:
+        log.warning("Managers: no international results, so no national spells", exc_info=True)
+        conn.rollback()
+        return [], [], {}, {}
+    history = nations.replay(matches)
+    api_ids, lineups, names, team_names = {}, [], {}, {}
+    for team, name in conn.execute("""select home_team_id, home_name from national_fixtures
+                                      union select away_team_id, away_name from national_fixtures"""):
+        api_ids[nations.api_name(name)] = team
+        team_names[team] = name
+    for team, kickoff, coach, coach_name in conn.execute(
+            """select ff.team_id, f.kickoff, ff.coach_id, ff.coach_name from national_fixture_formations ff
+               join national_fixtures f using (fixture_id) where ff.coach_id is not null and f.kickoff is not null"""):
+        if coach in hidden:
+            continue
+        lineups.append((team, kickoff, coach))
+        if coach_name:
+            names[coach] = coach_name
+    rows, lineups, shift = national_manager_rows(matches, history, api_ids, lineups, rank_rows, now)
+    log.info("Managers: %d national teams, nation ratings moved %s to the club scale",
+             len({r[1] for r in rows}), None if shift is None else round(shift))
+    rated = {r[1] for r in rows}
+    return rows, lineups, names, {t: n for t, n in team_names.items() if t in rated}
 
 
 def export_managers(conn, out_dir, rank_rows, now):
@@ -543,12 +670,21 @@ def export_managers(conn, out_dir, rank_rows, now):
         lineups = [(t, k, c) for t, k, c in conn.execute(
             """select ff.team_id, f.kickoff, ff.coach_id from fixture_formations ff join fixtures f using (fixture_id)
                where ff.coach_id is not null""") if c not in hidden]
-        careers = []
+        careers, coach_names = [], {}
         if conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]:   # (until its migration is applied)
-            careers = [(c, t, s, e, n) for c, t, s, e, n in conn.execute(
-                "select coach_id, team_id, start, \"end\", team_name from coach_careers") if c not in hidden]
+            for c, t, s, e, n, cn in conn.execute(
+                    "select coach_id, team_id, start, \"end\", team_name, coach_name from coach_careers"):
+                if c not in hidden:
+                    careers.append((c, t, s, e, n))
+                    if cn:
+                        coach_names[c] = cn
         team_names = dict(conn.execute("select team_id, name from teams"))
-        rows = manager_table(rank_rows, coaches, league_ids, now, lineups, careers, team_names)
+        nat_rows, nat_lineups, nat_names, nat_teams = _national_inputs(conn, rank_rows, now, hidden)
+        coach_names = {**nat_names, **coach_names}
+        team_names.update(nat_teams)
+        national = set(nat_teams)
+        rows = manager_table(list(rank_rows) + nat_rows, coaches, league_ids, now, lineups + nat_lineups, careers,
+                             team_names, national, coach_names)
         payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
                    "fields": MANAGER_FIELDS, "managers": rows}
         (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")

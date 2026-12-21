@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from thecornerfc.publish import site_clubs
 from thecornerfc.publish.site_clubs import (
     MANAGER_BURN_IN, MANAGER_FIELDS, MANAGER_HALF_LIFE, MANAGER_LIFT_WEIGHT, MANAGER_MIN_MATCHES,
-    MANAGER_SMOOTH, export_managers, manager_table,
+    MANAGER_SMOOTH, MANAGER_IDLE_LOSS, MANAGER_IDLE_YEARS, export_managers, manager_table, national_manager_rows,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -207,8 +207,62 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(at(m, "rating"), 1200.0)
         self.assertEqual(manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW), [])   # no career: unranked
 
+    def test_a_manager_out_of_work_is_listed_and_loses_a_tenth_a_year(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0)
+        since = (self.start + timedelta(weeks=101)).date()
+        lineups = self.lineups(2, 9, 40, 100)                              # 9 left club 2 after match 100
+        table = manager_table(rows, {1: (7, "A", since), 2: (8, "B", since)}, {LEAGUE}, NOW, lineups,
+                              coach_names={9: "Free"})
+        [free] = [m for m in table if at(m, "name") == "Free"]
+        last = self.kicks[100].date()
+        years = (NOW.date() - last).days / 365.25
+        self.assertEqual((at(free, "status"), at(free, "team"), at(free, "last")), ("free", 2, last.isoformat()))
+        self.assertAlmostEqual(at(free, "rating"), 1200 * (1 - MANAGER_IDLE_LOSS) ** years, delta=0.2)
+        self.assertIsNone(at(free, "adjusted"))
+        self.assertEqual({at(m, "status") for m in table if at(m, "name") != "Free"}, {"club"})
+        # no name, too long out of work, or a newer job at a club we don't rate: not listed
+        self.assertEqual([at(m, "name") for m in manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups)], ["A"])
+        later = NOW + timedelta(days=365.25 * MANAGER_IDLE_YEARS)
+        self.assertNotIn("Free", [at(m, "name") for m in manager_table(
+            rows, {1: (7, "A", since)}, {LEAGUE}, later, lineups, coach_names={9: "Free"})])
+        # in charge of his team's latest match, though the coach sync doesn't list him: still in the job
+        nation = club(50, [1100.0] * 30, start=NOW - timedelta(weeks=29, days=1), league=None)
+        named = [(50, r[3], 9) for r in nation]
+        [m] = [m for m in manager_table(rows + nation, {1: (7, "A", since)}, {LEAGUE}, NOW, named, national={50},
+                                        coach_names={9: "Coach"}) if at(m, "name") == "Coach"]
+        self.assertEqual((at(m, "status"), at(m, "team"), at(m, "rating"), at(m, "last")), ("national", 50, 1100.0, None))
+        new_job = [(9, 55, NOW.date() - timedelta(days=30), None, "Abroad")]
+        self.assertNotIn("Free", [at(m, "name") for m in manager_table(
+            rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups, new_job, coach_names={9: "Free"})])
+
+    def test_a_national_team_has_no_burn_in(self):
+        nation = club(50, [1100.0] * 30, start=NOW - timedelta(weeks=29, days=1), league=None)
+        since = (NOW - timedelta(weeks=29, days=2)).date()
+        [m] = manager_table(nation, {50: (7, "Coach", since)}, {LEAGUE}, NOW, national={50})
+        self.assertEqual((at(m, "status"), at(m, "rating"), at(m, "matches"), at(m, "adjusted")), ("national", 1100.0, 30, 0.0))
+        self.assertEqual(manager_table(nation, {50: (7, "Coach", since)}, {LEAGUE}, NOW), [])   # as a club: still settling
+
     def test_the_migration_is_in_the_schema(self):
         self.assertIn(MIGRATION.read_text(), (ROOT / "db/schema.sql").read_text())
+
+
+class NationalRowsTests(unittest.TestCase):
+    def test_nations_are_moved_level_with_the_clubs_and_line_ups_meet_their_match(self):
+        from thecornerfc.models.nations import Result
+        matches = [Result("2019-06-01", "Spain", "Malta", 2, 0, "Friendly", False, "csv"),
+                   Result("2024-06-01", "Spain", "Malta", 3, 0, "UEFA Euro", True, "csv")]
+        history = {"Spain": [1000, 2000, 2100], "Malta": [1000, 900, 800]}
+        clubs = [r for t in range(1, 12) for r in club(t, [1000.0 + 10 * t] * 3, start=NOW - timedelta(weeks=3))]
+        lineup = [(1118, datetime(2024, 6, 1, 19, tzinfo=timezone.utc), 7),       # same day
+                  (1118, datetime(2024, 6, 2, 1, tzinfo=timezone.utc), 7),        # a day out: matched
+                  (1118, datetime(2024, 6, 9, tzinfo=timezone.utc), 7)]           # no match: dropped
+        rows, lineups, shift = national_manager_rows(matches, history, {"Spain": 1118, "Malta": 110}, lineup, clubs, NOW)
+        top_clubs = sum(1000.0 + 10 * t for t in range(2, 12)) / 10
+        self.assertAlmostEqual(shift, top_clubs - (2100 + 800) / 2)            # two nations, so both are the top
+        self.assertEqual([(r[1], r[3].date().isoformat()) for r in rows], [(1118, "2024-06-01"), (110, "2024-06-01")])
+        spain = rows[0]
+        self.assertEqual((spain[6], spain[7], spain[9], spain[10]), (2000 + shift, 2100 + shift, 3, 0))
+        self.assertEqual(lineups, [(1118, datetime(2024, 6, 1, tzinfo=timezone.utc), 7)] * 2)
 
 
 class ExportManagersTests(unittest.TestCase):
@@ -219,7 +273,8 @@ class ExportManagersTests(unittest.TestCase):
             if "fixture_formations" in sql:
                 return list(lineups)
             if "to_regclass" in sql:
-                return Mock(fetchone=lambda: (None if careers is None else "coach_careers",))
+                there = "coach_careers" in sql and careers is not None
+                return Mock(fetchone=lambda: ("t" if there else None,))
             if "coach_careers" in sql:
                 return careers
             if "from teams" in sql:
@@ -248,7 +303,7 @@ class ExportManagersTests(unittest.TestCase):
         start = NOW - timedelta(weeks=n - 1, days=1)
         rows = club(1, [1000.0] * n, start=start)
         since = (start + timedelta(weeks=50)).date()
-        careers = [(7, 9, date(2010, 1, 1), date(2012, 1, 1), "Old club"), (8, 9, date(2013, 1, 1), None, "X")]
+        careers = [(7, 9, date(2010, 1, 1), date(2012, 1, 1), "Old club", "Kept"), (8, 9, date(2013, 1, 1), None, "X", "Hidden")]
         conn = self.conn([(1, 7, "Kept", since)], careers=careers)
         with tempfile.TemporaryDirectory() as out, \
                 patch("thecornerfc.privacy.suppression.load", return_value={"players": set(), "coaches": {8}}):
