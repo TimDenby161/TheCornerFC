@@ -35,7 +35,7 @@ else if (Model.Next is not null || Model.Squad is not null)
 {
     <div class="ov-top">
         <div class="ov-side">
-            @if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next)}
+            @if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { OppKit = Model.C.Kit(Model.Next.Opp) })}
             @if (Model.Squad is { } sq)
             {
                 <div class="next-card squad-card">

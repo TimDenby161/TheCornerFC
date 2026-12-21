@@ -12,6 +12,13 @@ public sealed partial record ClubBase(int Id, SiteDoc Site, List<Club> All, Club
     // an opponent's name as the club's file has it (clubs the names row doesn't hold), else the site's
     public string Opponent(int o) => Doc?.Teams?.GetValueOrDefault(o.ToString()) ?? Site.TeamName(o);
 
+    // every ranked club's kit colours (kits.json; empty before the first export that writes it)
+    public KitsDoc Kits { get; init; } = new(null);
+
+    // A club's kit colours for its chip; this club's own from its page's file when kits.json lacks them
+    public string[]? Kit(int team) => Kits.Kit(team)
+        ?? (team == Id && Doc?.Colors is { } own ? KitsDoc.For(new() { [team.ToString()] = [.. own] }, team) : null);
+
     public static async Task<ClubBase?> Load(Database db, string param)
     {
         if (param.Length is 0 or > 9 || !param.All(char.IsAsciiDigit)) return null;
@@ -19,12 +26,14 @@ public sealed partial record ClubBase(int Id, SiteDoc Site, List<Club> All, Club
         var siteTask = db.KeptDoc<SiteDoc>("site");
         var rankingsTask = db.KeptDoc<Rankings>("rankings");
         var docTask = db.KeptDocOrNull<ClubDoc>($"clubs/{id}");
-        await Task.WhenAll(siteTask, rankingsTask, docTask);
+        var kitsTask = db.KeptDocOrNull<KitsDoc>("kits");
+        await Task.WhenAll(siteTask, rankingsTask, docTask, kitsTask);
         var site = siteTask.Result;
         var all = Clubs.From(rankingsTask.Result);
         var rank = all.FirstOrDefault(c => c.Team == id);
         if (docTask.Result is null && rank is null && !site.Teams.ContainsKey(id.ToString())) return null;
-        return new(id, site, all, rank, docTask.Result, ClubData.Matches(docTask.Result), site.TeamName(id));
+        return new(id, site, all, rank, docTask.Result, ClubData.Matches(docTask.Result), site.TeamName(id))
+            { Kits = kitsTask.Result ?? new(null) };
     }
 
     // The club's matches from the matches table, oldest first, as this visitor may see them;

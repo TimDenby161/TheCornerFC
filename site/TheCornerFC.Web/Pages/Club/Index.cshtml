@@ -11,7 +11,7 @@
     async Task SidePanel()
     {
         var visitor = TheCornerFC.Web.Site.Visitor.Of(HttpContext);
-        if (Model.Next is not null) { @await Html.PartialAsync("_NextMatchCard", Model.Next) }
+        if (Model.Next is not null) { @await Html.PartialAsync("_NextMatchCard", Model.Next with { OppKit = Model.C.Kit(Model.Next.Opp) }) }
         var inj = Model.InjuryList;
         <div class="next-card inj-card">
             <div class="next-top"><span class="next-label">Injured &amp; Suspended</span>
@@ -76,7 +76,7 @@
                 {
                     <div class="next5-row" title="@(f.S.Home ? "v" : "@") @f.S.OppName · @f.CompFull">
                         <span class="next5-date">@Markup.LocalTime(f.Kickoff, "short", visitor)</span>
-                        @Markup.Crest(f.S.Opp, f.S.OppName, href: $"/club/{f.S.Opp}", label: f.S.OppName)
+                        @Markup.Crest(f.S.Opp, f.S.OppName, href: $"/club/{f.S.Opp}", label: f.S.OppName, kit: Model.C.Kit(f.S.Opp))
                         <span class="form-ha">@(f.S.Home ? "H" : "A")</span>
                         @Markup.Crest(f.League, f.Comp, size: "next5-comp", league: true, href: Menu.PageHref("league", f.League.ToString()), label: f.Comp)
                         <span class="next5-num">@(f.S.Gf is { } gf ? Js.ToFixed(gf, 1) : "")</span>
@@ -95,7 +95,7 @@
                 {
                     <div class="form-row" title="@r.Title">
                         <span class="rel-chip rel-@(r.Gf > r.Ga ? 4 : r.Gf == r.Ga ? 3 : 1)">@r.Gf–@r.Ga</span>
-                        @Markup.Crest(r.Opp, r.OppName, href: $"/club/{r.Opp}", label: r.OppName)
+                        @Markup.Crest(r.Opp, r.OppName, href: $"/club/{r.Opp}", label: r.OppName, kit: Model.C.Kit(r.Opp))
                         <span class="form-ha">@r.Where</span>
                         @Markup.Crest(r.League, r.Comp, size: "next5-comp", league: true, href: Menu.PageHref("league", r.League.ToString()), label: r.Comp)
                         <span class="form-xg@(r.Est ? " est" : "")" title="@(r.Est ? "Expected goals estimated from shots: for – against" : "Expected goals: for – against")">@(r.Xgf is { } xf && r.Xga is { } xa ? $"{(r.Est ? "≈" : "")}{Js.ToFixed(xf, 1)}–{Js.ToFixed(xa, 1)}" : "–")</span>

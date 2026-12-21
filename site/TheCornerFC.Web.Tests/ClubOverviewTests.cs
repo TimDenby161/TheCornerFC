@@ -62,6 +62,24 @@ public class ClubOverviewTests
     }
 
     [Fact]
+    public async Task The_clubs_chip_takes_its_kit_colours_from_kits_json_or_else_its_own_file()
+    {
+        static async Task<string> Hero(string kits)
+        {
+            using var site = new SiteFactory("production", r =>
+            {
+                var q = r.RequestUri!.Query;
+                if (r.RequestUri.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
+                return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=kits") ? kits
+                    : """{"id":42,"fields":[],"matches":[],"colors":["ef0107","ffffff"]}""");
+            });
+            return await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/club/42/planner");
+        }
+        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\"", await Hero("null"));                        // its own file's colours
+        Assert.Contains(" kit\" data-kit=\"fdb913,231f20\"", await Hero("""{"kits":{"42":["fdb913","231f20"]}}"""));
+    }
+
+    [Fact]
     public async Task Planner_shows_both_loan_directions_without_treating_a_borrower_as_the_owner()
     {
         const string club = """

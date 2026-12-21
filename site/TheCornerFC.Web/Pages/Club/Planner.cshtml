@@ -8,7 +8,7 @@
 }
 <section class="panel" data-tab="club" data-active="true">
     <div class="cp-heading">
-        @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg")
+        @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg", kit: Model.C.Kit(Model.C.Id))
         <h2>@Model.C.Name <span>@(Model.Editing ? "Club Planner" : "Current squad")</span></h2>
         <a class="team-link" href="/club-planner?change=true">Change club</a>
         @if (!Model.Editing)
