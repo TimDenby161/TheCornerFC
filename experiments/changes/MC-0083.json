@@ -1,0 +1,30 @@
+{
+ "id": "MC-0083",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Match-day ranks have the same spread for every position",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "Each position's match-day rank (the rank going into each match, from his last 20 appearances) is mapped onto the spread of every position's together, as MC-0082 does for season ranks: the population is the regulars' appearances in the reference leagues (the sample behind the stat percentiles), and a position with fewer than SPREAD_MIN_PLAYERS of them is left. It feeds fixture_player_ranks, predicted_lineups, fixture_team_ratings (predicted and actual XI ratings and the line averages) and so the match predictions' lineups term, the fallback current rank for players without a season rank, and the evaluation components.",
+  "why": "The owner, 2026-12-21: 'apply the matching to predictions too', after MC-0082 matched the season ranks.",
+  "how": "player_ratings.MATCH_DAY_SPREADS; compute_player_ratings maps raw_rank through spread_rank in to_rank and components_of; player version current-player-rating-matched-match-day. player_ratings.py is in the match prediction and line-up versions' digests, so those start new versions too.",
+  "hypothesis": "Defenders' and keepers' match-day ranks spread wider and attackers' narrower, so the defence line's difference counts for more in the lineups term and the attack's for less.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment and no backtest (owner's decision). The new match prediction version's live record is the evidence.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}

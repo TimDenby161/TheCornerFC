@@ -182,6 +182,7 @@ ROLE_POOL_MIN = 100        # (LB apart from RB, LM apart from LW), blended by hi
 MATCH_SPREADS = True       # MC-0082 (owner's decision): each role group's season ranks are mapped onto the spread of
 SPREAD_MINUTES = 900       # every position's together, among that season's regulars (this many minutes), so each
 SPREAD_MIN_PLAYERS = 30    # group has the same share at 90+, 80+ ...; a group with fewer regulars than this is left
+MATCH_DAY_SPREADS = True   # MC-0083 (owner's decision): match-day ranks (predicted XIs, predictions) matched the same way
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
 STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on", "key_passes",
@@ -1795,6 +1796,7 @@ def compute_player_ratings(conn):
 
     # One replay collects raw scores; ranks are scaled afterwards by the spread among regulars
     sample = defaultdict(list) # position -> raw scores of players with a full window of minutes
+    regular = []                # MC-0083: their (score, club) and position, for matching the spreads
     appearance_scores = []     # (fixture, player, (stat score, club rank), position)
     team_rows = []             # (fixture, team, predicted XI [(player, pos, raw, role)], actual XI [(raw, pos, line)], upcoming)
     history = []               # (fixture, team, [(player, role)]): the full predicted XI for each finished match
@@ -1871,6 +1873,7 @@ def compute_player_ratings(conn):
                     appearance_scores.append((fid, a["player"], s, pos))
                     if mins >= SHRINK_MINUTES and fixture_league.get(fid) in REFERENCE:
                         sample[pos].append(s[0])
+                        regular.append((s, pos))
                     if a["started"]:
                         actual.append((s, pos, line_of(a["role"], a["position"])))
             team_rows.append((fid, team, [(p, pos, s, slot or windows[p].label()) for p, pos, s, _, slot in predicted],
@@ -1903,18 +1906,39 @@ def compute_player_ratings(conn):
     cdf = {pos: sorted(v) for pos, v in sample.items()}
     pooled = sorted(x for v in sample.values() for x in v)
 
-    def to_rank(s, pos):
+    def raw_rank(s, pos):
         """(stat score, club rank) -> stat percentile scaled by the club's level."""
         score, club = s
         ref = cdf.get(pos) or pooled
         return published_rank(final_rank(stretched_pct(score, ref), club, pos), pos)
 
+    # MC-0083 (owner's decision): as the season ranks (MC-0082), each position's match-day ranks
+    # are mapped onto the spread of every position's together, here over the regulars' appearances
+    # in the reference leagues (the sample above), so predicted XIs and match predictions read
+    # ranks on which every position has the same share in each band
+    spreads = {}
+    if MATCH_DAY_SPREADS:
+        by = defaultdict(list)
+        for s, pos in regular:
+            by[pos].append(raw_rank(s, pos))
+        every = sorted(r for v in by.values() for r in v)
+        spreads = {pos: (sorted(v), every) for pos, v in by.items() if len(v) >= SPREAD_MIN_PLAYERS}
+
+    def matched(r, pos):
+        return spread_rank(r, *spreads[pos]) if pos in spreads else r
+
+    def to_rank(s, pos):
+        """(stat score, club rank) -> his match-day rank: raw_rank, its spread matched."""
+        return matched(raw_rank(s, pos), pos)
+
     def components_of(s, pos):
         """(stat percentile, window club rank, club-scaled rating, club-neutral rating): the same
-        formula with club strength fixed at 1000. Captured for evaluation only; never used here."""
+        formula with club strength fixed at 1000, spreads matched. Captured for evaluation only;
+        never used here."""
         score, club = s
         pct = stretched_pct(score, cdf.get(pos) or pooled)
-        return pct, club, published_rank(final_rank(pct, club, pos), pos), published_rank(final_rank(pct, 1000, pos), pos)
+        return (pct, club, matched(published_rank(final_rank(pct, club, pos), pos), pos),
+                matched(published_rank(final_rank(pct, 1000, pos), pos), pos))
     log.info("Player ratings: %d appearances, %d team-fixtures, regulars per position %s, %d retired",
              len(appearance_scores), len(team_rows), {p: len(v) for p, v in cdf.items()}, len(retired))
 
