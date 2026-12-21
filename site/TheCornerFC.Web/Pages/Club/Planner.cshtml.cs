@@ -142,6 +142,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
                 Props = new
                 {
                     club = C.Id, account = visitor.UserId, saved, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
+                    formation = BeatTheModel.UsualFormation(C.Doc?.Starts?.XiFormation),
                     seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)
                 };
                 return Page();

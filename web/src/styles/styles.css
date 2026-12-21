@@ -2813,3 +2813,8 @@ table.leaderboard.clubs.managers :is(th, td):nth-child(6) { width: 40px; }
 table.leaderboard.clubs.managers :is(th, td):nth-child(7) { width: 112px; white-space: nowrap; }
 table.leaderboard.clubs.managers .th-club { display: none; }
 #managers-body .table-scroll:has(table.managers) { overflow-x: auto; }
+.sp-tools .sp-formation { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.sp-line[data-unused] { opacity: .55; }
+.sp-line h3 .sp-need { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
+.sp-line h3 .sp-need[data-short] { background: #fa635e; }
+@container (max-width: 600px) { .sp-tools .sp-formation { font-size: 0; gap: 0; } }

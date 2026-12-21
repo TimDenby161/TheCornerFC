@@ -4,8 +4,9 @@ import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Player } from './plan.ts';
+import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
 
-type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[] };
+type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null };
 
 function contractSummary(p: Member) {
 	const term = p.loan ? 'Parent contract' : 'Contract ends';
@@ -16,6 +17,23 @@ function contractSummary(p: Member) {
 // The pitch shows one central midfield group. Cards keep the listed DM or CM.
 const columns = [['LB', 'LWB', 'CB', 'RB', 'RWB'], ['CM'], ['LW', 'LM', 'AM', 'RM', 'RW'], ['ST']];
 const shown = (role?: string) => role === 'DM' ? 'CM' : role;
+
+// How many of each pitch position a formation starts. With a back three, the wide players of the
+// next line are wing-backs, as the club's own LWB and RWB are listed.
+export function needs(formation: string): Record<string, number> {
+	const lines = linesOf(formation) ?? linesOf(DEFAULT_FORMATION)!;
+	const out: Record<string, number> = {};
+	slotsOf(formation).forEach((slot, i) => {
+		const backThree = lines[0] === 3 && lines.length > 2 && i > 3 && i <= 3 + lines[1];
+		const role = backThree && slot.role === 'LM' ? 'LWB' : backThree && slot.role === 'RM' ? 'RWB' : shown(slot.role)!;
+		out[role] = (out[role] ?? 0) + 1;
+	});
+	return out;
+}
+const formationKey = (club: number) => 'sp-formation-' + club;
+function storedFormation(club: number) {
+	try { return localStorage.getItem(formationKey(club)); } catch { return null; }
+}
 
 function score(p: Member) {
 	if (p.locked) return 'Locked';
@@ -55,7 +73,16 @@ function Details({ p }: { p: Member }) {
 	</>;
 }
 
-export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years }: Props) {
+export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual }: Props) {
+	const [formation, setFormationState] = useState(() => {
+		const kept = storedFormation(club);
+		return linesOf(kept) ? kept! : linesOf(usual) ? usual! : DEFAULT_FORMATION;
+	});
+	function setFormation(f: string) {
+		setFormationState(f);
+		try { if (f === usual) localStorage.removeItem(formationKey(club)); else localStorage.setItem(formationKey(club), f); } catch { /* private mode */ }
+	}
+	const need = needs(formation);
 	const { plan, save, status, retry } = useClubPlan(club, account, saved);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [selected, select] = useState<Member>();
@@ -169,9 +196,13 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		return <div className="sp-column" key={keys.join()}>{keys.map(role => {
 			const list = positions[role] ?? [];
 			const open = drag && role !== 'Other' && view !== 'ability';
-			if (!list.length && !open) return null;
-			return <section key={role} className="sp-line" {...(role === 'Other' ? {} : zone(role))}>
-				<h3>{role} <span>{list.length}</span></h3>
+			const starters = need[role] ?? 0;
+			if (!list.length && !open && !starters) return null;
+			const unused = role !== 'Other' && !starters;
+			return <section key={role} className="sp-line" data-unused={unused || undefined}
+				title={unused ? `Not in a ${formation}` : role === 'Other' ? undefined : `${starters} in a ${formation}, ${list.length} in the squad`}
+				{...(role === 'Other' ? {} : zone(role))}>
+				<h3>{role} <span>{list.length}</span>{!!starters && <small className="sp-need" data-short={list.length < starters || undefined}>XI {starters}</small>}</h3>
 				{list.map(p => card(p, role))}
 				{!list.length && <small className="sp-empty">Drop here</small>}
 			</section>;
@@ -179,6 +210,11 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	}
 	return <div className="sp">
 		<div className="sp-tools">
+			<label className="sp-formation">Formation
+				<select value={formation} onChange={e => { setFormation(e.target.value); show(undefined); }}>
+					{formationsFor(usual).map(f => <option key={f} value={f}>{f}{f === usual ? ' (usual)' : ''}</option>)}
+				</select>
+			</label>
 			<div role="group" aria-label="Season">{[current, current + 1, current + 2].map(y =>
 				<button key={y} aria-pressed={year === y} onClick={() => { setYear(y); show(undefined); }}>{seasonLabel(y)}</button>)}</div>
 			<select aria-label="Squad view" value={view} onChange={e => { setView(e.target.value); show(undefined); }}>
@@ -219,7 +255,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				<div className="sp-info">{preview ? <Details p={preview}/> : <>
 					<strong>Squad guide</strong>
 					<span>Position · Age <em>Ability</em></span>
-					Drag a player onto a position to move him. All positions shows cover from recent starts and your plan. ↳ marks a second position.
+					{usual ? `Usually plays ${usual}. ` : ''}XI shows how many each position starts in a {formation}. Drag a player onto a position to move him. All positions shows cover from recent starts and your plan. ↳ marks a second position.
 					<small>Lock = subscriber rating · — unavailable</small>
 				</>}</div>
 				<section className="sp-sell" {...zone('sell')}>
