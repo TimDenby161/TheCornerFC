@@ -1,5 +1,10 @@
 @page "/players"
 @model PlayersModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @using System.Text.Json
 @{
     var title = Model.Ch.Filter == "all" ? "Players" : $"{Model.Menu.Name} players";
@@ -109,7 +114,7 @@
                         <input type="search" id="nat-input" class="table-search who-input" role="combobox" aria-expanded="false" aria-controls="nat-menu" aria-autocomplete="list" placeholder="Add a nationality" aria-label="Filter by nationality" autocomplete="off" value="" />
                         <div class="who-menu" id="nat-menu" role="listbox" tabindex="-1" aria-label="Nationalities" hidden></div>
                     </div>
-                    <div class="who-chips" id="who-chips">@foreach (var c in Model.Clubs){<button type="button" class="who-chip" title="Remove">@Markup.Crest(c.Id, c.Name)@c.Name<span class="x" aria-hidden="true">×</span></button>}@foreach (var n in Model.Nats){<button type="button" class="who-chip" title="Remove">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}else{<span class="kind">Nat</span>}@n.Name<span class="x" aria-hidden="true">×</span></button>}</div>
+                    <div class="who-chips" id="who-chips">@foreach (var c in Model.Clubs){<button type="button" class="who-chip" title="Remove">@Markup.Crest(c.Id, c.Name, kit: kits.Kit(c.Id))@c.Name<span class="x" aria-hidden="true">×</span></button>}@foreach (var n in Model.Nats){<button type="button" class="who-chip" title="Remove">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}else{<span class="kind">Nat</span>}@n.Name<span class="x" aria-hidden="true">×</span></button>}</div>
                 </div>
             </div>
             @await Html.PartialAsync("_FilterMenu", (Model.Menu, "table-filters", "/players", Model.Choices("c"), "c"))

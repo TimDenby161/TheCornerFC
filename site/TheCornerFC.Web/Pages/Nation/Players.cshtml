@@ -1,5 +1,10 @@
 @page "/nation/{name}/players"
 @model TheCornerFC.Web.Pages.NationTabs.PlayersModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     var name = Model.N.Name;
     ViewData["Title"] = $"{name} players · The Corner FC";
@@ -34,7 +39,7 @@ else
                 <tr>
                     <td>@i</td>
                     <td><div class="club-cell">@Markup.PersonChip(p.Name)@if (r.Link){<a class="player-link" href="/player/@p.Id">@r.Short</a>}else{<span title="@p.Name">@r.Short</span>}
-                        @if (r.Team is { } t && t != 0 && r.TeamName is not null){<a class="pl-badge-link nat-badge" href="/club/@t" title="@r.TeamName" aria-label="@r.TeamName">@Markup.Crest(t, r.TeamName)</a>}</div></td>
+                        @if (r.Team is { } t && t != 0 && r.TeamName is not null){<a class="pl-badge-link nat-badge" href="/club/@t" title="@r.TeamName" aria-label="@r.TeamName">@Markup.Crest(t, r.TeamName, kit: kits.Kit(t))</a>}</div></td>
                     <td>@p.Role</td>
                     <td class="num">@p.Apps</td>
                     <td class="num" title="@(p.NoMins > 0 ? $"Minutes not known for {p.NoMins} of his matches" : null)">@(p.NoMins == p.Apps ? "–" : $"{p.Minutes}{(p.NoMins > 0 ? "*" : "")}")</td>

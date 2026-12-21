@@ -1,5 +1,10 @@
 @page "/league/{id}/table"
 @model TheCornerFC.Web.Pages.League.TableModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     ViewData["Title"] = $"{Model.Label} table · The Corner FC";
     ViewData["Description"] = $"The {Model.Label} table this season, with each club's form and current strength rating.";
@@ -30,7 +35,7 @@
                 var r = row.R;
                 var xgTip = r.XgGames > 0 ? $"Over the last {r.XgGames} league game{(r.XgGames == 1 ? "" : "s")} with shot counts" : null;
                 <tr><td class="lt-pos @row.Zone">@r.Rank</td>
-                    <td class="lt-badge">@Markup.Crest(r.Team, row.Name, href: $"/club/{r.Team}")</td>
+                    <td class="lt-badge">@Markup.Crest(r.Team, row.Name, href: $"/club/{r.Team}", kit: kits.Kit(r.Team))</td>
                     <td class="lt-club"><a class="team-link" href="/club/@r.Team">@row.Name</a></td>
                     <td>@r.Played</td><td class="lt-wdl">@r.Win</td><td class="lt-wdl">@r.Draw</td><td class="lt-wdl">@r.Lose</td>
                     <td class="lt-wide">@r.Gf</td><td class="lt-wide">@r.Ga</td><td class="lt-gd">@(r.Gd > 0 ? "+" : "")@r.Gd</td><td><b>@r.Points</b></td>

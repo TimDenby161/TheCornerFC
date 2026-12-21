@@ -1,5 +1,10 @@
 @page
 @model IndexModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     ViewData["Title"] = "The Corner FC";
     ViewData["Description"] = "Club strength ratings, projected scores and model win/draw/loss chances.";
@@ -68,7 +73,7 @@
                     <ol class="home-top">
                         @foreach (var x in Model.Clubs)
                         {
-                            <li>@Markup.Crest(x.Team, x.Name, href: $"/club/{x.Team}")<span class="lg-main"><a class="team-link" href="/club/@x.Team">@x.Name</a><span class="lg-sub">@x.Comp</span></span><b>@Js.Num(x.Current)</b><span class="home-form">@Markup.Move(x.Form)</span></li>
+                            <li>@Markup.Crest(x.Team, x.Name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))<span class="lg-main"><a class="team-link" href="/club/@x.Team">@x.Name</a><span class="lg-sub">@x.Comp</span></span><b>@Js.Num(x.Current)</b><span class="home-form">@Markup.Move(x.Form)</span></li>
                         }
                     </ol>
                     <a class="home-board-more" href="/clubs">All @Js.Num(Model.ClubCount) clubs</a>
@@ -79,7 +84,7 @@
                 Slide("players", "Players", "Players.", "0 to 100.", intro["players"].Intro, "See the players", "/players", "Highest-ranked players", "Position · rank", @<ol class="home-top">
                     @foreach (var p in players)
                     {
-                        <li>@if (p.Team is { } t && t != 0 && p.TeamName is not null){@Markup.Crest(t, p.TeamName)}else{<span class="club-logo"></span>}<span class="lg-main"><span class="home-who"><a class="team-link" href="/player/@p.Id">@p.Name</a>@if (!string.IsNullOrEmpty(p.Nat) && p.Flag is not null){<a class="pl-flag" href="@Menu.PageHref("nation", p.Nat)" title="@p.Nat" aria-label="@p.Nat national team"><img class="flag" src="https://flagcdn.com/w40/@(p.Flag).png" alt="" loading="lazy" /></a>}</span><span class="lg-sub">@(p.TeamName ?? "Club not known")@(p.League != "" ? $" · {p.League}" : "")</span></span><span class="home-pos">@p.Pos</span><span class="rel-chip rel-@ClubPage.RankTier(p.Rank)">@Js.RoundInt(p.Rank)</span></li>
+                        <li>@if (p.Team is { } t && t != 0 && p.TeamName is not null){@Markup.Crest(t, p.TeamName, kit: kits.Kit(t))}else{<span class="club-logo"></span>}<span class="lg-main"><span class="home-who"><a class="team-link" href="/player/@p.Id">@p.Name</a>@if (!string.IsNullOrEmpty(p.Nat) && p.Flag is not null){<a class="pl-flag" href="@Menu.PageHref("nation", p.Nat)" title="@p.Nat" aria-label="@p.Nat national team"><img class="flag" src="https://flagcdn.com/w40/@(p.Flag).png" alt="" loading="lazy" /></a>}</span><span class="lg-sub">@(p.TeamName ?? "Club not known")@(p.League != "" ? $" · {p.League}" : "")</span></span><span class="home-pos">@p.Pos</span><span class="rel-chip rel-@ClubPage.RankTier(p.Rank)">@Js.RoundInt(p.Rank)</span></li>
                     }
                 </ol>);
             }

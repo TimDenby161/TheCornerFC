@@ -1,5 +1,10 @@
 @page "/league/{id}/projected"
 @model TheCornerFC.Web.Pages.League.ProjectedModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     ViewData["Title"] = $"{Model.Label} projected table · The Corner FC";
     ViewData["Description"] = $"Where the model expects each {Model.Label} club to finish, and on how many points.";
@@ -31,7 +36,7 @@
                     @foreach (var x in g.Rows)
                     {
                         <tr><td class="lt-pos @x.Zone">@x.X.Place</td>
-                            <td class="lt-badge">@Markup.Crest(x.X.Team, x.Name, href: $"/club/{x.X.Team}")</td>
+                            <td class="lt-badge">@Markup.Crest(x.X.Team, x.Name, href: $"/club/{x.X.Team}", kit: kits.Kit(x.X.Team))</td>
                             <td class="lt-club"><a class="team-link" href="/club/@x.X.Team">@x.Name</a></td>
                             <td class="lt-wide">@x.X.Left</td><td><b>@x.X.Points</b></td></tr>
                     }
@@ -62,7 +67,7 @@ else
                     var x = g.Played[i];
                     var name = Model.L.Club(x.Team);
                     <tr><td class="lt-pos @(i < g.Zones.Count ? g.Zones[i] : "")">@(i + 1)</td>
-                        <td class="lt-badge">@Markup.Crest(x.Team, name, href: $"/club/{x.Team}")</td>
+                        <td class="lt-badge">@Markup.Crest(x.Team, name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))</td>
                         <td class="lt-club"><a class="team-link" href="/club/@x.Team">@name</a></td>
                         <td class="lt-wide">@x.Left</td><td class="lt-wdl">@Js.RoundInt(x.W)</td><td class="lt-wdl">@Js.RoundInt(x.D)</td><td class="lt-wdl">@Js.RoundInt(x.L)</td>
                         <td class="lt-gd">@(x.Gd >= 0.5 ? "+" : "")@Js.RoundInt(x.Gd)</td><td><b>@Js.RoundInt(x.Pts)</b></td>

@@ -1,5 +1,10 @@
 @page "/league/{id}/matches"
 @model TheCornerFC.Web.Pages.League.MatchesModel
+@inject Database Db
+@{
+    // each club's kit colours for its chip (kits.json, kept by the server)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+}
 @{
     ViewData["Title"] = $"{Model.Label} matches · The Corner FC";
     ViewData["Description"] = $"{Model.Label} fixtures and results round by round, with the model's chances for the matches to come.";
@@ -24,9 +29,9 @@ else
         foreach (var f in day.Matches)
         {
             <div class="lf-row">
-                <div class="lf-team lf-home@(f.Home.Won ? " lf-win" : "")"><a class="team-link" href="/club/@f.Home.Id">@f.Home.Name</a>@Markup.Crest(f.Home.Id, f.Home.Name, href: $"/club/{f.Home.Id}")</div>
+                <div class="lf-team lf-home@(f.Home.Won ? " lf-win" : "")"><a class="team-link" href="/club/@f.Home.Id">@f.Home.Name</a>@Markup.Crest(f.Home.Id, f.Home.Name, href: $"/club/{f.Home.Id}", kit: kits.Kit(f.Home.Id))</div>
                 <div class="lf-mid@(f.Live ? " lf-live" : "")">@if (f.Score is not null){<b>@f.Score</b>@if (f.Pens is not null){<span class="lf-note">@f.Pens</span>}}else if (f.Off is not null){<span class="lf-note">@f.Off</span>}else{@Markup.LocalTime(f.Kickoff, "time", visitor)}</div>
-                <div class="lf-team@(f.Away.Won ? " lf-win" : "")">@Markup.Crest(f.Away.Id, f.Away.Name, href: $"/club/{f.Away.Id}")<a class="team-link" href="/club/@f.Away.Id">@f.Away.Name</a></div>
+                <div class="lf-team@(f.Away.Won ? " lf-win" : "")">@Markup.Crest(f.Away.Id, f.Away.Name, href: $"/club/{f.Away.Id}", kit: kits.Kit(f.Away.Id))<a class="team-link" href="/club/@f.Away.Id">@f.Away.Name</a></div>
                 @if (f.Xg is not null){<div class="lf-sub" title="The model's expected goals for each side">@f.Xg</div>}
                 @if (f.Probs is not null){<div class="lf-sub">@f.Probs</div>}
             </div>
