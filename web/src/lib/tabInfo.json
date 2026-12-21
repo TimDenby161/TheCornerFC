@@ -97,19 +97,19 @@
 		"key": [
 			[
 				"Rating",
-				"His career: the average strength of each club he has managed while he ran it, plus half of how far he moved it (less his league's own move), recent spells counting most. National teams count too, on the same scale as clubs. A good job at a top club beats a good job at a small one. Out of work, a manager loses a tenth of his rating a year. Click a name for his career, club by club."
+				"His career: the average strength of each club he has managed while he ran it, plus half of how far he moved it (less his league's own move), recent spells counting most. National teams count too, on the same scale as clubs, and the rating is coloured as a club of that strength is on the Clubs page. A good job at a top club beats a good job at a small one. Out of work, a manager loses a tenth of his rating a year. Click a name for his career, club by club."
 			],
 			[
-				"+/-",
-				"How far his current club's strength has moved since he took over, less how far the rest of its league moved over the same dates. 100 points is about one goal a game."
+				"Career +/-",
+				"How far he moved each club he has run, less how far the rest of its league moved, added up over his whole career. 100 points is about one goal a game."
 			],
 			[
 				"Strength",
-				"The club's average Current Strength over the 10 matches before he took over, and over its latest 10."
+				"His current club's average Current Strength over the 10 matches before he took over, and over its latest 10."
 			],
 			[
-				"Per 38",
-				"+/- spread over a 38-match season, for comparing short spells with long ones."
+				"Club +/-",
+				"How far his current club's strength has moved since he took over, less how far the rest of its league moved over the same dates."
 			],
 			[
 				"P",

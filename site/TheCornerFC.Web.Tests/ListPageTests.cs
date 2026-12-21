@@ -173,7 +173,7 @@ public class ListPageTests
         Assert.Contains("<a class=\"nat-link\" href=\"/nation/Germany\">Germany</a> · National team</span>", html);
         Assert.Contains("Last: <a class=\"nat-link\" href=\"/club/50\">Manchester City</a> · Out of work since May 2025</span>", html);
         Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
-        Assert.Contains("<td class=\"num\">1140</td>", html);
+        Assert.Matches("<td class=\"num\"> *<span class=\"rel-chip rel-\\d\">1140</span>", html);
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
         Assert.Contains("In charge since Dec 2019 · ", html);
@@ -202,9 +202,15 @@ public class ListPageTests
         Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim")
             && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));                         // no +/- yet: last
 
-        (_, html) = await Get("/managers?sort=rate&c=nowhere");
-        Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("M. Arteta"));                 // 35 in 90 beats 40 in 272
-        Assert.Contains("<input type=\"hidden\" name=\"sort\" value=\"rate\" />", html);
+        (_, html) = await Get("/managers?sort=gain&c=nowhere");
+        Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("J. Klopp") && html.IndexOf("J. Klopp") < html.IndexOf("M. Arteta")
+            && html.IndexOf("M. Arteta") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));
+        // (Kompany +35 at Bayern and +20 at Burnley; Klopp's Germany spell isn't rated yet; Newman has none)
+        Assert.Contains("<input type=\"hidden\" name=\"sort\" value=\"gain\" />", html);
+        Assert.Contains("<span class=\"rel-chip rel-", html);                                  // the rating, coloured as clubs are
+        Assert.DoesNotContain("Per 38", html);
+        (_, html) = await Get("/managers?sort=rate");
+        Assert.Contains("<th class=\"num sortable active\" aria-sort=\"descending\"", html);   // an old link: by rating
 
         (_, html) = await Get("/managers?m=2&c=78");
         html = System.Net.WebUtility.HtmlDecode(html);
@@ -212,7 +218,8 @@ public class ListPageTests
         Assert.True(html.IndexOf("Bayern München") < html.IndexOf("Burnley") && html.IndexOf("Burnley") < html.IndexOf("Anderlecht"));
         Assert.Contains("Jul 2024 – now", html);
         Assert.Contains("Jul 2022 – May 2024", html);
-        Assert.Contains("<td class=\"num col-gap\">880</td>", html);
+        Assert.Matches("<td class=\"num col-gap\"> *<span class=\"rel-chip rel-\\d\">880</span>", html);
+        Assert.Contains("Added to his clubs in all", html);                                  // +35 and +20
         Assert.Contains("<td>Aug 2020 – Jun 2022</td>", html);                               // Anderlecht: listed, not rated
     }
 

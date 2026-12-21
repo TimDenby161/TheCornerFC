@@ -40,12 +40,21 @@
                         <td>@s.Club</td>
                         <td>@s.Dates</td>
                         <td class="num">@s.Matches</td>
-                        <td class="num col-gap">@(s.Level?.ToString() ?? "–")</td>
+                        <td class="num col-gap">@if (s.Level is { } lv) { <span class="rel-chip rel-@s.LevelTier">@lv</span> } else { <text>–</text> }</td>
                         <td class="num">@if (s.Lift is { } lift) { @Markup.Move(lift) } else { <text>–</text> }</td>
-                        <td class="num col-gap">@(s.Score?.ToString() ?? "–")</td>
+                        <td class="num col-gap">@if (s.Score is { } sc) { <span class="rel-chip rel-@s.ScoreTier">@sc</span> } else { <text>–</text> }</td>
                     </tr>
                 }
             </tbody>
+            @if (Managers.Gain(cm) is { } total)
+            {
+            <tfoot><tr>
+                <td></td>
+                <td colspan="4">Added to his clubs in all</td>
+                <td class="num">@Markup.Move(Js.RoundInt(total))</td>
+                <td class="num col-gap"></td>
+            </tr></tfoot>
+            }
         </table></div>
         }
         @if (Model.Rows.Count == 0)
@@ -60,10 +69,10 @@
                 <th><span class="th-club">Manager</span></th>
                 <th title="The manager, his club and its league. Hover a row for his record and how the figures are made; click his name for his career.">Manager</th>
                 <th class="num sortable@(Model.Sort == "rating" ? " active" : "")" aria-sort="@(Model.Sort == "rating" ? "descending" : null)" title="His career: the average strength of the clubs he has managed while he ran them, plus half of how far he moved them, recent spells counting most. Click to sort."><a href="@Model.Address(sort: "rating")">Rating</a></th>
+                <th class="num sortable@(Model.Sort == "gain" ? " active" : "")" aria-sort="@(Model.Sort == "gain" ? "descending" : null)" title="His whole career: how far he moved each club he has run, less its league's own move, added up. Click to sort."><a href="@Model.Address(sort: "gain")">Career +/-</a></th>
                 <th class="num col-gap" title="Matches in charge at his current club, in every competition.">P</th>
-                <th class="num col-gap" title="The club's strength when he took over and now (each an average over 10 matches).">Strength</th>
-                <th class="num sortable@(Model.Sort == "adjusted" ? " active" : "")" aria-sort="@(Model.Sort == "adjusted" ? "descending" : null)" title="His current club: how far its strength has moved since he took over, less how far the rest of its league moved. Click to sort."><a href="@Model.Address(sort: "adjusted")">+/-</a></th>
-                <th class="num col-gap sortable@(Model.Sort == "rate" ? " active" : "")" aria-sort="@(Model.Sort == "rate" ? "descending" : null)" title="+/- spread over a 38-match season. Click to sort."><a href="@Model.Address(sort: "rate")">Per 38</a></th>
+                <th class="num col-gap" title="His current club's strength when he took over and now (each an average over 10 matches).">Strength</th>
+                <th class="num sortable@(Model.Sort == "adjusted" ? " active" : "")" aria-sort="@(Model.Sort == "adjusted" ? "descending" : null)" title="His current club: how far its strength has moved since he took over, less how far the rest of its league moved. Click to sort."><a href="@Model.Address(sort: "adjusted")">Club +/-</a></th>
             </tr></thead>
             <tbody>
                 @foreach (var m in Model.Rows)
@@ -72,11 +81,11 @@
                         <td>@m.Place</td>
                         <td>@Markup.Crest(m.Team, m.Club, href: m.TeamHref)</td>
                         <td><div class="club-cell"><a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a> <span class="club-meta">@(m.Status == "free" ? "Last: " : "")<a class="nat-link" href="@m.TeamHref">@m.Club</a>@(m.Meta != "" ? $" · {m.Meta}" : "")</span></div></td>
-                        <td class="num">@(m.Rating?.ToString() ?? "–")</td>
+                        <td class="num">@if (m.Rating is { } rt) { <span class="rel-chip rel-@m.RatingTier">@rt</span> } else { <text>–</text> }</td>
+                        <td class="num">@Markup.Move(m.Gain)</td>
                         <td class="num col-gap">@(m.Status == "free" ? "–" : m.Matches.ToString())</td>
                         <td class="num col-gap">@(m.Start is { } st && m.Now is { } nw ? $"{st} → {nw}" : "–")</td>
                         <td class="num">@Markup.Move(m.Adjusted)</td>
-                        <td class="num col-gap">@Markup.Move(m.PerSeason)</td>
                     </tr>
                 }
             </tbody>

@@ -48,18 +48,18 @@ public sealed record ManagersDoc(
 public static class Managers
 {
     public const string Path = "/managers";
-    // rating: the career rating (the ranking); adjusted: the move at his current club; rate: that per 38
-    public static readonly string[] Sorts = ["rating", "adjusted", "rate"];
+    // rating: the career rating (the ranking); gain: how far he has moved every club he has run,
+    // added up; adjusted: the move at his current club
+    public static readonly string[] Sorts = ["rating", "gain", "adjusted"];
     // who is listed: everyone, club managers, national team managers, or those out of work
     public static readonly (string Key, string Label)[] Whos = [("", "Everyone"), ("club", "Club managers"),
         ("national", "National teams"), ("free", "Out of work")];
-    const int Season = 38;
-
     public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
-        string Since, int Matches, string Record, int? Rating, int? Start, int? Now, int? Adjusted, int? PerSeason, string Tip,
+        string Since, int Matches, string Record, int? Rating, int RatingTier, int? Start, int? Now, int? Adjusted, int? Gain, string Tip,
         string Status = "club", string TeamHref = "", string Meta = "");
 
-    public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int? Lift, int? Score, bool Current);
+    public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int LevelTier, int? Lift,
+        int? Score, int ScoreTier, bool Current);
 
     // The leagues the ranked managers' clubs are in, the most managers first: (id, name, count)
     public static List<(int Id, string Name, int Count)> Leagues(ManagersDoc doc, SiteDoc site) =>
@@ -67,22 +67,30 @@ public static class Managers
             .Select(g => (g.Key, site.LeagueName(g.Key), g.Count()))
             .OrderByDescending(x => x.Item3).ThenBy(x => x.Item2, StringComparer.Ordinal).ToList();
 
-    static double? Rate(ManagersDoc.Manager m) => m.Adjusted is { } a && m.Matches > 0 ? a / m.Matches * Season : null;
-
-    // The table: one league's managers or everyone's, by career rating (the ranking), by the move
-    // at his current club, or by that per 38 matches. A manager without the sort's figure goes
-    // last (too few matches at his current club, or a doc from before career ratings). Place is
-    // the position in the list shown.
-    public static List<Row> Rows(ManagersDoc doc, SiteDoc site, int? league, string sort, string who = "")
+    // Career +/-: how far he moved each club he has run, less its league's own move, added up
+    // over every spell we can rate (null when there is none)
+    public static double? Gain(ManagersDoc.Manager m)
     {
+        var lifts = m.Spells.Where(s => s.Score is not null).Select(s => s.Lift).OfType<double>().ToList();
+        return lifts.Count > 0 ? lifts.Sum() : null;
+    }
+
+    // The table: one league's managers or everyone's, by career rating (the ranking), by his
+    // career +/-, or by the move at his current club. A manager without the sort's figure goes
+    // last (too few matches at his current club, or a doc from before career ratings). Place is
+    // the position in the list shown. `tier` colours a rating as the Clubs page colours a club's
+    // Current Strength (the same scale): green the top 5% of clubs, amber 20%, orange half.
+    public static List<Row> Rows(ManagersDoc doc, SiteDoc site, int? league, string sort, string who = "", Func<double, int>? tier = null)
+    {
+        tier ??= _ => 0;
         var list = doc.Managers().Where(m => (league is null || m.League == league) && (who == "" || m.Status == who)).ToList();
         if (sort == "rating" && list.All(m => m.Rating is null)) sort = "adjusted";   // a doc from before career ratings
-        Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => m => m.Adjusted, "rate" => Rate, _ => m => m.Rating };
+        Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => m => m.Adjusted, "gain" => Gain, _ => m => m.Rating };
         var sorted = list.OrderBy(m => key(m) is null).ThenByDescending(m => key(m) ?? 0).ThenBy(m => m.Name, StringComparer.Ordinal);
         static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
         return sorted.Select((m, i) => new Row(i + 1, m.Coach, m.Name, m.Team, TeamName(m, site), m.League,
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
-            R(m.Rating), R(m.Start), R(m.Now), R(m.Adjusted), R(Rate(m)), Tip(m), m.Status,
+            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, R(m.Start), R(m.Now), R(m.Adjusted), R(Gain(m)), Tip(m), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
             Meta(m, site))).ToList();
     }
@@ -104,14 +112,17 @@ public static class Managers
     };
 
     // One manager's career, newest first, or null when he isn't in the doc
-    public static (ManagersDoc.Manager Manager, List<CareerRow> Rows)? Career(ManagersDoc doc, SiteDoc site, int coach)
+    public static (ManagersDoc.Manager Manager, List<CareerRow> Rows)? Career(ManagersDoc doc, SiteDoc site, int coach,
+        Func<double, int>? tier = null)
     {
+        tier ??= _ => 0;
         var m = doc.Managers().FirstOrDefault(x => x.Coach == coach && coach != 0);
         if (m is null) return null;
         static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
         var rows = m.Spells.Select(s => new CareerRow(s.Team, s.Club ?? site.TeamName(s.Team),
             $"{ShortMonth(s.From)} – {(s.To is { } to ? ShortMonth(to) : "now")}",
-            s.Matches is { } n ? n.ToString() : "", R(s.Level), R(s.Lift), R(s.Score), s.To is null)).ToList();
+            s.Matches is { } n ? n.ToString() : "", R(s.Level), s.Level is { } lv ? tier(lv) : 0, R(s.Lift),
+            R(s.Score), s.Score is { } sc ? tier(sc) : 0, s.To is null)).ToList();
         return (m, rows);
     }
 
@@ -130,6 +141,7 @@ public static class Managers
         {
             var clubs = m.Spells.Count(s => s.Score is not null);
             tip += $" · Career: {m.RatedMatches} rated matches at {clubs} {(clubs == 1 ? "club" : "clubs")}, average club strength {Js.RoundInt(level)}";
+            if (Gain(m) is { } gain) tip += $", {Signed(gain)} added to his clubs in all";
         }
         return tip;
     }

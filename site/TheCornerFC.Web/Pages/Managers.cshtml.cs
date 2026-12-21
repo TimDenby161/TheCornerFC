@@ -20,7 +20,11 @@ public sealed class ManagersModel(Database db) : PageModel
     {
         var siteTask = db.KeptDoc<SiteDoc>("site");
         var docTask = db.KeptDocOrNull<ManagersDoc>("managers", TimeSpan.FromMinutes(5));
-        await Task.WhenAll(siteTask, docTask);
+        var rankingsTask = db.KeptDocOrNull<Rankings>("rankings");
+        await Task.WhenAll(siteTask, docTask, rankingsTask);
+        // a rating takes the colour a club of that Current Strength has on the Clubs page
+        // (no colour if the club ranking can't be read)
+        Func<double, int> tier = rankingsTask.Result is { } rk ? Clubs.Tiers(Clubs.From(rk), "current") : _ => 0;
         // (none until the first export after this page went live: an empty list until then)
         var (site, doc) = (siteTask.Result, docTask.Result ?? new ManagersDoc([], [], 20));
         var asked = Request.Query["sort"].ToString();
@@ -29,8 +33,8 @@ public sealed class ManagersModel(Database db) : PageModel
         League = int.TryParse(Request.Query["c"], out var c) && Leagues.Any(l => l.Id == c) ? c : null;
         var who = Request.Query["w"].ToString();
         Who = Managers.Whos.Any(w => w.Key == who) ? who : "";
-        Rows = Managers.Rows(doc, site, League, Sort, Who);
-        Career = int.TryParse(Request.Query["m"], out var m) ? Managers.Career(doc, site, m) : null;
+        Rows = Managers.Rows(doc, site, League, Sort, Who, tier);
+        Career = int.TryParse(Request.Query["m"], out var m) ? Managers.Career(doc, site, m, tier) : null;
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Managers", "managers");
     }

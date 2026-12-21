@@ -25,7 +25,7 @@ public class ManagersTests
         var m = Manager(null) with { Start = null, Now = null, Change = null, Matches = 4, W = 2, D = 1, L = 1 };
         Assert.Equal("In charge since Jul 2024 · 2W 1D 1L in 4 matches", Managers.Tip(m));
         var spells = new List<ManagersDoc.Spell> { new(1, "A", "2020-01-01", "2022-01-01", 80, 1000, 10, 1005), new(2, "B", "2010-01-01", "2012-01-01", null, null, null, null) };
-        Assert.EndsWith(" · Career: 80 rated matches at 1 club, average club strength 1000",
+        Assert.EndsWith(" · Career: 80 rated matches at 1 club, average club strength 1000, +10 added to his clubs in all",
             Managers.Tip(Manager(null) with { Rating = 1005, Level = 1000, RatedMatches = 80, Spells = spells }));
     }
 
@@ -41,6 +41,19 @@ public class ManagersTests
         Assert.Null(m.Rating);
         Assert.Empty(m.Spells);
         Assert.Equal(["High", "Low"], Managers.Rows(doc, new SiteDoc("", [], [], null, null), null, "rating").Select(r => r.Name));
+    }
+
+    [Fact]
+    public void Career_gain_adds_up_every_rated_spell_and_skips_the_rest()
+    {
+        var spells = new List<ManagersDoc.Spell>
+        {
+            new(1, "A", "2024-01-01", null, 60, 1000, 40, 1020),
+            new(2, "B", "2021-01-01", "2023-06-01", 90, 900, -15, 892.5),
+            new(3, "C", "2020-01-01", "2020-12-01", 10, null, 300, null),    // too short to rate: left out
+        };
+        Assert.Equal(25, Managers.Gain(Manager(null) with { Spells = spells }));
+        Assert.Null(Managers.Gain(Manager(null)));
     }
 
     [Theory]
