@@ -55,7 +55,7 @@ public static class Managers
     public static readonly (string Key, string Label)[] Whos = [("", "Everyone"), ("club", "Club managers"),
         ("national", "National teams"), ("free", "Out of work")];
     public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
-        string Since, int Matches, string Record, int? Rating, int RatingTier, Strength? ClubStrength, int? Gain, string Tip,
+        string Since, int Matches, string Record, int? Rating, int RatingTier, Strength? ClubStrength, int? Gain, string Tip, string GainTip,
         string Status = "club", string TeamHref = "", string Meta = "");
 
     public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int LevelTier, int? Lift,
@@ -104,7 +104,7 @@ public static class Managers
         static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
         return sorted.Select((m, i) => new Row(i + 1, m.Coach, m.Name, m.Team, TeamName(m, site), m.League,
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
-            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), m.Status,
+            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), GainTip(m, site), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
             Meta(m, site))).ToList();
     }
@@ -125,6 +125,20 @@ public static class Managers
         _ => m.League is { } lg ? site.LeagueShort(lg) : "",
     };
 
+    static string SpellDates(ManagersDoc.Spell s) =>
+        $"{ShortMonth(s.From)} – {(s.To is { } to ? ShortMonth(to) : "now")}";
+
+    static string GainTip(ManagersDoc.Manager m, SiteDoc site)
+    {
+        if (m.Spells.Count == 0) return "No career history available.";
+        var lines = m.Spells.Select(s =>
+        {
+            var change = s.Score is not null && s.Lift is { } lift ? Signed(lift) : "unrated";
+            return $"{s.Club ?? site.TeamName(s.Team)} ({SpellDates(s)})  {change}";
+        });
+        return "Career +/- by club, adjusted for league movement\n" + string.Join("\n", lines);
+    }
+
     // One manager's career, newest first, or null when he isn't in the doc
     public static (ManagersDoc.Manager Manager, List<CareerRow> Rows)? Career(ManagersDoc doc, SiteDoc site, int coach,
         Func<double, int>? tier = null)
@@ -134,7 +148,7 @@ public static class Managers
         if (m is null) return null;
         static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
         var rows = m.Spells.Select(s => new CareerRow(s.Team, s.Club ?? site.TeamName(s.Team),
-            $"{ShortMonth(s.From)} – {(s.To is { } to ? ShortMonth(to) : "now")}",
+            SpellDates(s),
             s.Matches is { } n ? n.ToString() : "", R(s.Level), s.Level is { } lv ? tier(lv) : 0, R(s.Lift),
             R(s.Score), s.Score is { } sc ? tier(sc) : 0, s.To is null)).ToList();
         return (m, rows);

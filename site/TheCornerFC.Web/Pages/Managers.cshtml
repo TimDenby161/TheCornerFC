@@ -74,7 +74,7 @@
                 <th><span class="th-club">Manager</span></th>
                 <th title="The manager, his club and its league. Hover a row for his record and how the figures are made; click his name for his career.">Manager</th>
                 <th class="num sortable@(Model.Sort == "rating" ? " active" : "")" aria-sort="@(Model.Sort == "rating" ? "descending" : null)" title="His career: the average strength of the clubs he has managed while he ran them, plus how far he moved them (counting less the nearer the club was to the top), recent spells counting most. Click to sort."><a href="@Model.Address(sort: "rating")">Rating</a></th>
-                <th class="num sortable@(Model.Sort == "gain" ? " active" : "")" aria-sort="@(Model.Sort == "gain" ? "descending" : null)" title="His whole career: how far he moved each club he has run, less its league's own move, added up. Click to sort."><a href="@Model.Address(sort: "gain")">Career +/-</a></th>
+                <th class="num sortable@(Model.Sort == "gain" ? " active" : "")" aria-sort="@(Model.Sort == "gain" ? "descending" : null)" title="His whole career: how far he moved each club he has run, less its league's own move, added up. Hover a figure for the breakdown by club. Click to sort."><a href="@Model.Address(sort: "gain")">Career +/-</a></th>
                 <th class="num" title="Matches in charge at his current club, in every competition.">P</th>
                 <th class="num" title="His current club's strength when he took over and now (each averaged over up to 10 matches).">Strength</th>
                 <th class="num sortable@(Model.Sort == "adjusted" ? " active" : "")" aria-sort="@(Model.Sort == "adjusted" ? "descending" : null)" title="Current strength minus starting strength at this club. Click to sort."><a href="@Model.Address(sort: "adjusted")">Club +/-</a></th>
@@ -87,7 +87,7 @@
                         <td>@Markup.Crest(m.Team, m.Club, href: m.TeamHref)</td>
                         <td><div class="club-cell"><a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a> <span class="club-meta">@(m.Status == "free" ? "Last: " : "")<a class="nat-link" href="@m.TeamHref">@m.Club</a>@(m.Meta != "" ? $" · {m.Meta}" : "")</span></div></td>
                         <td class="num">@if (m.Rating is { } rt) { <span class="rel-chip rel-@m.RatingTier">@rt</span> } else { <text>–</text> }</td>
-                        <td class="num">@Markup.Move(m.Gain)</td>
+                        <td class="num" title="@m.GainTip">@Markup.Move(m.Gain)</td>
                         <td class="num">@(m.Status == "free" ? "–" : m.Matches.ToString())</td>
                         <td class="num">@(m.ClubStrength?.ToString() ?? "–")</td>
                         <td class="num">@Markup.Move(m.ClubStrength?.Change)</td>

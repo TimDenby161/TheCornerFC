@@ -181,6 +181,10 @@ public class ListPageTests
         Assert.Contains("Measured from Apr 2021", html);
         Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
         Assert.Contains(" 1151 (+51) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
+        var decoded = System.Net.WebUtility.HtmlDecode(html);
+        Assert.Contains("<td class=\"num\" title=\"Career +/- by club, adjusted for league movement\n" +
+            "Bayern München (Jul 2024 – now)  +35\nBurnley (Jul 2022 – May 2024)  +20\nAnderlecht (Aug 2020 – Jun 2022)  unrated\"", decoded);
+        Assert.Contains("Manchester United (Nov 2024 – now)  −20", decoded);
         Assert.Contains("id=\"manager-filters\" data-filter-menu", html);
         Assert.Contains("value=\"39\" class=\"filter-chip", html);
         Assert.Contains("1050 → 1025", System.Net.WebUtility.HtmlDecode(html));
