@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-21, to staging and to production.
 -- Ties at the top of the player lists (owner, 2026-12-21, MC-0089 and MC-0090): since MC-0082 every
 -- position's best regular shares the same Ability, and the lists ordered them by name. The owner
 -- chose to order players with the same Ability by their rank before the positions' spreads are
