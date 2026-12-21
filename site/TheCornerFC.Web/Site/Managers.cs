@@ -72,10 +72,10 @@ public static class Managers
             .OrderByDescending(x => x.Item3).ThenBy(x => x.Item2, StringComparer.Ordinal).ToList();
 
     // Career +/-: how far he moved each club he has run, less its league's own move, added up
-    // over every spell we can rate (null when there is none)
+    // over every spell with one, however short (null when there is none)
     public static double? Gain(ManagersDoc.Manager m)
     {
-        var lifts = m.Spells.Where(s => s.Score is not null).Select(s => s.Lift).OfType<double>().ToList();
+        var lifts = m.Spells.Select(s => s.Lift).OfType<double>().ToList();
         return lifts.Count > 0 ? lifts.Sum() : null;
     }
 
@@ -141,7 +141,7 @@ public static class Managers
         if (m.Spells.Count == 0) return "No career history available.";
         var lines = m.Spells.Select(s =>
         {
-            var change = s.Score is not null && s.Lift is { } lift ? Signed(lift) : "unrated";
+            var change = s.Lift is { } lift ? Signed(lift) : "no data";
             return $"{s.Club ?? site.TeamName(s.Team)} ({SpellDates(s)})  {change}";
         });
         return "Career +/- by club, adjusted for league movement\n" + string.Join("\n", lines);

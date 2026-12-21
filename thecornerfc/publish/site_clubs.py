@@ -302,8 +302,8 @@ MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches",
 # last rated job, last the day of its last match, his rating less MANAGER_IDLE_LOSS a year after
 # his first MANAGER_IDLE_GRACE years out)
 # each of "spells": [team, club name, from, to (None: still there), matches, level, lift, score],
-# newest first; level, lift and score None for a spell we can't rate (a club outside the data, a
-# spell before 2020, or one too short)
+# newest first; level, lift and score None for a spell we can't rate (a club outside the data or a
+# spell before 2020); a spell too short to rate has its lift but no level or score
 
 
 def _strength_move(rows, i):
@@ -678,9 +678,9 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             if j == len(rows) - 1 and current.get(coach, (None,))[0] == team:
                 to = None
             name = team_names.get(team)
-            if j - a + 1 < MANAGER_MIN_MATCHES:
-                listing.append([team, name, frm, to, j - i + 1, None, None, None])
-                continue
+            short = j - a + 1 < MANAGER_MIN_MATCHES
+            if short:
+                a = i                             # a short spell: its +/- over every match, burn-in or not
             level = sum(r[2] for r in rows[a:j + 1]) / (j - a + 1)
             before = [r[2] for r in rows[max(0, a - MANAGER_SMOOTH):a]] or [rows[a][1]]
             after = [r[2] for r in rows[max(a, j + 1 - MANAGER_SMOOTH):j + 1]]
@@ -689,6 +689,9 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             mean_drift, matched_drift = (peer_drift(team, league, rows[a][0], rows[j][0], sum(before) / len(before))
                                          if league is not None else (0.0, 0.0))
             lift = move - matched_drift           # the Career +/- shown: against clubs that started where his did
+            if short:                             # shown, but too short to count towards his rating
+                listing.append([team, name, frm, to, j - i + 1, None, round(lift, 1), None])
+                continue
             score = level + MANAGER_LIFT_WEIGHT * (move - mean_drift) * _lift_share(level)
             n = j - a + 1
             years = max(0.0, (now - rows[j][0]).days / 365.25)

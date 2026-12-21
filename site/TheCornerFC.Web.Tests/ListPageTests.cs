@@ -195,7 +195,7 @@ public class ListPageTests
         Assert.Contains(" 1151 (+51) · Clubs that started at its level +10", System.Net.WebUtility.HtmlDecode(html));
         var decoded = System.Net.WebUtility.HtmlDecode(html);
         Assert.Contains("<td class=\"num\" title=\"Career +/- by club, adjusted for league movement\n" +
-            "Bayern München (Jul 2024 – now)  +35\nBurnley (Jul 2022 – May 2024)  +20\nAnderlecht (Aug 2020 – Jun 2022)  unrated\"", decoded);
+            "Bayern München (Jul 2024 – now)  +35\nBurnley (Jul 2022 – May 2024)  +20\nAnderlecht (Aug 2020 – Jun 2022)  no data\"", decoded);
         Assert.Contains("Manchester United (Nov 2024 – now)  −20", decoded);
         Assert.Contains("id=\"manager-filters\" data-filter-menu", html);
         Assert.Contains("value=\"39\" class=\"filter-chip", html);

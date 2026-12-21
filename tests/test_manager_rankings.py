@@ -86,6 +86,9 @@ class ManagerTableTests(unittest.TestCase):
                 [m] = manager_table(club(1, ratings, start=self.start), {1: (7, "A", since)}, {LEAGUE}, NOW)
                 self.assertEqual([at(m, f) for f in ("matches", "start", "now", "change")], [n, 1100, 980, -120])
                 self.assertEqual(at(m, "rating") is None, n < MANAGER_MIN_MATCHES)
+                [spell] = at(m, "spells")                 # a short spell still shows its +/-
+                self.assertIsNotNone(spell[6])
+                self.assertEqual(spell[7] is None, n < MANAGER_MIN_MATCHES)
 
     def test_equal_windows_and_no_game_yet(self):
         rows = club(1, [900] * (self.n - 4) + [1020, 1000, 980, 990], start=self.start)
