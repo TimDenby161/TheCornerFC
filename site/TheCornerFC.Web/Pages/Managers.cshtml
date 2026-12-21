@@ -89,8 +89,8 @@
                         <td class="num">@if (m.Rating is { } rt) { <span class="rel-chip rel-@m.RatingTier">@rt</span> } else { <text>–</text> }</td>
                         <td class="num">@Markup.Move(m.Gain)</td>
                         <td class="num">@(m.Status == "free" ? "–" : m.Matches.ToString())</td>
-                        <td class="num">@(m.Start is { } st && m.Now is { } nw ? $"{st} → {nw}" : "–")</td>
-                        <td class="num">@Markup.Move(m.ClubChange)</td>
+                        <td class="num">@(m.ClubStrength?.ToString() ?? "–")</td>
+                        <td class="num">@Markup.Move(m.ClubStrength?.Change)</td>
                     </tr>
                 }
             </tbody>

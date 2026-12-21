@@ -55,7 +55,7 @@ public static class Managers
     public static readonly (string Key, string Label)[] Whos = [("", "Everyone"), ("club", "Club managers"),
         ("national", "National teams"), ("free", "Out of work")];
     public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
-        string Since, int Matches, string Record, int? Rating, int RatingTier, int? Start, int? Now, int? ClubChange, int? Gain, string Tip,
+        string Since, int Matches, string Record, int? Rating, int RatingTier, Strength? ClubStrength, int? Gain, string Tip,
         string Status = "club", string TeamHref = "", string Meta = "");
 
     public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int LevelTier, int? Lift,
@@ -75,9 +75,19 @@ public static class Managers
         return lifts.Count > 0 ? lifts.Sum() : null;
     }
 
-    // Use the same rounded endpoints as the visible arrow, including for sort and hover.
-    static int? ClubChange(ManagersDoc.Manager m) => m.Start is { } start && m.Now is { } now
-        ? Js.RoundInt(now) - Js.RoundInt(start) : null;
+    public sealed record Strength(double Start, double Now)
+    {
+        public double Change => Math.Round(Now - Start, 1);
+        public override string ToString() => $"{Start} → {Now}";
+    }
+
+    // Keep tenths if rounding would turn a gain or loss into a draw.
+    static Strength? ClubStrength(ManagersDoc.Manager m)
+    {
+        if (m.Start is not { } start || m.Now is not { } now) return null;
+        int before = Js.RoundInt(start), after = Js.RoundInt(now);
+        return before == after && start != now ? new(start, now) : new(before, after);
+    }
 
     // The table: one league's managers or everyone's, by career rating (the ranking), by his
     // career +/-, or by the move at his current club. A manager without the sort's figure goes
@@ -89,12 +99,12 @@ public static class Managers
         tier ??= _ => 0;
         var list = doc.Managers().Where(m => (leagues is null || m.League is int id && leagues.Contains(id)) && (who == "" || m.Status == who)).ToList();
         if (sort == "rating" && list.All(m => m.Rating is null)) sort = "adjusted";   // a doc from before career ratings
-        Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => m => ClubChange(m), "gain" => Gain, _ => m => m.Rating };
+        Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => m => ClubStrength(m)?.Change, "gain" => Gain, _ => m => m.Rating };
         var sorted = list.OrderBy(m => key(m) is null).ThenByDescending(m => key(m) ?? 0).ThenBy(m => m.Name, StringComparer.Ordinal);
         static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
         return sorted.Select((m, i) => new Row(i + 1, m.Coach, m.Name, m.Team, TeamName(m, site), m.League,
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
-            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, R(m.Start), R(m.Now), ClubChange(m), R(Gain(m)), Tip(m), m.Status,
+            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
             Meta(m, site))).ToList();
     }
@@ -136,8 +146,8 @@ public static class Managers
         var tip = m.Status == "free"
             ? $"Out of work since {ShortMonth(m.Last ?? "")} · after a year out his rating loses a tenth a year until he has a job"
             : $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches";
-        if (m.Start is { } start && m.Now is { } now && ClubChange(m) is { } change)
-            tip += $" · Club strength {Js.RoundInt(start)} → {Js.RoundInt(now)} ({Signed(change)})";
+        if (ClubStrength(m) is { } strength)
+            tip += $" · Club strength {strength} ({strength.Change:+0.#;−0.#;0})";
         if (m.LeagueChange is { } lc) tip += $" · Rest of the league {Signed(lc)}";
         if (m.From is { } from)
             tip += $" · Measured from {ShortMonth(from)}, once the club's rating had settled";

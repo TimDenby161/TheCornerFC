@@ -20,6 +20,13 @@ public class ManagersTests
     }
 
     [Fact]
+    public void Small_losses_keep_their_sign()
+    {
+        var m = Manager(null) with { Start = 1030.1, Now = 1030, Change = -0.1 };
+        Assert.Contains("1030.1 → 1030 (−0.1)", Managers.Tip(m));
+    }
+
+    [Fact]
     public void A_new_manager_has_no_club_strength_in_his_hover_and_a_rated_one_has_his_career()
     {
         var m = Manager(null) with { Start = null, Now = null, Change = null, Matches = 4, W = 2, D = 1, L = 1 };
