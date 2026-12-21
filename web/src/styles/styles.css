@@ -1622,6 +1622,20 @@
   [data-tab="predictedlineups"] .home-sub { margin-left: 0; margin-right: 0; }
   .plx-record { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
   .plx-record b { color: var(--good-text); }
+  /* the last round's score (owner 2026-12-21): total, percentage, and every match behind a button */
+  .plx-last-total { display: flex; align-items: center; gap: 10px; margin: 4px 0 10px; font-size: 15px; }
+  .plx-last-total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  .plx-last-total .xi-score { font-size: 13px; }
+  .plx-last-all > summary { display: inline-block; list-style: none; cursor: pointer; }
+  .plx-last-all > summary::-webkit-details-marker { display: none; }
+  .plx-last-all[open] > summary { margin-bottom: 8px; }
+  .plx-last-list { list-style: none; margin: 0; padding: 0; }
+  .plx-last-list li { border-top: 1px solid var(--gridline); }
+  .plx-last-list a { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 8px; padding: 8px 0; color: inherit; text-decoration: none; font-size: 14px; }
+  .plx-last-list i { font-style: normal; color: var(--text-muted); }
+  .plx-last-club { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-weight: 600; }
+  .plx-last-away { text-align: left; }
+  .plx-last-list .xi-score { padding: 1px 6px; font-variant-numeric: tabular-nums; }
   .plx-matches { list-style: none; margin: 8px 0 0; padding: 0; }
   .plx-match { padding: 12px 0; border-top: 1px solid var(--gridline); }
   .plx-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0; font-size: 15px; font-weight: 700; }

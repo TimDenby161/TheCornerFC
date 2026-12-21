@@ -42,6 +42,9 @@
         </div>
     }
 
+    static Microsoft.AspNetCore.Html.IHtmlContent Score(int? c) => new Microsoft.AspNetCore.Html.HtmlString(c is { } n
+        ? $"<span class=\"xi-score xi-score-{TheCornerFC.Web.Site.Cards.XiClass(n)}\" title=\"Starters the model predicted\">{n}/11</span>"
+        : "<span class=\"xi-score\">–</span>");
     static string Ab(double? rank) => rank is { } ab ? TheCornerFC.Web.Site.Js.RoundInt(ab).ToString() : "–";
     static string Tier(double? rank) => $"sp-ab rk-{TheCornerFC.Web.Site.ClubPage.RankTier(rank ?? 0)}";
 
@@ -87,6 +90,22 @@
     {
         <div class="stats-card plx-intro">
             <p class="plx-record"><b>@r.Average of 11</b> Premier League starters named correctly on average over the last @TheCornerFC.Web.Site.PredictedLineups.RecordDays days, across @r.LineUps line-ups, with 9 or more right in @r.NineOrMore. Every prediction is saved before kick-off: <a href="/lineups?c=39">see the line-up record</a>.</p>
+        </div>
+    }
+
+    @if (Model.Last is { } last)
+    {
+        <div class="stats-card plx-last">
+            <div class="stats-label">@(last.Round is { } lr ? $"Last round · Round {lr}" : "Last round")</div>
+            <p class="plx-last-total"><b>@last.Correct/@last.Of</b> starters predicted <span class="xi-score xi-score-@TheCornerFC.Web.Site.Cards.XiClass((int)Math.Round(11.0 * last.Correct / last.Of))">@last.Percent</span></p>
+            <details class="plx-last-all"><summary class="mt-btn">Show all @last.Matches.Count results</summary>
+                <ul class="plx-last-list">
+                    @foreach (var lm in last.Matches)
+                    {
+                        <li><a href="/match/@lm.Fixture/lineups"><span class="plx-last-club">@lm.Home.Name</span>@Score(lm.Home.Correct)<i>v</i>@Score(lm.Away.Correct)<span class="plx-last-club plx-last-away">@lm.Away.Name</span></a></li>
+                    }
+                </ul>
+            </details>
         </div>
     }
 

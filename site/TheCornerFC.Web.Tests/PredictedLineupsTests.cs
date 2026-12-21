@@ -41,6 +41,30 @@ public class PredictedLineupsTests
         Assert.Null(PredictedLineups.Record(null, Now));
     }
 
+    static JsonElement[] Side(int fixture, string kickoff, int team, int opponent, int home, int correct) =>
+        JsonSerializer.SerializeToElement(new object[] { fixture, kickoff, 39, team, opponent, home, correct }).EnumerateArray().ToArray();
+
+    [Fact]
+    public void The_last_round_totals_its_matches_starters_and_lists_each_match()
+    {
+        var d = new LiveDoc(Fields, [
+            Side(7, "2026-12-06T17:30:00Z", 40, 41, 1, 9), Side(7, "2026-12-06T17:30:00Z", 41, 40, 0, 8),
+            Side(6, "2026-12-06T15:00:00Z", 42, 43, 1, 11),                    // the away side has no row: not counted
+            Side(5, "2026-11-29T15:00:00Z", 44, 45, 1, 3), Side(5, "2026-11-29T15:00:00Z", 45, 44, 0, 3),   // another round
+        ]);
+        var site = new TheCornerFC.Web.Data.SiteDoc("", [], [], null, null);
+        var r = PredictedLineups.Last(d, site, [6, 7], 15, Now)!;
+        Assert.Equal(15, r.Round);
+        Assert.Equal((28, 33, "85%"), (r.Correct, r.Of, r.Percent));
+        Assert.Equal([6, 7], r.Matches.Select(m => m.Fixture));
+        Assert.Equal((42, 11, 43, (int?)null), (r.Matches[0].Home.Team, r.Matches[0].Home.Correct, r.Matches[0].Away.Team, r.Matches[0].Away.Correct));
+        // no round in the window: the ten fixtures last scored, without a round number
+        var f = PredictedLineups.Last(d, site, [], 15, Now)!;
+        Assert.Null(f.Round);
+        Assert.Equal(3, f.Matches.Count);
+        Assert.Null(PredictedLineups.Last(null, site, [6], 15, Now));
+    }
+
     [Fact]
     public void A_locked_answer_gives_no_eleven()
     {

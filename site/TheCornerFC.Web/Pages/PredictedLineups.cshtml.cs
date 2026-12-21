@@ -12,6 +12,7 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
     public int? RoundNo { get; private set; }
     public List<PredictedLineups.MatchXi> Matches { get; private set; } = [];
     public PredictedLineups.RecordLine? Record { get; private set; }
+    public PredictedLineups.LastRound? Last { get; private set; }
     public Home.XiSlide? Example { get; private set; }
     public bool Subscriber { get; private set; }
     public bool SignedIn { get; private set; }
@@ -47,7 +48,8 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
             try { Example = await Home.Xi(db, site, Data.Clubs.From(docTask.Result), visitor.Zone.Tz, now); }
             catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { Example = null; }
         }
-        if (answerTask.Result is { Matches: not null } answer && BeatTheModel.PreviewRound(ClubData.MatchRows(site, answer), now) is var (round, ms))
+        var windowRows = answerTask.Result is { Matches: not null } wa && site is not null ? ClubData.MatchRows(site, wa) : [];
+        if (answerTask.Result is { Matches: not null } answer && BeatTheModel.PreviewRound(windowRows, now) is var (round, ms))
         {
             RoundNo = round;
             var answers = new Dictionary<int, PredictedLineups.Answer?>();
@@ -76,6 +78,15 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                     players = ClubData.Players(site, pa.Rows).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
             }
             Matches = PredictedLineups.Round(ms, site, answers, now, players);
+        }
+        // the round before, scored from the record already read (no new database question)
+        if (site is not null)
+        {
+            int? lastNo = RoundNo is { } rn ? rn - 1 : null;
+            var lastIds = lastNo is { } ln
+                ? windowRows.Where(m => m.League == BeatTheModel.League && PredictedLineups.RoundOf(m.Round) == ln).Select(m => m.Id).ToList()
+                : [];
+            Last = PredictedLineups.Last(recTask.Result, site, lastIds, lastNo, now);
         }
         Response.Headers.CacheControl = SignedIn ? "private, no-store" : "public, max-age=60";
     }

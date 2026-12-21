@@ -47,6 +47,42 @@ public static class PredictedLineups
         return new(rows.Count, Js.ToFixed((double)rows.Sum(r => r.Correct) / rows.Count, 1), rows.Count(r => r.Correct >= 9));
     }
 
+    // The last Premier League round, scored (owner 2026-12-21: "how many I got right in the last
+    // round, the amount and the percentage", with a button for every match): each side's starters
+    // the model named before the team sheet, from the live record (the "lineups" doc the page
+    // already reads), totalled over the round. A side the record has no row for (no official XI)
+    // has Correct null and isn't counted.
+    public sealed record LastSide(int Team, string Name, int? Correct);
+    public sealed record LastMatch(int Fixture, string Kickoff, LastSide Home, LastSide Away);
+    public sealed record LastRound(int? Round, int Correct, int Of, string Percent, List<LastMatch> Matches);
+
+    public static int? RoundOf(string? r) =>
+        r is not null && System.Text.RegularExpressions.Regex.Match(r, @"(\d+)\s*$") is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
+
+    // fixtures: the round's matches where the window of matches has them; otherwise the ten
+    // Premier League fixtures last scored (a round's worth)
+    public static LastRound? Last(LiveDoc? d, SiteDoc site, IReadOnlyCollection<int> fixtures, int? round, DateTimeOffset now)
+    {
+        if (d is null || d.Available == false) return null;
+        var pl = LineupRecord.LiveRows(d).Where(r => r.League == BeatTheModel.League && r.Time <= now).ToList();
+        var ids = fixtures.Count > 0 ? fixtures.ToHashSet()
+            : pl.OrderByDescending(r => r.Time).Select(r => r.Fixture).Distinct().Take(10).ToHashSet();
+        if (fixtures.Count == 0) round = null;
+        var rows = pl.Where(r => ids.Contains(r.Fixture)).ToList();
+        if (rows.Count == 0) return null;
+        var matches = rows.GroupBy(r => r.Fixture).Select(g =>
+        {
+            var h = g.FirstOrDefault(r => r.Home != 0);
+            var a = g.FirstOrDefault(r => r.Home == 0);
+            var home = h?.Team ?? a!.Opponent;
+            var away = a?.Team ?? h!.Opponent;
+            return new LastMatch(g.Key, g.First().Kickoff, new(home, site.TeamName(home), h?.Correct), new(away, site.TeamName(away), a?.Correct));
+        }).OrderBy(m => m.Kickoff, StringComparer.Ordinal).ThenBy(m => m.Fixture).ToList();
+        var correct = rows.Sum(r => r.Correct);
+        var of = 11 * rows.Count;
+        return new(round, correct, of, $"{Js.RoundInt(100.0 * correct / of)}%", matches);
+    }
+
     // One club's predicted eleven from the answer, in team-sheet order; null where there is none or
     // it is locked
     public static List<Lineups.XiRow>? XiOf(Answer? a, int team) =>
