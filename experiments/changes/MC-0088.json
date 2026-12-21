@@ -1,0 +1,30 @@
+{
+ "id": "MC-0088",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "No rank above the best regular's",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "In MC-0082's matched spreads (spread_rank), a rank above his group's best regular that season is held at the best regular's rank of all, instead of going the same distance past it. Season ranks, current Ability, projections and position ranks.",
+  "why": "MC-0087: on 785 league minutes Kimmich (not a regular) was moved a point past the nine best regulars at the ceiling and first on the list; seven current-season non-regulars went past it, none in a complete season. The owner chose the cap.",
+  "how": "player_ratings.spread_rank; guide/player-ranks.md.",
+  "hypothesis": "As MC-0087: nobody ranked above the best regular of his season; regulars unchanged.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run no current-season player is above the highest regular's Ability; Kimmich at the ceiling with the other position-best players; regulars' ranks unchanged.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/spread_ceiling",
+   "model_version": null
+  }
+ },
+ "events": []
+}

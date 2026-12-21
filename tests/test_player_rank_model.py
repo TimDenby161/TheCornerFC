@@ -421,9 +421,9 @@ class SpreadMatchingTests(unittest.TestCase):
         mine, pooled = [60.0, 70.0, 80.0], [50.0, 60.0, 70.0, 80.0, 90.0]
         self.assertEqual(pr.spread_rank(70.0, mine, pooled), 70.0)
         self.assertEqual(pr.spread_rank(75.0, mine, pooled), 80.0)
-        self.assertEqual(pr.spread_rank(85.0, mine, pooled), 95.0)
+        self.assertEqual(pr.spread_rank(85.0, mine, pooled), 90.0)     # MC-0088: held at the best regular's
         self.assertEqual(pr.spread_rank(55.0, mine, pooled), 45.0)
-        self.assertEqual(pr.spread_rank(99.0, [10.0, 20.0], [50.0, 95.0]), 100.0)
+        self.assertEqual(pr.spread_rank(99.0, [10.0, 20.0], [50.0, 95.0]), 95.0)
 
     def test_every_group_gets_the_same_shares_and_keeps_its_order(self):
         rows, group_of = [], {}
@@ -443,7 +443,7 @@ class SpreadMatchingTests(unittest.TestCase):
         self.assertEqual(len(set(shares.values())), 1, shares)
         cb = [r for (p, _, r, _, _) in out if group_of[(p, 2026)] == "CB" and p != 999]
         self.assertEqual(cb, sorted(cb))
-        self.assertGreater(out[-1][2], max(cb))
+        self.assertEqual(out[-1][2], max(cb))               # MC-0088: held at the best regular's, not past
 
     def test_a_small_group_is_left_alone(self):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]

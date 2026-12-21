@@ -44,6 +44,12 @@
    "source": "experiments/spread_ceiling/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-21",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner chose the cap only (no tie-break, regular mark unchanged): a non-regular's rank carried from earlier seasons should not go past every regular, and nothing else moves. The registered next-season check could not decide (no rows)."
   }
  ]
 }

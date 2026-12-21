@@ -1376,11 +1376,13 @@ def _spread_maps(rows, group_of):
 
 def spread_rank(r, mine, pooled):
     """r's quantile among mine (interpolated between neighbours), as the same quantile of pooled;
-    beyond mine's ends, the same distance beyond pooled's."""
+    below mine's lowest, the same distance below pooled's; above mine's best, pooled's best
+    (MC-0088, the owner's decision: a non-regular whose rank is carried from earlier seasons
+    no longer goes past every regular, as Kimmich did on 785 minutes in December 2026)."""
     if r <= mine[0]:
         out = pooled[0] + r - mine[0]
     elif r >= mine[-1]:
-        out = pooled[-1] + r - mine[-1]
+        out = pooled[-1]
     else:
         i = bisect.bisect_right(mine, r) - 1
         q = (i + (r - mine[i]) / (mine[i + 1] - mine[i]) if mine[i + 1] > mine[i] else i) / (len(mine) - 1)
