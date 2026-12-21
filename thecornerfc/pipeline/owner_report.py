@@ -1,7 +1,9 @@
 """The owner's morning email: yesterday's visits, new accounts and paid subscribers, and the way
 in: how far the last 7 days' new accounts got (confirmed, played, joined a league, paid), yesterday
 in Beat the Model, the week's views of the pages that lead to an account (T-120), and the checkouts
-opened yesterday and in the last 7 days, finished or not (T-134).
+opened yesterday and in the last 7 days, finished or not (T-134); and how the models are doing
+(owner, 2026-12-21): the Scores model against the bookmakers by month, the predicted line-ups by
+week and the fantasy guesses by gameweek, with a bar chart for each in the HTML part.
 
     python -m thecornerfc report            # read the figures and email them
     python -m thecornerfc report --dry-run  # read them and print the email, send nothing
@@ -12,8 +14,11 @@ It reads production (one connection, read-only statements), asks Cloudflare's We
 yesterday's visits and Stripe for the week's checkout sessions (a read-only key), and sends one
 email through Resend. It writes nothing and calls no feed.
 """
+import html as htmllib
+import json
 import os
-from datetime import datetime, time, timedelta, timezone
+from collections import defaultdict
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import requests
@@ -327,7 +332,7 @@ def _plural(n, word):
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True):
+def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None):
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
     subject = (f"TheCorner FC, {day.day} {day:%b}: {visits_short}, "
@@ -355,6 +360,7 @@ def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True):
         "",
         *_way_in_lines(figures, pages, carts, stripe),
         "",
+        *(model_lines(models) + [""] if models is not None else []),
         "Visits and page views are Cloudflare Web Analytics' figures (sampled). Your own visits",
         "count too. Your own accounts are left out of the account and subscriber figures.",
     ]
@@ -376,9 +382,293 @@ def _week_lines(figures, week):
     return lines
 
 
-def send(subject, text, *, api_key, to, post=requests.post):
-    response = post(RESEND_EMAILS, json={"from": SENDER, "to": [to], "subject": subject, "text": text},
-                    headers={"Authorization": f"Bearer {api_key}"}, timeout=30)
+# ---------------------------------------------------------------------------------------------
+# How the models are doing (owner, 2026-12-21): the Scores model against the bookmakers by month,
+# the line-ups by week, and the fantasy guesses by gameweek, each with a chart and whether it is
+# getting better. Read from what production already holds: the Stats tab's and the Line-up
+# record's documents in site.docs (two rows the nightly export writes) and the owner's fantasy
+# record (fantasy_record.record, the query the FPL job runs). Nothing new is stored or fetched.
+
+PREMIER_LEAGUE = 39
+LINEUP_WEEKS = 12        # weeks of line-ups in the chart
+TREND_WEEKS = 4          # the last 4 weeks against the 4 before
+
+
+def model_figures(conn):
+    """{"scores": [...], "lineups": {...}, "fantasy": {...}}, each None when it can't be read."""
+    out = {"scores": None, "lineups": None, "fantasy": None}
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        docs = {key: body for key, body in conn.execute(
+            "select key, body from site.docs where key = any(%s)", [["stats", "lineups"]]).fetchall()}
+    docs = {k: json.loads(v) if isinstance(v, (str, bytes)) else v for k, v in docs.items()}
+    if docs.get("stats"):
+        out["scores"] = score_months(docs["stats"])
+    if docs.get("lineups"):
+        out["lineups"] = lineup_weeks(docs["lineups"])
+    try:
+        from ..fantasy_games.fantasy_record import record
+        with conn.transaction():
+            conn.execute("SET TRANSACTION READ ONLY")
+            (season,) = conn.execute("select max(season) from fantasy_prediction_snapshots").fetchone()
+            if season is not None:
+                out["fantasy"] = fantasy_weeks(record(conn, season))
+    except Exception:   # the fantasy part is lost, not the email; the logs are public, so no detail
+        out["fantasy"] = None
+    return out
+
+
+def score_months(stats):
+    """[(month "2026-11", matches, our log loss, bookmakers', our right %, bookmakers' right %)]
+    for every month with bookmakers' prices, oldest first, from the Stats tab's monthly rows."""
+    cols = stats.get("month_columns") or []
+    rows = (stats.get("monthly") or {}).get("all") or []
+    out = []
+    for r in rows:
+        m = dict(zip(cols, r))
+        if m.get("market_n") and m.get("model_ll") is not None and m.get("market_ll") is not None:
+            out.append((m["month"], m["market_n"], m["model_ll"], m["market_ll"],
+                        m["model_correct"], m["market_correct"]))
+    return out
+
+
+def lineup_weeks(doc, weeks=LINEUP_WEEKS):
+    """{"all": [(Monday, team line-ups, average right of 11)], "pl": the same for the Premier
+    League} for the last `weeks` weeks with any, club line-ups only (national teams left out),
+    and the whole record's averages ("all_avg", "pl_avg", "all_n", "pl_n")."""
+    fields = doc.get("fields") or []
+    at = {f: i for i, f in enumerate(fields)}
+    national = {k for k, v in (doc.get("leagues") or {}).items() if (v or {}).get("country") == "World"}
+    by_week = {"all": defaultdict(list), "pl": defaultdict(list)}
+    for r in doc.get("rows") or []:
+        league = r[at["league"]]
+        if str(league) in national:
+            continue
+        day = datetime.fromisoformat(r[at["kickoff"]]).date()
+        monday = day - timedelta(days=day.weekday())
+        by_week["all"][monday].append(r[at["correct"]])
+        if league == PREMIER_LEAGUE:
+            by_week["pl"][monday].append(r[at["correct"]])
+    out = {}
+    for key, wk in by_week.items():
+        everything = [x for xs in wk.values() for x in xs]
+        out[f"{key}_n"] = len(everything)
+        out[f"{key}_avg"] = sum(everything) / len(everything) if everything else None
+        out[key] = [(m, len(xs), sum(xs) / len(xs)) for m, xs in sorted(wk.items())][-weeks:]
+    return out
+
+
+def fantasy_weeks(rec):
+    """From the owner's fantasy record: {"model", "weeks": [(gameweek, players who played, average
+    miss in points for players we expected to play, our top 10's points we said, they scored)],
+    oldest first, final gameweeks only; "last": (gameweek, [(name, position, said, scored)]) for
+    the latest final gameweek's top 10 picks}."""
+    weeks, last = [], None
+    for w in sorted(rec.get("weeks") or [], key=lambda w: w["gw"]):
+        if not w.get("final"):
+            continue
+        rows = [r for r in w["rows"] if r[5] is not None]       # [id, name, pos, xp, mins, actual, played]
+        if not rows:
+            continue
+        expected = [r for r in rows if r[3] >= 2]
+        if not expected:
+            continue
+        miss = sum(abs(r[3] - r[5]) for r in expected) / len(expected) if expected else None
+        top = sorted(rows, key=lambda r: -r[3])[:10]
+        weeks.append((w["gw"], sum(1 for r in rows if r[6]), miss,
+                      sum(r[3] for r in top), sum(r[5] for r in top)))
+        last = (w["gw"], [(r[1], r[2], r[3], r[5]) for r in top])
+    return {"model": rec.get("model"), "weeks": weeks, "last": last}
+
+
+def _better(now, before, lower_is_better, unit=""):
+    """'getting better (x, was y)' or worse or level, in plain words."""
+    if now is None or before is None:
+        return ""
+    diff = now - before
+    if abs(diff) < 1e-9:
+        return "level with before"
+    good = diff < 0 if lower_is_better else diff > 0
+    return f"{'getting better' if good else 'getting worse'} ({_fmt(now)}{unit}, was {_fmt(before)}{unit})"
+
+
+def _fmt(x):
+    return f"{x:.4f}" if abs(x) < 0.1 else f"{x:.2f}"
+
+
+def _pooled(weeks):
+    """The average right of 11 over (Monday, line-ups, average) weeks, each line-up counting once."""
+    n = sum(w[1] for w in weeks)
+    return sum(w[1] * w[2] for w in weeks) / n if n else None
+
+
+def model_parts(models):
+    """Each model's part: [(key, headline lines, detail lines)]. The text email gives both; the
+    HTML gives the headline and then the chart for `key` in place of the detail."""
+    parts = []
+    scores = (models or {}).get("scores")
+    if scores:
+        month, n, ours, books, right, books_right = scores[-1]
+        gap = ours - books
+        head = [f"Scores model, {_month(month)} so far ({n:,} matches with prices): "
+                f"{'behind' if gap > 0 else 'ahead of'} the bookmakers by {abs(gap):.4f} log loss; "
+                f"right result {right:.1%} against their {books_right:.1%}"]
+        if len(scores) > 1:
+            before = scores[-2][2] - scores[-2][3]
+            head.append("Against the bookmakers: " + (
+                f"closer than {_month(scores[-2][0])} ({gap:+.4f}, was {before:+.4f})" if gap < before else
+                f"further away than {_month(scores[-2][0])} ({gap:+.4f}, was {before:+.4f})" if gap > before else
+                f"the same as {_month(scores[-2][0])}"))
+        parts.append(("scores", head, ["  every month (gap: lower is closer; minus means ahead): " + ", ".join(
+            f"{_month(m, short=True)} {o - b:+.4f}" for m, _, o, b, _, _ in scores)]))
+    else:
+        parts.append((None, ["Scores model: no months with bookmakers' prices could be read."], []))
+    lineups = (models or {}).get("lineups")
+    if lineups and lineups["all"]:
+        for key, name in (("pl", "Premier League"), ("all", "All clubs")):
+            weeks = lineups[key]
+            if not weeks:
+                continue
+            recent, before = weeks[-TREND_WEEKS:], weeks[-2 * TREND_WEEKS:-TREND_WEEKS]
+            parts.append((f"lineups_{key}",
+                          [f"Line-ups, {name}: {_pooled(recent):.2f} of 11 right over the last {len(recent)} weeks, "
+                           + (_better(_pooled(recent), _pooled(before), False) or "too new to compare")
+                           + f"; whole record {lineups[f'{key}_avg']:.2f} over {lineups[f'{key}_n']:,} team line-ups"],
+                          ["  by week: " + ", ".join(f"{m.day} {m:%b} {a:.2f} ({n})" for m, n, a in weeks)]))
+    else:
+        parts.append((None, ["Line-ups: the record could not be read."], []))
+    fantasy = (models or {}).get("fantasy")
+    if fantasy and fantasy["weeks"]:
+        weeks = fantasy["weeks"]
+        gw, played, miss, said, scored = weeks[-1]
+        last_gw, picks = fantasy["last"]
+        parts.append(("fantasy",
+                      [f"Fantasy, gameweek {gw}: players we expected to play missed by {miss:.2f} points on average"
+                       + (f", {_better(miss, weeks[-2][2], True)}" if len(weeks) > 1 and miss is not None else "")
+                       + f"; our top 10 picks: we said {said:.1f} points, they scored {scored}"],
+                      ["  by gameweek (average miss, lower is better): "
+                       + ", ".join(f"GW{w[0]} {w[2]:.2f}" for w in weeks if w[2] is not None),
+                       f"  our top 10 for gameweek {last_gw} (said > scored): "
+                       + ", ".join(f"{name} {xp:.1f} > {pts}" for name, _, xp, pts in picks)]))
+    else:
+        parts.append((None, ["Fantasy: no gameweek scored yet (scores come once FPL marks a gameweek final)."], []))
+    return parts
+
+
+def model_lines(models):
+    """The text email's part on the models: each one's latest figure, its trend and its rows."""
+    return ["How the models are doing"] + [line for _, head, detail in model_parts(models) for line in head + detail]
+
+
+def _month(m, short=False):
+    d = date(int(m[:4]), int(m[5:7]), 1)
+    return f"{d:%b}" if short else f"{d:%B %Y}"
+
+
+# The HTML email: the same lines, with a bar chart under each model (tables and coloured cells,
+# which Gmail shows; no images, nothing fetched)
+GOOD, BAD, GREY = "#1f8a4c", "#c0392b", "#8a8f98"
+
+
+def _bar_rows(items, scale, width=180, floor=0.0):
+    """Rows of a chart: (label, value, text, colour) -> table rows with a bar from `floor` (0, or
+    say 7 of 11 so that small changes show) to the value, `scale` being the full width's value."""
+    out = []
+    for label, value, text, colour in items:
+        px = max(2, round(max(0.0, abs(value) - floor) / (scale - floor) * width)) if scale > floor else 2
+        out.append(f'<tr><td style="padding:2px 8px 2px 0;white-space:nowrap;font-size:12px;color:#444">{htmllib.escape(label)}</td>'
+                   f'<td style="padding:2px 0;width:{width}px"><div style="background:{colour};height:12px;width:{px}px"></div></td>'
+                   f'<td style="padding:2px 0 2px 8px;font-size:12px;white-space:nowrap">{htmllib.escape(text)}</td></tr>')
+    return "".join(out)
+
+
+def _floor(weeks):
+    """Where the line-up bars start: 7 of 11, or a whole number below the worst week."""
+    return min(7, int(min(a for _, _, a in weeks)))
+
+
+def _chart(title, rows, note=""):
+    return (f'<p style="margin:14px 0 4px;font-weight:bold">{htmllib.escape(title)}</p>'
+            f'<table cellpadding="0" cellspacing="0" style="border-collapse:collapse">{rows}</table>'
+            + (f'<p style="margin:4px 0;font-size:12px;color:#666">{htmllib.escape(note)}</p>' if note else ""))
+
+
+def model_charts(models):
+    """{part key: chart HTML}, keyed as model_parts names them."""
+    parts = {}
+    scores = (models or {}).get("scores")
+    if scores:
+        gaps = [o - b for _, _, o, b, _, _ in scores]
+        scale = max(abs(g) for g in gaps) or 1
+        rows = _bar_rows([(_month(m), g, f"{'behind' if g > 0 else 'ahead'} {abs(g):.4f}  |  us {r:.1%}, them {br:.1%}",
+                           BAD if g > 0 else GOOD) for (m, _, _, _, r, br), g in zip(scores, gaps)], scale)
+        parts["scores"] = (_chart("Scores model against the bookmakers, by month",
+                            rows, "Bar = how far behind the bookmakers (log loss). Shorter is closer; green would mean ahead."))
+    lineups = (models or {}).get("lineups")
+    if lineups:
+        for key, name in (("pl", "Premier League"), ("all", "All clubs")):
+            weeks = lineups[key]
+            if weeks:
+                rows = _bar_rows([(f"w/c {m.day} {m:%b}", a, f"{a:.2f} of 11  ({n})",
+                                   GOOD if a >= lineups[f"{key}_avg"] else GREY) for m, n, a in weeks],
+                                 11, floor=_floor(weeks))
+                parts[f"lineups_{key}"] = (_chart(f"Predicted line-ups, {name}: starters right, by week", rows,
+                                    f"Green = above the whole record's {lineups[f'{key}_avg']:.2f}. (n) = team line-ups. Bars start at {_floor(weeks)} of 11, to show the changes."))
+    fantasy = (models or {}).get("fantasy")
+    if fantasy and fantasy["weeks"]:
+        weeks = [w for w in fantasy["weeks"] if w[2] is not None]
+        if weeks:
+            scale = max(w[2] for w in weeks)
+            rows = _bar_rows([(f"GW{gw}", miss, f"miss {miss:.2f}  |  top 10: said {said:.1f}, scored {scored}", GREY)
+                              for gw, _, miss, said, scored in weeks], scale)
+            parts["fantasy"] = _chart("Fantasy guesses: average miss per player, by gameweek", rows,
+                                      "Players we expected to play (2+ points). Shorter is better.")
+        last_gw, picks = fantasy["last"]
+        cells = "".join(f'<tr><td style="padding:2px 10px 2px 0;font-size:12px">{htmllib.escape(n)}</td>'
+                        f'<td style="padding:2px 10px 2px 0;font-size:12px;color:#666">{htmllib.escape(p or "")}</td>'
+                        f'<td style="padding:2px 10px 2px 0;font-size:12px">{xp:.1f}</td>'
+                        f'<td style="padding:2px 0;font-size:12px;color:{GOOD if pts >= xp else BAD}">{pts}</td></tr>'
+                        for n, p, xp, pts in picks)
+        parts["fantasy"] = parts.get("fantasy", "") + (f'<p style="margin:14px 0 4px;font-weight:bold">Our top 10 for gameweek {last_gw}</p>'
+                     '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
+                     '<tr><td style="font-size:11px;color:#888">Player</td><td></td>'
+                     '<td style="padding-right:10px;font-size:11px;color:#888">We said</td><td style="font-size:11px;color:#888">Scored</td></tr>'
+                     f'{cells}</table>')
+    return parts
+
+
+def compose_html(text, models):
+    """The email as HTML: the text's lines, with the models' part as each model's headline and
+    its chart (the charts stand in for the text's rows of figures)."""
+    body, skipping = [], False
+    charts = model_charts(models) if models is not None else {}
+    for line in text.rstrip("\n").split("\n"):
+        if line == "How the models are doing":
+            body.append('<h3 style="margin:18px 0 6px">How the models are doing</h3>')
+            for key, head, _ in model_parts(models):
+                body += [f'<div style="margin-top:10px">{htmllib.escape(h)}</div>' for h in head]
+                body.append(charts.get(key, ""))
+            skipping = True
+        elif skipping:
+            skipping = bool(line)        # the models' part ends at its blank line
+            if not skipping:
+                body.append('<div style="height:8px"></div>')
+        elif line in ("The way in", "The last 7 days, against the 7 before"):
+            body.append(f'<h3 style="margin:18px 0 6px">{htmllib.escape(line)}</h3>')
+        elif not line:
+            body.append('<div style="height:8px"></div>')
+        else:
+            body.append(f'<div>{htmllib.escape(line)}</div>')
+    return ('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>'
+            '<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;line-height:1.45;'
+            f'color:#222;max-width:640px">{"".join(body)}</div></body></html>')
+
+
+def send(subject, text, *, api_key, to, html=None, post=requests.post):
+    message = {"from": SENDER, "to": [to], "subject": subject, "text": text}
+    if html:
+        message["html"] = html
+    response = post(RESEND_EMAILS, json=message, headers={"Authorization": f"Bearer {api_key}"}, timeout=30)
     if response.status_code >= 300:
         raise RuntimeError(f"Resend refused the email (HTTP {response.status_code})")
 
@@ -395,6 +685,10 @@ def run(dry_run=False):
     try:
         figures = database_figures(conn, start, end)
         owners = owner_ids(conn)
+        try:
+            models = model_figures(conn)
+        except Exception:   # the models' part is lost, not the email (the logs are public: no detail)
+            models = {"scores": None, "lineups": None, "fantasy": None}
     finally:
         conn.close()
     web = visits(start, end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
@@ -408,11 +702,12 @@ def run(dry_run=False):
                        site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
     stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
     carts = checkouts(start, end, key=stripe_key, owners=owners)
-    subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key))
+    subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models)
+    html = compose_html(text, models)
     if dry_run:
         print(subject, text, sep="\n\n")
         return
-    send(subject, text, api_key=api_key, to=to)
+    send(subject, text, api_key=api_key, to=to, html=html)
     # Nothing else: the logs are public
     print("Report sent" + ("" if web else " (without visits: Cloudflare couldn't be read)")
           + ("" if week else " (without the week's visits: Cloudflare couldn't be read)")

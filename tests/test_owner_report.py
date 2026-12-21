@@ -1,3 +1,4 @@
+import json
 import unittest
 from datetime import date, datetime, timezone
 
@@ -232,6 +233,88 @@ class OwnerReportTests(unittest.TestCase):
             owner_report.send("s", "t", api_key="k", to="owner@example.com", post=post)
         self.assertEqual(sent["to"], ["owner@example.com"])
         self.assertTrue(sent["from"].endswith("@thecornerfc.com>"))
+
+    def test_the_html_part_goes_with_the_text(self):
+        sent = {}
+
+        def post(url, json, headers, timeout):
+            sent.update(json)
+            return Response(status=200)
+
+        owner_report.send("s", "t", api_key="k", to="owner@example.com", html="<p>h</p>", post=post)
+        self.assertEqual((sent["text"], sent["html"]), ("t", "<p>h</p>"))
+
+
+STATS = {"month_columns": ["month", "n", "correct", "log_loss", "brier", "market_n", "model_ll", "market_ll",
+                           "model_correct", "market_correct"],
+         "monthly": {"all": [["2026-08", 900, 0.5, 1.0, 0.6, 0, None, None, None, None],
+                             ["2026-10", 900, 0.5, 0.99, 0.6, 800, 0.99, 0.97, 0.5, 0.52],
+                             ["2026-11", 900, 0.5, 0.96, 0.6, 850, 0.96, 0.945, 0.51, 0.53]]}}
+LINEUPS = {"fields": ["fixture", "kickoff", "league", "team", "opponent", "home", "correct"],
+           "leagues": {"39": {"country": "England"}, "10": {"country": "World"}},
+           "rows": [[1, "2026-11-03T15:00:00+00:00", 39, 1, 2, 1, 8], [1, "2026-11-03T15:00:00+00:00", 39, 2, 1, 0, 9],
+                    [2, "2026-11-12T15:00:00+00:00", 140, 3, 4, 1, 7], [3, "2026-11-12T15:00:00+00:00", 10, 5, 6, 1, 2],
+                    [4, "2026-11-17T15:00:00+00:00", 39, 1, 7, 1, 10]]}
+RECORD = {"model": "v1", "weeks": [
+    {"gw": 16, "final": True, "rows": [[1, "A", "FWD", 6.0, 90, 2, 90], [2, "B", "MID", 3.0, 90, 3, 90],
+                                       [3, "C", "DEF", 1.0, 10, None, None]]},
+    {"gw": 17, "final": True, "rows": [[1, "A", "FWD", 6.0, 90, 5, 90], [2, "B", "MID", 3.0, 90, 4, 90]]},
+    {"gw": 18, "final": False, "rows": [[1, "A", "FWD", 6.0, 90, 1, 30]]}]}
+
+
+class ModelReportTests(unittest.TestCase):
+    def models(self):
+        return {"scores": owner_report.score_months(STATS), "lineups": owner_report.lineup_weeks(LINEUPS),
+                "fantasy": owner_report.fantasy_weeks(RECORD)}
+
+    def test_scores_keep_only_months_with_bookmakers_prices(self):
+        self.assertEqual([m[0] for m in owner_report.score_months(STATS)], ["2026-10", "2026-11"])
+
+    def test_lineups_by_week_leave_national_teams_out(self):
+        weeks = owner_report.lineup_weeks(LINEUPS)
+        self.assertEqual([(m.isoformat(), n, a) for m, n, a in weeks["pl"]],
+                         [("2026-11-02", 2, 8.5), ("2026-11-16", 1, 10.0)])
+        self.assertEqual(weeks["all_n"], 4)
+        self.assertAlmostEqual(weeks["all_avg"], 8.5)
+
+    def test_fantasy_scores_final_gameweeks_only(self):
+        f = owner_report.fantasy_weeks(RECORD)
+        self.assertEqual([w[0] for w in f["weeks"]], [16, 17])
+        self.assertAlmostEqual(f["weeks"][0][2], (4 + 0) / 2)    # misses of 4 and 0 for players expected 2+
+        self.assertEqual(f["last"][0], 17)
+        self.assertEqual(f["last"][1][0], ("A", "FWD", 6.0, 5))
+
+    def test_the_email_says_whether_each_model_is_getting_better(self):
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, models=self.models())
+        self.assertIn("behind the bookmakers by 0.0150 log loss", text)
+        self.assertIn("closer than October 2026", text)
+        self.assertIn("Line-ups, Premier League:", text)
+        self.assertIn("players we expected to play missed by 1.00 points on average, getting better", text)
+        html = owner_report.compose_html(text, self.models())
+        self.assertIn("Scores model against the bookmakers, by month", html)
+        self.assertIn("Our top 10 for gameweek 17", html)
+        self.assertLess(html.index("Our top 10"), html.index("Visits and page views"))
+
+    def test_nothing_read_still_says_so(self):
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None,
+                                       models={"scores": None, "lineups": None, "fantasy": None})
+        self.assertIn("Fantasy: no gameweek scored yet", text)
+        self.assertNotIn("How the models", owner_report.compose(date(2026, 11, 23), FIGURES, None)[1])
+
+    def test_the_models_are_only_read(self):
+        class Docs(Connection):
+            def fetchall(self):
+                return [("stats", STATS), ("lineups", json.dumps(LINEUPS))]
+
+            def fetchone(self):
+                return (None,)
+
+        conn = Docs()
+        models = owner_report.model_figures(conn)
+        self.assertEqual(conn.statements[0][0], "SET TRANSACTION READ ONLY")
+        self.assertTrue(all(s.strip().lower().startswith(("select", "set transaction read only")) for s, _ in conn.statements))
+        self.assertEqual(len(models["scores"]), 2)
+        self.assertIsNone(models["fantasy"])
 
 
 if __name__ == "__main__":
