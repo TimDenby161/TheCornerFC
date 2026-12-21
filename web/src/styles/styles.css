@@ -596,7 +596,7 @@
   @container (max-width: 499px) {
     table.leaderboard.players .pn-full { display: none; }
     table.leaderboard.players .pn-short { display: inline; }
-    table.leaderboard.players .pl-club { display: none; }     /* club and league: the badge shows the club */
+    table.leaderboard.players .pl-club { display: none; }     /* his league */
   }
   /* the smallest phones: the club badge too, so the name has room */
   @container (max-width: 349px) { table.leaderboard.players:not(.years) .pl-cell :is(.pl-badge-link, .pl-badge) { display: none; } }

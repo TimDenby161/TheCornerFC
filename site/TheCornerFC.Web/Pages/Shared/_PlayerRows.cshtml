@@ -33,7 +33,7 @@
             @if (p.Team is { } team && p.TeamName is not null){<a class="pl-badge-link" href="/club/@team" title="@p.TeamName" aria-label="@p.TeamName">@Markup.Crest(team, p.TeamName, "club-logo pl-badge", kit: kits.Kit(team))</a>}else{<span class="club-logo pl-badge" title="Club not known"></span>}
             <div class="pl-text">
                 <div class="pl-name"><a class="player-link" href="@href" title="@p.Name"><span class="pn-full">@p.Name</span><span class="pn-short">@p.Short</span></a>@if (!string.IsNullOrEmpty(p.Nat)){if (p.Flag is not null){<a class="pl-flag" href="@Menu.PageHref("nation", p.Nat)" title="@p.Nat" aria-label="@p.Nat national team"><img class="flag" src="https://flagcdn.com/w40/@(p.Flag).png" alt="" loading="lazy" /></a>}else{<a class="nat-link" href="@Menu.PageHref("nation", p.Nat)">@p.Nat</a>}}</div>
-                <div class="pl-club">@(p.TeamName ?? "Club not known")@(p.League != "" ? $" · {p.League}" : "")</div>
+                <div class="pl-club">@p.League</div>
             </div>
         </div></td>
         <td class="num">@p.Pos</td>
