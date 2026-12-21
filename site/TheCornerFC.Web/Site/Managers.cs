@@ -170,7 +170,7 @@ public static class Managers
             : $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches";
         if (ClubStrength(m) is { } strength)
             tip += $" · Club strength {strength} ({strength.Change:+0.#;−0.#;0})";
-        if (m.LeagueChange is { } lc) tip += $" · Rest of the league {Signed(lc)}";
+        if (m.LeagueChange is { } lc) tip += $" · Clubs that started at its level {Signed(lc)}";
         if (m.From is { } from)
             tip += $" · Measured from {ShortMonth(from)}, once the club's rating had settled";
         if (m.Rating is not null && m.Level is { } level)

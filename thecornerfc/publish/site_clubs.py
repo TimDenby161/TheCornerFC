@@ -321,6 +321,25 @@ def _strength_move(rows, i):
     return start, now, now - start
 
 
+def _expected_drift(peers, level):
+    """What a club starting at `level` would have moved over the same dates, from its league's
+    other clubs' (start, move) pairs: a straight line fitted through them, read at that level
+    (kept inside the peers' range), or None with under MANAGER_MIN_PEERS of them. Not the plain
+    average: ratings regress to the mean, so the strongest clubs drift down and promoted ones up,
+    and a top club measured against the whole league's average would be blamed for it (Arsenal
+    from 2021 held its level as the clubs around it fell, and read -33)."""
+    if len(peers) < MANAGER_MIN_PEERS:
+        return None
+    mx = sum(s for s, _ in peers) / len(peers)
+    my = sum(m for _, m in peers) / len(peers)
+    var = sum((s - mx) ** 2 for s, _ in peers)
+    if not var:
+        return my
+    slope = sum((s - mx) * (m - my) for s, m in peers) / var
+    level = min(max(level, min(s for s, _ in peers)), max(s for s, _ in peers))
+    return my + slope * (level - mx)
+
+
 def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), team_names=None,
                   national=frozenset(), coach_names=None):
     """The Managers page's rows (MANAGER_FIELDS), best career rating first.
@@ -339,8 +358,10 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
     already checks against the line-ups). league_ids: the competitions that are leagues.
 
     Show current jobs from appointment, including a first job with no career score yet.
-    The career minimum and burn-in still apply to manager_careers. The page shows the
-    direct change at the current club. Keep the league adjustment for older clients."""
+    The career minimum still applies only to manager_careers. A job that began inside the
+    club's first MANAGER_BURN_IN rated matches is measured from the match after them (`from`),
+    as its career spell is. The page shows the direct change at the current club; the league
+    change (the move expected at the club's starting level, _expected_drift) is in its hover."""
     by_team = defaultdict(list)       # team -> [(kickoff, before, after, is_home, hg, ag, league)]
     for r in rank_rows:
         by_team[r[1]].append((r[3], r[6], r[7], r[4], r[9], r[10], r[11]))
@@ -356,13 +377,14 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
             league_now[team] = league
             members[league].append(team)
 
-    def league_change(team, frm):
+    def league_change(team, frm, level):
         moves = []
         for peer in members.get(league_now.get(team), []):
             i = bisect_left(kicks[peer], frm)
             if peer != team and MANAGER_BURN_IN <= i < len(kicks[peer]):
-                moves.append(_strength_move(by_team[peer], i)[2])
-        return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else None
+                start, _, move = _strength_move(by_team[peer], i)
+                moves.append((start, move))
+        return _expected_drift(moves, level)
 
     # (an id of 0 is the feed's blank, not a manager)
     lineups = [l for l in lineups if l[2]]
@@ -390,9 +412,16 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
     def current_row(team, coach, name, since, i, rating, level, rated, spells):
         rows = by_team[team]
         spell = rows[i:]
-        start, strength, change = _strength_move(rows, i)
-        drift = league_change(team, rows[i][0]) if spell else None
-        return [coach, name, team, league_now.get(team), since, None, len(spell), *_record(spell),
+        # A spell that began while the club's rating was still settling from its league's starting
+        # level is measured from the first match after the burn-in, as its career spell is: the
+        # starting level is a guess, not the club (Arteta read 1150 -> 1075 from Arsenal's seed).
+        a = max(i, 0 if team in national else MANAGER_BURN_IN)
+        if a >= len(rows):
+            a = i                     # the club has not settled yet: the move from his first match
+        start, strength, change = _strength_move(rows, a)
+        drift = league_change(team, rows[a][0], start) if spell else None
+        frm = rows[a][0].date().isoformat() if a > i else None
+        return [coach, name, team, league_now.get(team), since, frm, len(spell), *_record(spell),
                 round(start, 1), round(strength, 1), round(change, 1), _r(drift, 1),
                 round(change - (drift or 0), 1), rating, level, rated, spells,
                 "national" if team in national else "club", None]
@@ -528,9 +557,10 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
 
     A spell is rated from its matches after the club's first MANAGER_BURN_IN (its rating still
     settling), if at least MANAGER_MIN_MATCHES remain: level, the club's average strength over
-    them; lift, its move across them (each end MANAGER_SMOOTH matches, as _strength_move) less
-    the average move of the other clubs in its league over the same dates; score, level +
-    MANAGER_LIFT_WEIGHT x lift x _lift_share(level): a move counts in full at a club with room to
+    them; lift (Career +/-), its move across them (each end MANAGER_SMOOTH matches, as
+    _strength_move) less what the other clubs in its league that started at its level moved over
+    the same dates (_expected_drift); score, level + MANAGER_LIFT_WEIGHT x (the move less the
+    league's average move) x _lift_share(level): a move counts in full at a club with room to
     rise, and less the nearer the club is to the top, where it can only hold or fall. A club's
     level is the main thing: a good job at a top club beats a good job at a small one. The rating
     is the scores' average, each spell weighted by its rated matches and halved for every
@@ -617,7 +647,7 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             if r[6] in league_ids:
                 played[r[6]].add(team)
 
-    def peer_drift(team, league, t0, t1):
+    def peer_drift(team, league, t0, t1, level):
         moves = []
         for peer in played.get(league, ()):
             if peer == team:
@@ -630,8 +660,13 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
                 continue
             before = [r[2] for r in prow[i0 - MANAGER_SMOOTH:i0]]
             after = [r[2] for r in prow[max(i0, i1 - MANAGER_SMOOTH):i1]]
-            moves.append(sum(after) / len(after) - sum(before) / len(before))
-        return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else 0.0
+            start = sum(before) / len(before)
+            moves.append((start, sum(after) / len(after) - start))
+        if len(moves) < MANAGER_MIN_PEERS:
+            return 0.0, 0.0
+        # (the league's average move, for the score, as the owner tuned the rating on it;
+        # the move expected at this club's level, for the +/- shown)
+        return sum(m for _, m in moves) / len(moves), _expected_drift(moves, level)
 
     out, seen = {}, {}
     for coach in set(spells) | set(jobs):
@@ -649,11 +684,12 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             level = sum(r[2] for r in rows[a:j + 1]) / (j - a + 1)
             before = [r[2] for r in rows[max(0, a - MANAGER_SMOOTH):a]] or [rows[a][1]]
             after = [r[2] for r in rows[max(a, j + 1 - MANAGER_SMOOTH):j + 1]]
-            lift = sum(after) / len(after) - sum(before) / len(before)
+            move = sum(after) / len(after) - sum(before) / len(before)
             league = league_of(team, a, j)
-            if league is not None:
-                lift -= peer_drift(team, league, rows[a][0], rows[j][0])
-            score = level + MANAGER_LIFT_WEIGHT * lift * _lift_share(level)
+            mean_drift, matched_drift = (peer_drift(team, league, rows[a][0], rows[j][0], sum(before) / len(before))
+                                         if league is not None else (0.0, 0.0))
+            lift = move - matched_drift           # the Career +/- shown: against clubs that started where his did
+            score = level + MANAGER_LIFT_WEIGHT * (move - mean_drift) * _lift_share(level)
             n = j - a + 1
             years = max(0.0, (now - rows[j][0]).days / 365.25)
             w = n * 0.5 ** (years / MANAGER_HALF_LIFE)

@@ -94,12 +94,38 @@ class ManagerTableTests(unittest.TestCase):
         [m] = manager_table(rows, {1: (7, "A", NOW.date())}, {LEAGUE}, NOW)
         self.assertEqual((at(m, "matches"), at(m, "start"), at(m, "now")), (0, 990, 990))
 
-    def test_club_change_uses_all_matches_but_career_rating_still_needs_settled_matches(self):
+    def test_a_job_from_before_the_club_settled_is_measured_from_after_the_burn_in(self):
+        # Arteta: in charge before the data began, so the club's first ratings are its league's
+        # starting level, not the club: both his figures start after the burn-in
         ratings = [1150.0 - n for n in range(self.n)]
         [m] = manager_table(club(1, ratings, start=self.start), {1: (7, "A", date(2015, 7, 1))}, {LEAGUE}, NOW)
         self.assertEqual(at(m, "matches"), self.n)
-        self.assertEqual(at(m, "start"), 1150)
+        settled = MANAGER_BURN_IN - (MANAGER_SMOOTH + 1) / 2
+        self.assertEqual(at(m, "start"), 1150 - settled)
+        self.assertEqual(at(m, "from"), (self.start + timedelta(weeks=MANAGER_BURN_IN)).date().isoformat())
         self.assertEqual(at(m, "rated_matches"), self.n - MANAGER_BURN_IN)
+        [spell] = at(m, "spells")
+        self.assertEqual(spell[6], at(m, "change"))       # one club, no league: the two +/- agree
+
+    def test_a_club_too_new_to_settle_is_measured_from_his_first_match(self):
+        rows = club(1, [1000.0] * 10 + [1050.0] * 10, start=NOW - timedelta(weeks=20))
+        [m] = manager_table(rows, {1: (7, "A", rows[0][3].date())}, {LEAGUE}, NOW)
+        self.assertEqual((at(m, "start"), at(m, "now"), at(m, "from")), (1000, 1050, None))
+
+    def test_the_league_change_is_what_clubs_at_his_level_did(self):
+        # top clubs fall and weak ones rise (regression to the mean): a top club that held its
+        # level beat the clubs around it, though the league's average rose (Arsenal read -33)
+        took_over = 60
+        def mover(team, start, end):
+            return club(team, [start] * took_over + [end] * (self.n - took_over), start=self.start)
+        peers = [mover(2, 1150, 1050), mover(3, 1140, 1060), mover(4, 900, 1100), mover(5, 880, 1060)]
+        rows = mover(1, 1100, 1100) + [r for p in peers for r in p]
+        [m] = manager_table(rows, {1: (7, "A", date(2015, 7, 1))}, {LEAGUE}, NOW)
+        self.assertLess(at(m, "league_change"), -30)       # the league's plain average is +45
+        [spell] = at(m, "spells")
+        self.assertGreater(spell[6], 30)                   # Career +/-: he beat clubs at his level
+        mean = (-100 - 80 + 200 + 180) / 4
+        self.assertEqual(spell[7], round(1100 + MANAGER_LIFT_WEIGHT * (0 - mean) * _lift_share(1100), 1))   # the score keeps the league average
 
     def test_peers_still_settling_are_not_counted(self):
         took_over = 60

@@ -192,7 +192,7 @@ public class ListPageTests
         Assert.Contains("<span class=\"form-up\">+51</span>", html);
         Assert.Contains("Measured from Apr 2021", html);
         Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
-        Assert.Contains(" 1151 (+51) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains(" 1151 (+51) · Clubs that started at its level +10", System.Net.WebUtility.HtmlDecode(html));
         var decoded = System.Net.WebUtility.HtmlDecode(html);
         Assert.Contains("<td class=\"num\" title=\"Career +/- by club, adjusted for league movement\n" +
             "Bayern München (Jul 2024 – now)  +35\nBurnley (Jul 2022 – May 2024)  +20\nAnderlecht (Aug 2020 – Jun 2022)  unrated\"", decoded);
