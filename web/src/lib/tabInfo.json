@@ -97,7 +97,7 @@
 		"key": [
 			[
 				"Rating",
-				"His career: the average strength of each club he has managed while he ran it, plus half of how far he moved it (less his league's own move), recent spells counting most. A short career is pulled towards the average manager's, so one good season can't top the list. National teams count too, on the same scale as clubs, and the rating is coloured as a club of that strength is on the Clubs page. A good job at a top club beats a good job at a small one. Out of work, a manager loses a tenth of his rating a year. Click a name for his career, club by club."
+				"His career: the average strength of each club he has managed while he ran it, plus a quarter of how far he moved it (less his league's own move), recent spells counting most. A short career is pulled towards the average manager's, so one good season can't top the list. National teams count too, on the same scale as clubs, and the rating is coloured as a club of that strength is on the Clubs page. A good job at a top club beats a good job at a small one. Out of work, a manager loses a tenth of his rating a year. Click a name for his career, club by club."
 			],
 			[
 				"Career +/-",

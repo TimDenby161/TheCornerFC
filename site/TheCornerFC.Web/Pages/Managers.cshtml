@@ -30,7 +30,7 @@
                 <th class="num" title="Matches in charge that we have, in every competition.">P</th>
                 <th class="num col-gap" title="The club's average strength while he was in charge.">Strength</th>
                 <th class="num" title="How far the club's strength moved while he was in charge, less how far the rest of its league moved.">+/-</th>
-                <th class="num col-gap" title="Strength plus half the +/-: what the spell adds to his rating. Blank for a spell we can't rate: before 2020, at a club outside our data, or too short.">Score</th>
+                <th class="num col-gap" title="Strength plus a quarter of the +/-: what the spell adds to his rating. Blank for a spell we can't rate: before 2020, at a club outside our data, or too short.">Score</th>
             </tr></thead>
             <tbody>
                 @foreach (var s in career.Rows)
@@ -68,7 +68,7 @@
                 <th title="Position in this list, in the current sort order.">#</th>
                 <th><span class="th-club">Manager</span></th>
                 <th title="The manager, his club and its league. Hover a row for his record and how the figures are made; click his name for his career.">Manager</th>
-                <th class="num sortable@(Model.Sort == "rating" ? " active" : "")" aria-sort="@(Model.Sort == "rating" ? "descending" : null)" title="His career: the average strength of the clubs he has managed while he ran them, plus half of how far he moved them, recent spells counting most. Click to sort."><a href="@Model.Address(sort: "rating")">Rating</a></th>
+                <th class="num sortable@(Model.Sort == "rating" ? " active" : "")" aria-sort="@(Model.Sort == "rating" ? "descending" : null)" title="His career: the average strength of the clubs he has managed while he ran them, plus a quarter of how far he moved them, recent spells counting most. Click to sort."><a href="@Model.Address(sort: "rating")">Rating</a></th>
                 <th class="num sortable@(Model.Sort == "gain" ? " active" : "")" aria-sort="@(Model.Sort == "gain" ? "descending" : null)" title="His whole career: how far he moved each club he has run, less its league's own move, added up. Click to sort."><a href="@Model.Address(sort: "gain")">Career +/-</a></th>
                 <th class="num col-gap" title="Matches in charge at his current club, in every competition.">P</th>
                 <th class="num col-gap" title="His current club's strength when he took over and now (each an average over 10 matches).">Strength</th>
