@@ -6,7 +6,7 @@ import re
 import shutil
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from .. import config
@@ -259,17 +259,25 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None, squad=None):
 
 
 
-# Manager rankings (.export/managers.json, the Managers page): each current manager by how far
-# his club's Current Strength has moved since he took over, less how far the rest of its league
-# moved over the same dates.
+# Manager rankings (.export/managers.json, the Managers page): each current manager by his
+# career, every spell (at every club we rate) scored by how strong the club was while he ran it
+# plus part of how far he moved it, and, as a second sort, by how far his current club's Current
+# Strength has moved since he took over, less how far the rest of its league moved.
 MANAGER_MIN_MATCHES = 20     # matches in charge before a manager is ranked: about half a season
 MANAGER_BURN_IN = 38         # a club's first rated matches, while its rating settles from its
                              # league's starting level: a spell is measured from after them
 MANAGER_SMOOTH = 10          # each end is the club's average strength over this many matches
 MANAGER_ACTIVE_DAYS = 150    # the club has played within this (a summer break is ~90 days)
 MANAGER_MIN_PEERS = 3        # league clubs needed to measure the league's own drift
+MANAGER_LIFT_WEIGHT = 0.5    # a spell's score: the club's average strength + this x its league-adjusted move
+MANAGER_GAP = 3              # matches under someone else inside one manager's spell still his (a ban, a caretaker)
+MANAGER_HALF_LIFE = 4.0      # years: a spell that ended this long ago counts half as much as one running now
 MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches", "w", "d", "l",
-                  "start", "now", "change", "league_change", "adjusted"]
+                  "start", "now", "change", "league_change", "adjusted",
+                  "rating", "level", "rated_matches", "spells"]
+# each of "spells": [team, club name, from, to (None: still there), matches, level, lift, score],
+# newest first; level, lift and score None for a spell we can't rate (a club outside the data, a
+# spell before 2020, or one too short)
 
 
 def _strength_move(rows, i):
@@ -283,8 +291,13 @@ def _strength_move(rows, i):
     return start, now, now - start
 
 
-def manager_table(rank_rows, coaches, league_ids, now):
-    """The Managers page's rows (MANAGER_FIELDS), best first.
+def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), team_names=None):
+    """The Managers page's rows (MANAGER_FIELDS), best career rating first.
+
+    lineups: (team, kickoff, coach) for every line-up that names its manager. careers: (coach,
+    team, start: date, end: date | None, club name) for every job API-Football lists for a coach
+    (coach_careers). team_names: {team: name}. Both feed the career figures (manager_careers);
+    without them a manager's career is his current spell.
 
     rank_rows: rank_history() rows. coaches: {team: (coach id, name, since: date)}, each club's
     current manager and the day he took over (team_coaches, whose start dates the coach sync
@@ -319,35 +332,207 @@ def manager_table(rank_rows, coaches, league_ids, now):
                 moves.append(_strength_move(by_team[peer], i)[2])
         return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else None
 
+    career = manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names or {})
     out = []
     for team, (coach, name, since) in coaches.items():
         rows = by_team.get(team)
         if not rows or not name or since is None or rows[-1][0] < recent:
             continue
+        rating, level, rated, spells = career.get(coach, (None, None, 0, []))
         i = bisect_left(kicks[team], datetime(since.year, since.month, since.day, tzinfo=timezone.utc))
         spell = rows[i:]
         j = max(i, MANAGER_BURN_IN)
         if len(spell) < MANAGER_MIN_MATCHES or len(rows) - j < MANAGER_MIN_MATCHES:
+            # too short at his current club to measure there, ranked on his career if it is long enough
+            if rating is not None:
+                out.append([coach, name, team, league_now.get(team), since.isoformat(), None, len(spell),
+                            *_record(spell), None, None, None, None, None, rating, level, rated, spells])
             continue
-        w = d = l = 0
-        for _, _, _, home, hg, ag, _ in spell:
-            if hg is None or ag is None:
-                continue
-            gf, ga = (hg, ag) if home else (ag, hg)
-            w, d, l = w + (gf > ga), d + (gf == ga), l + (gf < ga)
         start, strength, change = _strength_move(rows, j)
         drift = league_change(team, rows[j][0])
         out.append([coach, name, team, league_now.get(team), since.isoformat(),
                     rows[j][0].date().isoformat() if j > i else None,
-                    len(spell), w, d, l, round(start, 1), round(strength, 1), round(change, 1),
-                    _r(drift, 1), round(change - (drift or 0), 1)])
-    out.sort(key=lambda m: (-m[-1], m[1]))
+                    len(spell), *_record(spell), round(start, 1), round(strength, 1), round(change, 1),
+                    _r(drift, 1), round(change - (drift or 0), 1), rating, level, rated, spells])
+    rating, adjusted = MANAGER_FIELDS.index("rating"), MANAGER_FIELDS.index("adjusted")
+    out.sort(key=lambda m: (m[rating] is None, -(m[rating] or 0), -(m[adjusted] or 0), m[1]))
+    return out
+
+
+def _record(spell):
+    """(won, drawn, lost) over a spell's rows, from the club's side."""
+    w = d = l = 0
+    for _, _, _, home, hg, ag, _ in spell:
+        if hg is None or ag is None:
+            continue
+        gf, ga = (hg, ag) if home else (ag, hg)
+        w, d, l = w + (gf > ga), d + (gf == ga), l + (gf < ga)
+    return w, d, l
+
+
+def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names):
+    """{coach: (rating, level, rated matches, spells)} for each current manager (coaches), his
+    whole career as far as the data shows it. See MANAGER_FIELDS for a spell's shape.
+
+    Who ran each rated match of a club: its current manager from the day he took over; before
+    that, the manager its line-up names; else the API's career listing that covers the date (the
+    latest start, if several, and a job it lists with no end stops when that coach's next job
+    starts, as the API leaves old managers listed); else the manager named on the line-ups
+    either side, if the same. A spell is a run of one manager's matches at one club; up to
+    MANAGER_GAP matches under someone else between two of his runs (a touchline ban, a caretaker
+    while he was ill) count as his.
+
+    A spell is rated from its matches after the club's first MANAGER_BURN_IN (its rating still
+    settling), if at least MANAGER_MIN_MATCHES remain: level, the club's average strength over
+    them; lift, its move across them (each end MANAGER_SMOOTH matches, as _strength_move) less
+    the average move of the other clubs in its league over the same dates; score, level +
+    MANAGER_LIFT_WEIGHT x lift. A club's level is the main thing: a good job at a top club beats
+    a good job at a small one. The rating is the scores' average, each spell weighted by its rated
+    matches and halved for every MANAGER_HALF_LIFE years since it ended. Jobs the API lists that
+    match no rated spell are listed with no figures."""
+    current = {c: (t, s) for t, (c, _, s) in coaches.items() if c is not None and s is not None}
+    if not current:
+        return {}
+    named = {}
+    for team, kickoff, coach in lineups:
+        named[(team, kickoff)] = coach
+    far = date(9999, 12, 31)
+    jobs = defaultdict(list)            # coach -> [(start, end, team, club name)], by start
+    for coach, team, start, end, club_name in careers:
+        if coach in current and start is not None:
+            jobs[coach].append((start, end, team, club_name))
+    listed = defaultdict(list)          # team -> [(start, end, coach)], open ends closed
+    for coach, js in jobs.items():
+        js.sort(key=lambda j: j[0])
+        for n, (start, end, team, _) in enumerate(js):
+            nxt = next((s for s, _, t, _ in js[n + 1:] if t != team and s > start), None)
+            stop = end or (nxt - timedelta(days=1) if nxt else far)
+            listed[team].append((start, stop, coach))
+    in_charge = {t: (c, s) for c, (t, s) in current.items()}
+
+    spells = defaultdict(list)          # coach -> [(team, i, j)] rows i..j of the club, inclusive
+    for team, rows in by_team.items():
+        seq = [named.get((team, k)) for k in kicks[team]]
+        prev, nxt, p = [None] * len(seq), [None] * len(seq), None
+        for i, s in enumerate(seq):
+            p = s or p
+            prev[i] = p
+        p = None
+        for i in range(len(seq) - 1, -1, -1):
+            p = seq[i] or p
+            nxt[i] = p
+        boss = in_charge.get(team)
+        who = []
+        for i, k in enumerate(kicks[team]):
+            day = k.date()
+            if boss and day >= boss[1]:
+                w = boss[0]
+            elif seq[i] is not None:
+                w = seq[i]
+            else:
+                cover = [(s, c) for s, e, c in listed.get(team, ()) if s <= day <= e]
+                w = max(cover)[1] if cover else (prev[i] if prev[i] == nxt[i] else None)
+            who.append(w)
+        runs = []                       # [coach, first, last]
+        for i, w in enumerate(who):
+            if runs and runs[-1][0] == w:
+                runs[-1][2] = i
+            else:
+                runs.append([w, i, i])
+        for n in range(1, len(runs) - 1):  # a caretaker or a touchline ban between two of his runs
+            a, b, c = runs[n - 1], runs[n], runs[n + 1]
+            if a[0] is not None and a[0] == c[0] and b[2] - b[1] < MANAGER_GAP:
+                for i in range(b[1], b[2] + 1):
+                    who[i] = a[0]
+                b[0] = a[0]
+        i = 0
+        while i < len(who):
+            j = i
+            while j + 1 < len(who) and who[j + 1] == who[i]:
+                j += 1
+            if who[i] in current:
+                spells[who[i]].append((team, i, j))
+            i = j + 1
+
+    # the league each club played in, by match, for the league drift of a past spell
+    def league_of(team, i, j):
+        counts = defaultdict(int)
+        for r in by_team[team][i:j + 1]:
+            if r[6] in league_ids:
+                counts[r[6]] += 1
+        return max(counts, key=lambda l: (counts[l], l)) if counts else None
+
+    played = defaultdict(set)           # league -> clubs with a match in it
+    for team, rows in by_team.items():
+        for r in rows:
+            if r[6] in league_ids:
+                played[r[6]].add(team)
+
+    def peer_drift(team, league, t0, t1):
+        moves = []
+        for peer in played.get(league, ()):
+            if peer == team:
+                continue
+            i0, i1 = bisect_left(kicks[peer], t0), bisect_left(kicks[peer], t1 + timedelta(seconds=1))
+            if i0 < MANAGER_BURN_IN or i1 <= i0:
+                continue
+            prow = by_team[peer]
+            if not any(r[6] == league for r in prow[i0:i1]):
+                continue
+            before = [r[2] for r in prow[i0 - MANAGER_SMOOTH:i0]]
+            after = [r[2] for r in prow[max(i0, i1 - MANAGER_SMOOTH):i1]]
+            moves.append(sum(after) / len(after) - sum(before) / len(before))
+        return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else 0.0
+
+    out = {}
+    for coach in current:
+        listing, total, weight, lv, rated = [], 0.0, 0.0, 0.0, 0
+        for team, i, j in spells.get(coach, ()):
+            rows = by_team[team]
+            a = max(i, MANAGER_BURN_IN)
+            frm, to = rows[i][0].date().isoformat(), rows[j][0].date().isoformat()
+            if j == len(rows) - 1 and current[coach][0] == team:
+                to = None
+            name = team_names.get(team)
+            if j - a + 1 < MANAGER_MIN_MATCHES:
+                listing.append([team, name, frm, to, j - i + 1, None, None, None])
+                continue
+            level = sum(r[2] for r in rows[a:j + 1]) / (j - a + 1)
+            before = [r[2] for r in rows[max(0, a - MANAGER_SMOOTH):a]]
+            after = [r[2] for r in rows[max(a, j + 1 - MANAGER_SMOOTH):j + 1]]
+            lift = sum(after) / len(after) - sum(before) / len(before)
+            league = league_of(team, a, j)
+            if league is not None:
+                lift -= peer_drift(team, league, rows[a][0], rows[j][0])
+            score = level + MANAGER_LIFT_WEIGHT * lift
+            n = j - a + 1
+            years = max(0.0, (now - rows[j][0]).days / 365.25)
+            w = n * 0.5 ** (years / MANAGER_HALF_LIFE)
+            total, weight, lv, rated = total + w * score, weight + w, lv + w * level, rated + n
+            listing.append([team, name, frm, to, j - i + 1, round(level, 1), round(lift, 1), round(score, 1)])
+        # a job the API lists: dates a spell from the day it began (before our data, often), or,
+        # matching no spell (a club we don't rate, or before 2020), is listed with no figures
+        for start, end, team, club_name in jobs.get(coach, ()):
+            stop = end or far
+            hit = [s for s in listing if s[0] == team and date.fromisoformat(s[2]) <= stop
+                   and (s[3] is None or date.fromisoformat(s[3]) >= start)]
+            if hit:
+                first = min(hit, key=lambda s: s[2])
+                first[2] = min(first[2], start.isoformat())
+            elif not (team == current[coach][0] and end is None):
+                listing.append([team, club_name or team_names.get(team), start.isoformat(),
+                                end.isoformat() if end else None, None, None, None, None])
+        listing.sort(key=lambda s: (s[3] or "9999", s[2]), reverse=True)
+        if weight:
+            out[coach] = (round(total / weight, 1), round(lv / weight, 1), rated, listing)
+        else:
+            out[coach] = (None, None, 0, listing)
     return out
 
 
 def export_managers(conn, out_dir, rank_rows, now):
-    """.export/managers.json (manager_table), from the club ratings the club pages already read
-    and two small tables. Not critical: if it fails, the last published file is kept."""
+    """.export/managers.json (manager_table), from the club ratings the club pages already read,
+    the line-ups' managers and four small tables. Not critical: if it fails, the last published file is kept."""
     from ..privacy import suppression
     try:
         hidden = suppression.load()["coaches"]
@@ -355,7 +540,15 @@ def export_managers(conn, out_dir, rank_rows, now):
             "select team_id, coach_id, name, since from team_coaches where coach_id is not null")
             if c not in hidden}
         league_ids = {lid for (lid,) in conn.execute("select league_id from leagues where type = 'League'")}
-        rows = manager_table(rank_rows, coaches, league_ids, now)
+        lineups = [(t, k, c) for t, k, c in conn.execute(
+            """select ff.team_id, f.kickoff, ff.coach_id from fixture_formations ff join fixtures f using (fixture_id)
+               where ff.coach_id is not null""") if c not in hidden]
+        careers = []
+        if conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]:   # (until its migration is applied)
+            careers = [(c, t, s, e, n) for c, t, s, e, n in conn.execute(
+                "select coach_id, team_id, start, \"end\", team_name from coach_careers") if c not in hidden]
+        team_names = dict(conn.execute("select team_id, name from teams"))
+        rows = manager_table(rank_rows, coaches, league_ids, now, lineups, careers, team_names)
         payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
                    "fields": MANAGER_FIELDS, "managers": rows}
         (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")

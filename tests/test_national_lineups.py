@@ -53,6 +53,7 @@ class NationalLineupsTests(unittest.TestCase):
             [(10,)],                                    # national teams that played in the last year
             [(10, kick, 5)],                            # their line-ups' coaches, newest first
             [],                                         # team_coaches: none stored yet
+            mock.Mock(fetchone=lambda: ("coach_careers",)),   # coach_careers is there
         ]
         api = mock.Mock()
         api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png",
@@ -65,6 +66,9 @@ class NationalLineupsTests(unittest.TestCase):
         row = stored["team_coaches"][0]
         self.assertEqual((row["team_id"], row["coach_id"], row["name"], row["since"]), (10, 5, "T. Tuchel", "2025-01-01"))
         self.assertNotIn("photo", row)      # the feed's photo link is never stored
+        # every job the answer lists is kept for the Managers page's career ratings
+        jobs = sorted((r["team_id"], r["start"], r["end"]) for r in stored["coach_careers"])
+        self.assertEqual(jobs, [(10, "2025-01-01", None), (157, "2023-03-24", "2024-06-30")])
 
     def test_club_rows_have_no_name_columns(self):
         formations, lineups = [], []

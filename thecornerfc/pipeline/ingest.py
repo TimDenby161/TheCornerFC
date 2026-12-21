@@ -777,10 +777,13 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label):
     due = [t for t in teams if t not in known or now - known[t][1] > timedelta(days=COACH_RECHECK_DAYS)
            or (lineup_coach.get(t) and lineup_coach[t] != known[t][0])]
     log.info("Coaches to fetch: %d of %d %s", len(due), len(teams), label)
-    rows = []
+    rows, careers = [], {}
+    hidden = suppression.load()["coaches"]
     for team in due:
         spells = []                      # (start, coach) for each coach listed at the club, still there
         for c in api.get("coachs", team=team) or []:
+            if c.get("id") and c.get("id") not in hidden:
+                careers.update(_career_rows(c, now))
             for job in c.get("career") or []:
                 if (job.get("team") or {}).get("id") == team and not job.get("end"):
                     spells.append((job.get("start") or "", c))
@@ -800,7 +803,24 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label):
         rows.append({"team_id": team, "coach_id": c.get("id"), "name": c.get("name"),
                      "since": start or None, "fetched_at": now})
     upsert(conn, "team_coaches", rows, ["team_id"], touch_updated_at=False)
+    # every job of every coach the answers list, for the Managers page's career ratings (the
+    # table arrives with its migration: until then, skipped)
+    if careers and conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]:
+        upsert(conn, "coach_careers", list(careers.values()), ["coach_id", "team_id", "start"], touch_updated_at=False)
     conn.commit()
+
+
+def _career_rows(coach, now):
+    """{(coach, team, start): coach_careers row} for each dated club job in a /coachs answer."""
+    out = {}
+    for job in coach.get("career") or []:
+        team, start = (job.get("team") or {}).get("id"), job.get("start")
+        if not team or not start:
+            continue
+        out[(coach["id"], team, start)] = {
+            "coach_id": coach["id"], "team_id": team, "start": start, "end": job.get("end") or None,
+            "coach_name": coach.get("name"), "team_name": (job.get("team") or {}).get("name"), "fetched_at": now}
+    return out
 
 
 RETIRED_RECHECK_DAYS = 7

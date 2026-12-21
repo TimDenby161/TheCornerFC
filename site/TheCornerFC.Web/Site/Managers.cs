@@ -4,39 +4,56 @@ using TheCornerFC.Web.Data;
 
 namespace TheCornerFC.Web.Site;
 
-// The manager ranking ("managers", site_clubs.manager_table): each club's current manager by how
-// far its Current Strength has moved since he took over, less how far the rest of its league
-// moved over the same dates. One row per manager, its values in the order `fields` names them.
+// The manager ranking ("managers", site_clubs.manager_table): each club's current manager by his
+// career rating (every spell we can rate, scored by how strong the club was while he ran it plus
+// half its league-adjusted move), and by how far his current club's Current Strength has moved
+// since he took over, less how far the rest of its league moved. One row per manager, its values
+// in the order `fields` names them. A doc from before the career figures reads them as missing.
 public sealed record ManagersDoc(
     string[] Fields, [property: JsonPropertyName("managers")] JsonElement[][] Rows,
     [property: JsonPropertyName("min_matches")] int MinMatches)
 {
-    public sealed record Manager(string Name, int Team, int? League, string Since, string? From, int Matches,
-        int W, int D, int L, double Start, double Now, double Change, double? LeagueChange, double Adjusted);
+    // one job: To null while he is still there; Level, Lift and Score null when we can't rate it
+    public sealed record Spell(int Team, string? Club, string From, string? To, int? Matches, double? Level, double? Lift, double? Score);
+
+    public sealed record Manager(int Coach, string Name, int Team, int? League, string Since, string? From, int Matches,
+        int W, int D, int L, double? Start, double? Now, double? Change, double? LeagueChange, double? Adjusted,
+        double? Rating, double? Level, int RatedMatches, List<Spell> Spells);
 
     public IEnumerable<Manager> Managers()
     {
         int At(string f) => Array.IndexOf(Fields, f);
-        int name = At("name"), team = At("team"), league = At("league"), since = At("since"), from = At("from"),
+        int coach = At("coach"), name = At("name"), team = At("team"), league = At("league"), since = At("since"), from = At("from"),
             matches = At("matches"), w = At("w"), d = At("d"), l = At("l"), start = At("start"), now = At("now"),
-            change = At("change"), lc = At("league_change"), adjusted = At("adjusted");
+            change = At("change"), lc = At("league_change"), adjusted = At("adjusted"),
+            rating = At("rating"), level = At("level"), rated = At("rated_matches"), spells = At("spells");
+        static JsonElement Get(JsonElement[] r, int i) => i >= 0 && i < r.Length ? r[i] : default;
         static int? Int(JsonElement e) => e.ValueKind == JsonValueKind.Number ? e.GetInt32() : null;
         static double? Num(JsonElement e) => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : null;
-        return Rows.Select(r => new Manager(r[name].GetString() ?? "", r[team].GetInt32(), Int(r[league]),
-            r[since].GetString() ?? "", r[from].ValueKind == JsonValueKind.String ? r[from].GetString() : null, r[matches].GetInt32(),
-            r[w].GetInt32(), r[d].GetInt32(), r[l].GetInt32(), r[start].GetDouble(), r[now].GetDouble(),
-            r[change].GetDouble(), Num(r[lc]), r[adjusted].GetDouble()));
+        static string? Str(JsonElement e) => e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+        static List<Spell> Spells(JsonElement e) => e.ValueKind != JsonValueKind.Array ? [] :
+            e.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Array && s.GetArrayLength() >= 8)
+                .Select(s => new Spell(s[0].GetInt32(), Str(s[1]), Str(s[2]) ?? "", Str(s[3]), Int(s[4]), Num(s[5]), Num(s[6]), Num(s[7])))
+                .ToList();
+        return Rows.Select(r => new Manager(Int(Get(r, coach)) ?? 0, Str(Get(r, name)) ?? "", Get(r, team).GetInt32(), Int(Get(r, league)),
+            Str(Get(r, since)) ?? "", Str(Get(r, from)), Int(Get(r, matches)) ?? 0,
+            Int(Get(r, w)) ?? 0, Int(Get(r, d)) ?? 0, Int(Get(r, l)) ?? 0, Num(Get(r, start)), Num(Get(r, now)),
+            Num(Get(r, change)), Num(Get(r, lc)), Num(Get(r, adjusted)),
+            Num(Get(r, rating)), Num(Get(r, level)), Int(Get(r, rated)) ?? 0, Spells(Get(r, spells))));
     }
 }
 
 public static class Managers
 {
     public const string Path = "/managers";
-    public static readonly string[] Sorts = ["adjusted", "rate"];
+    // rating: the career rating (the ranking); adjusted: the move at his current club; rate: that per 38
+    public static readonly string[] Sorts = ["rating", "adjusted", "rate"];
     const int Season = 38;
 
-    public sealed record Row(int Place, string Name, int Team, string Club, int? League, string LeagueName,
-        string Since, int Matches, string Record, int Start, int Now, int Adjusted, int PerSeason, string Tip);
+    public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
+        string Since, int Matches, string Record, int? Rating, int? Start, int? Now, int? Adjusted, int? PerSeason, string Tip);
+
+    public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int? Lift, int? Score, bool Current);
 
     // The leagues the ranked managers' clubs are in, the most managers first: (id, name, count)
     public static List<(int Id, string Name, int Count)> Leagues(ManagersDoc doc, SiteDoc site) =>
@@ -44,30 +61,54 @@ public static class Managers
             .Select(g => (g.Key, site.LeagueName(g.Key), g.Count()))
             .OrderByDescending(x => x.Item3).ThenBy(x => x.Item2, StringComparer.Ordinal).ToList();
 
-    // The table: one league's managers or everyone's, by the adjusted change (the ranking) or by it
-    // per 38 matches. Place is the position in the list shown.
+    static double? Rate(ManagersDoc.Manager m) => m.Adjusted is { } a && m.Matches > 0 ? a / m.Matches * Season : null;
+
+    // The table: one league's managers or everyone's, by career rating (the ranking), by the move
+    // at his current club, or by that per 38 matches. A manager without the sort's figure goes
+    // last (too few matches at his current club, or a doc from before career ratings). Place is
+    // the position in the list shown.
     public static List<Row> Rows(ManagersDoc doc, SiteDoc site, int? league, string sort)
     {
-        var list = doc.Managers().Where(m => league is null || m.League == league);
-        double Rate(ManagersDoc.Manager m) => m.Adjusted / m.Matches * Season;
-        list = sort == "rate" ? list.OrderByDescending(Rate).ThenBy(m => m.Name, StringComparer.Ordinal)
-            : list.OrderByDescending(m => m.Adjusted).ThenBy(m => m.Name, StringComparer.Ordinal);
-        return list.Select((m, i) => new Row(i + 1, m.Name, m.Team, site.TeamName(m.Team), m.League,
+        var list = doc.Managers().Where(m => league is null || m.League == league).ToList();
+        if (sort == "rating" && list.All(m => m.Rating is null)) sort = "adjusted";   // a doc from before career ratings
+        Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => m => m.Adjusted, "rate" => Rate, _ => m => m.Rating };
+        var sorted = list.OrderBy(m => key(m) is null).ThenByDescending(m => key(m) ?? 0).ThenBy(m => m.Name, StringComparer.Ordinal);
+        static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        return sorted.Select((m, i) => new Row(i + 1, m.Coach, m.Name, m.Team, site.TeamName(m.Team), m.League,
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
-            Js.RoundInt(m.Start), Js.RoundInt(m.Now), Js.RoundInt(m.Adjusted), Js.RoundInt(Rate(m)), Tip(m))).ToList();
+            R(m.Rating), R(m.Start), R(m.Now), R(m.Adjusted), R(Rate(m)), Tip(m))).ToList();
     }
 
-    // What the row's figure is made of, for its hover
+    // One manager's career, newest first, or null when he isn't in the doc
+    public static (ManagersDoc.Manager Manager, List<CareerRow> Rows)? Career(ManagersDoc doc, SiteDoc site, int coach)
+    {
+        var m = doc.Managers().FirstOrDefault(x => x.Coach == coach && coach != 0);
+        if (m is null) return null;
+        static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        var rows = m.Spells.Select(s => new CareerRow(s.Team, s.Club ?? site.TeamName(s.Team),
+            $"{ShortMonth(s.From)} – {(s.To is { } to ? ShortMonth(to) : "now")}",
+            s.Matches is { } n ? n.ToString() : "", R(s.Level), R(s.Lift), R(s.Score), s.To is null)).ToList();
+        return (m, rows);
+    }
+
+    // What the row's figures are made of, for its hover
     public static string Tip(ManagersDoc.Manager m)
     {
-        var tip = $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches · Club strength {Js.RoundInt(m.Start)} → {Js.RoundInt(m.Now)} ({Signed(m.Change)})";
+        var tip = $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches";
+        if (m.Start is { } start && m.Now is { } now && m.Change is { } change)
+            tip += $" · Club strength {Js.RoundInt(start)} → {Js.RoundInt(now)} ({Signed(change)})";
         if (m.LeagueChange is { } lc) tip += $" · Rest of the league {Signed(lc)}";
         if (m.From is { } from)
             tip += $" · Measured from {ShortMonth(from)}, once the club's rating had settled";
+        if (m.Rating is not null && m.Level is { } level)
+        {
+            var clubs = m.Spells.Count(s => s.Score is not null);
+            tip += $" · Career: {m.RatedMatches} rated matches at {clubs} {(clubs == 1 ? "club" : "clubs")}, average club strength {Js.RoundInt(level)}";
+        }
         return tip;
     }
 
-    static string Signed(double v) => Js.RoundInt(v) is var n && n > 0 ? $"+{n}" : n < 0 ? $"−{-n}" : "0";
+    public static string Signed(double v) => Js.RoundInt(v) is var n && n > 0 ? $"+{n}" : n < 0 ? $"−{-n}" : "0";
 
     static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     // "Jul 2024" for "2024-07-01"

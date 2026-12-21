@@ -9,8 +9,12 @@ from unittest.mock import Mock, patch
 
 from thecornerfc.publish import site_clubs
 from thecornerfc.publish.site_clubs import (
-    MANAGER_BURN_IN, MANAGER_FIELDS, MANAGER_MIN_MATCHES, MANAGER_SMOOTH, export_managers, manager_table,
+    MANAGER_BURN_IN, MANAGER_FIELDS, MANAGER_HALF_LIFE, MANAGER_LIFT_WEIGHT, MANAGER_MIN_MATCHES,
+    MANAGER_SMOOTH, export_managers, manager_table,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+MIGRATION = ROOT / "db/migrations/20261221_coach_careers.sql"
 
 NOW = datetime(2026, 12, 20, tzinfo=timezone.utc)
 START = datetime(2024, 8, 3, 15, tzinfo=timezone.utc)
@@ -130,10 +134,99 @@ class ManagerTableTests(unittest.TestCase):
         self.assertEqual([at(m, "adjusted") for m in table], [50.0, -50.0])
 
 
+class CareerTests(unittest.TestCase):
+    """manager_careers through manager_table: each manager on every spell we can rate."""
+    def setUp(self):
+        self.n = 160
+        self.start = NOW - timedelta(weeks=self.n - 1, days=1)
+        self.kicks = [self.start + timedelta(weeks=k) for k in range(self.n)]
+
+    def club(self, team, level, step=0.0):
+        """A club flat at `level` for the burn-in, then moving `step` a match."""
+        return club(team, [level + max(0, k - MANAGER_BURN_IN) * step for k in range(self.n)], start=self.start)
+
+    def lineups(self, team, coach, first, last):
+        return [(team, self.kicks[k], coach) for k in range(first, last + 1)]
+
+    def test_a_good_job_at_a_top_club_beats_a_great_one_at_a_small_club(self):
+        rows = self.club(1, 1100.0) + self.club(2, 800.0, step=2.0)     # 2: +240 over his spell
+        since = (self.start + timedelta(weeks=40)).date()
+        table = manager_table(rows, {1: (7, "Top", since), 2: (8, "Small", since)}, {LEAGUE}, NOW)
+        self.assertEqual([at(m, "name") for m in table], ["Top", "Small"])
+        top, small = table
+        self.assertEqual(at(top, "rating"), 1100.0)
+        self.assertGreater(at(small, "adjusted"), at(top, "adjusted"))    # the other sort still says so
+        level, lift = at(small, "level"), at(small, "spells")[0][6]
+        self.assertAlmostEqual(at(small, "rating"), level + MANAGER_LIFT_WEIGHT * lift, delta=0.2)
+
+    def test_past_spells_come_from_the_line_ups_and_count_less_with_age(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0)
+        since = (self.start + timedelta(weeks=120)).date()                # at club 1 for the last 40
+        lineups = self.lineups(2, 7, 40, 100) + self.lineups(2, 9, 101, self.n - 1)
+        [m] = manager_table(rows, {1: (7, "A", since), 2: (9, "B", None)}, {LEAGUE}, NOW, lineups)
+        now_spell, past = at(m, "spells")
+        self.assertEqual((now_spell[0], now_spell[3], now_spell[7]), (1, None, 1000.0))
+        self.assertEqual((past[0], past[2], past[3], past[4], past[7]),
+                         (2, self.kicks[40].date().isoformat(), self.kicks[100].date().isoformat(), 61, 1200.0))
+        self.assertEqual(at(m, "rated_matches"), 40 + 61)
+        # the past spell ended ~1.2 years ago: weighted by its matches and halved every MANAGER_HALF_LIFE years
+        age = (NOW - self.kicks[100]).days / 365.25
+        w = 61 * 0.5 ** (age / MANAGER_HALF_LIFE)
+        self.assertAlmostEqual(at(m, "rating"), (40 * 1000 + w * 1200) / (40 + w), delta=0.2)
+
+    def test_a_caretaker_for_a_match_or_two_does_not_split_a_spell(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1000.0)
+        lineups = self.lineups(2, 7, 40, 120)
+        lineups[30] = (2, self.kicks[70], 99)                             # his assistant, one match
+        since = (self.start + timedelta(weeks=130)).date()
+        [m] = manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups)
+        self.assertEqual([s[4] for s in at(m, "spells") if s[0] == 2], [81])
+
+    def test_jobs_the_api_lists_date_spells_and_fill_gaps(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1100.0)
+        since = (self.start + timedelta(weeks=120)).date()
+        careers = [(7, 1, since, None, "Club One"),
+                   (7, 2, date(2016, 7, 1), None, "Club Two"),                 # never ended, per the API
+                   (7, 3, date(2012, 1, 1), date(2015, 6, 30), "Abroad")]      # a club we don't rate
+        [m] = manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW, (), careers, {1: "Club One", 2: "Club Two"})
+        spells = at(m, "spells")
+        self.assertEqual([s[1] for s in spells], ["Club One", "Club Two", "Abroad"])
+        two = spells[1]
+        # the open job at club 2 stops when his next job starts; its spell is dated from the API's start
+        self.assertEqual((two[2], two[3], two[4]), ("2016-07-01", self.kicks[119].date().isoformat(), 120))
+        self.assertEqual(two[7], 1100.0)
+        self.assertEqual(spells[2], [3, "Abroad", "2012-01-01", "2015-06-30", None, None, None, None])
+
+    def test_a_new_manager_is_ranked_on_his_career(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0)
+        since = (self.start + timedelta(weeks=self.n - 5)).date()             # five matches in
+        lineups = self.lineups(2, 7, 40, 140)
+        [m] = manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups)
+        self.assertIsNone(at(m, "adjusted"))
+        self.assertEqual(at(m, "matches"), 5)
+        self.assertEqual(at(m, "rating"), 1200.0)
+        self.assertEqual(manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW), [])   # no career: unranked
+
+    def test_the_migration_is_in_the_schema(self):
+        self.assertIn(MIGRATION.read_text(), (ROOT / "db/schema.sql").read_text())
+
+
 class ExportManagersTests(unittest.TestCase):
-    def conn(self, coaches):
+    def conn(self, coaches, lineups=(), careers=None):
+        def execute(sql, *a):
+            if "team_coaches" in sql:
+                return coaches
+            if "fixture_formations" in sql:
+                return list(lineups)
+            if "to_regclass" in sql:
+                return Mock(fetchone=lambda: (None if careers is None else "coach_careers",))
+            if "coach_careers" in sql:
+                return careers
+            if "from teams" in sql:
+                return [(1, "One"), (2, "Two")]
+            return [(LEAGUE,)]
         conn = Mock()
-        conn.execute.side_effect = lambda sql, *a: coaches if "team_coaches" in sql else [(LEAGUE,)]
+        conn.execute.side_effect = execute
         return conn
 
     def test_writes_the_file_and_leaves_out_suppressed_coaches(self):
@@ -149,6 +242,19 @@ class ExportManagersTests(unittest.TestCase):
         self.assertEqual(doc["fields"], MANAGER_FIELDS)
         self.assertEqual(doc["min_matches"], MANAGER_MIN_MATCHES)
         self.assertEqual([m[MANAGER_FIELDS.index("name")] for m in doc["managers"]], ["Kept"])
+
+    def test_reads_careers_once_the_table_exists_and_leaves_out_suppressed_coaches(self):
+        n = 100
+        start = NOW - timedelta(weeks=n - 1, days=1)
+        rows = club(1, [1000.0] * n, start=start)
+        since = (start + timedelta(weeks=50)).date()
+        careers = [(7, 9, date(2010, 1, 1), date(2012, 1, 1), "Old club"), (8, 9, date(2013, 1, 1), None, "X")]
+        conn = self.conn([(1, 7, "Kept", since)], careers=careers)
+        with tempfile.TemporaryDirectory() as out, \
+                patch("thecornerfc.privacy.suppression.load", return_value={"players": set(), "coaches": {8}}):
+            export_managers(conn, Path(out), rows, NOW)
+            [m] = json.loads((Path(out) / "managers.json").read_text())["managers"]
+        self.assertEqual([s[1] for s in m[MANAGER_FIELDS.index("spells")]], ["One", "Old club"])
 
     def test_a_failure_keeps_the_last_file(self):
         conn = Mock()

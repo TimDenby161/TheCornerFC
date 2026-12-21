@@ -96,8 +96,12 @@
 		"more": "managers",
 		"key": [
 			[
+				"Rating",
+				"His career: the average strength of each club he has managed while he ran it, plus half of how far he moved it (less his league's own move), recent spells counting most. A good job at a top club beats a good job at a small one. Click a name for his career, club by club."
+			],
+			[
 				"+/-",
-				"How far the club's strength has moved since he took over, less how far the rest of its league moved over the same dates. 100 points is about one goal a game."
+				"How far his current club's strength has moved since he took over, less how far the rest of its league moved over the same dates. 100 points is about one goal a game."
 			],
 			[
 				"Strength",
@@ -109,7 +113,7 @@
 			],
 			[
 				"P",
-				"Matches in charge, in every competition. Managers with fewer than 20 are not ranked."
+				"Matches in charge at his current club, in every competition. With fewer than 20 he has no +/- there, and is ranked on his earlier clubs if he has 20 rated matches."
 			]
 		]
 	},

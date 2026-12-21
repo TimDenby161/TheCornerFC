@@ -26,10 +26,15 @@ public class ListPageTests
 
     const string ManagersJson = """
         {"generated_at":"2026-10-18T01:40:00+00:00","min_matches":20,
-         "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted"],
-         "managers":[[1,"M. Arteta",42,39,"2019-12-20","2021-04-23",272,165,48,59,1100.2,1150.6,50.4,10.2,40.2],
-                     [2,"V. Kompany",157,78,"2024-07-01",null,90,60,15,15,1100,1130,30,-5,35],
-                     [3,"R. Amorim",33,39,"2024-11-11",null,40,15,10,15,1060,1040,-20,0,-20]]}
+         "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","rating","level","rated_matches","spells"],
+         "managers":[[1,"M. Arteta",42,39,"2019-12-20","2021-04-23",272,165,48,59,1100.2,1150.6,50.4,10.2,40.2,1140.4,1120,234,
+                       [[42,"Arsenal","2019-12-20",null,272,1120,40.8,1140.4]]],
+                     [2,"V. Kompany",157,78,"2024-07-01",null,90,60,15,15,1100,1130,30,-5,35,1050,1020,150,
+                       [[157,"Bayern München","2024-07-01",null,90,1150,35,1167.5],[44,"Burnley","2022-07-01","2024-05-30",80,870,20,880],
+                        [569,"Anderlecht","2020-08-01","2022-06-30",null,null,null,null]]],
+                     [3,"R. Amorim",33,39,"2024-11-11",null,40,15,10,15,1060,1040,-20,0,-20,1080,1070,140,
+                       [[33,"Manchester United","2024-11-11",null,40,1040,-20,1030]]],
+                     [4,"N. Newman",48,39,"2026-12-01",null,4,2,1,1,null,null,null,null,null,1000,1000,30,[]]]}
         """;
 
     static HttpResponseMessage Answer(HttpRequestMessage r)
@@ -152,18 +157,23 @@ public class ListPageTests
     }
 
     [Fact]
-    public async Task Managers_ranks_current_managers_by_the_league_adjusted_change_and_filters_by_league()
+    public async Task Managers_ranks_current_managers_by_career_rating_sorts_by_the_current_club_and_filters_by_league()
     {
         var (status, html) = await Get("/managers");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim"));
-        Assert.Contains("<span class=\"team-link\">M. Arteta</span> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
+        // the career rating ranks: Amorim (1080) above Kompany (1050), though Kompany has done more at his club
+        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
+            && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman"));
+        Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
+        Assert.Contains("<td class=\"num\">1140</td>", html);
+        Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
+        Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
         Assert.Contains("In charge since Dec 2019 · ", html);
         Assert.Contains("<span class=\"form-up\">+40</span>", html);
         Assert.Contains("Measured from Apr 2021", html);
         Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
         Assert.Contains(" 1151 (+50) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
-        Assert.Contains("<option value=\"39\">Premier League (2)</option>", html);
+        Assert.Contains("<option value=\"39\">Premier League (3)</option>", html);
         Assert.DoesNotContain("tab-intro", html);                                              // no intro at the top
 
         (_, html) = await Get("/managers?c=78");
@@ -171,9 +181,22 @@ public class ListPageTests
         Assert.DoesNotContain("M. Arteta", html);
         Assert.Contains("<option value=\"78\" selected=\"selected\">Bundesliga (1)</option>", html);
 
+        (_, html) = await Get("/managers?sort=adjusted");
+        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim")
+            && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));                         // no +/- yet: last
+
         (_, html) = await Get("/managers?sort=rate&c=nowhere");
         Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("M. Arteta"));                 // 35 in 90 beats 40 in 272
         Assert.Contains("<input type=\"hidden\" name=\"sort\" value=\"rate\" />", html);
+
+        (_, html) = await Get("/managers?m=2&c=78");
+        html = System.Net.WebUtility.HtmlDecode(html);
+        Assert.Contains("V. Kompany's career", html);
+        Assert.True(html.IndexOf("Bayern München") < html.IndexOf("Burnley") && html.IndexOf("Burnley") < html.IndexOf("Anderlecht"));
+        Assert.Contains("Jul 2024 – now", html);
+        Assert.Contains("Jul 2022 – May 2024", html);
+        Assert.Contains("<td class=\"num col-gap\">880</td>", html);
+        Assert.Contains("<td>Aug 2020 – Jun 2022</td>", html);                               // Anderlecht: listed, not rated
     }
 
     [Fact]

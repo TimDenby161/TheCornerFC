@@ -1,4 +1,5 @@
 using TheCornerFC.Web.Site;
+using TheCornerFC.Web.Data;
 
 namespace TheCornerFC.Web.Tests;
 
@@ -6,7 +7,8 @@ namespace TheCornerFC.Web.Tests;
 public class ManagersTests
 {
     static ManagersDoc.Manager Manager(double? leagueChange, string? from = null) =>
-        new("A. Manager", 42, 39, "2024-07-01", from, 40, 20, 10, 10, 1000.4, 989.6, -10.8, leagueChange, -10.8 - (leagueChange ?? 0));
+        new(7, "A. Manager", 42, 39, "2024-07-01", from, 40, 20, 10, 10, 1000.4, 989.6, -10.8, leagueChange, -10.8 - (leagueChange ?? 0),
+            null, null, 0, []);
 
     [Fact]
     public void The_hover_says_what_the_figure_is_made_of()
@@ -15,6 +17,30 @@ public class ManagersTests
             Managers.Tip(Manager(-5)));
         Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−11)", Managers.Tip(Manager(null)));
         Assert.EndsWith(" · Measured from Aug 2021, once the club's rating had settled", Managers.Tip(Manager(0, "2021-08-14")));
+    }
+
+    [Fact]
+    public void A_new_manager_has_no_club_strength_in_his_hover_and_a_rated_one_has_his_career()
+    {
+        var m = Manager(null) with { Start = null, Now = null, Change = null, Matches = 4, W = 2, D = 1, L = 1 };
+        Assert.Equal("In charge since Jul 2024 · 2W 1D 1L in 4 matches", Managers.Tip(m));
+        var spells = new List<ManagersDoc.Spell> { new(1, "A", "2020-01-01", "2022-01-01", 80, 1000, 10, 1005), new(2, "B", "2010-01-01", "2012-01-01", null, null, null, null) };
+        Assert.EndsWith(" · Career: 80 rated matches at 1 club, average club strength 1000",
+            Managers.Tip(Manager(null) with { Rating = 1005, Level = 1000, RatedMatches = 80, Spells = spells }));
+    }
+
+    [Fact]
+    public void A_doc_from_before_career_ratings_still_reads_and_sorts_by_the_current_club()
+    {
+        var doc = System.Text.Json.JsonSerializer.Deserialize<ManagersDoc>("""
+            {"fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted"],
+             "managers":[[1,"Low",42,39,"2024-07-01",null,40,1,1,1,1000,990,-10,0,-10],[2,"High",43,39,"2024-07-01",null,40,1,1,1,1000,1050,50,0,50]],
+             "min_matches":20}
+            """, Database.Json)!;
+        var m = doc.Managers().First();
+        Assert.Null(m.Rating);
+        Assert.Empty(m.Spells);
+        Assert.Equal(["High", "Low"], Managers.Rows(doc, new SiteDoc("", [], [], null, null), null, "rating").Select(r => r.Name));
     }
 
     [Theory]
