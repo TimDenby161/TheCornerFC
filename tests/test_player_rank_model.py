@@ -79,9 +79,10 @@ class StrongClubs(unittest.TestCase):
         self.assertAlmostEqual(pr.outfield_rank(50, 1100, pos="CM"), pr.soft_ceiling(100 * 1100 / pr.CLUB_RANK_MAX - pr.OUT_CLUB_OFFSET))
 
 
-def app(fixture, player, role, season, *, team=1, minutes=90, goals=0, key_passes=0, passes=40):
+def app(fixture, player, role, season, *, team=1, minutes=90, goals=0, key_passes=0, passes=40, shots_on=None):
     stats = dict.fromkeys(pr.STATS[3:], 0)
-    stats.update(goals=goals, key_passes=key_passes, passes=passes, passes_accurate=int(passes * .8), duels=10, duels_won=5,
+    # every goal is a shot on target (finishing reads both since MC-0084)
+    stats.update(goals=goals, shots_on=goals if shots_on is None else shots_on, key_passes=key_passes, passes=passes, passes_accurate=int(passes * .8), duels=10, duels_won=5,
                  saves=3 + player % 2, goals_conceded=1)
     return (fixture, team, player, minutes, True, "G" if role == "GK" else "M", role, None, season, 39, "FT",
             *stats.values(), 1.0)
@@ -279,6 +280,43 @@ class PossessionAdjusted(unittest.TestCase):
         self.assertAlmostEqual(out[0][self.at["tackles"]], 2.0)
         self.assertAlmostEqual(out[1][self.at["tackles"]], 0.5 / 0.95)
         self.assertEqual(out[2][self.at["tackles"]], 3)
+
+
+class PlayerXg(unittest.TestCase):
+    """MC-0084: finishing from each player's share of his side's xG."""
+    N = len(pr.STATS) - 3
+
+    def row(self, fid, team, player, goals, shots_on, opp_xg):
+        r = list(app(fid, player, "ST", 2025, team=team, goals=goals, shots_on=shots_on))
+        r[-1] = opp_xg
+        return tuple(r)
+
+    def test_splits_the_sides_xg_by_shots_on_target(self):
+        # side 1 had 2.0 xG (the opponent's rows carry it); player 1 had 3 of its 4 shots on target
+        rows = [self.row(1, 1, 1, 1, 3, 0.5), self.row(1, 1, 2, 0, 1, 0.5), self.row(1, 2, 3, 0, 2, 2.0)]
+        out = pr.player_xg(rows)
+        self.assertEqual(len(out[0]), len(rows[0]) + 1)
+        self.assertEqual(out[0][-1], 0.5)                                # the opponent's xG stays last
+        self.assertAlmostEqual(out[0][-2], pr.XG_SCALE * 2.0 * 3 / 4)
+        self.assertAlmostEqual(out[2][-2], pr.XG_SCALE * 0.5)            # all of side 2's shots on target
+        self.assertAlmostEqual(pr._row_stats({"stats": out[0][11:], "minutes": 90})["pxg"], pr.XG_SCALE * 1.5)
+
+    def test_without_the_sides_xg_uses_goals_per_shot_on_target(self):
+        out = pr.player_xg([self.row(1, 1, 1, 1, 2, None), self.row(1, 2, 2, 0, 1, None)])
+        self.assertAlmostEqual(out[0][-2], pr.GOALS_PER_SHOT_ON * 2)
+        self.assertAlmostEqual(pr._row_stats({"stats": self.row(1, 1, 1, 0, 3, None)[11:], "minutes": 90})["pxg"],
+                               pr.GOALS_PER_SHOT_ON * 3)                 # a row that never went through player_xg
+
+    def test_beating_xg_counts_more_with_more_shots(self):
+        def fin(goals, xg, shots_on):
+            s = dict.fromkeys(pr.SUMS, 0.0)
+            s.update(minutes=900, goals=goals, pxg=xg, shots_on=shots_on)
+            return pr.metrics(s)["xg_fin"]
+        self.assertAlmostEqual(fin(5, 5, 20), 0.5)                       # on his xG: his xG per 90
+        few, many = fin(10, 5, 20) - fin(5, 5, 20), fin(10, 5, 400) - fin(5, 5, 400)
+        self.assertAlmostEqual(few, 0.5 * 20 / (20 + pr.FINISHING_K))
+        self.assertGreater(many, 2 * few)
+        self.assertEqual(pr.SKILLS["finishing"], {"xg_fin": 1.0})
 
 
 if __name__ == "__main__":

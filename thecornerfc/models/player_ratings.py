@@ -146,7 +146,7 @@ METRIC_INPUTS = {"goals": {"goals"}, "assists": {"assists"}, "shots_on": {"shots
                  "blocks": {"blocks"}, "passes": {"passes"}, "duels_pct": {"duels", "duels_won"},
                  "discipline": {"fouls_committed"}, "save_pct": {"saves"}, "conceded": {"goals_conceded"},
                  "dribbled_past": {"dribbled_past"}, "pens_conceded": {"penalties_committed"},
-                 "dribbles_lost": {"dribbles"}}
+                 "dribbles_lost": {"dribbles"}, "xg_fin": {"goals", "shots_on"}}
 REFERENCE = set(config.RATING_REFERENCE_LEAGUES)   # the players everyone is compared with
 OUTFIELD_GROUPS = ("CB", "FB", "WB", "DM", "CM", "AM", "W", "ST")
 POSITION_RANK_SEASONS = 3  # how familiar a position is: his starts over his last this-many seasons
@@ -191,8 +191,20 @@ STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on",
          "dribbled_past", "penalties_committed", "dribbles")
 # rating_mins / rated_mins are no longer filled (the match rating isn't an input); they keep their
 # place so the appearance rows and STATS[3:] line up as before. dribbles = dribbles attempted
-# plus, from the opponent's xG in matches with xG: xga = opponent xG x his minutes, xg_mins = those minutes
-SUMS = STATS + ("xga", "xg_mins")
+# plus, from the opponent's xG in matches with xG: xga = opponent xG x his minutes, xg_mins = those minutes;
+# and pxg, his expected goals (player_xg)
+SUMS = STATS + ("xga", "xg_mins", "pxg")
+
+# Finishing from expected goals (MC-0084, owner's decision 2026-12-21: match results from the
+# predicted XIs were better, log loss 1.00522 to 1.00457). The feed has no player xG, so a
+# player's xG in a match is his side's xG split by his share of its shots on target, times
+# XG_SCALE (so goals = xG); in a match or season without the side's xG, GOALS_PER_SHOT_ON x his
+# shots on target. Finishing is his xG plus his goals above it counted by n / (n + FINISHING_K),
+# n his shots on target: how much of beating xG repeats, measured on 2021-23 player-seasons
+# (experiments/xg_finishing). Penalties stay in both (the feed's penalty counts are mostly empty)
+XG_SCALE = 0.9534
+GOALS_PER_SHOT_ON = 0.3134
+FINISHING_K = 141
 
 # weight per metric by role group, as shares that add up to 1 (a window's score is pulled towards
 # MINUTES_PRIOR, so the scale has to be the same for every group); negative weight = lower is
@@ -209,7 +221,7 @@ SUMS = STATS + ("xga", "xg_mins")
 # 2026-10-05 (above), so the skills start from them. There are no aerial duels, crosses or
 # per-player xG in the data: duels are all duels.
 SKILLS = {
-    "finishing": {"goals": .5439, "shots_on": .4561},
+    "finishing": {"xg_fin": 1.0},          # {"goals": .5439, "shots_on": .4561} until MC-0084
     "creating": {"key_passes": .6643, "assists": .3357},
     "passing": {"passes": .6836, "pass_acc": .3164},
     "dribbling": {"dribbles_won": .8393, "dribbles_lost": -.1607},
@@ -280,6 +292,9 @@ def metrics(s):
         "dribbles_lost": max(s.get("dribbles", 0) - s["dribbles_won"], 0) * 90 / m,
         # his team's xG conceded per 90 while he was on the pitch (matches with xG only)
         "team_xga": s["xga"] / s["xg_mins"] if s.get("xg_mins") else None,
+        # expected goals per 90 plus the part of his goals above them that repeats (MC-0084)
+        "xg_fin": (s.get("pxg", 0.0) + (s["goals"] - s.get("pxg", 0.0)) * s["shots_on"]
+                   / (s["shots_on"] + FINISHING_K)) * 90 / m,
     }
 
 
@@ -320,10 +335,43 @@ def possession_adjusted(appearances):
     return out
 
 
+def player_xg(appearances):
+    """_appearances rows with his expected goals (MC-0084) put in before the opponent's xG: his
+    side's xG (the opponent's rows carry it) x XG_SCALE x his share of its shots on target, or
+    GOALS_PER_SHOT_ON x his shots on target where the side has no xG."""
+    at = 11 + STATS.index("shots_on") - 3
+    son, xg = defaultdict(float), {}
+    for r in appearances:
+        son[(r[0], r[1])] += r[at] or 0
+        if r[-1] is not None:
+            xg[(r[0], r[1])] = r[-1]          # the opponent's xG, seen from this side
+    sides = defaultdict(set)
+    for fid, team in son:
+        sides[fid].add(team)
+    out = []
+    for r in appearances:
+        n = r[at] or 0
+        other = [xg[(r[0], t)] for t in sides[r[0]] if t != r[1] and (r[0], t) in xg]
+        own = other[0] if len(other) == 1 else None
+        x = (XG_SCALE * own * n / son[(r[0], r[1])] if son[(r[0], r[1])] else 0.0) if own is not None \
+            else GOALS_PER_SHOT_ON * n
+        out.append(tuple(r[:-1]) + (x, r[-1]))
+    return out
+
+
+def _row_xg(stats):
+    """His expected goals from an appearance's stats after STATS[3:] (player_xg), else from his shots on target."""
+    n = len(STATS) - 3
+    if len(stats) == n + 2:
+        return stats[n] or 0.0
+    return GOALS_PER_SHOT_ON * (stats[STATS.index("shots_on") - 3] or 0)
+
+
 def _row_stats(r):
     """Stat dict for one appearance row from fixture_players."""
     d = dict(zip(STATS[3:], (x or 0 for x in r["stats"])))
     d["minutes"] = r["minutes"]
+    d["pxg"] = _row_xg(r["stats"])
     if r.get("opp_xg") is not None:
         d["xga"] = r["opp_xg"] * r["minutes"]
         d["xg_mins"] = r["minutes"]
@@ -427,6 +475,7 @@ def _add_season(entry, row, rating=None):
     sums["minutes"] += mins
     for k, v in zip(STATS[3:], row[11:]):
         sums[k] += v or 0
+    sums["pxg"] = sums.get("pxg", 0.0) + _row_xg(row[11:])
     if row[-1] is not None:              # opponent's xG in the match
         sums["xga"] += row[-1] * mins
         sums["xg_mins"] += mins
@@ -1008,6 +1057,7 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
             sums[k] += v or 0
             if v is not None:
                 e["known"].add(k)
+        sums["pxg"] += GOALS_PER_SHOT_ON * (shots_on or 0)   # no side's xG in season totals (MC-0084)
         e["apps"] += n_apps or 0
         if pass_acc is None:
             e["acc"] = False
@@ -1723,7 +1773,7 @@ def known_absences(conn, fixtures, live):
 
 @monitored("player_ratings", conn_index=0)
 def compute_player_ratings(conn):
-    appearances = possession_adjusted(_appearances(conn))
+    appearances = player_xg(possession_adjusted(_appearances(conn)))
     retired = retired_players(conn, appearances)
     norms = _norms(appearances)
     skill_norms = _skill_norms(appearances)

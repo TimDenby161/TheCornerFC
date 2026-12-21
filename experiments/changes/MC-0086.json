@@ -1,0 +1,30 @@
+{
+ "id": "MC-0086",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Finishing from expected goals",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The finishing skill is a player's expected goals per 90 (his side's xG split by his share of its shots on target, x 0.9534; 0.3134 per shot on target where the side has no xG) plus his goals above them x n / (n + 141), n his shots on target; in place of goals 54% and shots on target 46%. Every position that uses finishing, and the finishing skill scores.",
+  "why": "MC-0084: match results from the predicted XIs were better (log loss 1.00522 to 1.00457, interval below zero); next-match ratings 0.07% worse, within noise. The owner chose to release it.",
+  "how": "player_ratings.player_xg, metrics()['xg_fin'], SKILLS['finishing'], XG_SCALE, GOALS_PER_SHOT_ON, FINISHING_K; guide/player-ranks.md.",
+  "hypothesis": "As MC-0084: match predictions from the XIs' Ability slightly better; attackers whose goals ran ahead of their chances move down, those with good chances and few goals up.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Strikers' ranks move about 2 points on average, wingers and attacking midfielders about 1; other positions barely.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/xg_finishing",
+   "model_version": null
+  }
+ },
+ "events": []
+}

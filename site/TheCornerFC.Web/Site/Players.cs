@@ -120,7 +120,7 @@ public static partial class Players
     // "k_<skill>", and the column shows each player's 0 to 100 score in it
     public static readonly (string Key, string Label, string Tip)[] Skills =
     [
-        ("finishing", "Finishing", "Goals and shots on target per 90"),
+        ("finishing", "Finishing", "Expected goals per 90, plus goals above them that repeat"),
         ("creating", "Creating", "Key passes and assists per 90"),
         ("passing", "Involvement", "How much he is on the ball: passes per 90, and pass accuracy"),
         ("dribbling", "Dribbling", "Dribbles won per 90, less the ones lost"),
