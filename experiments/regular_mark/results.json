@@ -1,0 +1,143 @@
+{
+ "inputs": "recent_form_inputs.pickle",
+ "environment": "production",
+ "code_sha256": "0e5913544966102e70a4e50aa0f871f7eeed1ab459a12aa71308fad6b2024d0f",
+ "model_source_sha256": "6cd088506d174378f509f7f7d1e34378a6d51b7120ffd95fb38888099c3d2a17",
+ "seasons": {
+  "2021": {
+   "share_played": 0.533,
+   "scaled_mark": 480,
+   "rows": 4448,
+   "at_ceiling": {
+    "production": 10,
+    "scaled": 10
+   }
+  },
+  "2022": {
+   "share_played": 0.483,
+   "scaled_mark": 435,
+   "rows": 4361,
+   "at_ceiling": {
+    "production": 10,
+    "scaled": 10
+   }
+  },
+  "2023": {
+   "share_played": 0.519,
+   "scaled_mark": 467,
+   "rows": 4514,
+   "at_ceiling": {
+    "production": 10,
+    "scaled": 9
+   }
+  },
+  "2024": {
+   "share_played": 0.502,
+   "scaled_mark": 452,
+   "rows": 4502,
+   "at_ceiling": {
+    "production": 9,
+    "scaled": 9
+   }
+  },
+  "2025": {
+   "share_played": 0.509,
+   "scaled_mark": 458,
+   "rows": 4434,
+   "at_ceiling": {
+    "production": 9,
+    "scaled": 9
+   }
+  }
+ },
+ "primary": {
+  "rows": 22259,
+  "production_mae": 2.284958893032032,
+  "scaled_mae": 2.2164158317983738,
+  "delta": -0.06854306123365826,
+  "ci95": [
+   -0.07774035221708067,
+   -0.06017711936744685
+  ],
+  "passes": true
+ },
+ "by_season": {
+  "2021": {
+   "n": 4448,
+   "production_mae": 2.291187050359712,
+   "scaled_mae": 2.2625674460431657
+  },
+  "2022": {
+   "n": 4361,
+   "production_mae": 2.4634716808071544,
+   "scaled_mae": 2.3881219903691813
+  },
+  "2023": {
+   "n": 4514,
+   "production_mae": 2.21116526362428,
+   "scaled_mae": 2.1432653965440847
+  },
+  "2024": {
+   "n": 4502,
+   "production_mae": 2.2264104842292314,
+   "scaled_mae": 2.183762772101288
+  },
+  "2025": {
+   "n": 4434,
+   "production_mae": 2.2377086152458276,
+   "scaled_mae": 2.1088633288227334
+  }
+ },
+ "by_group": {
+  "AM": {
+   "n": 1128,
+   "production_mae": 2.656117021276596,
+   "scaled_mae": 2.474113475177305
+  },
+  "CB": {
+   "n": 4771,
+   "production_mae": 2.09534688744498,
+   "scaled_mae": 2.012198700482079
+  },
+  "CM": {
+   "n": 3610,
+   "production_mae": 2.150831024930748,
+   "scaled_mae": 2.110803324099723
+  },
+  "DM": {
+   "n": 1418,
+   "production_mae": 2.227574047954866,
+   "scaled_mae": 2.2600846262341325
+  },
+  "FB": {
+   "n": 2668,
+   "production_mae": 1.9739505247376312,
+   "scaled_mae": 1.9232758620689656
+  },
+  "GK": {
+   "n": 1696,
+   "production_mae": 2.615389150943396,
+   "scaled_mae": 2.587323113207547
+  },
+  "ST": {
+   "n": 2901,
+   "production_mae": 2.521992416408135,
+   "scaled_mae": 2.4124095139607036
+  },
+  "W": {
+   "n": 2884,
+   "production_mae": 2.458633841886269,
+   "scaled_mae": 2.3898058252427186
+  },
+  "WB": {
+   "n": 1183,
+   "production_mae": 2.39687235841082,
+   "scaled_mae": 2.290278951817413
+  }
+ },
+ "at_ceiling_in_december": {
+  "n": 48,
+  "production_mae": 1.927083333333332,
+  "scaled_mae": 2.014583333333332
+ }
+}
