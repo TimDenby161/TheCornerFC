@@ -411,3 +411,15 @@ class SpreadMatchingTests(unittest.TestCase):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
         group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "WB"}
         self.assertEqual(pr._match_spreads(rows, group_of, 2026)[-1][2], 10.0)
+
+
+class PlayerVersionTests(unittest.TestCase):
+    def test_the_player_version_configuration_is_valid_json(self):
+        # a tuple setting (BIRTH_AGES) once failed the nightly at version registration
+        from thecornerfc.evidence import model_versions, player_history
+        seen = {}
+        with patch.object(player_history, "register_model_version",
+                          lambda conn, kind, name, **kw: seen.update(kw, name=name)):
+            player_history.register_version(None)
+        model_versions.version_metadata(model_versions.ModelType.PLAYER, seen["name"],
+                                        configuration=seen["configuration"])

@@ -9,7 +9,7 @@ from .model_versions import ModelType, current_code_sha, register_model_version,
 def register_version(conn):
     from ..models import player_ratings as p
     names=('WINDOW_DAYS','WINDOW_APPS','SHRINK_MINUTES','MINUTES_PRIOR','PREDICT_MATCHES','GK_RANK_REDUCTION','DROPPED_POINTS','RECENT_POINTS','RECENT_KEEPER_MATCHES','SQUAD_ABSENCE','ASSUMED_AGE','CAP_RELEASE_MINUTES','BIRTH_AGES','EXACT_ROLE_PCT','ROLE_POOL_MIN','MATCH_SPREADS','SPREAD_MINUTES','SPREAD_MIN_PLAYERS','MATCH_DAY_SPREADS')
-    settings={name:getattr(p,name) for name in names}
+    settings={name:list(v) if isinstance(v,tuple) else v for name in names for v in [getattr(p,name)]}   # JSON has no tuples (BIRTH_AGES)
     settings['leagues']=list(config.MATCH_PLAYER_LEAGUES)
     settings['reference_leagues']=list(config.RATING_REFERENCE_LEAGUES)
     settings['weights']=p.WEIGHTS
