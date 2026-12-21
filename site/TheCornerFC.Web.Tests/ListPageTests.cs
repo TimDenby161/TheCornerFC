@@ -34,7 +34,7 @@ public class ListPageTests
                         [569,"Anderlecht","2020-08-01","2022-06-30",null,null,null,null]]],
                      [3,"R. Amorim",33,39,"2024-11-11",null,40,15,10,15,1060,1040,-20,0,-20,1080,1070,140,
                        [[33,"Manchester United","2024-11-11",null,40,1040,-20,1030]]],
-                     [4,"N. Newman",48,39,"2026-12-01",null,4,2,1,1,null,null,null,null,null,1000,1000,30,[]],
+                     [4,"N. Newman",48,39,"2026-12-01",null,4,2,1,1,1050,1025,-25,-35,10,1000,1000,30,[]],
                      [5,"J. Klopp",25,null,"2026-07-01",null,3,2,1,0,null,null,null,null,null,1172.5,1150,175,
                        [[25,"Germany","2026-07-01",null,3,null,null,null],[40,"Liverpool","2015-10-08","2024-05-19",175,1150,45,1172.5]],"national",null],
                      [6,"P. Guardiola",50,null,null,null,0,0,0,0,null,null,null,null,null,1090,1150,250,
@@ -177,17 +177,23 @@ public class ListPageTests
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
         Assert.Contains("In charge since Dec 2019 · ", html);
-        Assert.Contains("<span class=\"form-up\">+40</span>", html);
+        Assert.Contains("<span class=\"form-up\">+51</span>", html);
         Assert.Contains("Measured from Apr 2021", html);
         Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
-        Assert.Contains(" 1151 (+50) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
-        Assert.Contains("<option value=\"39\">Premier League (3)</option>", html);
+        Assert.Contains(" 1151 (+51) · Rest of the league +10", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("id=\"manager-filters\" data-filter-menu", html);
+        Assert.Contains("value=\"39\" class=\"filter-chip", html);
+        Assert.Contains("1050 → 1025", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("<span class=\"form-down\">-25</span>", html);
         Assert.DoesNotContain("tab-intro", html);                                              // no intro at the top
 
         (_, html) = await Get("/managers?c=78");
         Assert.Contains("V. Kompany", html);
         Assert.DoesNotContain("M. Arteta", html);
-        Assert.Contains("<option value=\"78\" selected=\"selected\">Bundesliga (1)</option>", html);
+        Assert.Matches("value=\"78\"[^>]*aria-pressed=\"true\"", html);
+        (_, html) = await Get("/managers?c=c%3AEngland&sort=gain");
+        Assert.Contains("M. Arteta", html);
+        Assert.DoesNotContain("V. Kompany", html);
 
         (_, html) = await Get("/managers?w=free");
         Assert.Contains("P. Guardiola", html);
@@ -200,7 +206,7 @@ public class ListPageTests
 
         (_, html) = await Get("/managers?sort=adjusted");
         Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim")
-            && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));                         // no +/- yet: last
+            && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));                         // raw -25 even though league-adjusted +10
 
         (_, html) = await Get("/managers?sort=gain&c=nowhere");
         Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("J. Klopp") && html.IndexOf("J. Klopp") < html.IndexOf("M. Arteta")
@@ -229,6 +235,6 @@ public class ListPageTests
         using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.Query.Contains("p_key=site&") ? Site : "null"));
         var res = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetAsync("/managers");
         Assert.Equal(HttpStatusCode.OK, res.StatusCode);
-        Assert.Contains("No manager has been in charge long enough to be ranked yet.", await res.Content.ReadAsStringAsync());
+        Assert.Contains("No managers to show for these filters.", await res.Content.ReadAsStringAsync());
     }
 }

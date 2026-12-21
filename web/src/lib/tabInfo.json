@@ -105,15 +105,15 @@
 			],
 			[
 				"Strength",
-				"His current club's average Current Strength over the 10 matches before he took over, and over its latest 10."
+				"Average strength before he took over → average strength now. Each uses up to 10 matches. After three games, for example, we compare his three with the three before he arrived."
 			],
 			[
 				"Club +/-",
-				"How far his current club's strength has moved since he took over, less how far the rest of its league moved over the same dates."
+				"The second strength minus the first. A negative number means the club got weaker."
 			],
 			[
 				"P",
-				"Matches in charge at his current club, in every competition. With fewer than 20 he has no +/- there, and is ranked on his earlier clubs if he has 20 rated matches."
+				"Matches in charge at his current club, in every competition. Club changes show from the first game. A spell needs 20 settled matches to count towards Rating and Career +/-."
 			]
 		]
 	},

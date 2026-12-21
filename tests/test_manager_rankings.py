@@ -78,19 +78,28 @@ class ManagerTableTests(unittest.TestCase):
         self.assertIsNone(at(m, "league_change"))     # no other club in the league
         self.assertEqual(at(m, "adjusted"), at(m, "change"))
 
-    def test_short_spells_are_left_out(self):
-        since = (self.start + timedelta(weeks=self.n - MANAGER_MIN_MATCHES + 1)).date()
-        self.assertEqual(manager_table(self.flat(1), {1: (7, "A", since)}, {LEAGUE}, NOW), [])
-        since = (self.start + timedelta(weeks=self.n - MANAGER_MIN_MATCHES)).date()
-        self.assertEqual(len(manager_table(self.flat(1), {1: (7, "A", since)}, {LEAGUE}, NOW)), 1)
+    def test_first_job_shows_the_move_even_before_it_can_be_rated(self):
+        for n in (1, 3, 9, 10, 19, 20):
+            with self.subTest(matches=n):
+                since = (self.start + timedelta(weeks=self.n - n)).date()
+                ratings = [1100] * (self.n - n) + [980] * n
+                [m] = manager_table(club(1, ratings, start=self.start), {1: (7, "A", since)}, {LEAGUE}, NOW)
+                self.assertEqual([at(m, f) for f in ("matches", "start", "now", "change")], [n, 1100, 980, -120])
+                self.assertEqual(at(m, "rating") is None, n < MANAGER_MIN_MATCHES)
 
-    def test_a_spell_from_before_the_ratings_settled_is_measured_after_the_burn_in(self):
-        ratings = [1150.0 - n for n in range(self.n)]  # falling from its league's starting level
+    def test_equal_windows_and_no_game_yet(self):
+        rows = club(1, [900] * (self.n - 4) + [1020, 1000, 980, 990], start=self.start)
+        [m] = manager_table(rows, {1: (7, "A", rows[-2][3].date())}, {LEAGUE}, NOW)
+        self.assertEqual((at(m, "start"), at(m, "now")), (1010, 985))
+        [m] = manager_table(rows, {1: (7, "A", NOW.date())}, {LEAGUE}, NOW)
+        self.assertEqual((at(m, "matches"), at(m, "start"), at(m, "now")), (0, 990, 990))
+
+    def test_club_change_uses_all_matches_but_career_rating_still_needs_settled_matches(self):
+        ratings = [1150.0 - n for n in range(self.n)]
         [m] = manager_table(club(1, ratings, start=self.start), {1: (7, "A", date(2015, 7, 1))}, {LEAGUE}, NOW)
-        self.assertEqual(at(m, "matches"), self.n)    # every match was his
-        self.assertEqual(at(m, "from"), (self.start + timedelta(weeks=MANAGER_BURN_IN)).date().isoformat())
-        self.assertEqual(at(m, "since"), "2015-07-01")
-        self.assertLess(at(m, "start"), 1150 - MANAGER_BURN_IN + MANAGER_SMOOTH)
+        self.assertEqual(at(m, "matches"), self.n)
+        self.assertEqual(at(m, "start"), 1150)
+        self.assertEqual(at(m, "rated_matches"), self.n - MANAGER_BURN_IN)
 
     def test_peers_still_settling_are_not_counted(self):
         took_over = 60
@@ -217,10 +226,20 @@ class CareerTests(unittest.TestCase):
         since = (self.start + timedelta(weeks=self.n - 5)).date()             # five matches in
         lineups = self.lineups(2, 7, 40, 140)
         [m] = manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups)
-        self.assertIsNone(at(m, "adjusted"))
+        self.assertEqual(at(m, "adjusted"), 0)
         self.assertEqual(at(m, "matches"), 5)
         self.assertEqual(at(m, "rating"), 1200.0)
-        self.assertEqual(manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW), [])   # no career: unranked
+        [new] = manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW)
+        self.assertIsNone(at(new, "rating"))
+        self.assertEqual(at(new, "change"), 0)
+
+    def test_new_job_takes_priority_over_stale_job_and_excludes_predecessor(self):
+        rows = self.club(1, 1000) + self.club(2, 1100)
+        coaches = {1: (70, "Alex Example", self.kicks[-10].date()), 2: (7, "A. Example", self.start.date())}
+        lineups = self.lineups(1, 8, 150, 151) + self.lineups(1, 7, 152, 159) + self.lineups(2, 7, 40, 100)
+        [m] = manager_table(rows, coaches, {LEAGUE}, NOW, lineups)
+        self.assertEqual((at(m, "team"), at(m, "matches")), (1, 8))
+        self.assertIsNone(at(m, "spells")[0][3])
 
     def test_his_line_ups_beat_an_assistant_the_api_lists_at_the_club(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0)
@@ -320,7 +339,9 @@ class CareerTests(unittest.TestCase):
         since = (NOW - timedelta(weeks=29, days=2)).date()
         [m] = manager_table(nation, {50: (7, "Coach", since)}, {LEAGUE}, NOW, national={50})
         self.assertEqual((at(m, "status"), at(m, "rating"), at(m, "matches"), at(m, "adjusted")), ("national", 1100.0, 30, 0.0))
-        self.assertEqual(manager_table(nation, {50: (7, "Coach", since)}, {LEAGUE}, NOW), [])   # as a club: still settling
+        [club_row] = manager_table(nation, {50: (7, "Coach", since)}, {LEAGUE}, NOW)
+        self.assertIsNone(at(club_row, "rating"))
+        self.assertEqual(at(club_row, "change"), 0)
 
     def test_the_migration_is_in_the_schema(self):
         self.assertIn(MIGRATION.read_text(), (ROOT / "db/schema.sql").read_text())

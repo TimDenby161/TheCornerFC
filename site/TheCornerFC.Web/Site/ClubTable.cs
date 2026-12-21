@@ -21,9 +21,12 @@ public static partial class ClubTable
     public static string CountryDisplay(string c) => c == "World" ? "International" : (c ?? "").Replace('-', ' ');
 
     // The countries with a tracked league that has ranked clubs: the big five first, then by name.
-    public static List<Country> Countries(SiteDoc site, List<Club> all)
+    public static List<Country> Countries(SiteDoc site, List<Club> all) =>
+        LeagueCountries(site, all.Select(r => r.League));
+
+    public static List<Country> LeagueCountries(SiteDoc site, IEnumerable<int> leagues)
     {
-        var present = all.Select(r => r.League.ToString()).ToHashSet();
+        var present = leagues.Select(id => id.ToString()).ToHashSet();
         var byCountry = new Dictionary<string, List<int>>();
         foreach (var (id, c) in site.Competitions)
         {
@@ -171,7 +174,7 @@ public static partial class ClubTable
 
     // ---- The menu as the page draws it: All, the cups, the big five countries, then the rest by
     // region. A group opens on the choice inside it.
-    public static FilterMenuModel Menu(SiteDoc site, List<Country> countries, string f, Func<string, int>? countOf, MenuTitles titles, IReadOnlyList<int>? intl = null)
+    public static FilterMenuModel Menu(SiteDoc site, List<Country> countries, string f, Func<string, int>? countOf, MenuTitles titles, IReadOnlyList<int>? intl = null, bool europeanCups = true)
     {
         intl ??= [];
         var names = new Dictionary<string, string>();
@@ -197,7 +200,8 @@ public static partial class ClubTable
                 Open: f.StartsWith($"{key}:"),
                 Children: ids.Select(lid => new MenuNode(MakeChip($"{key}:{lid}", site.LeagueName(lid), each(site.LeagueName(lid))))).ToList());
 
-        var nodes = new List<MenuNode> { new(MakeChip("all", "All", titles.All)), CupNode('e', "European cups", titles.Euro, Names.EuroCups, titles.Cup) };
+        var nodes = new List<MenuNode> { new(MakeChip("all", "All", titles.All)) };
+        if (europeanCups) nodes.Add(CupNode('e', "European cups", titles.Euro, Names.EuroCups, titles.Cup));
         if (titles.Intl is not null && intl.Count > 0) nodes.Add(CupNode('i', "Internationals", titles.Intl, intl, titles.Cup));
         if (titles.Domestic is not null) nodes.Add(CupNode('k', "Domestic cups", titles.Domestic, Names.DomesticCups, titles.DomesticCup!));
         nodes.Add(new(null, Sep: true));

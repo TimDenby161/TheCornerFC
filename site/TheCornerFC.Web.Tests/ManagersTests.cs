@@ -13,9 +13,9 @@ public class ManagersTests
     [Fact]
     public void The_hover_says_what_the_figure_is_made_of()
     {
-        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−11) · Rest of the league −5",
+        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10) · Rest of the league −5",
             Managers.Tip(Manager(-5)));
-        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−11)", Managers.Tip(Manager(null)));
+        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10)", Managers.Tip(Manager(null)));
         Assert.EndsWith(" · Measured from Aug 2021, once the club's rating had settled", Managers.Tip(Manager(0, "2021-08-14")));
     }
 

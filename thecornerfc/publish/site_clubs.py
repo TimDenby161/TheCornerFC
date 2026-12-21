@@ -263,7 +263,7 @@ def export_clubs(conn, out_dir=OUT_DIR, positions=None, squad=None):
 # career, every spell (at every club we rate) scored by how strong the club was while he ran it
 # plus part of how far he moved it, and, as a second sort, by how far his current club's Current
 # Strength has moved since he took over, less how far the rest of its league moved.
-MANAGER_MIN_MATCHES = 20     # matches in charge before a manager is ranked: about half a season
+MANAGER_MIN_MATCHES = 20     # minimum for a spell to count towards the career rating
 MANAGER_BURN_IN = 38         # a club's first rated matches, while its rating settles from its
                              # league's starting level: a spell is measured from after them
 MANAGER_SMOOTH = 10          # each end is the club's average strength over this many matches
@@ -302,8 +302,12 @@ def _strength_move(rows, i):
     the average of its strength after each of the MANAGER_SMOOTH matches before match i, and
     after each of its latest MANAGER_SMOOTH. One match moves a rating by up to ~30 points, so a
     single match at either end would say more about that match than about the club."""
-    before = [r[2] for r in rows[max(0, i - MANAGER_SMOOTH):i]] or [rows[i][1]]   # (the first match: its rating going in)
-    latest = [r[2] for r in rows[-MANAGER_SMOOTH:]]
+    # In a new job compare equal windows, never counting the predecessor's games as his.
+    window = min(MANAGER_SMOOTH, len(rows) - i)
+    if not window:
+        return rows[-1][2], rows[-1][2], 0.0
+    before = [r[2] for r in rows[max(0, i - window):i]] or [rows[i][1]]
+    latest = [r[2] for r in rows[-window:]]
     start, now = sum(before) / len(before), sum(latest) / len(latest)
     return start, now, now - start
 
@@ -325,13 +329,9 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
     current manager and the day he took over (team_coaches, whose start dates the coach sync
     already checks against the line-ups). league_ids: the competitions that are leagues.
 
-    A spell is the club's rated matches (every competition) from his start date. A club that
-    hasn't played for MANAGER_ACTIVE_DAYS, and a spell under MANAGER_MIN_MATCHES, are left out.
-    The change runs from the club's strength going into the spell (or, when the spell began
-    inside the club's first MANAGER_BURN_IN rated matches, going into the first match after
-    them: `from`, else None) to its strength now, each end smoothed (_strength_move). The league change is
-    the same move for the other active clubs in the club's league now (each past its own burn-in
-    by then), averaged: what the whole league did. Adjusted, the ranking, is the change less it."""
+    Show current jobs from appointment, including a first job with no career score yet.
+    The career minimum and burn-in still apply to manager_careers. The page shows the
+    direct change at the current club. Keep the league adjustment for older clients."""
     by_team = defaultdict(list)       # team -> [(kickoff, before, after, is_home, hg, ag, league)]
     for r in rank_rows:
         by_team[r[1]].append((r[3], r[6], r[7], r[4], r[9], r[10], r[11]))
@@ -359,31 +359,42 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
     lineups = [l for l in lineups if l[2]]
     careers = [c for c in careers if c[0]]
     coaches, lineups, careers, coach_names = _merge_coach_ids(coaches, lineups, careers, coach_names or {})
+    # A stale national appointment can survive under another id after a club move.
+    # Keep the newest dated job after merging ids, independent of database row order.
+    latest_job = {}
+    for team, (coach, _, since) in coaches.items():
+        if coach and since:
+            latest_job[coach] = max(latest_job.get(coach, (since, team)), (since, team))
+    coaches = {t: job for t, job in coaches.items() if job[0] in latest_job and latest_job[job[0]][1] == t}
+    # A month-only appointment can include the outgoing manager's final games.
+    # Only move the start when the new manager is confirmed in a later line-up.
+    named = defaultdict(list)
+    for team, kickoff, coach in lineups:
+        if team in coaches and kickoff.date() >= coaches[team][2]:
+            named[team].append((kickoff.date(), coach))
+    for team, games in named.items():
+        coach, name, since = coaches[team]
+        first = min((day for day, c in games if c == coach), default=None)
+        if first and any(day < first and c != coach for day, c in games):
+            coaches[team] = coach, name, first
     career = manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names or {}, national)
-    out, placed = [], set()
+    def current_row(team, coach, name, since, i, rating, level, rated, spells):
+        rows = by_team[team]
+        spell = rows[i:]
+        start, strength, change = _strength_move(rows, i)
+        drift = league_change(team, rows[i][0]) if spell else None
+        return [coach, name, team, league_now.get(team), since, None, len(spell), *_record(spell),
+                round(start, 1), round(strength, 1), round(change, 1), _r(drift, 1),
+                round(change - (drift or 0), 1), rating, level, rated, spells,
+                "national" if team in national else "club", None]
+
+    out = []
     for team, (coach, name, since) in coaches.items():
         rows = by_team.get(team)
-        status = "national" if team in national else "club"
-        if not rows or not name or since is None or rows[-1][0] < (nation_recent if team in national else recent):
+        if not rows or not name or rows[-1][0] < (nation_recent if team in national else recent):
             continue
-        placed.add(coach)
-        rating, level, rated, spells = career.get(coach, (None, None, 0, []))
         i = bisect_left(kicks[team], datetime(since.year, since.month, since.day, tzinfo=timezone.utc))
-        spell = rows[i:]
-        j = max(i, 0 if team in national else MANAGER_BURN_IN)
-        if len(spell) < MANAGER_MIN_MATCHES or len(rows) - j < MANAGER_MIN_MATCHES:
-            # too short at his current club to measure there, ranked on his career if it is long enough
-            if rating is not None:
-                out.append([coach, name, team, league_now.get(team), since.isoformat(), None, len(spell),
-                            *_record(spell), None, None, None, None, None, rating, level, rated, spells,
-                            status, None])
-            continue
-        start, strength, change = _strength_move(rows, j)
-        drift = league_change(team, rows[j][0])
-        out.append([coach, name, team, league_now.get(team), since.isoformat(),
-                    rows[j][0].date().isoformat() if j > i else None,
-                    len(spell), *_record(spell), round(start, 1), round(strength, 1), round(change, 1),
-                    _r(drift, 1), round(change - (drift or 0), 1), rating, level, rated, spells, status, None])
+        out.append(current_row(team, coach, name, since.isoformat(), i, *career.get(coach, (None, None, 0, []))))
     # out of work: listed on his past spells, losing MANAGER_IDLE_LOSS of his rating a year once he
     # has been out MANAGER_IDLE_GRACE years
     in_job = {c for c, _, _ in coaches.values()}
@@ -402,9 +413,8 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
                 and team_rows[-1][0] >= (nation_recent if last[0] in national else recent):
             # his team's latest match was his, and it still plays: in the job, though the coach
             # sync hasn't listed him (a national team it doesn't check)
-            out.append([coach, name, last[0], league_now.get(last[0]), last[2], None, last[4] or 0, 0, 0, 0,
-                        None, None, None, None, None, rating, level, rated, spells,
-                        "national" if last[0] in national else "club", None])
+            out.append(current_row(last[0], coach, name, last[2], len(team_rows) - last[4],
+                                   rating, level, rated, spells))
             continue
         years = (now.date() - date.fromisoformat(last[3])).days / 365.25
         if years > MANAGER_IDLE_YEARS:
