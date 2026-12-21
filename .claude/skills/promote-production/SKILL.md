@@ -43,7 +43,9 @@ be refused, and so the owner sees what is going live.
    Fetch first: if `origin/staging` is no longer the commit whose checks were read, another
    push landed. Don't push; go back to step 2.
 11. **Afterwards.** `https://thecornerfc.com/version` names the commit once the C# site workflow has deployed
-   it (a few minutes). Tell the owner to watch the next Match day run. If the site is wrong:
+   it (a few minutes). Then, in one commit pushed to `staging`, add a `deployed` event (today's
+   date, the commit that changed the model, a one-line note) to every `production change` file
+   in `experiments/changes/` that this promotion took live. Tell the owner to watch the next Match day run. If the site is wrong:
    run the "C# site" workflow on `main` at the last good commit (or redeploy it in Azure → thecornerfc
    → Deployment Center), then fix through `staging`. If
    a job is wrong: revert on `staging` and promote the revert.
