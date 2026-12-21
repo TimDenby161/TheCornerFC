@@ -9104,7 +9104,7 @@ BEGIN;
 ALTER TABLE public.players ADD COLUMN IF NOT EXISTS rank_unmatched numeric(4,1);
 COMMIT;
 
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-21.
 -- 2026-12-21 (owner's request): each manager's nationality, for the flag beside his name on the
 -- Managers page. API-Football's /coachs answer already carries it; the coach sync now keeps it.
 -- Written by ingest._sync_team_coaches, read by site_clubs.export_managers. Shut to the public key.
