@@ -61,7 +61,7 @@ class NationalLineupsTests(unittest.TestCase):
                                  "career": [{"team": {"id": 10}, "start": "2025-01-01", "end": None},
                                             {"team": {"id": 157}, "start": "2023-03-24", "end": "2024-06-30"}]}]
         stored = {}
-        with mock.patch.object(ingest, "upsert", side_effect=lambda c, table, rows, *a, **k: stored.setdefault(table, rows)):
+        with mock.patch.object(ingest, "upsert", side_effect=lambda c, table, rows, *a, **k: stored.setdefault(table, list(rows))):
             ingest.sync_national_coaches(api, conn)
         api.get.assert_called_once_with("coachs", team=10)
         row = stored["team_coaches"][0]
@@ -71,19 +71,40 @@ class NationalLineupsTests(unittest.TestCase):
         jobs = sorted((r["team_id"], r["start"], r["end"]) for r in stored["coach_careers"])
         self.assertEqual(jobs, [(10, "2025-01-01", None), (157, "2023-03-24", "2024-06-30")])
 
-    def test_a_team_whose_careers_are_not_stored_is_due_though_checked_this_week(self):
+    def test_a_team_checked_before_careers_were_stored_is_due_once(self):
         kick = datetime(2026, 9, 26, tzinfo=timezone.utc)
-        fresh = datetime.now(timezone.utc) - timedelta(days=1)
+        before = ingest.CAREERS_FROM - timedelta(hours=1)
+        after = min(ingest.CAREERS_FROM + timedelta(hours=1), datetime.now(timezone.utc))
         conn = mock.Mock()
         conn.execute.side_effect = [
-            [(10, 5, fresh), (11, 6, fresh)],           # team_coaches: both checked yesterday
+            [(10, 5, before), (11, 6, before), (12, 7, after)],   # all checked this week
             mock.Mock(fetchone=lambda: ("coach_careers",)),
             [(11,)],                                    # only 11's careers are stored
         ]
         api = mock.Mock()
         api.get.return_value = []
-        ingest._sync_team_coaches(api, conn, [10, 11], [(10, kick, 5), (11, kick, 6)], "clubs")
+        ingest._sync_team_coaches(api, conn, [10, 11, 12], [(t, kick, c) for t, c in ((10, 5), (11, 6), (12, 7))], "clubs")
+        # 10: due once; 11: has careers; 12: checked since careers were stored, its answer had none
         api.get.assert_called_once_with("coachs", team=10)
+
+    def test_a_run_stopped_by_its_budget_keeps_what_it_fetched(self):
+        teams = list(range(1, ingest.COACH_SAVE_EVERY + 5))
+        conn = mock.Mock()
+        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",)), []]
+        def answer(_, team):
+            if team == teams[-1]:
+                raise ingest.QuotaExhausted("Run budget reached")
+            return [{"id": 100 + team, "name": f"C. Coach{team}",
+                     "career": [{"team": {"id": team}, "start": "2025-07-01", "end": None}]}]
+        api = mock.Mock()
+        api.get.side_effect = answer
+        saved = []
+        with mock.patch.object(ingest, "upsert", side_effect=lambda c, table, rows, *a, **k: saved.append((table, len(rows)))):
+            with self.assertRaises(ingest.QuotaExhausted):
+                ingest._sync_team_coaches(api, conn, teams, [], "clubs")
+        # the first COACH_SAVE_EVERY - 1 teams were saved and committed before the budget ran out
+        self.assertEqual(saved[:2], [("team_coaches", ingest.COACH_SAVE_EVERY - 1), ("coach_careers", ingest.COACH_SAVE_EVERY - 1)])
+        conn.commit.assert_called()
 
     def test_club_rows_have_no_name_columns(self):
         formations, lineups = [], []
