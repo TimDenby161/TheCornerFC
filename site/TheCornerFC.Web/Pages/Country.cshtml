@@ -42,7 +42,7 @@
         @if (Model.Total > 0)
         {
             <div class="club-section"><div class="modal-section">Clubs</div>
-                <div id="country-clubs">@await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", false))</div>
+                <div id="country-clubs">@await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", false, Model.Kits))</div>
                 @if (!Model.ShowAll && Model.Total > Model.Rows.Count){<a class="show-all" href="@allHref">Show all @Js.Num(Model.Total)</a>}</div>
         }
     </div>

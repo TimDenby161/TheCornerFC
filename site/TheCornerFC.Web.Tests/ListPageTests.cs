@@ -45,7 +45,7 @@ public class ListPageTests
     {
         var q = r.RequestUri!.Query;
         if (r.RequestUri.AbsolutePath.EndsWith("site_player_facets")) return StubHandler.Json("""{"nats":["Spain"]}""");
-        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : q.Contains("p_key=managers") ? ManagersJson : q.Contains("p_key=kits") ? """{"kits":{"157":["dc052d","ffffff"]}}""" : "null");
+        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : q.Contains("p_key=managers") ? ManagersJson : q.Contains("p_key=kits") ? """{"kits":{"157":["dc052d","ffffff"],"42":["ef0107","ffffff"]}}""" : "null");
     }
 
     static async Task<(HttpStatusCode, string)> Get(string path)
@@ -147,6 +147,7 @@ public class ListPageTests
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<span class=\"pl-meta\">1 league · 1 cup · 2 clubs</span>", html);
         Assert.Contains("2 clubs · top rated Arsenal", html);
+        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\" href=\"/club/42\"", html);     // its clubs' chips in their kit colours
         Assert.Equal(HttpStatusCode.NotFound, (await Get("/country/Narnia")).Item1);
     }
 

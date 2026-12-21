@@ -17,6 +17,7 @@ public sealed class CountryModel(Database db) : PageModel
     public List<Card> LeagueCards { get; private set; } = [];
     public List<Card> CupCards { get; private set; } = [];
     public List<Leagues.RatingRow> Rows { get; private set; } = [];
+    public KitsDoc Kits { get; private set; } = new(null);
     public Leagues.Sort Sort { get; private set; } = new("current", -1);
     public bool ShowAll { get; private set; }
     public int Total { get; private set; }
@@ -27,7 +28,9 @@ public sealed class CountryModel(Database db) : PageModel
     {
         var siteTask = db.KeptDoc<SiteDoc>("site");
         var docTask = db.KeptDoc<Rankings>("rankings");
-        await Task.WhenAll(siteTask, docTask);
+        var kitsTask = db.KeptDocOrNull<KitsDoc>("kits");     // (none before the first export that writes it)
+        await Task.WhenAll(siteTask, docTask, kitsTask);
+        Kits = kitsTask.Result ?? new(null);
         var site = siteTask.Result;
         var comps = site.Competitions.Where(kv => kv.Value.Country == name && kv.Value.Type != "International")
             .Select(kv => (Lid: int.Parse(kv.Key), Comp: kv.Value)).ToList();
