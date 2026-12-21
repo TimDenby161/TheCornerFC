@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import re
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 
@@ -62,6 +63,15 @@ def init_schema(conn):
     conn.commit()
 
 
+_PLAIN = re.compile(r"[a-z_][a-z0-9_]*")
+
+
+def _ident(col):
+    """A column name for the SQL: a plain lower-case name in double quotes, which means the same
+    column but lets a reserved word through (coach_careers."end"); anything else as given."""
+    return f'"{col}"' if _PLAIN.fullmatch(col) else col
+
+
 def upsert(conn, table, rows, key_cols, update_cols=None, touch_updated_at=True):
     """Insert rows (list of dicts) and update non-key columns on conflict.
 
@@ -76,15 +86,16 @@ def upsert(conn, table, rows, key_cols, update_cols=None, touch_updated_at=True)
     if update_cols is None:
         update_cols = [c for c in cols if c not in key_cols]
 
+    q = _ident
     placeholders = ", ".join(f"%({c})s" for c in cols)
-    sql = f"insert into {table} as t ({', '.join(cols)}) values ({placeholders}) " \
-          f"on conflict ({', '.join(key_cols)}) "
+    sql = f"insert into {table} as t ({', '.join(map(q, cols))}) values ({placeholders}) " \
+          f"on conflict ({', '.join(map(q, key_cols))}) "
     if update_cols:
-        sets = [f"{c} = excluded.{c}" for c in update_cols]
+        sets = [f"{q(c)} = excluded.{q(c)}" for c in update_cols]
         if touch_updated_at:
             sets.append("updated_at = now()")
-        old = ", ".join(f"t.{c}" for c in update_cols)
-        new = ", ".join(f"excluded.{c}" for c in update_cols)
+        old = ", ".join(f"t.{q(c)}" for c in update_cols)
+        new = ", ".join(f"excluded.{q(c)}" for c in update_cols)
         sql += "do update set " + ", ".join(sets) + f" where row({old}) is distinct from row({new})"
     else:
         sql += "do nothing"
