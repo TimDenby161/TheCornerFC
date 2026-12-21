@@ -368,15 +368,17 @@ class NationalRowsTests(unittest.TestCase):
 
 
 class ExportManagersTests(unittest.TestCase):
-    def conn(self, coaches, lineups=(), careers=None):
+    def conn(self, coaches, lineups=(), careers=None, nats=None):
         def execute(sql, *a):
             if "team_coaches" in sql:
                 return coaches
             if "fixture_formations" in sql:
                 return list(lineups)
             if "to_regclass" in sql:
-                there = "coach_careers" in sql and careers is not None
+                there = ("coach_careers" in sql and careers is not None) or ("coach_nationalities" in sql and nats is not None)
                 return Mock(fetchone=lambda: ("t" if there else None,))
+            if "coach_nationalities" in sql:
+                return nats
             if "coach_careers" in sql:
                 return careers
             if "from teams" in sql:
@@ -412,6 +414,28 @@ class ExportManagersTests(unittest.TestCase):
             export_managers(conn, Path(out), rows, NOW)
             [m] = json.loads((Path(out) / "managers.json").read_text())["managers"]
         self.assertEqual([s[1] for s in m[MANAGER_FIELDS.index("spells")]], ["One", "Old club"])
+
+    def test_each_manager_carries_his_nationality_once_the_table_exists(self):
+        n = 100
+        start = NOW - timedelta(weeks=n - 1, days=1)
+        rows = club(1, [1000.0] * n, start=start) + club(2, [1000.0] * n, start=start)
+        since = (start + timedelta(weeks=50)).date()
+        coaches = [(1, 7, "Kept", since), (2, 8, "Other", since)]
+        with tempfile.TemporaryDirectory() as out, \
+                patch("thecornerfc.privacy.suppression.load", return_value={"players": set(), "coaches": set()}):
+            export_managers(self.conn(coaches, nats=[(7, "England")]), Path(out), rows, NOW)
+            doc = json.loads((Path(out) / "managers.json").read_text())
+            nation = {m[1]: m[MANAGER_FIELDS.index("nation")] for m in doc["managers"]}
+            self.assertEqual(nation, {"Kept": "England", "Other": None})
+            # before the migration: every row still has the field, empty
+            export_managers(self.conn(coaches), Path(out), rows, NOW)
+            doc = json.loads((Path(out) / "managers.json").read_text())
+        self.assertTrue(all(len(m) == len(MANAGER_FIELDS) and m[-1] is None for m in doc["managers"]))
+
+    def test_nationality_migration_is_in_the_schema(self):
+        root = Path(__file__).resolve().parents[1]
+        migration = root / "db/migrations/20261221_coach_nationalities.sql"
+        self.assertIn(migration.read_text(), (root / "db/schema.sql").read_text())
 
     def test_a_failure_keeps_the_last_file(self):
         conn = Mock()

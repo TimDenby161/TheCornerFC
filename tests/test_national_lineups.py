@@ -55,9 +55,10 @@ class NationalLineupsTests(unittest.TestCase):
             [],                                         # team_coaches: none stored yet
             mock.Mock(fetchone=lambda: ("coach_careers",)),   # coach_careers is there
             mock.Mock(fetchone=lambda: (None,)),            # coach_checks not there yet
+            mock.Mock(fetchone=lambda: ("coach_nationalities",)),
         ]
         api = mock.Mock()
-        api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png",
+        api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png", "nationality": "Germany",
                                  "career": [{"team": {"id": 10}, "start": "2025-01-01", "end": None},
                                             {"team": {"id": 157}, "start": "2023-03-24", "end": "2024-06-30"}]}]
         stored = {}
@@ -70,6 +71,8 @@ class NationalLineupsTests(unittest.TestCase):
         # every job the answer lists is kept for the Managers page's career ratings
         jobs = sorted((r["team_id"], r["start"], r["end"]) for r in stored["coach_careers"])
         self.assertEqual(jobs, [(10, "2025-01-01", None), (157, "2023-03-24", "2024-06-30")])
+        # and his nationality, for the flag on the Managers page
+        self.assertEqual([(r["coach_id"], r["nationality"]) for r in stored["coach_nationalities"]], [(5, "Germany")])
 
     def test_a_team_checked_before_careers_were_stored_is_due_once(self):
         kick = datetime(2026, 9, 26, tzinfo=timezone.utc)
@@ -80,6 +83,7 @@ class NationalLineupsTests(unittest.TestCase):
             [(10, 5, before), (12, 7, after)],          # both checked this week
             mock.Mock(fetchone=lambda: ("coach_careers",)),
             mock.Mock(fetchone=lambda: (None,)),            # coach_checks not there yet
+            mock.Mock(fetchone=lambda: (None,)),            # coach_nationalities not there yet
         ]
         api = mock.Mock()
         api.get.return_value = []
@@ -96,6 +100,7 @@ class NationalLineupsTests(unittest.TestCase):
             mock.Mock(fetchone=lambda: ("coach_careers",)),
             mock.Mock(fetchone=lambda: ("coach_checks",)),
             [(10, now - timedelta(days=2)), (11, now - timedelta(days=8)), (20, now - timedelta(days=1))],
+            mock.Mock(fetchone=lambda: (None,)),            # coach_nationalities not there yet
         ]
         api = mock.Mock()
         api.get.return_value = []                       # a youth side: nobody named
@@ -109,7 +114,7 @@ class NationalLineupsTests(unittest.TestCase):
     def test_only_fetches_just_the_teams_asked_for(self):
         fresh = datetime.now(timezone.utc)
         conn = mock.Mock()
-        conn.execute.side_effect = [[(25, 5, fresh)], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks not there yet)
+        conn.execute.side_effect = [[(25, 5, fresh)], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks, coach_nationalities not there yet)
         api = mock.Mock()
         api.get.return_value = []
         ingest._sync_team_coaches(api, conn, [10, 11, 25], [], "national teams", only=[25])
@@ -118,7 +123,7 @@ class NationalLineupsTests(unittest.TestCase):
     def test_a_run_stopped_by_its_budget_keeps_what_it_fetched(self):
         teams = list(range(1, ingest.COACH_SAVE_EVERY + 5))
         conn = mock.Mock()
-        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks not there yet)
+        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks, coach_nationalities not there yet)
         def answer(_, team):
             if team == teams[-1]:
                 raise ingest.QuotaExhausted("Run budget reached")

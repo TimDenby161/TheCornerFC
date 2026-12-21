@@ -18,7 +18,7 @@ public sealed record ManagersDoc(
 
     public sealed record Manager(int Coach, string Name, int Team, int? League, string Since, string? From, int Matches,
         int W, int D, int L, double? Start, double? Now, double? Change, double? LeagueChange, double? Adjusted,
-        double? Rating, double? Level, int RatedMatches, List<Spell> Spells, string Status = "club", string? Last = null);
+        double? Rating, double? Level, int RatedMatches, List<Spell> Spells, string Status = "club", string? Last = null, string? Nation = null);
 
     public IEnumerable<Manager> Managers()
     {
@@ -27,7 +27,7 @@ public sealed record ManagersDoc(
             matches = At("matches"), w = At("w"), d = At("d"), l = At("l"), start = At("start"), now = At("now"),
             change = At("change"), lc = At("league_change"), adjusted = At("adjusted"),
             rating = At("rating"), level = At("level"), rated = At("rated_matches"), spells = At("spells"),
-            status = At("status"), last = At("last");
+            status = At("status"), last = At("last"), nation = At("nation");
         static JsonElement Get(JsonElement[] r, int i) => i >= 0 && i < r.Length ? r[i] : default;
         static int? Int(JsonElement e) => e.ValueKind == JsonValueKind.Number ? e.GetInt32() : null;
         static double? Num(JsonElement e) => e.ValueKind == JsonValueKind.Number ? e.GetDouble() : null;
@@ -41,7 +41,7 @@ public sealed record ManagersDoc(
             Int(Get(r, w)) ?? 0, Int(Get(r, d)) ?? 0, Int(Get(r, l)) ?? 0, Num(Get(r, start)), Num(Get(r, now)),
             Num(Get(r, change)), Num(Get(r, lc)), Num(Get(r, adjusted)),
             Num(Get(r, rating)), Num(Get(r, level)), Int(Get(r, rated)) ?? 0, Spells(Get(r, spells)),
-            Str(Get(r, status)) ?? "club", Str(Get(r, last))));
+            Str(Get(r, status)) ?? "club", Str(Get(r, last)), Str(Get(r, nation))));
     }
 }
 
@@ -56,7 +56,7 @@ public static class Managers
         ("national", "National teams"), ("free", "Out of work")];
     public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
         string Since, int Matches, string Record, int? Rating, int RatingTier, Strength? ClubStrength, int? Gain, string Tip, string GainTip,
-        string Status = "club", string TeamHref = "", string Meta = "");
+        string Status = "club", string TeamHref = "", string Meta = "", string? Nation = null, string? NationFlag = null);
 
     public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int LevelTier, int? Lift,
         int? Score, int ScoreTier, bool Current);
@@ -106,8 +106,12 @@ public static class Managers
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
             R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), GainTip(m, site), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
-            Meta(m, site))).ToList();
+            Meta(m, site), m.Nation is { } n ? ClubTable.CountryDisplay(n) : null, NationFlag(m.Nation))).ToList();
     }
+
+    // His nationality's flag code (flagcdn), null where there is none
+    static string? NationFlag(string? nat) => nat is { Length: > 0 }
+        ? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(nat)) ?? Names.FlagCodes.GetValueOrDefault(nat) : null;
 
     // His team's name: a club from the site's list, else the name his spell there carries
     static string TeamName(ManagersDoc.Manager m, SiteDoc site) =>

@@ -288,7 +288,8 @@ MANAGER_NATION_FROM = date(2020, 1, 1)   # national spells are rated from here, 
 MANAGER_TOP = 10             # national ratings are moved onto the club scale: the top 10 of each level
 MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches", "w", "d", "l",
                   "start", "now", "change", "league_change", "adjusted",
-                  "rating", "level", "rated_matches", "spells", "status", "last"]
+                  "rating", "level", "rated_matches", "spells", "status", "last", "nation"]
+# nation: his nationality as API-Football names it ("England"), None where we don't have it
 # status: "club", "national" (a national team's head coach) or "free" (out of work: team is his
 # last rated job, last the day of its last match, his rating less MANAGER_IDLE_LOSS a year after
 # his first MANAGER_IDLE_GRACE years out)
@@ -424,7 +425,7 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
                     idle, level, rated, spells, "free", last[3]])
     rating, adjusted = MANAGER_FIELDS.index("rating"), MANAGER_FIELDS.index("adjusted")
     out.sort(key=lambda m: (m[rating] is None, -(m[rating] or 0), -(m[adjusted] or 0), m[1]))
-    return out
+    return [m + [None] for m in out]      # nation: filled in by export_managers
 
 
 def _person(name):
@@ -791,6 +792,15 @@ def export_managers(conn, out_dir, rank_rows, now):
         national = set(nat_teams)
         rows = manager_table(list(rank_rows) + nat_rows, coaches, league_ids, now, lineups + nat_lineups, careers,
                              team_names, national, coach_names)
+        # his nationality, by id, else by name (a manager held under two ids keeps one of them)
+        nats, by_name = {}, {}
+        if conn.execute("select to_regclass('public.coach_nationalities')").fetchone()[0]:   # (until its migration is applied)
+            nats = dict(conn.execute("select coach_id, nationality from coach_nationalities"))
+            names = {**coach_names, **{c: n for c, n, _ in coaches.values()}}
+            by_name = {names[c]: n for c, n in nats.items() if names.get(c)}
+        nation = MANAGER_FIELDS.index("nation")
+        for r in rows:
+            r[nation] = nats.get(r[0]) or by_name.get(r[1])
         payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
                    "fields": MANAGER_FIELDS, "managers": rows}
         (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")

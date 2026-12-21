@@ -51,6 +51,22 @@ public class ManagersTests
     }
 
     [Fact]
+    public void A_manager_has_his_nationality_flag_and_none_where_it_is_unknown()
+    {
+        var doc = System.Text.Json.JsonSerializer.Deserialize<ManagersDoc>("""
+            {"fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","nation"],
+             "managers":[[1,"Eng",42,39,"2024-07-01",null,40,1,1,1,1000,990,-10,0,-10,"England"],[2,"None",43,39,"2024-07-01",null,40,1,1,1,1000,1050,50,0,50,null],
+                         [3,"Bih",44,39,"2024-07-01",null,40,1,1,1,1000,1000,0,0,0,"Bosnia-and-Herzegovina"]],
+             "min_matches":20}
+            """, Database.Json)!;
+        var rows = Managers.Rows(doc, new SiteDoc("", [], [], null, null), null, "rating").ToDictionary(r => r.Name);
+        Assert.Equal(("England", "gb-eng"), (rows["Eng"].Nation, rows["Eng"].NationFlag));
+        Assert.Null(rows["None"].NationFlag);
+        Assert.Equal("Bosnia and Herzegovina", rows["Bih"].Nation);
+        Assert.NotNull(rows["Bih"].NationFlag);
+    }
+
+    [Fact]
     public void Career_gain_adds_up_every_rated_spell_and_skips_the_rest()
     {
         var spells = new List<ManagersDoc.Spell>

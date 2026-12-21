@@ -87,6 +87,7 @@
                         <td>@if (m.Status != "free") { @Markup.Crest(m.Team, m.Club, href: m.TeamHref) }</td>
                         <td><div class="club-cell">
                             <a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a>
+                            @if (m.NationFlag is not null) { <img class="flag" src="https://flagcdn.com/w40/@(m.NationFlag).png" alt="@m.Nation" title="@m.Nation" loading="lazy" /> }
                             @if (m.Status == "free")
                             {
                                 <span class="club-meta">@m.Meta</span>

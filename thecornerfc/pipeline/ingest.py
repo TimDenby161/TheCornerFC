@@ -789,6 +789,8 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
     has_checks = conn.execute("select to_regclass('public.coach_checks')").fetchone()[0]
     checked = dict(conn.execute("select team_id, checked_at from coach_checks where team_id = any(%s)", [teams])) \
         if has_checks else {}
+    # each coach's nationality, for the flag on the Managers page (until its migration: skipped)
+    has_nats = conn.execute("select to_regclass('public.coach_nationalities')").fetchone()[0]
     week = timedelta(days=COACH_RECHECK_DAYS)
 
     def is_due(t):
@@ -802,7 +804,7 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
     if only:
         due = [t for t in teams if t in set(only)]
     log.info("Coaches to fetch: %d of %d %s", len(due), len(teams), label)
-    rows, careers, asked = [], {}, []
+    rows, careers, asked, nats = [], {}, [], {}
     hidden = suppression.load()["coaches"]
 
     def save():
@@ -815,10 +817,13 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
         if careers and has_careers:
             upsert(conn, "coach_careers", list(careers.values()), ["coach_id", "team_id", "start"],
                    touch_updated_at=False)
+        if nats and has_nats:
+            upsert(conn, "coach_nationalities", list(nats.values()), ["coach_id"], touch_updated_at=False)
         conn.commit()
         rows.clear()
         careers.clear()
         asked.clear()
+        nats.clear()
 
     for n, team in enumerate(due, 1):
         if n % COACH_SAVE_EVERY == 0:
@@ -829,6 +834,8 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
         for c in answer:
             if c.get("id") and c.get("id") not in hidden:
                 careers.update(_career_rows(c, now))
+                if c.get("nationality"):
+                    nats[c["id"]] = {"coach_id": c["id"], "nationality": c["nationality"], "fetched_at": now}
             for job in c.get("career") or []:
                 if (job.get("team") or {}).get("id") == team and not job.get("end"):
                     spells.append((job.get("start") or "", c))
