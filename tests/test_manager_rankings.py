@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from thecornerfc.publish import site_clubs
 from thecornerfc.publish.site_clubs import (
     MANAGER_BURN_IN, MANAGER_FIELDS, MANAGER_HALF_LIFE, MANAGER_LIFT_WEIGHT, MANAGER_MIN_MATCHES,
-    MANAGER_SMOOTH, MANAGER_IDLE_LOSS, MANAGER_IDLE_YEARS, export_managers, manager_table, national_manager_rows,
+    MANAGER_SMOOTH, MANAGER_IDLE_LOSS, MANAGER_IDLE_YEARS, MANAGER_NATION_WEIGHT, MANAGER_PULL, export_managers, manager_table, national_manager_rows,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,6 +149,7 @@ class CareerTests(unittest.TestCase):
     def lineups(self, team, coach, first, last):
         return [(team, self.kicks[k], coach) for k in range(first, last + 1)]
 
+    @patch.object(site_clubs, "MANAGER_PULL", 0)        # the spell's own figures, without the pull to the average
     def test_a_good_job_at_a_top_club_beats_a_great_one_at_a_small_club(self):
         rows = self.club(1, 1100.0) + self.club(2, 800.0, step=2.0)     # 2: +240 over his spell
         since = (self.start + timedelta(weeks=40)).date()
@@ -160,6 +161,7 @@ class CareerTests(unittest.TestCase):
         level, lift = at(small, "level"), at(small, "spells")[0][6]
         self.assertAlmostEqual(at(small, "rating"), level + MANAGER_LIFT_WEIGHT * lift, delta=0.2)
 
+    @patch.object(site_clubs, "MANAGER_PULL", 0)        # the spell's own figures, without the pull to the average
     def test_past_spells_come_from_the_line_ups_and_count_less_with_age(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0)
         since = (self.start + timedelta(weeks=120)).date()                # at club 1 for the last 40
@@ -242,6 +244,7 @@ class CareerTests(unittest.TestCase):
                               coach_names={**names, 0: "Jürgen Klopp"})
         self.assertNotIn(0, [at(x, "coach") for x in table])
 
+    @patch.object(site_clubs, "MANAGER_PULL", 0)        # the spell's own figures, without the pull to the average
     def test_a_manager_out_of_work_is_listed_and_loses_a_tenth_a_year(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0)
         since = (self.start + timedelta(weeks=101)).date()
@@ -269,6 +272,27 @@ class CareerTests(unittest.TestCase):
         new_job = [(9, 55, NOW.date() - timedelta(days=30), None, "Abroad")]
         self.assertNotIn("Free", [at(m, "name") for m in manager_table(
             rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups, new_job, coach_names={9: "Free"})])
+
+    def test_a_short_career_is_pulled_towards_the_average_and_a_long_one_hardly(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0) + self.club(3, 1000.0)
+        late = (self.start + timedelta(weeks=self.n - 25)).date()           # 25 matches: a short career
+        early = (self.start + timedelta(weeks=MANAGER_BURN_IN)).date()      # every rated match: a long one
+        table = {at(m, "name"): m for m in manager_table(
+            rows, {1: (7, "Long", early), 2: (8, "Short", late), 3: (9, "Also long", early)}, {LEAGUE}, NOW)}
+        short, long = at(table["Short"], "rated_matches"), at(table["Long"], "rated_matches")
+        self.assertEqual((short, long), (25, self.n - MANAGER_BURN_IN))
+        average = (1200 * short + 1000 * 2 * long) / (short + 2 * long)
+        self.assertAlmostEqual(at(table["Short"], "rating"), (1200 * short + average * MANAGER_PULL) / (short + MANAGER_PULL), delta=0.2)
+        self.assertAlmostEqual(at(table["Long"], "rating"), (1000 * long + average * MANAGER_PULL) / (long + MANAGER_PULL), delta=0.2)
+        self.assertLess(at(table["Short"], "rating"), 1100)                  # 1200 at a top club, but only 25 matches
+        # a national team's match counts as MANAGER_NATION_WEIGHT club matches of what we know of him
+        nation = club(50, [1200.0] * 30, start=NOW - timedelta(weeks=29, days=1), league=None)
+        since = (NOW - timedelta(weeks=29, days=2)).date()
+        table = {at(m, "name"): m for m in manager_table(rows + nation, {1: (7, "Long", early), 50: (8, "Coach", since)},
+                                                          {LEAGUE}, NOW, national={50})}
+        average = (1200 * 30 + 1000 * long) / (30 + long)
+        seen = 30 * MANAGER_NATION_WEIGHT
+        self.assertAlmostEqual(at(table["Coach"], "rating"), (1200 * seen + average * MANAGER_PULL) / (seen + MANAGER_PULL), delta=0.2)
 
     def test_a_national_team_has_no_burn_in(self):
         nation = club(50, [1100.0] * 30, start=NOW - timedelta(weeks=29, days=1), league=None)

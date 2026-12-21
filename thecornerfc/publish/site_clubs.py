@@ -272,6 +272,10 @@ MANAGER_MIN_PEERS = 3        # league clubs needed to measure the league's own d
 MANAGER_LIFT_WEIGHT = 0.5    # a spell's score: the club's average strength + this x its league-adjusted move
 MANAGER_GAP = 3              # matches under someone else inside one manager's spell still his (a ban, a caretaker)
 MANAGER_HALF_LIFE = 4.0      # years: a spell that ended this long ago counts half as much as one running now
+MANAGER_PULL = 60            # rated matches' worth of the average manager in every rating, so a short
+                             # career is pulled towards the average and a long one hardly (owner, 2026-12-21)
+MANAGER_NATION_WEIGHT = 4    # a national team plays ~10 matches a year to a club's ~45: each counts as
+                             # this many club matches in how much of his career we have seen
 MANAGER_IDLE_LOSS = 0.10     # a manager out of work loses this share of his rating a year (owner, 2026-12-21)
 MANAGER_IDLE_YEARS = 3       # out of work longer than this: off the list
 MANAGER_NATION_ACTIVE_DAYS = 365   # a national team plays a few times a year, so it is active for longer
@@ -494,8 +498,11 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
     the average move of the other clubs in its league over the same dates; score, level +
     MANAGER_LIFT_WEIGHT x lift. A club's level is the main thing: a good job at a top club beats
     a good job at a small one. The rating is the scores' average, each spell weighted by its rated
-    matches and halved for every MANAGER_HALF_LIFE years since it ended. Jobs the API lists that
-    match no rated spell are listed with no figures."""
+    matches and halved for every MANAGER_HALF_LIFE years since it ended, then pulled towards the
+    average manager's as if MANAGER_PULL rated matches of his were added (a national match counting
+    MANAGER_NATION_WEIGHT): a short career says less about a manager than a long one. The average
+    is every rated manager's, weighted by his rated matches. Jobs the API lists that match no rated
+    spell are listed with no figures."""
     current = {c: (t, s) for t, (c, _, s) in coaches.items() if c is not None and s is not None}
     named = {}
     for team, kickoff, coach in lineups:
@@ -590,9 +597,9 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             moves.append(sum(after) / len(after) - sum(before) / len(before))
         return sum(moves) / len(moves) if len(moves) >= MANAGER_MIN_PEERS else 0.0
 
-    out = {}
+    out, seen = {}, {}
     for coach in set(spells) | set(jobs):
-        listing, total, weight, lv, rated = [], 0.0, 0.0, 0.0, 0
+        listing, total, weight, lv, rated, evidence = [], 0.0, 0.0, 0.0, 0, 0
         for team, i, j in spells.get(coach, ()):
             rows = by_team[team]
             a = max(i, 0 if team in national else MANAGER_BURN_IN)
@@ -615,6 +622,7 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             years = max(0.0, (now - rows[j][0]).days / 365.25)
             w = n * 0.5 ** (years / MANAGER_HALF_LIFE)
             total, weight, lv, rated = total + w * score, weight + w, lv + w * level, rated + n
+            evidence += n * (MANAGER_NATION_WEIGHT if team in national else 1)
             listing.append([team, name, frm, to, j - i + 1, round(level, 1), round(lift, 1), round(score, 1)])
         # a job the API lists: dates a spell from the day it began (before our data, often), or,
         # matching no spell (a club we don't rate, or before 2020), is listed with no figures
@@ -630,9 +638,15 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
                                 end.isoformat() if end else None, None, None, None, None])
         listing.sort(key=lambda s: (s[3] or "9999", s[2]), reverse=True)
         if weight:
-            out[coach] = (round(total / weight, 1), round(lv / weight, 1), rated, listing)
+            out[coach] = (total / weight, round(lv / weight, 1), rated, listing)
+            seen[coach] = evidence
         else:
             out[coach] = (None, None, 0, listing)
+    rated_total = sum(out[c][2] for c in seen)
+    average = sum(out[c][0] * out[c][2] for c in seen) / rated_total if rated_total else 0.0
+    for coach, evidence in seen.items():
+        raw, level, rated, listing = out[coach]
+        out[coach] = (round((raw * evidence + average * MANAGER_PULL) / (evidence + MANAGER_PULL), 1), level, rated, listing)
     return out
 
 
