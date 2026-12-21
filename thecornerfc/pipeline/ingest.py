@@ -700,8 +700,8 @@ def sync_squads(api, conn):
 
 COACH_RECHECK_DAYS = 7
 COACH_SAVE_EVERY = 20        # teams fetched between saves, so a run stopped by its budget keeps its work
-# careers were first stored on this day: a team last checked before it, whose coaches' careers
-# aren't stored, is due once (after its check it waits the week, as any team)
+# careers were first stored from this time: a team last checked before it is due once (after
+# its check it waits the week, as any team)
 CAREERS_FROM = datetime(2026, 12, 21, 11, 0, tzinfo=timezone.utc)
 LINEUP_COACH_DAYS = 550      # how far back line-ups are checked for who picked the team
 
@@ -735,7 +735,7 @@ def _person(name):
     return (parts[-1], parts[0][0]) if parts else None
 
 
-def sync_coaches(api, conn):
+def sync_coaches(api, conn, only=None):
     """Current manager of every club in this season's per-match player leagues (/coachs?team=,
     one call per club) into team_coaches, with the date he started there (for the club page's
     formations since he took over).
@@ -751,10 +751,10 @@ def sync_coaches(api, conn):
     lineups = conn.execute(
         """select ff.team_id, f.kickoff, ff.coach_id from fixture_formations ff join fixtures f using (fixture_id)
            where ff.coach_id is not null and ff.team_id = any(%s) order by ff.team_id, f.kickoff desc""", [teams])
-    _sync_team_coaches(api, conn, teams, lineups, "clubs")
+    _sync_team_coaches(api, conn, teams, lineups, "clubs", only)
 
 
-def sync_national_coaches(api, conn):
+def sync_national_coaches(api, conn, only=None):
     """Current head coach of every national team with a finished match in national_fixtures in the
     last year, and the date he started, into team_coaches (national teams have their own team
     ids), as sync_coaches does for clubs, with their line-ups (national_fixture_formations). For
@@ -767,24 +767,27 @@ def sync_national_coaches(api, conn):
         """select ff.team_id, f.kickoff, ff.coach_id from national_fixture_formations ff
            join national_fixtures f using (fixture_id)
            where ff.coach_id is not null and ff.team_id = any(%s) order by ff.team_id, f.kickoff desc""", [teams])
-    _sync_team_coaches(api, conn, teams, lineups, "national teams")
+    _sync_team_coaches(api, conn, teams, lineups, "national teams", only)
 
 
-def _sync_team_coaches(api, conn, teams, lineup_rows, label):
-    """sync_coaches for the given teams; lineup_rows: (team, kickoff, coach), newest first per team."""
+def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
+    """sync_coaches for the given teams; lineup_rows: (team, kickoff, coach), newest first per team.
+    only: fetch just these of the teams, due or not (a by-hand run for one team)."""
     known = {t: (c, f) for t, c, f in conn.execute("select team_id, coach_id, fetched_at from team_coaches")}
     lineups = {}                         # team -> [(kickoff, coach)], newest first
     for team, kickoff, coach in lineup_rows:
         lineups.setdefault(team, []).append((kickoff, coach))
     lineup_coach = {t: rows[0][1] for t, rows in lineups.items()}
     now = datetime.now(timezone.utc)
-    # a team whose coaches' careers aren't stored yet (coach_careers is new) is due once
+    # a team whose own answer hasn't been fetched since careers were first stored is due once (a
+    # job stored at the team proves nothing: it can come from another team's answer, as Germany's
+    # did from the clubs' coaches who once managed it)
     has_careers = conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]
-    with_careers = {t for (t,) in conn.execute(
-        "select distinct team_id from coach_careers where team_id = any(%s)", [teams])} if has_careers else None
     due = [t for t in teams if t not in known or now - known[t][1] > timedelta(days=COACH_RECHECK_DAYS)
            or (lineup_coach.get(t) and lineup_coach[t] != known[t][0])
-           or (with_careers is not None and t not in with_careers and known[t][1] < CAREERS_FROM)]
+           or (has_careers and known[t][1] < CAREERS_FROM)]
+    if only:
+        due = [t for t in teams if t in set(only)]
     log.info("Coaches to fetch: %d of %d %s", len(due), len(teams), label)
     rows, careers = [], {}
     hidden = suppression.load()["coaches"]

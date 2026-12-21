@@ -11,6 +11,10 @@ on:
         description: "Maximum API attempts for this run (one per club or national team due; about 300 and 220 the first time)"
         required: true
         default: "400"
+      teams:
+        description: "Optional: just these team ids, space-separated (e.g. 25 for Germany), fetched whether due or not"
+        required: false
+        default: ""
 
 concurrency:
   group: db-sync            # never overlaps the nightly or match-day jobs
@@ -78,9 +82,18 @@ jobs:
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          TEAMS: ${{ inputs.teams }}
         run: |
-          python -m thecornerfc sync coaches
-          python -m thecornerfc sync national_coaches
+          if [ -n "$TEAMS" ]; then
+            # the same check as the backfills' inputs: whole numbers only (the league slot is a placeholder)
+            python -m thecornerfc.pipeline.workflow_inputs "$TEAMS" 2026 > /tmp/coach-inputs.env
+            source /tmp/coach-inputs.env
+            python -m thecornerfc sync coaches --teams "${LEAGUE_ARGS[@]}"
+            python -m thecornerfc sync national_coaches --teams "${LEAGUE_ARGS[@]}"
+          else
+            python -m thecornerfc sync coaches
+            python -m thecornerfc sync national_coaches
+          fi
 
       - name: Export website data
         env:

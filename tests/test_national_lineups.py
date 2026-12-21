@@ -54,7 +54,6 @@ class NationalLineupsTests(unittest.TestCase):
             [(10, kick, 5)],                            # their line-ups' coaches, newest first
             [],                                         # team_coaches: none stored yet
             mock.Mock(fetchone=lambda: ("coach_careers",)),   # coach_careers is there
-            [],                                         # with no careers yet
         ]
         api = mock.Mock()
         api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png",
@@ -77,20 +76,29 @@ class NationalLineupsTests(unittest.TestCase):
         after = min(ingest.CAREERS_FROM + timedelta(hours=1), datetime.now(timezone.utc))
         conn = mock.Mock()
         conn.execute.side_effect = [
-            [(10, 5, before), (11, 6, before), (12, 7, after)],   # all checked this week
+            [(10, 5, before), (12, 7, after)],          # both checked this week
             mock.Mock(fetchone=lambda: ("coach_careers",)),
-            [(11,)],                                    # only 11's careers are stored
         ]
         api = mock.Mock()
         api.get.return_value = []
-        ingest._sync_team_coaches(api, conn, [10, 11, 12], [(t, kick, c) for t, c in ((10, 5), (11, 6), (12, 7))], "clubs")
-        # 10: due once; 11: has careers; 12: checked since careers were stored, its answer had none
+        ingest._sync_team_coaches(api, conn, [10, 12], [(t, kick, c) for t, c in ((10, 5), (12, 7))], "clubs")
+        # 10: checked before careers were stored, so due once (even if another team's answer
+        # stored a job at 10); 12: checked since
         api.get.assert_called_once_with("coachs", team=10)
+
+    def test_only_fetches_just_the_teams_asked_for(self):
+        fresh = datetime.now(timezone.utc)
+        conn = mock.Mock()
+        conn.execute.side_effect = [[(25, 5, fresh)], mock.Mock(fetchone=lambda: ("coach_careers",))]
+        api = mock.Mock()
+        api.get.return_value = []
+        ingest._sync_team_coaches(api, conn, [10, 11, 25], [], "national teams", only=[25])
+        api.get.assert_called_once_with("coachs", team=25)     # though 10 and 11 were due and 25 not
 
     def test_a_run_stopped_by_its_budget_keeps_what_it_fetched(self):
         teams = list(range(1, ingest.COACH_SAVE_EVERY + 5))
         conn = mock.Mock()
-        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",)), []]
+        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",))]
         def answer(_, team):
             if team == teams[-1]:
                 raise ingest.QuotaExhausted("Run budget reached")

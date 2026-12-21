@@ -99,6 +99,8 @@ def main(argv=None):
     sync.add_argument("--seasons", type=int, nargs="+",
                       help="Default: config.DEFAULT_SEASONS (national: each competition's current season)")
     sync.add_argument("--limit", type=int, help="Max fixtures to fetch stats for this run")
+    sync.add_argument("--teams", type=int, nargs="+",
+                      help="coaches / national_coaches: fetch just these teams, due or not")
 
     args = parser.parse_args(argv)
     if args.command == "sync" and args.target != "national":
@@ -317,9 +319,9 @@ def _execute(args):
                 elif target == "squads":
                     ingest.sync_squads(api, conn)
                 elif target == "coaches":
-                    ingest.sync_coaches(api, conn)
+                    ingest.sync_coaches(api, conn, args.teams)
                 elif target == "national_coaches":
-                    ingest.sync_national_coaches(api, conn)
+                    ingest.sync_national_coaches(api, conn, args.teams)
                 elif target == "lineup_coaches":
                     ingest.sync_lineup_coaches(api, conn)
                 elif target == "colors":
