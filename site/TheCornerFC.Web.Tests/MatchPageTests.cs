@@ -23,6 +23,7 @@ public class MatchPageTests
             if (p.EndsWith("site_match_days")) return StubHandler.Json("""{"days":[["2026-10-18",39],["2030-10-26",39]],"leagues":[39],"intl":[]}""");
             if (r.RequestUri.Query.Contains("p_key=site&")) return StubHandler.Json(Site);
             if (r.RequestUri.Query.Contains("p_key=rankings")) return StubHandler.Json("""{"fields":["team"],"rankings":[]}""");
+            if (r.RequestUri.Query.Contains("p_key=kits")) return StubHandler.Json("""{"kits":{"42":["ef0107","ffffff"]}}""");
             return StubHandler.Json("null");
         });
         var r = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetAsync(path);
@@ -39,6 +40,7 @@ public class MatchPageTests
         Assert.Contains("<h1 class=\"app-title\">Arsenal v Chelsea</h1>", body);
         Assert.Contains("the model&#x27;s win, draw and loss chances", body);
         Assert.Contains("data-fixture=\"1001\"", body);
+        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\" href=\"/club/42\"", body);        // Arsenal's chip in its kit
         Assert.Contains("data-open=\"1\"", body);
         Assert.Contains("<a href=\"/league/39\">Premier League</a>", body);
         Assert.Contains("Predicted line-ups", body);

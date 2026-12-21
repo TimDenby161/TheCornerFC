@@ -1,5 +1,8 @@
 @model TheCornerFC.Web.Site.MatchHeadModel
+@inject Database Db
 @{
+    // each club's kit colours for its chip (kits.json, kept by the server: one read for every card)
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
     // A match card's top (MatchHead.svelte): when (Meta), both clubs with chip and rating, and the
     // score, or the projected goals and likely score before it is played. (The expected squads'
     // badges come with the match card's script, step 6 of the rebuild.)
@@ -9,14 +12,14 @@
 }
 @functions {
     void Rank(double? v, string title) { if (v is { } x && double.IsFinite(x)) { <span class="club-score" title="@title">@Js.Num(Js.RoundInt(x))</span> } }
-    void SideOf(TheCornerFC.Web.Site.Cards.Side s)
+    void SideOf(TheCornerFC.Web.Site.Cards.Side s, KitsDoc kits)
     {
-        if (s.Nation) { @Markup.Crest(s.Id, s.Name)<a class="team-link" href="@s.Href">@s.Name</a> }
+        if (s.Nation) { @Markup.Crest(s.Id, s.Name, kit: kits.Kit(s.Id))<a class="team-link" href="@s.Href">@s.Name</a> }
         else
         {
             // the club's short form (Man City), for a phone's short row on Matches (styles.css)
             var shortName = Names.ClubShort.TryGetValue(s.Id, out var sn) && sn != s.Name ? sn : null;
-            @Markup.Crest(s.Id, s.Name, href: Menu.PageHref("club", s.Id.ToString()))<a class="team-link" href="@Menu.PageHref("club", s.Id.ToString())" data-short="@shortName">@s.Name</a>
+            @Markup.Crest(s.Id, s.Name, href: Menu.PageHref("club", s.Id.ToString()), kit: kits.Kit(s.Id))<a class="team-link" href="@Menu.PageHref("club", s.Id.ToString())" data-short="@shortName">@s.Name</a>
         }
     }
 }
@@ -26,7 +29,7 @@
 </div>
 <div class="match-teams">
     <div class="match-team">
-        <div class="mt-name">@{ SideOf(Model.Home); }</div>
+        <div class="mt-name">@{ SideOf(Model.Home, kits); }</div>
         <div class="score-badges">@{ Rank(Model.Home.Rank, rankTitle); }</div>
     </div>
     <div class="match-score">
@@ -47,7 +50,7 @@
         }
     </div>
     <div class="match-team away">
-        <div class="mt-name">@{ SideOf(Model.Away); }</div>
+        <div class="mt-name">@{ SideOf(Model.Away, kits); }</div>
         <div class="score-badges">@{ Rank(Model.Away.Rank, rankTitle); }</div>
     </div>
 </div>
