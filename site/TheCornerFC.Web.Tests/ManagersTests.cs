@@ -82,15 +82,16 @@ public class ManagersTests
     }
 
     [Fact]
-    public void Career_gain_adds_up_every_rated_spell_and_skips_the_rest()
+    public void Career_gain_adds_up_every_spell_with_a_move_however_short()
     {
         var spells = new List<ManagersDoc.Spell>
         {
             new(1, "A", "2024-01-01", null, 60, 1000, 40, 1020),
             new(2, "B", "2021-01-01", "2023-06-01", 90, 900, -15, 892.5),
-            new(3, "C", "2020-01-01", "2020-12-01", 10, null, 300, null),    // too short to rate: left out
+            new(3, "C", "2020-01-01", "2020-12-01", 10, null, 300, null),    // too short to rate: still counted
+            new(4, "D", "2019-01-01", "2019-06-01", null, null, null, null), // no move at all: left out
         };
-        Assert.Equal(25, Managers.Gain(Manager(null) with { Spells = spells }));
+        Assert.Equal(325, Managers.Gain(Manager(null) with { Spells = spells }));
         Assert.Null(Managers.Gain(Manager(null)));
     }
 
