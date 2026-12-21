@@ -29,7 +29,7 @@ from . import config
 from .pipeline.api import ApiFootball, QuotaExhausted
 
 TARGETS = ["leagues", "teams", "fixtures", "standings", "stats", "odds", "players", "injuries",
-           "player_minutes", "player_careers", "retired", "squads", "coaches", "lineup_coaches", "colors", "cup_lineups"]
+           "player_minutes", "player_careers", "retired", "squads", "coaches", "national_coaches", "lineup_coaches", "colors", "cup_lineups"]
 DB_WRITE_COMMANDS = {"init-db", "rank", "predict", "player-ratings", "matchday", "nightly", "sync", "fpl", "fantasy"}
 API_COMMANDS = {"status", "preflight", "matchday", "nightly", "sync"}
 
@@ -318,6 +318,8 @@ def _execute(args):
                     ingest.sync_squads(api, conn)
                 elif target == "coaches":
                     ingest.sync_coaches(api, conn)
+                elif target == "national_coaches":
+                    ingest.sync_national_coaches(api, conn)
                 elif target == "lineup_coaches":
                     ingest.sync_lineup_coaches(api, conn)
                 elif target == "colors":

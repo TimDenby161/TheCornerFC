@@ -1,14 +1,14 @@
 name: Fetch coaches
 
-# Manual run: the coach sync on its own (/coachs?team=, one call per club due: every club whose
-# coaches' careers aren't stored yet, else those not checked for a week), then the export, so the
-# Managers page has each manager's career without waiting for the nightly. The nightly runs the
-# same sync every night.
+# Manual run: the coach syncs on their own (/coachs?team=, one call per club or national team
+# due: every one whose coaches' careers aren't stored yet, else those not checked for a week),
+# then the export, so the Managers page has each manager's career without waiting for the
+# nightly. The nightly runs the same syncs every night.
 on:
   workflow_dispatch:
     inputs:
       call_budget:
-        description: "Maximum API attempts for this run (one per club due; about 300 the first time)"
+        description: "Maximum API attempts for this run (one per club or national team due; about 300 and 220 the first time)"
         required: true
         default: "400"
 
@@ -74,11 +74,13 @@ jobs:
           key: db-cache-${{ github.run_id }}
           restore-keys: db-cache-
 
-      - name: Pull the clubs' coaches and their careers from API-Football
+      - name: Pull the coaches of clubs and national teams, and their careers, from API-Football
         env:
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: python -m thecornerfc sync coaches
+        run: |
+          python -m thecornerfc sync coaches
+          python -m thecornerfc sync national_coaches
 
       - name: Export website data
         env:
