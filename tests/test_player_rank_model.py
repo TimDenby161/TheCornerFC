@@ -374,3 +374,40 @@ class SquadMembersWithoutMinutes(unittest.TestCase):
         self.assertEqual(rank(date(2026, 9, 23)), none)
         self.assertEqual(rank(date(1970, 1, 1)), none)
         self.assertNotEqual(rank(date(2007, 12, 27)), none)
+
+
+class SpreadMatchingTests(unittest.TestCase):
+    """MC-0082: each role group's season ranks take the spread of all regulars together."""
+
+    def test_quantiles_map_across_and_ends_shift(self):
+        mine, pooled = [60.0, 70.0, 80.0], [50.0, 60.0, 70.0, 80.0, 90.0]
+        self.assertEqual(pr.spread_rank(70.0, mine, pooled), 70.0)
+        self.assertEqual(pr.spread_rank(75.0, mine, pooled), 80.0)
+        self.assertEqual(pr.spread_rank(85.0, mine, pooled), 95.0)
+        self.assertEqual(pr.spread_rank(55.0, mine, pooled), 45.0)
+        self.assertEqual(pr.spread_rank(99.0, [10.0, 20.0], [50.0, 95.0]), 100.0)
+
+    def test_every_group_gets_the_same_shares_and_keeps_its_order(self):
+        rows, group_of = [], {}
+        for g, base in (("CB", 55), ("ST", 70), ("GK", 62)):
+            for i in range(40):
+                p = len(rows)
+                rows.append((p, 2026, base + i * 0.5, 1000, None))
+                group_of[(p, 2026)] = g
+        rows.append((999, 2026, 90.0, 100, None))          # not a regular: mapped, not counted
+        group_of[(999, 2026)] = "CB"
+        out = pr._match_spreads(rows, group_of, 2026)
+        by = {}
+        for (p, _, r, m, _) in out:
+            if m >= pr.SPREAD_MINUTES:
+                by.setdefault(group_of[(p, 2026)], []).append(r)
+        shares = {g: sum(r >= 70 for r in v) for g, v in by.items()}
+        self.assertEqual(len(set(shares.values())), 1, shares)
+        cb = [r for (p, _, r, _, _) in out if group_of[(p, 2026)] == "CB" and p != 999]
+        self.assertEqual(cb, sorted(cb))
+        self.assertGreater(out[-1][2], max(cb))
+
+    def test_a_small_group_is_left_alone(self):
+        rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
+        group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "WB"}
+        self.assertEqual(pr._match_spreads(rows, group_of, 2026)[-1][2], 10.0)

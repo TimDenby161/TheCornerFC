@@ -1,0 +1,30 @@
+{
+ "id": "MC-0082",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Every position has the same spread of season ranks",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "At the end of season_model, each season's ranks in each role group (the group he started most minutes in that season, else his own) are mapped onto the spread of all that season's regulars together (900+ minutes), keeping each group's order: a rank's quantile among its group's regulars becomes the same quantile of all regulars, and beyond the group's ends it moves the same distance beyond theirs. Projections use the latest season's maps and position ranks the map of the position's group. A group with fewer than 30 regulars is left as it is. The position weights (MC-0062) and keeper formula stay, so they still decide the order within a group but no longer how many of a position reach each band. Match-day ranks, predicted XIs and match predictions are unchanged.",
+  "why": "The owner, 2026-12-21, wanted the same share of every position at 90+, 80+, 70+. Equal position weights were tried first and gave the reverse (36% of regular keepers at 80+ against 14% of strikers, and season-to-season repeat 0.795 to 0.737 on evidence), so the owner chose matching the spreads instead.",
+  "how": "player_ratings.MATCH_SPREADS, SPREAD_MINUTES, SPREAD_MIN_PLAYERS, spread_rank and _match_spreads; season_model(match_spreads=...); player version current-player-rating-matched-spreads, whose configuration records them.",
+  "hypothesis": "Among each season's regulars every role group has the same share in each band; attackers and attacking mids come down, wing-backs, full-backs and centre-backs go up; within a group nobody changes places.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Before and after on production's 2026-12-14 inputs in experiments/match_spreads/results.json. Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/match_spreads",
+   "model_version": null
+  }
+ },
+ "events": []
+}

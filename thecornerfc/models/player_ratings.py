@@ -179,6 +179,9 @@ SQUAD_ABSENCE = True       # MC-0077 (owner's judgement, MC-0076 did not pass): 
 EXACT_ROLE_PCT = True      # MC-0081 (owner's decision): a season's stat percentile is among regulars in his exact role
 ROLE_POOL_MIN = 100        # (LB apart from RB, LM apart from LW), blended by his starting minutes in each; a role
                            # with fewer reference seasons than this uses his role group's percentile
+MATCH_SPREADS = True       # MC-0082 (owner's decision): each role group's season ranks are mapped onto the spread of
+SPREAD_MINUTES = 900       # every position's together, among that season's regulars (this many minutes), so each
+SPREAD_MIN_PLAYERS = 30    # group has the same share at 90+, 80+ ...; a group with fewer regulars than this is left
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
 STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on", "key_passes",
@@ -858,7 +861,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
         keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
-        exact_role_pct=EXACT_ROLE_PCT, unrated=q(UNRATED_SQL))
+        exact_role_pct=EXACT_ROLE_PCT, match_spreads=MATCH_SPREADS, unrated=q(UNRATED_SQL))
 
 
 # Players to rate from nothing if they have no minutes here (season_model's unrated): anyone on an
@@ -884,7 +887,7 @@ UNRATED_SQL = """
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
                  projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False,
-                 squad_absence=False, exact_role_pct=False):
+                 squad_absence=False, exact_role_pct=False, match_spreads=False):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -908,7 +911,11 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     role of his role group, of the percentile among reference regulars whose main role in that
     group was the same (LB and RB apart, LM and RM apart from LW and RW), so every role has the
     same share of players in each percentile band; a role with under ROLE_POOL_MIN reference
-    seasons, and a season with no start in the group, use the role group's percentile."""
+    seasons, and a season with no start in the group, use the role group's percentile.
+    match_spreads (MC-0082): at the end, each season's ranks in each role group (the one he started
+    most minutes in that season, else his own) are mapped onto the spread of all that season's regulars, keeping each group's
+    order (match_spreads below); projections use the latest season's maps, and position ranks the
+    map of the position's group."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -1294,6 +1301,57 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
                     r += (this[0] - r) * this[1] / (this[1] + DEVIATION_MINUTES)
                 out[g] = round(min(max(r - penalty, 0), 100), 1)
             position_ranks[player] = out
+    if match_spreads:                     # each season's group: the one he started most minutes in, else his own
+        group_of = {(p, y): season_group(seasons[(p, y)]) if (p, y) in seasons else None for p, y, *_ in rows}
+        group_of = {(p, y): g or own.get(p) for (p, y), g in group_of.items()}
+        rows = _match_spreads(rows, group_of, last_season, projections, position_ranks)
+    return rows
+
+
+def _spread_maps(rows, group_of):
+    """{season: {group: (its regulars' sorted ranks, every regular's sorted ranks)}} from season
+    rows, regulars being SPREAD_MINUTES or more that season; groups with too few left out."""
+    by = defaultdict(lambda: defaultdict(list))
+    for p, y, r, m, _ in rows:
+        if m >= SPREAD_MINUTES and group_of.get((p, y)):
+            by[y][group_of[(p, y)]].append(r)
+            by[y]["*"].append(r)
+    maps = {}
+    for y, groups in by.items():
+        pooled = sorted(groups.pop("*"))
+        maps[y] = {g: (sorted(v), pooled) for g, v in groups.items() if len(v) >= SPREAD_MIN_PLAYERS}
+    return maps
+
+
+def spread_rank(r, mine, pooled):
+    """r's quantile among mine (interpolated between neighbours), as the same quantile of pooled;
+    beyond mine's ends, the same distance beyond pooled's."""
+    if r <= mine[0]:
+        out = pooled[0] + r - mine[0]
+    elif r >= mine[-1]:
+        out = pooled[-1] + r - mine[-1]
+    else:
+        i = bisect.bisect_right(mine, r) - 1
+        q = (i + (r - mine[i]) / (mine[i + 1] - mine[i]) if mine[i + 1] > mine[i] else i) / (len(mine) - 1)
+        x = q * (len(pooled) - 1)
+        j = min(int(x), len(pooled) - 2)
+        out = pooled[j] + (pooled[j + 1] - pooled[j]) * (x - j)
+    return round(min(max(out, 0.0), 100.0), 1)
+
+
+def _match_spreads(rows, group_of, last_season, projections=None, position_ranks=None):
+    """MC-0082: season rows, projections and position ranks mapped so each role group has the
+    same spread of ranks as all regulars together that season (see spread_rank)."""
+    maps = _spread_maps(rows, group_of)
+
+    def remap(r, season, group):
+        m = maps.get(season, {}).get(group)
+        return spread_rank(r, *m) if m else r
+    rows = [(p, y, remap(r, y, group_of.get((p, y))), m, t) for p, y, r, m, t in rows]
+    for p, ys in (projections or {}).items():
+        projections[p] = {y: remap(r, last_season, group_of.get((p, last_season))) for y, r in ys.items()}
+    for p, gs in (position_ranks or {}).items():
+        position_ranks[p] = {g: remap(r, last_season, g) for g, r in gs.items()}
     return rows
 
 
