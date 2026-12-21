@@ -1,0 +1,30 @@
+{
+ "id": "MC-0091",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "A regular's minutes in proportion to the season played",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "In MC-0082's matched spreads, a regular in the season under way is 900 x the share of that season's league fixtures played, instead of 900 minutes; complete seasons keep 900.",
+  "why": "The owner asked to fix wing-backs at 97.6: in December the best wing-back regular ranked 80.3 before matching, and eight better wing-backs just under 900 minutes were held at the ceiling, level with Yamal.",
+  "how": "experiments/regular_mark/run.py: season_model as of 21 December in 2021 to 2025 on recent_form's saved production inputs, each arm against the season's final ranks.",
+  "hypothesis": "With the scaled mark, December ranks are closer to the end-of-season ranks.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Mean absolute difference between December and end-of-season rank (players with 900+ minutes over the season) lower with the scaled mark, with the 95% paired bootstrap interval below zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/regular_mark",
+   "model_version": null
+  }
+ },
+ "events": []
+}
