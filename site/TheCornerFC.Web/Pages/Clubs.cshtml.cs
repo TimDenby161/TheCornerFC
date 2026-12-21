@@ -24,6 +24,7 @@ public sealed class ClubsModel(Database db) : PageModel
     public FilterMenuModel Menu { get; private set; } = null!;
     public List<string> Excluded { get; private set; } = [];
     public List<Row> Rows { get; private set; } = [];
+    public KitsDoc Kits { get; private set; } = new(null);
 
     public sealed record Row(int Team, string Name, string? Short, int League, string LeagueName, string CountryKey, string Country,
         Place Place, int Lt, int LtTier, int Current, int CurrentTier, int Trend, int? Form, int? Side, int SideTier);
@@ -33,7 +34,10 @@ public sealed class ClubsModel(Database db) : PageModel
         var siteTask = db.KeptDoc<SiteDoc>("site");
         var docTask = db.KeptDoc<Rankings>("rankings");
         var cupsTask = Cups.Load(db);
-        await Task.WhenAll(siteTask, docTask, cupsTask);
+        // (none until the first export that writes kits.json: the chips keep their own shade)
+        var kitsTask = db.KeptDocOrNull<KitsDoc>("kits");
+        await Task.WhenAll(siteTask, docTask, cupsTask, kitsTask);
+        Kits = kitsTask.Result ?? new(null);
         var site = siteTask.Result;
         var all = Clubs.From(docTask.Result);
         var countries = ClubTable.Countries(site, all);

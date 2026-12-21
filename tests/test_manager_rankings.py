@@ -367,6 +367,13 @@ class NationalRowsTests(unittest.TestCase):
         self.assertEqual(lineups, [(1118, datetime(2024, 6, 1, tzinfo=timezone.utc), 7)] * 2)
 
 
+class TeamKitsTests(unittest.TestCase):
+    def test_only_the_teams_asked_for_with_a_good_shirt_colour(self):
+        conn = Mock()
+        conn.execute.return_value = [(1, "C8102E", "ffffff"), (2, "bad", "ffffff"), (3, "ffffff", "bad"), (4, "000000", None)]
+        self.assertEqual(site_clubs.team_kits(conn, {1, 2, 3}), {"1": ["c8102e", "ffffff"], "3": ["ffffff", None]})
+
+
 class ExportManagersTests(unittest.TestCase):
     def conn(self, coaches, lineups=(), careers=None, nats=None):
         def execute(sql, *a):

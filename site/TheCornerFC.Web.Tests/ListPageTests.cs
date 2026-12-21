@@ -45,7 +45,7 @@ public class ListPageTests
     {
         var q = r.RequestUri!.Query;
         if (r.RequestUri.AbsolutePath.EndsWith("site_player_facets")) return StubHandler.Json("""{"nats":["Spain"]}""");
-        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : q.Contains("p_key=managers") ? ManagersJson : "null");
+        return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=nations") ? Nations : q.Contains("p_key=managers") ? ManagersJson : q.Contains("p_key=kits") ? """{"kits":{"157":["dc052d","ffffff"]}}""" : "null");
     }
 
     static async Task<(HttpStatusCode, string)> Get(string path)
@@ -94,6 +94,7 @@ public class ListPageTests
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<title>Clubs · The Corner FC</title>", html);
         Assert.Contains("href=\"/club/157\" data-short=\"Bayern\">Bayern München</a>", html);
+        Assert.Matches("class=\"club-logo crest crest-h\\d+ kit\" data-kit=\"dc052d,ffffff\" title=\"Bayern München\"", html);   // its kit colours
         Assert.Contains("<span class=\"form-down\">-12</span>", html);
         Assert.Contains("<span class=\"flabel\">England</span>", html);
         Assert.DoesNotContain("id=\"tab-intro\"", html);                                     // no intro (owner, 2026-12-14)

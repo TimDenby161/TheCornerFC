@@ -71,12 +71,21 @@
 		if (r.left < box.left || r.right > box.right) nav.scrollLeft += r.left - box.left - (box.width - r.width) / 2;
 	});
 
-	// A pitch in a club's own kit colours: they can't be classes, so they are set here
-	// (and a club's chip, the same way)
-	document.querySelectorAll('.pitch[data-kit], .crest[data-kit]').forEach((p) => {
+	// A pitch or a club's chip in the club's own kit colours: they can't be classes, so they are
+	// set here, on the page as drawn and on rows swapped in later (filters, more rows on scroll)
+	const KIT = '.pitch[data-kit], .crest[data-kit]';
+	const paintKit = (p) => {
 		const [shirt, number] = p.dataset.kit.split(',');
 		if (/^[0-9a-f]{6}$/i.test(shirt) && /^[0-9a-f]{6}$/i.test(number)) { p.style.setProperty('--kit', `#${shirt}`); p.style.setProperty('--kit2', `#${number}`); }
-	});
+	};
+	document.querySelectorAll(KIT).forEach(paintKit);
+	new MutationObserver((changes) => {
+		for (const c of changes) for (const n of c.addedNodes) {
+			if (n.nodeType !== 1) continue;
+			if (n.matches(KIT)) paintKit(n);
+			n.querySelectorAll(KIT).forEach(paintKit);
+		}
+	}).observe(document.body, { childList: true, subtree: true });
 
 	// A link shared from the old site (thecornerfc.com/#/club/42/matches) names its page after a #,
 	// which the server never sees: go to the same address here.

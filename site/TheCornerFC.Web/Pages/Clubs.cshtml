@@ -82,7 +82,7 @@
                             i++;
                             <tr data-href="@Menu.PageHref("club", r.Team.ToString())">
                                 <td>@i</td>
-                                <td>@Markup.Crest(r.Team, r.Name)</td>
+                                <td>@Markup.Crest(r.Team, r.Name, kit: Model.Kits.Kit(r.Team))</td>
                                 <td>
                                     <div class="club-cell">
                                         <a class="team-link" href="@Menu.PageHref("club", r.Team.ToString())" data-short="@r.Short">@r.Name</a>

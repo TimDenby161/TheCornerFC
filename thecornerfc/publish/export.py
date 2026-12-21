@@ -147,6 +147,7 @@ from .site_clubs import (
     XG_RECENT,
     _hex_color,
     _kit_colors,
+    team_kits,
     _xg_from_shots,
     _xi_lines,
     cut_league_fixtures,
@@ -315,6 +316,10 @@ def _write_site_data(conn, out_dir=OUT_DIR):
                    "form", "in_league", "attack", "defence", "home", "away"],
         "rankings": rankings,
     }, separators=(",", ":")), encoding="utf-8")
+    # kits.json: each ranked club's kit, {team: [shirt, number]} (_kit_colors), for its chip on the
+    # Clubs page (shirt colour, initials in the number's colour)
+    (out_dir / "kits.json").write_text(json.dumps({"generated_at": generated, "kits": team_kits(conn, team_ids)},
+                                                  separators=(",", ":")), encoding="utf-8")
     log.info("Exported %d matches and %d rankings to %s", len(matches), len(rankings), out_dir)
     export_stats(conn, out_dir)
     explained = {**match_explanations(conn, now), **national_why}

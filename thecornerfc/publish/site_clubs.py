@@ -35,6 +35,14 @@ def _kit_colors(shirt, number):
     return [shirt, _hex_color(number)] if shirt else None
 
 
+def team_kits(conn, teams):
+    """{team (as text): [shirt, number]} (_kit_colors) for the given teams, from team_colors: the
+    colours of a club's chip on the Clubs and Managers pages. Teams without a good shirt colour
+    are left out."""
+    return {str(t): k for t, sh, nu in conn.execute("select team_id, shirt, number from team_colors")
+            if t in teams and (k := _kit_colors(sh, nu))}
+
+
 def _xi_lines(vals):
     """[GK, DEF, MID, FWD] average ranks rounded, or None when no line has anyone."""
     vals = [_r(v, 1) for v in vals]
@@ -804,8 +812,7 @@ def export_managers(conn, out_dir, rank_rows, now):
         # each listed team's kit, [shirt, number] (_kit_colors), for its chip on the page
         spells = MANAGER_FIELDS.index("spells")
         teams = {r[2] for r in rows} | {s[0] for r in rows for s in r[spells]}
-        kits = {str(t): k for t, sh, nu in conn.execute("select team_id, shirt, number from team_colors")
-                if t in teams and (k := _kit_colors(sh, nu))}
+        kits = team_kits(conn, teams)
         payload = {"generated_at": now.isoformat(), "min_matches": MANAGER_MIN_MATCHES,
                    "fields": MANAGER_FIELDS, "managers": rows, "kits": kits}
         (Path(out_dir) / "managers.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")

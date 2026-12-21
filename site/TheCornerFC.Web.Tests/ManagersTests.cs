@@ -70,9 +70,9 @@ public class ManagersTests
     public void A_club_chip_takes_its_kit_colours_and_a_readable_number_where_none_is_given()
     {
         var doc = new ManagersDoc([], [], 20, new() { ["1"] = ["c8102e", "ffffff"], ["2"] = ["ffffff", null], ["3"] = ["1b458f", "bad"], ["4"] = ["nope", "ffffff"] });
-        Assert.Equal(["c8102e", "ffffff"], doc.Kit(1));
-        Assert.Equal(["ffffff", "111111"], doc.Kit(2));
-        Assert.Equal(["1b458f", "ffffff"], doc.Kit(3));
+        Assert.Equal(["c8102e", "ffffff"], doc.Kit(1)!);
+        Assert.Equal(["ffffff", "111111"], doc.Kit(2)!);
+        Assert.Equal(["1b458f", "ffffff"], doc.Kit(3)!);
         Assert.Null(doc.Kit(4));
         Assert.Null(doc.Kit(5));
         var chip = Markup.Crest(1, "Liverpool", kit: doc.Kit(1)).ToString();
