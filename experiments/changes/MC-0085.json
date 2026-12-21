@@ -1,0 +1,30 @@
+{
+ "id": "MC-0085",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Less weight on passing for midfielders",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The DM and CM skill mixes give passing two thirds or one third of its production share (DM 32.5%, CM 29.7%), the other skills keeping their proportions.",
+  "why": "The owner judged Kimmich at the top of the ranks wrong; a midfielder's rank leans on passes per 90, which mostly says how much of the ball his side has.",
+  "how": "experiments/midfield_passing/run.py: the player_club_strength chronological replay run once per mix, percentile tables rebuilt from each; club_level_speed's read-only extract.",
+  "hypothesis": "With less weight on passing, DM and CM Ability predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Mix chosen on 2023-07 to 2024-06 validation MSE (DM and CM rows); on 2024-07 onwards DM and CM rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/midfield_passing",
+   "model_version": null
+  }
+ },
+ "events": []
+}

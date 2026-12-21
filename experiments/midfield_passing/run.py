@@ -1,0 +1,130 @@
+"""Less weight on passing in DM and CM Ability: production against two lighter mixes. See
+DESIGN.md. Written before any result was read; never edited after. Reads
+../club_level_speed/inputs.json.gz (the same read-only extract)."""
+from datetime import datetime, timezone
+from pathlib import Path
+import gc
+import gzip
+import hashlib
+import importlib.util
+import json
+import sys
+
+import numpy as np
+
+ROOT = Path(__file__).parent
+REPO = ROOT.parents[1]
+sys.path.insert(0, str(REPO))
+from thecornerfc.models import player_ratings as pr  # noqa: E402
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, REPO / path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+pcs = _load('pcs_run', 'experiments/player_club_strength/run.py')     # its replay, unchanged
+ev = _load('padj_run', 'experiments/possession_adjusted/run.py')      # its evaluator's helpers, unchanged
+
+INPUTS = REPO / 'experiments/club_level_speed/inputs.json.gz'
+VAL_START, TEST_START = pcs.VAL_START, pcs.TEST_START
+MIN_GAIN = 0.005           # 0.5% of production's MSE on the primary rows
+GROUPS = ('DM', 'CM')
+FOCUS = 'passing'
+ARMS = {'production': None, 'less_passing': 2 / 3, 'much_less_passing': 1 / 3}   # x production's passing share
+NAMED = {502: 'Kimmich', 328033: 'Pavlovic', 44: 'Rodri', 2937: 'Rice', 116117: 'Caicedo',
+         128384: 'Vitinha', 133609: 'Pedri'}
+
+
+def mix(group, factor):
+    base = pr.SKILL_MIX[group]
+    d = base[FOCUS]
+    share = d * factor
+    return {k: v * (share / d if k == FOCUS else (1 - share) / (1 - d)) for k, v in base.items()}
+
+
+def main():
+    encoded = gzip.decompress(INPUTS.read_bytes())
+    data = json.loads(encoded)
+    original = {g: dict(pr.WEIGHTS[g]) for g in GROUPS}
+    ab, mdiff, rows, matches, keys, mkeys, named = {}, {}, None, None, None, None, {}
+    for arm, factor in ARMS.items():
+        for g in GROUPS:
+            pr.WEIGHTS[g] = original[g] if factor is None else pr._skill_weights(mix(g, factor))
+        print('replaying', arm, {g: pr.WEIGHTS[g] for g in GROUPS}, flush=True)
+        candidates, match_rows, _, _ = pcs.replay(data)
+        latest = {}
+        for r in candidates:
+            if r['player'] in NAMED and (r['player'] not in latest or r['date'] >= latest[r['player']][0]):
+                latest[r['player']] = (r['date'], r['values'][0])
+        named[arm] = {NAMED[p]: {'date': d, 'ability': float(v)} for p, (d, v) in latest.items()}
+        arm_rows = [r for r in candidates if r['performance'] is not None]
+        k = [(r['player'], r['team'], r['date'], r['position']) for r in arm_rows]
+        assert keys is None or k == keys, 'arms must score the same rows'
+        mk = [m['fixture'] for m in match_rows]
+        assert mkeys is None or mk == mkeys, 'arms must score the same matches'
+        keys, mkeys = k, mk
+        ab[arm] = np.array([r['values'][0] for r in arm_rows])
+        mdiff[arm] = [float(np.mean([v[2][0] for v in m['home']]) - np.mean([v[2][0] for v in m['away']])) for m in match_rows]
+        if rows is None:
+            rows, matches = arm_rows, match_rows
+        del candidates, match_rows, arm_rows; gc.collect()
+    for g in GROUPS:
+        pr.WEIGHTS[g] = original[g]
+    dates = np.array([r['date'] for r in rows])
+    train, val, test = dates < VAL_START, (dates >= VAL_START) & (dates < TEST_START), dates >= TEST_START
+    pos = np.array([r['position'] for r in rows])
+    sel = np.isin(pos, GROUPS)
+    y = np.array([r['performance'] for r in rows])
+    controls = ev.features(rows, sorted({r['league'] for r in rows if r['date'] < VAL_START}))
+    test_rows = [r for r, t in zip(rows, test) if t]
+    weeks = np.array([ev.week(r['date']) for r in test_rows])
+    tsel, tpos = sel[test], pos[test]
+    out = {'generated_at': datetime.now(timezone.utc).isoformat(), 'environment': data.get('environment'),
+           'data_extracted_at': data['extracted_at'], 'input_sha256': hashlib.sha256(encoded).hexdigest(),
+           'code_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+           'replay_code_sha256': pcs.CODE_SHA256,
+           'model_source_sha256': hashlib.sha256((REPO / 'thecornerfc/models/player_ratings.py').read_bytes()).hexdigest(),
+           'mixes': {arm: None if f is None else {g: mix(g, f) for g in GROUPS} for arm, f in ARMS.items()},
+           'n': {'train': int(train.sum()), 'validation': int(val.sum()), 'test': int(test.sum()),
+                 'test_primary': int(tsel.sum())}, 'named_latest_ability': named, 'players': {}}
+    losses, val_scores = {}, {}
+    for arm in ARMS:
+        val_scores[arm], losses[arm] = ev.fit(np.column_stack((controls, ab[arm])), y, train, val, test, sel)
+        out['players'][arm] = {'validation_mse_primary': val_scores[arm],
+                               'test_mse_primary': float(losses[arm][tsel].mean()), 'test_mse_all': float(losses[arm].mean())}
+    for arm in list(ARMS)[1:]:
+        d = losses[arm] - losses['production']
+        o = out['players'][arm]
+        o['delta_all'] = {'mean': float(d.mean()), **ev.interval(d, weeks)}
+        o['delta_primary'] = {'mean': float(d[tsel].mean()), 'relative': float(d[tsel].mean() / losses['production'][tsel].mean()),
+                              **ev.interval(d[tsel], weeks[tsel])}
+        for g in GROUPS:
+            m = tpos == g
+            o['delta_' + g] = {'n': int(m.sum()), 'relative': float(d[m].mean() / losses['production'][m].mean()),
+                               **ev.interval(d[m], weeks[m])}
+        moved = ab[arm][test] - ab['production'][test]
+        o['ability_shift'] = {g: {'mean': float(moved[tpos == g].mean()), 'mean_abs': float(np.abs(moved[tpos == g]).mean())}
+                              for g in GROUPS}
+    chosen = min(list(ARMS)[1:], key=lambda a: val_scores[a])
+    c = out['players'][chosen]
+    out['primary'] = {'chosen_on_validation': chosen, 'primary_relative': c['delta_primary']['relative'],
+                      'primary_ci95': c['delta_primary']['ci95'], 'all_mean': c['delta_all']['mean'],
+                      'passes': bool(c['delta_primary']['relative'] <= -MIN_GAIN and c['delta_primary']['ci95'][1] < 0
+                                     and c['delta_all']['mean'] <= 0)}
+    md = np.array([m['date'] for m in matches])
+    mtrain, mval, mtest = md < VAL_START, (md >= VAL_START) & (md < TEST_START), md >= TEST_START
+    mweeks = [m['week'] for m, t in zip(matches, mtest) if t]
+    mloss = {arm: ev.match_loss(matches, mdiff[arm], mtrain, mval, mtest) for arm in ARMS}
+    out['matches'] = {'test_n': int(mtest.sum()), **{arm: {'log_loss': float(mloss[arm].mean())} for arm in ARMS}}
+    for arm in list(ARMS)[1:]:
+        d = mloss[arm] - mloss['production']
+        out['matches'][arm]['delta'] = {'mean': float(d.mean()), **ev.interval(d, mweeks)}
+    (ROOT / 'results.json').write_text(json.dumps(out, indent=2, allow_nan=False) + '\n')
+    print(json.dumps(out['primary'], indent=1))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,30 @@
+{
+ "id": "MC-0084",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Finishing from expected goals",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Finishing is built from each player's share of his side's xG (split by shots on target), alone or plus his goals above it counted by shots on target n as n / (n + K), K measured from the training seasons; in place of goals and shots on target per 90.",
+  "why": "The owner asked for finishing to count how far a player beats his expected goals, measured rather than set by hand.",
+  "how": "experiments/xg_finishing/run.py: the player_club_strength chronological replay run once per finishing recipe, percentile tables rebuilt from each; club_level_speed's read-only extract.",
+  "hypothesis": "With finishing from expected goals, ST, W and AM Ability predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Recipe chosen on 2023-07 to 2024-06 validation MSE (ST, W and AM rows); on 2024-07 onwards ST, W and AM rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/xg_finishing",
+   "model_version": null
+  }
+ },
+ "events": []
+}
