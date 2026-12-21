@@ -774,8 +774,13 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label):
         lineups.setdefault(team, []).append((kickoff, coach))
     lineup_coach = {t: rows[0][1] for t, rows in lineups.items()}
     now = datetime.now(timezone.utc)
+    # a club whose coaches' careers aren't stored yet (coach_careers is new) is due once
+    has_careers = conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]
+    with_careers = {t for (t,) in conn.execute(
+        "select distinct team_id from coach_careers where team_id = any(%s)", [teams])} if has_careers else None
     due = [t for t in teams if t not in known or now - known[t][1] > timedelta(days=COACH_RECHECK_DAYS)
-           or (lineup_coach.get(t) and lineup_coach[t] != known[t][0])]
+           or (lineup_coach.get(t) and lineup_coach[t] != known[t][0])
+           or (with_careers is not None and t not in with_careers)]
     log.info("Coaches to fetch: %d of %d %s", len(due), len(teams), label)
     rows, careers = [], {}
     hidden = suppression.load()["coaches"]
@@ -805,7 +810,7 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label):
     upsert(conn, "team_coaches", rows, ["team_id"], touch_updated_at=False)
     # every job of every coach the answers list, for the Managers page's career ratings (the
     # table arrives with its migration: until then, skipped)
-    if careers and conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]:
+    if careers and has_careers:
         upsert(conn, "coach_careers", list(careers.values()), ["coach_id", "team_id", "start"], touch_updated_at=False)
     conn.commit()
 

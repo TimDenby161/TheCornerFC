@@ -54,6 +54,7 @@ class NationalLineupsTests(unittest.TestCase):
             [(10, kick, 5)],                            # their line-ups' coaches, newest first
             [],                                         # team_coaches: none stored yet
             mock.Mock(fetchone=lambda: ("coach_careers",)),   # coach_careers is there
+            [],                                         # with no careers yet
         ]
         api = mock.Mock()
         api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png",
@@ -69,6 +70,20 @@ class NationalLineupsTests(unittest.TestCase):
         # every job the answer lists is kept for the Managers page's career ratings
         jobs = sorted((r["team_id"], r["start"], r["end"]) for r in stored["coach_careers"])
         self.assertEqual(jobs, [(10, "2025-01-01", None), (157, "2023-03-24", "2024-06-30")])
+
+    def test_a_team_whose_careers_are_not_stored_is_due_though_checked_this_week(self):
+        kick = datetime(2026, 9, 26, tzinfo=timezone.utc)
+        fresh = datetime.now(timezone.utc) - timedelta(days=1)
+        conn = mock.Mock()
+        conn.execute.side_effect = [
+            [(10, 5, fresh), (11, 6, fresh)],           # team_coaches: both checked yesterday
+            mock.Mock(fetchone=lambda: ("coach_careers",)),
+            [(11,)],                                    # only 11's careers are stored
+        ]
+        api = mock.Mock()
+        api.get.return_value = []
+        ingest._sync_team_coaches(api, conn, [10, 11], [(10, kick, 5), (11, kick, 6)], "clubs")
+        api.get.assert_called_once_with("coachs", team=10)
 
     def test_club_rows_have_no_name_columns(self):
         formations, lineups = [], []
