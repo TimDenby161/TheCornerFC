@@ -1,0 +1,30 @@
+{
+ "id": "MC-0081",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Stat percentiles among regulars in the same exact position",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "season_model's stat percentile for a season is now a blend, by his starting minutes in each role of his role group, of the percentile among reference regulars whose main role was the same: LB apart from RB, LWB apart from RWB, LM and RM apart from LW and RW. Weights, offsets and the club term are unchanged. A role with under ROLE_POOL_MIN (100) reference seasons, and a season with no start in the group, keep the group's percentile.",
+  "why": "The owner, 2026-12-21, asked whether every position has the same share of players in each band, and chose to remove the unintended part of the difference: comparing within broad role groups put wide midfielders against wingers and left backs against right backs. The deliberate position weights (MC-0062) and keeper rules (MC-0068) stay.",
+  "how": "player_ratings.EXACT_ROLE_PCT, ROLE_POOL_MIN and season_model(exact_role_pct=...); player version current-player-rating-exact-role, whose configuration records both.",
+  "hypothesis": "LM and RM rise towards LW and RW; LB/RB and LWB/RWB move a little either way; CB, DM, CM, AM, ST and GK don't move.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Before and after on production's 2026-12-14 inputs in experiments/exact_role_pct/results.json. Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/exact_role_pct",
+   "model_version": null
+  }
+ },
+ "events": []
+}

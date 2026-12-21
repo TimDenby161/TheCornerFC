@@ -176,7 +176,7 @@ def scouting_profiles(positions, apps, fixtures, now, ages=None):
     """Same-role event percentiles, independent of the rating, over recent league appearances.
     Only derived ranks and sample sizes go into the subscriber payload, never the feed's counts.
     """
-    from bisect import bisect_left
+    from bisect import bisect_left, bisect_right
     from datetime import timedelta
     from ..models.player_ratings import SKILL_SAMPLE_MINUTES, STATS, WINDOW_APPS, WINDOW_DAYS
     from ..models.positions import GROUPS
@@ -237,6 +237,11 @@ def scouting_profiles(positions, apps, fixtures, now, ages=None):
             if age is not None:
                 for target in range(age - 2, age + 3):
                     age_peers[group, key, target].append(rate)
+
+    def midrank(sample, rate):
+        lo, hi = bisect_left(sample, rate), bisect_right(sample, rate)
+        return round(100 * (lo + (hi - lo - 1) / 2) / (len(sample) - 1))
+
     for sample in age_peers.values():
         sample.sort()
     for sample in peers.values():
@@ -246,12 +251,13 @@ def scouting_profiles(positions, apps, fixtures, now, ages=None):
             sample = peers[group, key]
             if len(sample) < 20:
                 continue
-            # Strictly lower, excluding himself. Equal rates tie, including zero goals.
-            profiles[pid]["pct_" + key] = round(100 * bisect_left(sample, rate) / (len(sample) - 1))
+            # Mid-rank among the others: those strictly lower, plus half of those tied with him,
+            # so a pile of equal rates (zero goals) sits mid-way through its share, not at 0.
+            profiles[pid]["pct_" + key] = midrank(sample, rate)
             profiles[pid]["n_" + key] = len(sample) - 1
             similar = age_peers.get((group, key, ages.get(pid)), ())
             if len(similar) >= 20:
-                profiles[pid]["age_pct_" + key] = round(100 * bisect_left(similar, rate) / (len(similar) - 1))
+                profiles[pid]["age_pct_" + key] = midrank(similar, rate)
                 profiles[pid]["age_n_" + key] = len(similar) - 1
             if key in ("goals", "assists"):
                 profiles[pid]["rate_" + key] = round(rate, 2)

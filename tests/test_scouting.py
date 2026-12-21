@@ -33,8 +33,8 @@ class ScoutingTests(unittest.TestCase):
         self.assertEqual(result[0]["recent_last"], 20261216)
         self.assertEqual(result[1]["recent_mins"], 900)
         self.assertEqual(result[0]["rate_goals"], 0)
-        self.assertEqual(result[1]["pct_goals"], 0)
-        self.assertEqual(result[2]["pct_goals"], 10)
+        self.assertEqual(result[1]["pct_goals"], 2)    # tied with one other at the bottom
+        self.assertEqual(result[2]["pct_goals"], 55)   # 2 below, 18 tied: (2 + 9) / 20
         self.assertEqual(result[2]["n_goals"], 20)
         self.assertNotIn("pct_goals", result[98])
         self.assertNotIn("pct_goals", result[99])
@@ -57,7 +57,7 @@ class ScoutingTests(unittest.TestCase):
         ages.update({0: 18, 1: 22, 20: 23, 21: None})
         result = self.profiles(n=22, ages=ages)
         self.assertEqual(result[2]["age_n_goals"], 19)
-        self.assertEqual(result[2]["age_pct_goals"], 11)
+        self.assertEqual(result[2]["age_pct_goals"], 55)
         self.assertNotIn("age_pct_goals", result[0])
         self.assertNotIn("age_pct_goals", result[21])
         self.assertEqual(result[2]["role_mins"], 900)

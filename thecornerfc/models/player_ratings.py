@@ -176,6 +176,9 @@ UNPROVEN_PCT = 25          # MC-0071: an unproven player's season at a club we t
 ASSUMED_AGE = 21           # MC-0071: a player with no birth date reads as this age in his latest season rated
 BIRTH_AGES = (13, 50)      # MC-0080: a birth date giving an age outside this at the latest season's start is ignored
 SQUAD_ABSENCE = True       # MC-0077 (owner's judgement, MC-0076 did not pass): seasons at a club without playing count against him
+EXACT_ROLE_PCT = True      # MC-0081 (owner's decision): a season's stat percentile is among regulars in his exact role
+ROLE_POOL_MIN = 100        # (LB apart from RB, LM apart from LW), blended by his starting minutes in each; a role
+                           # with fewer reference seasons than this uses his role group's percentile
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
 STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on", "key_passes",
@@ -855,7 +858,7 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
         keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
-        unrated=q(UNRATED_SQL))
+        exact_role_pct=EXACT_ROLE_PCT, unrated=q(UNRATED_SQL))
 
 
 # Players to rate from nothing if they have no minutes here (season_model's unrated): anyone on an
@@ -881,7 +884,7 @@ UNRATED_SQL = """
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
                  projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False,
-                 squad_absence=False):
+                 squad_absence=False, exact_role_pct=False):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -900,7 +903,12 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
     squad_absence (MC-0076): an outfield season at a club we track with under GAP_CLUB_MINUTES
     adds evidence of his own level + curve that season, times the squad markdown at his share of
     the club's minutes (0.8 with none), weighted GAP_CLUB_MINUTES less his minutes, so seasons
-    without playing count against him; a player with no birth date reads as ASSUMED_AGE."""
+    without playing count against him; a player with no birth date reads as ASSUMED_AGE.
+    exact_role_pct (MC-0081): a season's stat percentile is a blend, by his starting minutes in each
+    role of his role group, of the percentile among reference regulars whose main role in that
+    group was the same (LB and RB apart, LM and RM apart from LW and RW), so every role has the
+    same share of players in each percentile band; a role with under ROLE_POOL_MIN reference
+    seasons, and a season with no start in the group, use the role group's percentile."""
     seasons = defaultdict(lambda: {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(),
                                    "club": [0.0, 0.0], "games": 0, "ref_mins": 0})
     team_games = {(t, y): n for t, y, n in team_games}
@@ -938,16 +946,32 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         if sc is not None:
             raw[(player, season)] = (sc, mins, pos, e["club"][0] / e["club"][1])
     ref = defaultdict(list)              # percentiles are among 900+ minute seasons in the reference leagues
+    role_ref = defaultdict(list)         # MC-0081: and among those whose main role in the group was the same
+
+    def in_group(key, pos):              # {role: starting minutes} in his season's role group
+        return {r: m for r, m in seasons[key]["roles"].items() if m > 0 and role_group(r) == pos}
     for key, (sc, mins, pos, _) in raw.items():
         if seasons[key]["ref_mins"] >= 900:
             ref[pos].append(sc)
-    for v in ref.values():
+            roles = in_group(key, pos)
+            if roles:
+                role_ref[max(sorted(roles), key=roles.get)].append(sc)
+    for v in (*ref.values(), *role_ref.values()):
         v.sort()
 
     def pct(score, pos):
         return stretched_pct(score, ref[pos]) if ref.get(pos) else 50.0
+
+    def season_pct(key, score, pos):
+        if not exact_role_pct:
+            return pct(score, pos)
+        roles = in_group(key, pos)
+        if not roles:                                      # never started in the group: the group's
+            return pct(score, pos)
+        return sum(m * (stretched_pct(score, role_ref[r]) if len(role_ref[r]) >= ROLE_POOL_MIN
+                        else pct(score, pos)) for r, m in roles.items()) / sum(roles.values())
     marked = lambda k, pos: None if pos == "GK" and not keeper_share_markdown else share.get(k)
-    evidence = {k: (final_rank(pct(sc, pos), club, pos, marked(k, pos)), mins, pos)
+    evidence = {k: (final_rank(season_pct(k, sc, pos), club, pos, marked(k, pos)), mins, pos)
                 for k, (sc, mins, pos, club) in raw.items()}
 
     #    Seasons in leagues without per-match data (Portugal, Belgium, ...) from their season
