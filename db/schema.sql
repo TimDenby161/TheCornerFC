@@ -9077,7 +9077,7 @@ create table if not exists coach_careers (
 );
 alter table coach_careers enable row level security;
 revoke all on coach_careers from anon, authenticated;
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-21.
 -- 2026-12-21 (owner's request): when the coach sync last asked API-Football (/coachs?team=)
 -- about each club and national team, so a team whose answer names no current coach (most youth
 -- sides, some clubs) is asked again a week later, as every other team, instead of every night.
