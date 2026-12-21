@@ -351,3 +351,27 @@ class EflMigrationTest(unittest.TestCase):
         sql = EFL.read_text()
         for body in re.split(r"CREATE OR REPLACE FUNCTION ", sql)[1:]:
             self.assertIn("SET search_path = ''", body.split("AS $$")[0], body[:60])
+
+
+RUDE = ROOT / "db/migrations/20261221_btm_rude_names.sql"
+
+
+class RudeNamesMigrationTest(unittest.TestCase):
+    """No rude names (owner, 2026-12-21): both name functions refuse them, and the check is not public"""
+
+    def test_it_is_in_the_schema_word_for_word(self):
+        self.assertIn(RUDE.read_text(), (ROOT / "db/schema.sql").read_text())
+
+    def test_both_name_functions_ask_the_check(self):
+        sql = RUDE.read_text()
+        for name in ("btm_set_name", "btm_league_create"):
+            body = sql.split(f"FUNCTION public.{name}(p_name text) RETURNS jsonb")[1].split("END; $$;")[0]
+            self.assertIn("public.btm_name_rude(", body, name)
+            self.assertIn("private, no-store", body, name)
+
+    def test_the_check_is_reached_by_no_one_and_pins_its_search_path(self):
+        sql = RUDE.read_text()
+        self.assertIn("REVOKE ALL ON FUNCTION public.btm_name_rude(text) FROM authenticated;", sql)
+        self.assertNotIn("TO anon", sql)
+        for body in re.split(r"CREATE OR REPLACE FUNCTION ", sql)[1:]:
+            self.assertIn("SET search_path = ''", body.split("AS $$")[0], body[:60])
