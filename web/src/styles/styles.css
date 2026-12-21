@@ -1074,7 +1074,7 @@
   .fpl-openable { cursor: pointer; }
   @container (max-width: 639px) { .fpl-swipe { display: block; } }
   @container (max-width: 479px) {
-    .fpl-table.multi :is(th, td).fpl-value, .fpl-table.multi thead th:first-child, .fpl-table.multi tbody tr:not(.fpl-break) td:first-child { display: none; }
+    .fpl-table.multi thead th:first-child, .fpl-table.multi tbody tr:not(.fpl-break) td:first-child { display: none; }
     .fpl-table.multi .fpl-name { max-width: 104px; }
     .fpl-table.multi :is(th, td) { padding-left: 4px; padding-right: 4px; }
     .fpl-face, .fpl-face .player-photo { width: 24px; height: 24px; }

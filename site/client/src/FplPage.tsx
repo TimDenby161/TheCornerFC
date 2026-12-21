@@ -22,7 +22,6 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const [selected, setSelected] = useState<Metric>('xp');
 	const metric = one ? 'xp' : selected;
 	const decimals = metric === 'xp' ? 1 : 2;
-	const showValue = !one && metric === 'xp';
 	const span = d ? fplSpan(d, v) : [];
 	// ownership, copied into the points document from the FPL job's team doc (owner's decision 2026-12-13)
 	// (none yet, as where the FPL job hasn't run: no column)
@@ -62,7 +61,6 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const sorts: [SortKey, string, string][] = one
 		? [['xp', 'Pts', ''], ['minutes', 'Mins', ''], ['goals', 'G', 'Expected goals'], ['assists', 'A', 'Expected assists']]
 		: [[metric, 'Total', `Total expected ${labels[metric].toLowerCase()}`]];
-	if (showValue) sorts.push(['value', 'Pts/£m', '']);
 	if (owned) sorts.splice(1, 0, ['owned', 'Own', '% of FPL managers who own him']);
 	const list = all ? rows : rows.slice(0, FPL_SHOWN);
 	const cols = 2 + sorts.length + (one ? 0 : span.length);
@@ -75,7 +73,7 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const gwLabel = (g: Gameweek) => (d?.source === 'fpl' ? `GW${g.id}` : `Round ${g.id}`);
 	const setMode = (mode: string) => {
 		const enteringMulti = one && mode !== 'gw';
-		const sort = enteringMulti && v.sort !== 'owned' ? selected : mode === 'gw' && v.sort === 'value' ? 'xp' : v.sort;
+		const sort = enteringMulti && v.sort !== 'owned' ? selected : v.sort;
 		change({ mode, sort });
 	};
 	const step = (by: number) => change({ gw: Math.max(0, Math.min(v.gw + by, gws.length - 1)) }, true);
@@ -139,7 +137,7 @@ export function Predictions({ owner }: { owner: Owner }) {
 				<table key={String(one)} className={`calib-table fpl-table${one ? '' : ' multi'}`} ref={frozen}>
 					<thead><tr><th>#</th><th>Player</th>
 						{sorts.map(([k, label, title]) =>
-							<th key={k} title={title || undefined} className={k === 'value' ? 'fpl-value' : k === 'owned' ? 'fpl-own' : undefined}><button type="button" className={`fpl-sort${v.sort === k ? ' on' : ''}`} aria-pressed={v.sort === k} aria-label={title || undefined} onClick={() => change({ sort: k }, true)}>{label}</button></th>)}
+							<th key={k} title={title || undefined} className={k === 'owned' ? 'fpl-own' : undefined}><button type="button" className={`fpl-sort${v.sort === k ? ' on' : ''}`} aria-pressed={v.sort === k} aria-label={title || undefined} onClick={() => change({ sort: k }, true)}>{label}</button></th>)}
 						{!one && span.map((i) => <th key={i} title={day(gws[i].first_kickoff)}>{gwLabel(gws[i])}</th>)}
 					</tr></thead>
 					<tbody>
@@ -167,8 +165,7 @@ export function Predictions({ owner }: { owner: Owner }) {
 				{owned && <td className="fpl-own">{ownedLabel(r.owned)}</td>}
 				{one
 					? <><td>{r.minutes}</td><td>{r.goals.toFixed(2)}</td><td>{r.assists.toFixed(2)}</td></>
-					: <>{showValue && <td className="fpl-value">{r.value > 0 ? r.value.toFixed(2) : '–'}</td>}
-						{span.map((g) => {
+					: <>{span.map((g) => {
 							const cs = r.cells.filter((c) => c.gw === g);
 							return cs.length
 								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`}>{cs.reduce((x, c) => x + c[metric], 0).toFixed(decimals)}<span>{cs.map((c) => oppCode(pd, c)).join(' ')}</span></td>
