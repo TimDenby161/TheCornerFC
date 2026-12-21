@@ -1,0 +1,30 @@
+{
+ "id": "MC-0089",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "Breaking the ties at the top",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "An order for the players who share a season's ceiling rank (each position's best, since MC-0082 and MC-0088): by rank before the spreads are matched, by lead over his position's second-best regular, or by the size of his position's pool of regulars.",
+  "why": "The owner asked for the ties at the top to be broken: 17 players shared 97.6 on 2026-12-14's data, in an arbitrary order.",
+  "how": "experiments/ceiling_ties/run.py: season_model on every season from recent_form's saved production inputs; within-season Spearman of each key with the next season's rank.",
+  "hypothesis": "One of the orders says how the players at the ceiling rank the next season.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The key with the highest rows-weighted within-season Spearman with next season's rank (players at the ceiling with 900+ minutes in both) passes if its 95% bootstrap interval is wholly above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/ceiling_ties",
+   "model_version": null
+  }
+ },
+ "events": []
+}
