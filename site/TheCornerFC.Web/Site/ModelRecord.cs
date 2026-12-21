@@ -13,8 +13,10 @@ namespace TheCornerFC.Web.Site;
 public sealed record ModelDoc(
     [property: JsonPropertyName("generated_at")] string GeneratedAt, ModelDoc.CurrentRecord? Current, List<ModelDoc.SeriesPoint>? Series,
     List<ModelDoc.Change> Changes, ModelDoc.LiveDoc? Tracking, ModelDoc.WorkedExample? Example,
-    string? Environment = null, bool? Stored = null, List<string>? Differs = null)
+    string? Environment = null, bool? Stored = null, List<string>? Differs = null, List<ModelDoc.Idea>? Ideas = null)
 {
+    // an idea in the research queue still to test (experiments/ideas.json), first to test first
+    public sealed record Idea(string Id, string Model, string Title, string Why, string Test, string Source, string Added, int Rank, string? Note = null);
     public sealed record ExpectedMetric(string Metric, double Delta, double? Low = null, double? High = null, string? Source = null);
     public sealed record Expected(List<ExpectedMetric>? Metrics, string? Improves = null, string? Betting = null, string? Confidence = null, string? Evidence = null);
     public sealed record MarketGap(int N, [property: JsonPropertyName("model_minus_market")] double ModelMinusMarket, string? Note = null);
@@ -86,7 +88,7 @@ public static class ModelRecord
     public static string ShortId(string id) =>
         int.TryParse(id.StartsWith("MC-") ? id[3..] : id, out var n) && n != 0 ? $"A{n}" : $"A{id}";
 
-    static readonly Dictionary<string, int> Rank = new() { ["prospective"] = 0, ["backtest"] = 1, ["development"] = 2 };
+    internal static readonly Dictionary<string, int> Rank = new() { ["prospective"] = 0, ["backtest"] = 1, ["development"] = 2 };
     // The one result that speaks for a change on a measure: the strongest kind of evidence it has,
     // and of those the first recorded
     public static ModelDoc.Result? Headline(ModelDoc.Change c, string metric = "log_loss") =>
@@ -94,7 +96,7 @@ public static class ModelRecord
 
     // In production: deployed itself, or an experiment released inside a change that is
     public static bool InProduction(ModelDoc.Change c) => c.Deployed || !string.IsNullOrEmpty(c.ReleasedIn);
-    static double Gain(string metric, double delta) => HigherIsBetter.Contains(metric) ? delta : delta == 0 ? 0 : -delta;
+    internal static double Gain(string metric, double delta) => HigherIsBetter.Contains(metric) ? delta : delta == 0 ? 0 : -delta;
 
     // Where a change stands on live matches, in a few words
     public sealed record Standing(ModelDoc.LiveRecord? Record, string Text, string Why);

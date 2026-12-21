@@ -1,0 +1,10 @@
+@model (string Id, List<TheCornerFC.Web.Site.ResearchBoard.Item> Items)
+@{
+    // A list of changes on the Model Change Tracker (Site/ResearchBoard.cs): each with its model, what
+    // its strongest test showed and, where there is one, why it stands where it does
+}
+<ol class="mc-rl" id="@Model.Id">@foreach (var i in Model.Items)
+{
+    <li class="mc-item mark-@i.Mark" id="item-@i.Id"><div class="mc-item-head"><span class="mc-no">@i.Short</span><a class="team-link" href="/admin/changes/@i.Id">@i.Title</a><span class="mc-pill">@i.Model</span></div>
+        <p class="mc-sub">@i.Evidence@(i.Reason is { Length: > 0 } r ? $". {r}" : "")</p></li>
+}</ol>

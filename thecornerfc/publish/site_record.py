@@ -699,8 +699,16 @@ def export_model_changes(conn, out_dir=OUT_DIR, now=None, example=None):
     except Exception:
         log.exception("The model change record's live figures were left out")
         conn.rollback()
+    # the research queue: what is still to test, first to test first (never fatal)
+    from ..evidence import ideas as research_ideas
+    try:
+        queue = research_ideas.queued(research_ideas.load(known_changes={c["id"] for c in changes}))
+    except ValueError as exc:
+        log.error("%s", exc)
+        queue = []
     doc = model_changes.document(rows, environment=environment, generated_at=now.isoformat(), current=current,
-                                 series=series, forward_record=record, differs=differs, stored=stored, live=live)
+                                 series=series, forward_record=record, differs=differs, stored=stored, live=live,
+                                 ideas=queue)
     _store_admin(conn, "model_changes", doc)
     _write_json_file(out_dir / "model.json", public_model(doc, _admin_doc(conn, "live_tracking"), example), ensure_ascii=False)
     return doc

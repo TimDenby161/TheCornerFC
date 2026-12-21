@@ -251,6 +251,17 @@ body[data-tab="changes"] main { max-width: none; }
 /* the tracker's cards: one per change, past test beside live record */
 .mc-h3 { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; margin: 22px 0 10px; }
 .mc-cards { display: grid; gap: 14px; }
+/* the tracker's research list (Site/ResearchBoard.cs) */
+.mc-verdict { border-left: 4px solid var(--border); margin: 6px 0 14px; }
+.mc-verdict.mark-ready { border-left-color: var(--status-good); }
+.mc-verdict.mark-ready .mc-value { color: var(--good-text); }
+.mc-rl { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mc-item { padding: 10px 12px; border: 1px solid var(--border); border-left-width: 4px; border-radius: 4px; background: var(--page-plane); }
+.mc-item.mark-ready { border-left-color: var(--status-good); }
+.mc-item.mark-worse { border-left-color: var(--status-critical); }
+.mc-item-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 14px; }
+.mc-item .mc-sub { font-size: 12px; margin-top: 4px; }
+.mc-track td:nth-child(n+2), .mc-track th:nth-child(n+2) { font-variant-numeric: tabular-nums; }
 .mc-card { border-top: 2px solid var(--text-primary); padding: 10px 0 14px; min-width: 0; }
 .mc-fold .mc-card { margin-top: 12px; }
 .mc-card.mark-ready { border-top-color: var(--status-good); box-shadow: inset 4px 0 0 var(--status-good); padding-left: 12px; background: color-mix(in srgb, var(--status-good) 10%, transparent); }

@@ -455,9 +455,10 @@ def from_files(changes):
 
 
 def document(changes, *, environment, generated_at, current=None, series=None, forward_record=None,
-             differs=(), stored=True, live=None):
+             differs=(), stored=True, live=None, ideas=None):
     """The administrator's model_changes document. changes are as recorded (recorded()), or
-    from the files when nothing could be stored (stored=False, and the page says so)."""
+    from the files when nothing could be stored (stored=False, and the page says so). ideas: the
+    research queue (evidence/ideas.py), the ones still to test, in order."""
     forward_record, live = forward_record or {}, live or {}
     standings = {c["id"]: standing(c["events"]) for c in changes}
     out = []
@@ -476,4 +477,4 @@ def document(changes, *, environment, generated_at, current=None, series=None, f
                     "live": live.get(c["id"], [])})
     return {"generated_at": generated_at, "environment": environment, "stored": stored, "differs": list(differs),
             "not_specified": NOT_SPECIFIED, "statuses": list(STATUSES), "components": list(COMPONENTS),
-            "current": current, "series": series or [], "changes": out}
+            "current": current, "series": series or [], "changes": out, "ideas": list(ideas or [])}

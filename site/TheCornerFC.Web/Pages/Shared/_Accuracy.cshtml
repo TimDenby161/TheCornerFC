@@ -1,15 +1,19 @@
-@model (TheCornerFC.Web.Site.Research.Accuracy A, string Path, string Anchor)
+@model (TheCornerFC.Web.Site.Research.Accuracy A, string Path, string Anchor, bool Picker)
 @removeTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @using TheCornerFC.Web.Site
 @{
     // Accuracy month by month, reliability and the model against the bookmakers for the competition
-    // picked (Site/Research.cs): the Admin area's research dashboard and The Model's
-    var (a, path, anchor) = Model;
+    // picked (Site/Research.cs): on Stats since 2026-12-21, following its competition filter (Picker
+    // false: the page's own menu picks)
+    var (a, path, anchor, picker) = Model;
 }
-<form method="get" action="@path@anchor" class="mc-filters" id="rs-pick">
-    <label>Competition<select name="c">@foreach (var (key, name) in a.Choices){<option value="@key" selected="@(key == a.Pick)">@name</option>}</select></label>
-    <button type="submit" class="mt-btn">Show</button>
-</form>
+@if (picker)
+{
+    <form method="get" action="@path@anchor" class="mc-filters" id="rs-pick">
+        <label>Competition<select name="c">@foreach (var (key, name) in a.Choices){<option value="@key" selected="@(key == a.Pick)">@name</option>}</select></label>
+        <button type="submit" class="mt-btn">Show</button>
+    </form>
+}
 
 <h2 class="mc-h2">Accuracy month by month: @a.PickName</h2>
 @if (a.Months.Count == 0)

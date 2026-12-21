@@ -1,0 +1,90 @@
+[
+  {
+    "id": "I-001",
+    "model": "player",
+    "title": "Finishing from expected goals, counting all shots",
+    "why": "MC-0086 shares each side's xG out by shots on target only, so a player who shoots often from distance, and misses the target, is credited with too little xG. Counting every shot should give a fairer share.",
+    "test": "Next-match adjusted rating error and match results, against production, as MC-0084 was tested, on a new production extract with total shots.",
+    "source": "MC-0084 and MC-0086 (experiments/xg_finishing)",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-002",
+    "model": "player",
+    "title": "Possession-adjusted passing for midfielders",
+    "why": "Defensive midfielders' ranks rest mostly on how many passes they make, which favours possession sides. Defending is already adjusted for possession (MC-0058). MC-0085 tested less weight on passing, which made ranks worse, but never adjusted it for possession.",
+    "test": "Next-match adjusted rating error on DM and CM rows, against production, as MC-0085 was tested.",
+    "source": "MC-0058 and MC-0085 (experiments/possession_adjusted, experiments/midfield_passing)",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-003",
+    "model": "player",
+    "title": "Non-penalty goals in the attacking rank",
+    "why": "If penalties count as ordinary goals, a team's penalty taker ranks above an equally good forward. First check which seasons store penalties scored; seasons without them need an estimate or must be left out.",
+    "test": "Next-season goals per 90 and next-match adjusted rating error, against production.",
+    "source": "Standard practice in player scouting (non-penalty goals and xG)",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-004",
+    "model": "match",
+    "title": "Sharper chances at the ends",
+    "why": "Stated chances near 0% and 100% may be too cautious. Raising the three chances to a fitted power and re-normalising them is a one-number change that can be tested on past matches.",
+    "test": "Power fitted on matches before a cut-off, log loss after it, against the live model, with a 95% interval.",
+    "source": "Calibration literature (e.g. Štrumbelj 2014, probabilities from odds); the Stats page's reliability chart",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-005",
+    "model": "match",
+    "title": "Pi-ratings as an extra feature for A18's trees",
+    "why": "Pi-ratings were among the strongest features in both Soccer Prediction Challenges. Our rank already uses xG, so the gain may be small.",
+    "test": "A18 with and without the feature, log loss on matches neither was built on.",
+    "source": "Constantinou and Fenton (2013); Berrar et al. (2019), the 2017 Soccer Prediction Challenge",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-006",
+    "model": "lineup",
+    "title": "A new manager's latest XI counts more",
+    "why": "After a manager changes, the XIs from before the change say less about who starts. Line-ups could weight matches under the current manager more heavily.",
+    "test": "Share of predicted starters who started, on matches within 10 games of a manager change, against production.",
+    "source": "Coaches data (Fetch coaches job)",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-007",
+    "model": "fantasy",
+    "title": "Bonus points from each player's own bonus history",
+    "why": "Fantasy points give bonus from a position-wide rate. Some players (set-piece takers, ball-playing defenders) collect bonus well above that rate, and that habit may carry over between seasons.",
+    "test": "Average miss in fantasy points per player per gameweek, on gameweeks after the fit, against production.",
+    "source": "Fantasy points models review",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-008",
+    "model": "player",
+    "title": "Plus-minus player ratings",
+    "why": "A player's ratings could include how his team does with him on the pitch against without him. This needs a full season of substitution events before it can be tested.",
+    "test": "Next-match adjusted rating error, against production, once a season of events is stored.",
+    "source": "Plus-minus literature (e.g. Kharrat, McHale and Peña 2020)",
+    "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  }
+]

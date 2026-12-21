@@ -18,16 +18,63 @@
     {
         var doc = Model.Doc;
         <p class="mc-env" id="mc-env">@(doc.Environment == "production" ? "Production" : doc.Environment == "staging" ? "Staging: test data, not the live record" : "Environment not named") · updated @When(doc.GeneratedAt, "short") @When(doc.GeneratedAt, "time")</p>
-        <div class="stats-grid mc-tiles" id="mc-tiles">
-            @foreach (var t in Model.Tiles)
-            {
-                <div class="stats-card"><div class="stats-label">@t.Label</div><div class="stats-value mc-value"><span class="@t.Cls">@t.Value</span></div><div class="stats-note">@t.Note</div></div>
-            }
+        var b = Model.Board;
+        <div class="stats-card mc-verdict mark-@(b.Verdict.Better ? "ready" : "none")" id="mc-verdict">
+            <div class="stats-label">Is there a better model here?</div>
+            <div class="stats-value mc-value">@b.Verdict.Headline</div>
+            <div class="stats-note">@b.Verdict.Note</div>
         </div>
-        <p class="mc-para" id="mc-learns"><b>How the live model learns:</b> @ModelRecord.LiveModelLearns</p>
+        @if (doc.Stored != true){<div class="sim-banner mc-alert" role="alert">This copy was read from the register's files and could not be recorded in the database, so nothing here is yet protected from later edits.</div>}
+        @if (doc.Differs is { Count: > 0 } differs)
+        {
+            <div class="sim-banner mc-alert" role="alert">A file in the register no longer matches what was first recorded. The record below is the first version; put a mistake right with a correction, not an edit.
+                <ul>@foreach (var line in differs){<li>@line</li>}</ul></div>
+        }
+
+        @if (b.Track.Count > 0)
+        {
+            <h2 class="mc-h2">How far this has taken each model</h2>
+            <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows mc-track" id="mc-track"><thead><tr><th>Model</th><th>Changes shipped</th><th>Better by</th><th>Last 30 days</th><th>Since</th></tr></thead>
+                <tbody>@foreach (var t in b.Track){<tr><td>@t.Model</td><td>@t.Shipped</td><td>@t.Better@if (t.Measured < t.Shipped){<span class="mc-sub">@t.Measured of @t.Shipped measured</span>}</td><td>@t.Recent</td><td>@t.First</td></tr>}</tbody></table></div>
+            <div class="stats-note">Better by adds up each shipped change's own test against the model it replaced, as a share of where that test started. The tests used different measures and samples, so this is a running tally, not one measured total.</div>
+        }
+
+        @foreach (var (id, title, items, empty) in new[]
+        {
+            ("mc-ready", "Ready for you", b.Ready, "Nothing waiting: no change outside the model is proven better."),
+            ("mc-testing", "Being tested", b.Testing, ""),
+        })
+        {
+            if (items.Count == 0 && empty == "") { continue; }
+            <h2 class="mc-h2">@title (@items.Count)</h2>
+            @if (items.Count == 0){<div class="empty-state" id="@id">@empty</div>}else{@await Html.PartialAsync("_ResearchItems", (id, items))}
+        }
+
+        <h2 class="mc-h2">Next to test (@b.Next.Count)</h2>
+        @if (b.Next.Count == 0)
+        {
+            <div class="empty-state" id="mc-next">The research queue is empty. The nightly research adds new ideas to it.</div>
+        }
+        else
+        {
+            <ol class="mc-rl" id="mc-next">@foreach (var i in b.Next)
+            {
+                <li class="mc-item"><div class="mc-item-head"><span class="mc-no">@i.Id</span><b>@i.Title</b><span class="mc-pill">@ResearchBoard.ModelName(i.Model)</span></div>
+                    <p class="mc-sub">@i.Why</p><p class="mc-sub">Test: @i.Test</p></li>
+            }</ol>
+        }
+        <div class="stats-note">The nightly research takes the first idea, registers its test before running it, and records the result here. If it fails it is ruled out; if it passes it is ranked under Ready for you by its gain. Nothing goes live without your yes.</div>
+
+        @foreach (var (id, title, items) in new[] { ("mc-ruled", "Ruled out", b.RuledOut), ("mc-in", "Already in the model", b.InModel) })
+        {
+            if (items.Count == 0) { continue; }
+            <details class="mc-fold" id="@(id)-fold"><summary>@title (@items.Count)</summary>@await Html.PartialAsync("_ResearchItems", (id, items))</details>
+        }
+
         @if (Model.Model is { } model)
         {
-            <div class="stats-card mc-switch" id="mc-switch"><div class="stats-value mc-value">Model Comparison</div>
+            <details class="mc-fold" id="mc-switch-fold" open="@(Model.Refused != "" ? "open" : null)"><summary>Match model switch: the base model against A18</summary>
+            <div class="stats-card mc-switch" id="mc-switch">
                 <p class="mc-para"><b>How A18 learns:</b> @ModelRecord.Learns["MC-0018"]</p>
                 @if (Model.Vs is { } v)
                 {
@@ -74,59 +121,12 @@
                 <form method="POST" action="?/switch"><input type="hidden" name="live" value="@AdminSite.OtherModel(model.Live)" />
                     <button type="submit" class="mt-btn">Make live: @AdminSite.MatchModelLabels[AdminSite.OtherModel(model.Live)]</button></form>
                 @if (Model.Refused != ""){<div class="sim-banner mc-alert" role="alert">@Model.Refused</div>}
-                <div class="stats-note">The live model is the one the site, the paper bets and the fantasy models use, from the next run of the predictions (several a day). Both models' predictions are stored before every kickoff whichever is live, and compared on the same matches (P18).@if (model.Switches.Count > 0){<text> Last switched @When(model.Switches[0].At, "short") @When(model.Switches[0].At, "time").</text>}</div></div>
+                <div class="stats-note">The live model is the one the site, the paper bets and the fantasy models use, from the next run of the predictions (several a day). Both models' predictions are stored before every kickoff whichever is live, and compared on the same matches (P18).@if (model.Switches.Count > 0){<text> Last switched @When(model.Switches[0].At, "short") @When(model.Switches[0].At, "time").</text>}</div></div></details>
         }
-        @if (doc.Stored != true){<div class="sim-banner mc-alert" role="alert">This copy was read from the register's files and could not be recorded in the database, so nothing here is yet protected from later edits.</div>}
-        @if (doc.Differs is { Count: > 0 } differs)
+        @if (Model.Challengers.Count > 0)
         {
-            <div class="sim-banner mc-alert" role="alert">A file in the register no longer matches what was first recorded. The record below is the first version; put a mistake right with a correction, not an edit.
-                <ul>@foreach (var line in differs){<li>@line</li>}</ul></div>
-        }
-
-        <div class="mc-sections" id="mc-charts">
-            <h2 class="mc-h2">Each change against the live model</h2>
-            @if (Model.Cards.Count > 0)
-            {
-                <p class="stats-note"><b>Green means one thing: implement this.</b> A card is green when there is statistical evidence that the change makes the model better, however small the gain: on live matches, or on a test that was not the matches it was built on, and it has been neither rejected nor deployed. Red is a change a test has proven worse. Releasing a green change is still your decision.</p>
-                @foreach (var (id, title, cards, fold) in new[]
-                {
-                    ("mc-ready", "Ready to implement", Model.Cards.Where(c => c.Row.Ready).ToList(), false),
-                    ("mc-live", "Being tested on live matches", Model.Cards.Where(c => !c.Row.Ready && c.Live is not null).ToList(), false),
-                    ("mc-past", "Tested on past matches only", Model.Cards.Where(c => !c.Row.Ready && c.Live is null).ToList(), true),
-                })
-                {
-                    if (cards.Count == 0) { continue; }
-                    if (fold)
-                    {
-                        <details class="mc-fold" id="@id"><summary>@title (@cards.Count)</summary>
-                            @foreach (var c in cards){@await Html.PartialAsync("_ChangeCard", (c, true))}</details>
-                    }
-                    else
-                    {
-                        <h3 class="mc-h3">@title (@cards.Count)</h3>
-                        <div class="mc-cards" id="@id">@foreach (var c in cards){@await Html.PartialAsync("_ChangeCard", (c, true))}</div>
-                    }
-                }
-                <div class="stats-note">@if (Model.Live is { } l){<text>Live matches: @Js.Num(l.N) finished since @l.Start@(l.To is { } to ? $" (to {to})" : ""), over @l.Weeks week@(l.Weeks == 1 ? "" : "s"), for the @l.Tracked change@(l.Tracked == 1 ? "" : "s") tracked (@l.Protocol). Updated @(l.Generated is { } gen ? When(gen, "short") : HtmlString.Empty). Nothing is called on live matches before @l.Matches matches and @l.MinWeeks weeks.</text>}else{<text>The live record has not been stored yet: it is written by the Live tracking job, on Mondays and Thursdays.</text>} The live range is where the gain could still lie; it is judged by a method that allows looking at any time, which is why it is wide and a call takes many matches. How much better is the fall in log loss as a share of the log loss without the change; “about” marks a past test that didn’t record where it started, shared out of the live model’s log loss instead. Right results: how often the outcome given the highest chance happened. Past figures are each change’s own test on its own matches, never a production result.</div>
-            }
-            else
-            {
-                <div class="stats-note">No change outside production in this selection has a result on log loss.</div>
-            }
-        </div>
-
-        <h2 class="mc-h2">Every challenger's running score</h2>
-        @if (Model.Challengers.Count == 0)
-        {
-            <div class="empty-state">The live record has not been stored yet: it is written by the Live tracking job, on Mondays and Thursdays.</div>
-        }
-        else
-        {
-            @await Html.PartialAsync("_Challengers", (Model.Challengers, Model.LiveNote, true))
-        }
-        @if (Model.Accuracy is { } acc)
-        {
-            <div id="accuracy">@await Html.PartialAsync("_Accuracy", (acc, "/admin/changes", "#accuracy"))</div>
+            <details class="mc-fold" id="mc-challengers"><summary>Every challenger's running score on live matches</summary>
+                @await Html.PartialAsync("_Challengers", (Model.Challengers, Model.LiveNote, true))</details>
         }
     }
 </section>

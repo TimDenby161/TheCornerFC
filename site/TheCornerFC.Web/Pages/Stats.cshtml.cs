@@ -22,6 +22,9 @@ public sealed class StatsModel(Database db) : PageModel
     public string Range { get; private set; } = "30d";
     public FilterMenuModel Menu { get; private set; } = null!;
     public View? S { get; private set; }
+    // accuracy month by month, reliability and the model against the bookmakers by competition, from
+    // the same "stats" document (moved from the Model Change Tracker, owner's request 2026-12-21)
+    public Research.Accuracy? Accuracy { get; private set; }
 
     static readonly MenuTitles Titles = new(
         "All competitions", c => $"All {c} competitions", r => $"All competitions in {r}",
@@ -56,6 +59,7 @@ public sealed class StatsModel(Database db) : PageModel
             ? StatsFigures.Merge(picked.Select(id => all.GetValueOrDefault(id.ToString())).Where(x => x is not null).Select(x => x!).ToList())
             : all.GetValueOrDefault("all");
         if (s is not null) S = ViewOf(s);
+        Accuracy = Research.AccuracyOf(doc, site, Filter);
     }
 
     static View ViewOf(StatsDoc.Stats s)

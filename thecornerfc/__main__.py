@@ -50,7 +50,7 @@ def main(argv=None):
     evaluation.add_parser(sub)
     sub.add_parser("health", help="Show recorded dataset and pipeline health (no API calls)")
     sub.add_parser("usage", help="Report persistent API usage without network access")
-    sub.add_parser("changes", help="Check the model change register (experiments/changes); no database")
+    sub.add_parser("changes", help="Check the model change register (experiments/changes) and the research queue (experiments/ideas.json); no database")
     preflight = sub.add_parser("preflight", help="Check manual backfill budget against live daily quota")
     preflight.add_argument("--leagues", type=int, nargs="+", required=True)
     preflight.add_argument("--seasons", type=int, nargs="+", required=True)
@@ -125,6 +125,15 @@ def main(argv=None):
         for change in doc["changes"]:
             print(f"{change['id']}  {change['stage']:32s} {change['title']}")
         print(f"{len(changes)} changes, all recordable")
+        from .evidence import ideas
+        try:
+            queue = ideas.queued(ideas.load(known_changes={c["id"] for c in changes}))
+        except ValueError as exc:
+            print(exc)
+            return 1
+        for idea in queue:
+            print(f"{idea['rank']:>3}. {idea['id']}  {idea['model']:8s} {idea['title']}")
+        print(f"{len(queue)} ideas queued")
         return 0
 
     if args.command == "usage":

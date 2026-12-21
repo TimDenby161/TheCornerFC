@@ -94,6 +94,10 @@
             }
         }
     </div>
+    @if (Model.Accuracy is { } acc)
+    {
+        <div id="accuracy" class="mc">@await Html.PartialAsync("_Accuracy", (acc, "/stats", "#accuracy", false))</div>
+    }
 </section>
 @section Scripts {
     <script src="/table.js" nonce="@HttpContext.Nonce()"></script>

@@ -32,7 +32,8 @@ public class AdminTests
             "what":"Adds shots","why":"Shots carry signal","how":"A new input","hypothesis":"Shots help","success_criteria":"Lower log loss",
             "code":{"commit":null,"experiment":"experiments/shots","model_version":null},
             "events":[{"type":"status","date":"2026-10-12","status":"Testing"},{"type":"live_test","date":"2026-10-14","protocol":"P17","start":"2026-10-14","target":6200}],
-            "live":[{"protocol":"P17","start":"2026-10-14","target":6200,"matches":310}]}]}
+            "live":[{"protocol":"P17","start":"2026-10-14","target":6200,"matches":310}]}],
+         "ideas":[{"id":"I-001","model":"player","title":"Non-penalty goals","why":"Penalty takers rank too high","test":"Next-season goals","source":"S","added":"2026-12-21","rank":1}]}
         """;
     const string Live = """
         {"protocol":"P17","generated_at":"2026-10-18T04:00:00+00:00","start":"2026-10-14","minimum":{"matches":500,"weeks":8},"n":310,"weeks":1,"to":"2026-10-18",
@@ -105,51 +106,48 @@ public class AdminTests
         Assert.Contains("Live now: <strong>The base model (club rank with movers, new clubs and shots)</strong>", html);
         Assert.Contains("Make live: The base model with A18’s boosted trees", html);
         Assert.Contains("<a class=\"team-link\" href=\"/admin/changes/MC-0031\">Shots in the attack rating</a>", html);
-        Assert.Contains("Ready on the historical test; being confirmed on new matches", html);
-        Assert.Contains("Too early: needs 500 matches and 8 weeks", html);
-        // its card: the past test beside the live record, in plain figures, and how far the live record has got
-        Assert.Contains("<h3 class=\"mc-h3\">Ready to implement (1)</h3>", html);
-        Assert.Contains("<article class=\"mc-card mark-ready\" id=\"card-MC-0031\">", html);
-        Assert.Contains("<b>What it does:</b> Adds shots", html);
-        Assert.Contains("<td>0.9900 → 0.9889</td>", html);
-        Assert.Contains("<td>0.9712 → 0.9700</td>", html);
-        Assert.Contains("<b>0.11% better</b><span class=\"mc-sub\">Proven: between 0.02% better and 0.20% better</span>", html);
-        Assert.Contains("<b>0.12% better</b><span class=\"mc-sub\">So far, between 1.03% worse and 1.24% better</span>", html);
-        Assert.Contains("<b>53.0%</b><span class=\"mc-sub\">The live model: 52.0%</span>", html);
-        Assert.Contains("<span>310 of 500</span><span class=\"mc-bar\"><span class=\"mc-fill sw-62\"></span>", html);
-        Assert.Contains("<span>week 1 of 8</span><span class=\"mc-bar\"><span class=\"mc-fill sw-13\"></span>", html);
-        Assert.Contains("<b>How the live model learns:</b>", html);
+        // the answer at the top, then the change on the research list with what its test showed
+        Assert.Contains("<div class=\"stats-value mc-value\">Yes: 1 change is proven better than what is live.</div>", html);
+        Assert.Contains("Best: A31 · Shots in the attack rating (Scores), 0.11% better. Releasing it is your call.", html);
+        Assert.Contains("<h2 class=\"mc-h2\">Ready for you (1)</h2>", html);
+        Assert.Contains("<li class=\"mc-item mark-ready\" id=\"item-MC-0031\">", html);
+        Assert.Contains("Proven 0.11% better: historical backtest on 20,000 matches. Live: too early: needs 500 matches and 8 weeks. Proven on past matches; being confirmed on new ones", html);
+        // the research queue, first to test first
+        Assert.Contains("<h2 class=\"mc-h2\">Next to test (1)</h2>", html);
+        Assert.Contains("<span class=\"mc-no\">I-001</span><b>Non-penalty goals</b><span class=\"mc-pill\">Players</span>", html);
+        // the switch and its comparison, folded at the foot; the figures that were at the top are gone
+        Assert.Contains("<summary>Match model switch: the base model against A18</summary>", html);
         Assert.Contains("<b>How A18 learns:</b>", html);
+        Assert.DoesNotContain("mc-tiles", html);
+        Assert.DoesNotContain("Accuracy month by month", html);
         // the menu's Admin links, for them
         Assert.Contains("href=\"/admin/changes\"", html);
         Assert.All(site.Handler.Sent.Where(x => Fn(x).StartsWith("admin_") || Fn(x) == "am_admin"), x => Assert.Equal("Bearer access-1", x.Headers.Authorization!.ToString()));
     }
 
     [Fact]
-    public async Task The_tracker_sets_out_each_challenger_and_the_months_reliability_and_the_market()
+    public async Task The_tracker_folds_each_challenger_away_and_stats_sets_out_the_months_reliability_and_the_market()
     {
         using var site = Site(admin: true);
         var r = await Client(site).SendAsync(Get("/admin/changes"));
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
-        Assert.True(r.Headers.CacheControl is { Private: true, NoStore: true });
         var html = await r.Content.ReadAsStringAsync();
-        Assert.Contains("<option value=\"39\">Premier League (300)</option>", html);
-        Assert.Contains("Accuracy month by month: All competitions", html);
-        Assert.Contains("<tr><td>2026-09</td><td>400</td><td>50.0%</td><td>0.990</td><td>250</td><td>1.000</td><td>0.980</td>", html);
-        Assert.Contains("<span class=\"neg\">&#x2B;0.020</span>", html);                  // behind the bookmakers that month
-        Assert.Contains("aria-label=\"Reliability: chance said against how often it happened\"", html);
-        Assert.Contains("<td>10–20%</td><td>200</td><td>15.0%</td><td>17.0%</td>", html);
-        Assert.Contains("<a class=\"team-link\" href=\"/admin/changes?c=39#accuracy\">Premier League</a>", html);
+        Assert.Contains("<summary>Every challenger's running score on live matches</summary>", html);
         Assert.Contains("<article class=\"mc-card mark-none\" id=\"rs-MC-0031\">", html);
         Assert.Contains("Gain <b>&#x2B;0.00120</b> on 310 matches over 1 week", html);
-        Assert.Contains("MC-0031: gain in log loss".Replace("MC-0031", "A31"), html);
-        // another competition from the address; an unknown one falls back to all
-        var pl = await (await Client(site).SendAsync(Get("/admin/changes?c=39"))).Content.ReadAsStringAsync();
-        Assert.Contains("<option value=\"39\" selected=\"selected\">", pl);
+        // accuracy month by month is on Stats now, for anyone, following its competition filter
+        var stats = await (await Client(site).SendAsync(Get("/stats", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("Accuracy month by month: All competitions", stats);
+        Assert.DoesNotContain("id=\"rs-pick\"", stats);
+        Assert.Contains("<tr><td>2026-09</td><td>400</td><td>50.0%</td><td>0.990</td><td>250</td><td>1.000</td><td>0.980</td>", stats);
+        Assert.Contains("<span class=\"neg\">&#x2B;0.020</span>", stats);                  // behind the bookmakers that month
+        Assert.Contains("aria-label=\"Reliability: chance said against how often it happened\"", stats);
+        Assert.Contains("<td>10–20%</td><td>200</td><td>15.0%</td><td>17.0%</td>", stats);
+        Assert.Contains("<a class=\"team-link\" href=\"/stats?c=39#accuracy\">Premier League</a>", stats);
+        var pl = await (await Client(site).SendAsync(Get("/stats?c=39", signedIn: false))).Content.ReadAsStringAsync();
+        Assert.Contains("Accuracy month by month: Premier League", pl);
         Assert.Contains("No finished matches with a prediction in this competition", pl);
-        var odd = await (await Client(site).SendAsync(Get("/admin/changes?c=nope"))).Content.ReadAsStringAsync();
-        Assert.Contains("Accuracy month by month: All competitions", odd);
-        // and nobody else gets it
+        // and nobody else gets the tracker
         using var other = Site(admin: false);
         Assert.Equal(HttpStatusCode.NotFound, (await Client(other).SendAsync(Get("/admin/changes"))).StatusCode);
     }

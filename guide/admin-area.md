@@ -1,9 +1,8 @@
 # The Admin area and the model change record
 
 One page under `/admin` is the site administrator's only: the **Model Change Tracker**
-(`/admin/changes`), with each change's own page. Since 2026-12-14 it also holds what was the
-Research page (every challenger's running score, and accuracy month by month, reliability and the
-bookmakers for a competition picked with `?c=`). The same day the owner retired **Model vs
+(`/admin/changes`), with each change's own page. Since 2026-12-14 it also holds every
+challenger's running score, from what was the Research page. The same day the owner retired **Model vs
 Market**, **Paper Simulation** and **X posts**: the paper bets lose and the site gives no tips,
 and X posts are made on the X Desk and scheduled through Buffer. Nothing here changes a model, a
 bet or a stored prediction.
@@ -12,9 +11,56 @@ bet or a stored prediction.
 Every change with its past and live results is on How the models work (`/methodology#changes`;
 The Model, `/model`, until 2026-12-14, now redirects there), from `model.json`: the nightly
 export writes it beside the Admin copy (`site_record.public_model`), leaving out which database
-wrote it and the register's internal mismatch notes. What stays here only: the model switch,
-where the two models part on matches to come (both database functions, not documents), and the
-accuracy month by month. The model against the bookmakers, market by market, is public on Stats.
+wrote it and the register's internal mismatch notes, and the research queue. What stays here
+only: the model switch, and where the two models part on matches to come (both database
+functions, not documents). Accuracy month by month and the model against the bookmakers are
+public on Stats.
+
+**Since 2026-12-21 the tracker is a research list** (owner's request: "tell me how I can make
+the model better"), drawn by `Site/ResearchBoard.cs`:
+
+1. **One answer at the top:** is any change outside the model proven better than what is live?
+   If so, the best one by gain. If not, how many changes were tested and ruled out in the last
+   30 days, and the next idea to test.
+2. **How far this has taken each model:** for each model, how many changes have shipped, and the
+   sum of their own tests' gains as a share of where each test started. An experiment released
+   inside a production change speaks for it, so each gain is counted once. This is a running
+   tally across different measures and samples, not one measured total, and the page says so.
+3. **Every change in rank order, for every model** (not only the match model's log loss). Each
+   is judged on its strongest test. *Ready for you* is ranked by gain. *Being tested* holds
+   changes with no result yet or still on live matches. *Next to test* is the research queue.
+   *Ruled out* holds changes that were rejected, reverted, proven worse or showed no proven gain.
+   *Already in the model* holds what is live. The last two are folded.
+4. **Folded at the foot:** the match model switch with its comparison, and every challenger's
+   running score.
+
+Accuracy month by month, reliability and the model against the bookmakers by competition moved to
+Stats (`/stats#accuracy`) the same day. They come from the public "stats" document, follow that
+page's competition filter, and add no database call.
+
+### The research queue and the nightly research
+
+`experiments/ideas.json` lists the ideas still to test, first to test first. Each idea has an id
+(`I-001`), its model, a title, why it might help, how it would be tested and where the idea came
+from. `thecornerfc/evidence/ideas.py` checks the file. `python -m thecornerfc changes` and the
+unit tests check it too. The export adds the queued ideas to the Admin document only;
+`public_model` leaves them out.
+
+A cloud routine, "TheCornerFC: nightly model research", works through the queue each night. It
+takes the first queued idea and follows `/model-experiment`: it registers the test (DESIGN.md,
+evaluator, MC file) and pushes that before running anything. Then it runs the test read-only
+against production and records the result. Finally it marks the idea `registered` with its
+change's id.
+
+- If the test fails, the routine adds a `decision` event (`Rejected`, giving the reason), and the
+  change drops to *Ruled out*.
+- If it passes, the routine records the result and stops there: the change rises under *Ready
+  for you*. Accepting it and building it into the model is the owner's decision.
+
+The routine also adds new ideas, from `guide/`, the literature and what the last result
+suggests, and re-orders the queue. A queued idea that can't be tested yet (missing data, a
+needed API call) is marked `dropped`, with the reason in its note. The routine pushes to
+`staging`. The tracker on the live site shows its work once `staging` is promoted.
 
 ## Who gets in
 
