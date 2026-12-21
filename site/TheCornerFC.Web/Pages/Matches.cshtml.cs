@@ -37,7 +37,10 @@ public sealed class MatchesModel(Database db, TimeProvider clock) : PageModel
         var rankingsTask = db.KeptDoc<Rankings>("rankings");
         // which days and competitions have matches, on this visitor's calendar
         var mdTask = db.KeptAsk<MatchDays>("site_match_days", new { p_tz = tz }, TimeSpan.FromMinutes(5));
-        await Task.WhenAll(siteTask, rankingsTask, mdTask);
+        // the Line-up record's rows, for each finished match's starters named (kept: no new question)
+        var recordTask = Quiet(db.KeptDoc<LiveDoc>("lineups", TimeSpan.FromMinutes(5)));
+        await Task.WhenAll(siteTask, rankingsTask, mdTask, recordTask);
+        var record = recordTask.Result;
         var (site, md) = (siteTask.Result, mdTask.Result);
         var ranks = Clubs.From(rankingsTask.Result).GroupBy(c => c.Team).ToDictionary(g => g.Key, g => g.Last());
         var countries = Matchday.CompCountries(site, md.Leagues);
@@ -51,7 +54,7 @@ public sealed class MatchesModel(Database db, TimeProvider clock) : PageModel
         Menu = ClubTable.Menu(site, countries, Filter, null, Titles, intl);
         if (!visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Matches", "matches");
-        List<Cards.View> CardsOf(IEnumerable<Match> list, bool paywall) => list.Select(m => Cards.Of(site, ranks, m, paywall, now)).ToList();
+        List<Cards.View> CardsOf(IEnumerable<Match> list, bool paywall) => Cards.WithXiScores(list.Select(m => Cards.Of(site, ranks, m, paywall, now)).ToList(), record);
 
         // One competition: a round at a time, that round's matches by day
         if (Matchday.SingleComp(Filter) is { } lid)
@@ -104,6 +107,13 @@ public sealed class MatchesModel(Database db, TimeProvider clock) : PageModel
             Upcoming = (up, Matchday.DayName(up));
         Groups = groups.OrderBy(g => Matchday.GroupOrderOf(g.League)).ThenBy(g => site.CompLabel(g.League), Js.Compare)
             .Select(g => new Group(g.League.ToString(), site.CompLabel(g.League), CardsOf(g.Ms, dayAnswer.Paywall == true))).ToList();
+    }
+
+    // a doc the page can do without: missing or unreadable, nothing
+    static async Task<T?> Quiet<T>(Task<T> t) where T : class
+    {
+        try { return await t; }
+        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return null; }
     }
 
     // as JavaScript's toISOString writes an instant

@@ -12,6 +12,8 @@
 }
 @functions {
     void Rank(double? v, string title) { if (v is { } x && double.IsFinite(x)) { <span class="club-score" title="@title">@Js.Num(Js.RoundInt(x))</span> } }
+    // the starters the model named in this side's pre-match XI, for a finished match on Matches
+    void Xi(int? hits) { if (hits is { } h) { <span class="@($"xi-score row-xi xi-score-{TheCornerFC.Web.Site.Cards.XiClass(h)}")" title="Starters the model predicted: @h of 11">@h/11</span> } }
     void SideOf(TheCornerFC.Web.Site.Cards.Side s, KitsDoc kits)
     {
         if (s.Nation) { @Markup.Crest(s.Id, s.Name, kit: kits.Kit(s.Id))<a class="team-link" href="@s.Href">@s.Name</a> }
@@ -29,7 +31,7 @@
 </div>
 <div class="match-teams">
     <div class="match-team">
-        <div class="mt-name">@{ SideOf(Model.Home, kits); }</div>
+        <div class="mt-name">@{ SideOf(Model.Home, kits); Xi(Model.XiHome); }</div>
         <div class="score-badges">@{ Rank(Model.Home.Rank, rankTitle); }</div>
     </div>
     <div class="match-score">
@@ -50,7 +52,7 @@
         }
     </div>
     <div class="match-team away">
-        <div class="mt-name">@{ SideOf(Model.Away, kits); }</div>
+        <div class="mt-name">@{ SideOf(Model.Away, kits); Xi(Model.XiAway); }</div>
         <div class="score-badges">@{ Rank(Model.Away.Rank, rankTitle); }</div>
     </div>
 </div>

@@ -68,6 +68,23 @@ public class MatchTests
         """);
 
     [Fact]
+    public void A_finished_club_matchs_row_carries_each_sides_starters_named_from_the_line_up_record()
+    {
+        var now = DateTimeOffset.Parse("2026-10-11T12:00:00+00:00");
+        var cards = new[] { Mk(10, status: "FT", hg: 2), Mk(11, status: "FT", hg: 1), Mk(12), Mk(13, status: "FT", hg: 0, intl: 1) }
+            .Select(m => Cards.Of(Site, new Dictionary<int, Club>(), m with { Ag = 0 }, false, now)).ToList();
+        var record = Read<LiveDoc>("""
+            {"fields":["fixture","kickoff","league","team","opponent","home","correct"],"rows":[
+              [10,"2026-10-10T14:00:00+00:00",39,1,2,1,9],[10,"2026-10-10T14:00:00+00:00",39,2,1,0,6],
+              [11,"2026-10-10T14:00:00+00:00",39,2,1,0,11],[12,"2026-10-10T14:00:00+00:00",39,1,2,1,8],[13,"2026-10-10T14:00:00+00:00",39,1,2,1,7]]}
+            """);
+        var shown = Cards.WithXiScores(cards, record);
+        Assert.Equal([(9, 6), (null, 11), (null, null), (null, null)], shown.Select(c => (c.XiHome, c.XiAway)));
+        Assert.Same(cards, Cards.WithXiScores(cards, null));
+        Assert.Equal(["good", "ok", "poor"], new[] { 9, 7, 6 }.Select(Cards.XiClass));
+    }
+
+    [Fact]
     public void The_menu_puts_leagues_before_cups_under_each_country_and_knows_its_own_choices()
     {
         var countries = Matchday.CompCountries(Site, [45, 40, 39, 113, 2, 5, 9999]);

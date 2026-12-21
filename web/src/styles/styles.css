@@ -494,6 +494,8 @@
   #matches-list .match-card .mt-name .club-logo { width: 16px; height: 16px; }
   #matches-list .match-card .team-link { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; min-width: 0; }
   #matches-list .match-card .match-teams a { pointer-events: none; }
+  /* a finished match: each side's starters the model named, beside the club (Matches only) */
+  .xi-score.row-xi { padding: 0 4px; font-size: 10px; line-height: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   #matches-list .match-card .score-row { gap: 3px; font-size: 11px; }
   #matches-list .match-card :is(.final-box, .proj-box) { min-width: 22px; padding: 1px 4px; font-size: 13px; }
   #matches-list .match-card .match-probs { grid-column: 2; grid-row: 2; margin-top: 0; display: block; }

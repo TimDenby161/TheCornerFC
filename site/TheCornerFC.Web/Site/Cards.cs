@@ -15,7 +15,7 @@ public static class Cards
     public sealed record View(int Id, string Kickoff, string? Round, string Status, bool Intl, Side Home, Side Away,
         int? Hg, int? Ag, int? PenH, int? PenA, double? HomeXg, double? AwayXg, string? Likely, string? Source,
         bool Finished, bool Upcoming, int[]? Probs, int[]? Market, string Tag, bool Live, string? Lock,
-        bool CanLineups, bool CanDetail, bool CanSquads, List<Reason> Reasons, RatingView? Rating, int League = 0)
+        bool CanLineups, bool CanDetail, bool CanSquads, List<Reason> Reasons, RatingView? Rating, int League = 0, int? XiHome = null, int? XiAway = null)
     {
         // a Premier League match still to kick off: the card offers Beat the Model (T-105)
         public bool Playable => League == BeatTheModel.League && Upcoming && !Live && !ClubData.NoGame.Contains(Status);
@@ -88,6 +88,28 @@ public static class Cards
             finished && m.Rating is { } rt and > 0 ? new(rt, RatingLabels.GetValueOrDefault(rt, ""), factors.Select(f => new Factor(f.Label, f.Weight, FactorScore(f.Key))).ToList()) : null,
             m.League);
     }
+
+    // A finished club match's starters the model named in each side's pre-match XI, from the
+    // Line-up record's live rows (the "lineups" row, kept by the server for every page that reads
+    // it): the count its Line-ups panel shows, put on Matches' short rows (owner 2026-12-21).
+    // The record scores the same prediction against the same XI as the panel (checked on the
+    // 2026-12 Premier League rounds: all 24 sides equal)
+    public static List<View> WithXiScores(List<View> cards, LiveDoc? record)
+    {
+        var wanted = cards.Where(c => c.Finished && !c.Intl).Select(c => c.Id).ToHashSet();
+        if (record is null || wanted.Count == 0) return cards;
+        var correct = new Dictionary<(int Fixture, int Team), int>();
+        foreach (var r in record.Rows)
+        {
+            var n = new Named(record.Fields, r);
+            if (n.I("fixture") is { } f && wanted.Contains(f) && n.I("team") is { } t && n.I("correct") is { } c) correct[(f, t)] = c;
+        }
+        return cards.Select(c => wanted.Contains(c.Id)
+            ? c with { XiHome = correct.TryGetValue((c.Id, c.Home.Id), out var h) ? h : null, XiAway = correct.TryGetValue((c.Id, c.Away.Id), out var a) ? a : null }
+            : c).ToList();
+    }
+    // its colour, as the Line-ups panel's badge (MatchEndpoints)
+    public static string XiClass(int hits) => hits >= 9 ? "good" : hits >= 7 ? "ok" : "poor";
 
     public static string RoundName(string r) =>
         System.Text.RegularExpressions.Regex.Replace(System.Text.RegularExpressions.Regex.Replace(r, "^Regular Season - ", "Round "), "^League Stage - ", "League phase ");
