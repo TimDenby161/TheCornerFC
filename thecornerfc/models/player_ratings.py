@@ -174,6 +174,7 @@ DEVIATION_MINUTES = 1500   # a season keeps minutes / (minutes + this) of its di
 GAP_CLUB_MINUTES = 450     # weight of a gap season's club level (a lower league we have no player data for)
 UNPROVEN_PCT = 25          # MC-0071: an unproven player's season at a club we track reads as its 25th-percentile regular
 ASSUMED_AGE = 21           # MC-0071: a player with no birth date reads as this age in his latest season rated
+BIRTH_AGES = (13, 50)      # MC-0080: a birth date giving an age outside this at the latest season's start is ignored
 SQUAD_ABSENCE = True       # MC-0077 (owner's judgement, MC-0076 did not pass): seasons at a club without playing count against him
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
@@ -917,6 +918,10 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         if row[9] in REFERENCE:
             e["ref_mins"] += row[3] or 0
     born = dict(born)
+    top = max((row[8] for row in apps), default=None)   # MC-0080: an impossible birth date is no birth date
+    if top is not None:                                  # (the feed's 2026-09-23 placeholder, coaches' dates)
+        born = {p: b for p, b in born.items()
+                if BIRTH_AGES[0] <= top - b.year - ((b.month, b.day) > (7, 1)) <= BIRTH_AGES[1]}
 
     # 1. Each season's evidence: his clubs' LT ALGO over his matches, moved by his stat score
     #    that season (percentile among 900+ minute seasons in his role group), scaled down up to

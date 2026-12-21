@@ -1,0 +1,30 @@
+{
+ "id": "MC-0080",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "An impossible birth date counts as no birth date",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "season_model ignores a birth date that makes a player under 13 or over 50 at the start of the latest season (BIRTH_AGES), so he reads as ASSUMED_AGE in his latest season like any player without one. Mostly API-Football's 2026-09-23 placeholder, and a few coaches' dates.",
+  "why": "The owner, 2026-12-21: 'fix the 2026 birth date player reading 0'. MC-0079 rated Kate Holtam (placeholder date 2026-09-23) as a 14-year-old keeper, at 0 on staging.",
+  "how": "player_ratings.season_model filters born by BIRTH_AGES before the age curve; player version current-player-rating-birth-check, whose configuration records BIRTH_AGES.",
+  "hypothesis": "Players with a wrong birth date read as a player of unknown age, and no one else moves.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No experiment (owner's decision). Season ranks only: fixture_player_ranks, predicted XIs and match predictions don't read them.",
+  "code": {
+   "commit": null,
+   "experiment": null,
+   "model_version": null
+  }
+ },
+ "events": []
+}

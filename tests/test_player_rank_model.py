@@ -325,7 +325,7 @@ class SquadMembersWithoutMinutes(unittest.TestCase):
     """MC-0079: a current squad member with no minutes here is rated from nothing, marked down
     for not playing at his club, and placed by his broad position (a keeper as a keeper)."""
 
-    def model(self, unrated):
+    def model(self, unrated, born91=date(2007, 12, 27)):
         apps, fid = [], 0
         for season in (2024, 2025):
             for game in range(30):
@@ -334,7 +334,7 @@ class SquadMembersWithoutMinutes(unittest.TestCase):
                     apps.append(app(fid, player, "CM" if player <= 20 else "RW", season, passes=30 + player))
                 for keeper in (41, 42):
                     apps.append(app(fid, keeper, "GK", season, passes=20 + keeper))
-        born = PositionLevels.BORN + [(90, date(2008, 7, 1)), (91, date(2007, 12, 27))]
+        born = PositionLevels.BORN + [(90, date(2008, 7, 1))] + ([(91, born91)] if born91 else [])
         proj = {}
         rows = pr.season_model(pr._norms(apps), apps, {(a[0], a[1]): 1000.0 for a in apps}, born=born,
                                team_level=[(1, 2024, 1000.0, 30), (1, 2025, 1000.0, 30)], careers=[],
@@ -366,3 +366,11 @@ class SquadMembersWithoutMinutes(unittest.TestCase):
         self.assertIn("team_squads", pr.UNRATED_SQL)
         self.assertIn("squad_snapshots", pr.UNRATED_SQL)
         self.assertIn("translate(", pr.UNRATED_SQL)
+
+    def test_an_impossible_birth_date_reads_as_none(self):
+        # MC-0080: the feed's placeholder (born after the season started) is ignored, as is a coach's
+        rank = lambda b: self.model([(91, "F", 1)], born91=b)[0][(91, 2025)][2]
+        none = rank(None)
+        self.assertEqual(rank(date(2026, 9, 23)), none)
+        self.assertEqual(rank(date(1970, 1, 1)), none)
+        self.assertNotEqual(rank(date(2007, 12, 27)), none)
