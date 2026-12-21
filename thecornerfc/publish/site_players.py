@@ -374,6 +374,17 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     # else the owner's hand-set one (squad_corrections.json), for a player whose only senior
     # minutes are in cups (Arsenal's Annous, Clarke and Porter), before the model's
     main_pos.update({p: pos for p, pos in HAND_POSITIONS.items() if p not in main_pos})
+    # else the model's, else his broad position from his latest season record (Goalkeeper,
+    # Defender, Midfielder, Attacker), placed as the model places an unrated player (FALLBACK), so a
+    # squad player who hasn't started a league match still shows one
+    from ..models.positions import FALLBACK
+    unplaced = [r[0] for r in players if r[0] not in main_pos and r[2] is None]
+    for player, broad in conn.execute(
+            """select distinct on (player_id) player_id, left(position, 1) from player_seasons
+               where player_id = any(%s) and position is not null order by player_id, season desc""",
+            [unplaced]).fetchall() if unplaced else ():
+        if FALLBACK.get({"A": "F"}.get(broad, broad)):
+            main_pos[player] = FALLBACK[{"A": "F"}.get(broad, broad)]
     pos_ranks = defaultdict(dict)        # {player: {role group: rank as that position}}
     for player, g, r in conn.execute("select player_id, role_group, position_rank from player_position_ranks"):
         pos_ranks[player][g] = float(r)
