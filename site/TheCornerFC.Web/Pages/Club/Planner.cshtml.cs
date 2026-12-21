@@ -8,10 +8,10 @@ namespace TheCornerFC.Web.Pages.ClubTabs;
 
 public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
 {
-    public sealed record Contract(int Club, string Expiry, int Wage, string? Slug, string? Source)
+    public sealed record Contract(int Club, string Expiry, int Wage, string? Slug, string? Source, string? Url = null)
     {
-        public string Link => Source == "Salary Sport" ? "https://salarysport.com/football/league-two/chesterfield/"
-            : $"https://www.capology.com/player/{Slug}/";
+        public string Link => Url ?? (Source == "Salary Sport" ? "https://salarysport.com/football/league-two/chesterfield/"
+            : $"https://www.capology.com/player/{Slug}/");
         public string Ends => Expiry.Length == 7
             ? DateOnly.ParseExact(Expiry + "-01", "yyyy-MM-dd").ToString("MMM yyyy")
             : DateOnly.ParseExact(Expiry, "yyyy-MM-dd").ToString("d MMM yyyy");

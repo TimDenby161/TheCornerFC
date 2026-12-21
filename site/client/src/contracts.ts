@@ -5,7 +5,7 @@ export function contract(id: number, club: number | null) {
 	if (!row || row.club !== club) return;
 	const source = 'slug' in row
 		? { label: 'Capology', source: 'https://www.capology.com/player/' + row.slug + '/' }
-		: { label: row.source, source: 'https://salarysport.com/football/league-two/chesterfield/' };
+		: { label: row.source, source: 'url' in row ? row.url : 'https://salarysport.com/football/league-two/chesterfield/' };
 	return { expiry: row.expiry, wage: row.wage, ...source };
 }
 
