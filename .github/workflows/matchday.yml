@@ -116,7 +116,9 @@ jobs:
           EVERY: ${{ inputs.repick_every && '--every' || '' }}
         run: python -m thecornerfc repick $EVERY
 
+      # Off from 2026-12-21 (owner: cut X to 2-3 posts a day). Turn back on with repo variable FT_POSTS=on
       - name: Full-time posts on X (big clubs' results, through Buffer)
+        if: vars.FT_POSTS == 'on'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
