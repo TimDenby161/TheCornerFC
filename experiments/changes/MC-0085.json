@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-21",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, DM and CM rows (60,243): less_passing (chosen on validation) against production",
+   "metric": "other",
+   "delta": 0.000634,
+   "n": 60243,
+   "baseline": 0.27246,
+   "after": 0.27309,
+   "interval": [
+    0.000501,
+    0.00077
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails: less weight on passing is worse, 0.23% on DM and CM (interval above zero; DMs 0.60%), and one third of it 0.62% worse. Match results: no difference. Kimmich stays the highest of the named midfielders in every arm.",
+   "source": "experiments/midfield_passing/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
