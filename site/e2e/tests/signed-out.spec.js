@@ -10,6 +10,18 @@ for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/manager
 	});
 }
 
+test('manager names stay readable when the window narrows', async ({ page, faults }) => {
+	await page.goto('/managers');
+	const names = page.locator('table.managers .club-cell > .team-link');
+	await expect(names.first()).toBeVisible();
+	for (const width of [950, 640, 375]) {
+		await page.setViewportSize({ width, height: 812 });
+		expect(await names.evaluateAll(links => links.every(a =>
+			a.clientWidth > 0 && a.scrollWidth <= a.clientWidth && a.scrollHeight <= a.clientHeight
+		))).toBe(true);
+	}
+});
+
 // Home leads with who starts (owner, 2026-12-13: FC becomes a fantasy team helper), on Predicted
 // line-ups since 2026-12-14; the ratings are the first slide's button under it
 test('the home page sends a visitor to Predicted line-ups, and to the ratings', async ({ page, faults }) => {

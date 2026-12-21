@@ -2785,7 +2785,9 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 
 #manager-side select { width: 100%; }
 #manager-filters { margin-bottom: 10px; }
-table.leaderboard.clubs.managers { min-width: 535px; }
+table.leaderboard.clubs.managers { min-width: 590px; }
+.managers .club-cell { flex-wrap: wrap; column-gap: 6px; white-space: normal; }
+.managers .club-cell > .club-meta { display: block; max-width: 100%; margin-left: 0; white-space: normal; }
 table.leaderboard.clubs.managers :is(th, td):nth-child(2) { width: 32px; }
 table.leaderboard.clubs.managers :is(th, td):nth-child(3) { display: table-cell; }
 table.leaderboard.clubs.managers :is(th, td):nth-child(6) { width: 40px; }

@@ -121,7 +121,7 @@ public static class Managers
     public static string Meta(ManagersDoc.Manager m, SiteDoc site) => m.Status switch
     {
         "national" => "National team",
-        "free" => m.Last is { } last ? $"Out of work since {ShortMonth(last)}" : "Out of work",
+        "free" => m.Last is { } last ? $"N/A · Since {ShortMonth(last)}" : "N/A",
         _ => m.League is { } lg ? site.LeagueShort(lg) : "",
     };
 

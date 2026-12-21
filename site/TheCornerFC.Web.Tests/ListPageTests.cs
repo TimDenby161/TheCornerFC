@@ -171,8 +171,10 @@ public class ListPageTests
             && html.IndexOf("P. Guardiola") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
             && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman"));
         Assert.Contains("<a class=\"nat-link\" href=\"/nation/Germany\">Germany</a> · National team</span>", html);
-        Assert.Contains("Last: <a class=\"nat-link\" href=\"/club/50\">Manchester City</a> · Out of work since May 2025</span>", html);
-        Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a> <span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
+        Assert.Contains("<span class=\"club-meta\">N/A · Since May 2025</span>", html);
+        Assert.DoesNotContain("href=\"/club/50\"", html);
+        Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a>", html);
+        Assert.Contains("<span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
         Assert.Matches("<td class=\"num\"> *<span class=\"rel-chip rel-\\d\">1140</span>", html);
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
