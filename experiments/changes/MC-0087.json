@@ -1,0 +1,30 @@
+{
+ "id": "MC-0087",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "No rank above the best regular's",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "In MC-0082's matched spreads, a season rank above his group's best regular is held at that season's ceiling (the best regular's rank of all) instead of going the same distance past it.",
+  "why": "The owner judged Kimmich first on the list wrong: on 785 league minutes (not a regular) his rank, carried mostly from earlier seasons, was moved a point past the nine best regulars tied at the ceiling.",
+  "how": "experiments/spread_ceiling/run.py: season_model on every season from recent_form's saved production inputs, with spread_rank as it is and with the ceiling.",
+  "hypothesis": "Ranks held at the ceiling say better where those players stand the next season than ranks moved past it.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On player-seasons production puts above the ceiling whose next season has 900+ minutes: the ceiling arm's mean absolute difference from the next season's rank is lower, with 20 or more such seasons; fewer, not decided (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/spread_ceiling",
+   "model_version": null
+  }
+ },
+ "events": []
+}
