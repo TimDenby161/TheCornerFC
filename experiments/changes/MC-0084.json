@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner chose to release finishing from expected goals (xg_plus_skill) for the better match results from the predicted XIs (log loss 1.00522 to 1.00457, interval below zero), against the registered next-match rating bar it did not meet (0.07% worse, within noise)."
+  },
+  {
+   "date": "2026-12-21",
+   "type": "released",
+   "as": "MC-0086",
+   "note": "Released as xg_plus_skill (K 141 shots on target) as MC-0086, on main 2026-12-21."
   }
  ]
 }
