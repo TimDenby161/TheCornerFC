@@ -473,6 +473,23 @@ class SpreadMatchingTests(unittest.TestCase):
         self.assertEqual(cb, sorted(cb))
         self.assertEqual(out[-1][2], max(cb))               # MC-0088: held at the best regular's, not past
 
+    def test_the_season_under_way_counts_regulars_in_proportion(self):
+        # MC-0092: half the season played, so 450 minutes make a regular
+        class Conn:
+            def execute(self, sql, params):
+                return type("R", (), {"fetchone": lambda self: (2026, 190, 380)})()
+        self.assertEqual(pr.current_spread_marks(Conn()), {2026: pr.SPREAD_MINUTES / 2})
+        rows = [(p, 2026, 50.0 + p, 500, None) for p in range(40)] + [(99, 2026, 99.0, 400, None)]
+        group_of = {(p, 2026): "CB" for p in list(range(40)) + [99]}
+        self.assertEqual(len(pr._spread_maps(rows, group_of)), 0)                        # nobody has 900
+        self.assertEqual(len(pr._spread_maps(rows, group_of, {2026: 450.0})[2026]["CB"][0]), 40)
+
+    def test_a_complete_season_keeps_the_full_mark(self):
+        class Conn:
+            def execute(self, sql, params):
+                return type("R", (), {"fetchone": lambda self: (2025, 380, 380)})()
+        self.assertEqual(pr.current_spread_marks(Conn()), {})
+
     def test_a_small_group_is_left_alone(self):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
         group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "WB"}

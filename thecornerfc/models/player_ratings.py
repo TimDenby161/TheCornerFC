@@ -182,6 +182,8 @@ ROLE_POOL_MIN = 100        # (LB apart from RB, LM apart from LW), blended by hi
 MATCH_SPREADS = True       # MC-0082 (owner's decision): each role group's season ranks are mapped onto the spread of
 SPREAD_MINUTES = 900       # every position's together, among that season's regulars (this many minutes), so each
 SPREAD_MIN_PLAYERS = 30    # group has the same share at 90+, 80+ ...; a group with fewer regulars than this is left
+SPREAD_SCALED = True       # MC-0092 (from MC-0091): in the season under way a regular has SPREAD_MINUTES x the share
+                           # of its league fixtures played (December ranks 3% closer to the season's end)
 MATCH_DAY_SPREADS = True   # MC-0083 (owner's decision): match-day ranks (predicted XIs, predictions) matched the same way
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
@@ -890,7 +892,7 @@ def _stat_score(sums, pos, norms):
 
 
 def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, projections=None,
-                  keeper_share_markdown=True, unmatched=None):
+                  keeper_share_markdown=True, unmatched=None, spread_marks=None):
     """[(player, season, rank, minutes, gap-season club or None)] (see module docstring).
     team_rank: {(fixture, team): LT ALGO going into the match}."""
     q = lambda sql, p=None: conn.execute(sql, p).fetchall()
@@ -911,7 +913,8 @@ def _season_ranks(conn, norms, apps, team_rank, retired, position_ranks=None, pr
         other_seasons=_other_seasons(conn),
         retired=retired, position_ranks=position_ranks, projections=projections,
         keeper_share_markdown=keeper_share_markdown, squad_absence=SQUAD_ABSENCE,
-        exact_role_pct=EXACT_ROLE_PCT, match_spreads=MATCH_SPREADS, unrated=q(UNRATED_SQL), unmatched=unmatched)
+        exact_role_pct=EXACT_ROLE_PCT, match_spreads=MATCH_SPREADS, unrated=q(UNRATED_SQL), unmatched=unmatched,
+        spread_marks=spread_marks)
 
 
 # Players to rate from nothing if they have no minutes here (season_model's unrated): anyone on an
@@ -937,7 +940,8 @@ UNRATED_SQL = """
 def season_model(norms, apps, team_rank, born, team_level, careers, covered, team_games=(),
                  other_seasons=(), retired=None, detail=None, position_ranks=None,
                  projections=None, unrated=(), keeper_share_markdown=True, unproven_start=False,
-                 squad_absence=False, exact_role_pct=False, match_spreads=False, unmatched=None):
+                 squad_absence=False, exact_role_pct=False, match_spreads=False, unmatched=None,
+                 spread_marks=None):
     """Season ranks: every player follows the age curve through all his seasons, from a level
     of his own, and only leaves it where he has the minutes to (see module docstring). Query
     results come in as rows so this can be run offline. other_seasons: player_seasons rows
@@ -1357,16 +1361,17 @@ def season_model(norms, apps, team_rank, born, team_level, careers, covered, tea
         group_of = {(p, y): g or own.get(p) for (p, y), g in group_of.items()}
         if unmatched is not None:         # MC-0090: the latest season's ranks before matching, to order equal ranks
             unmatched.update({p: r for p, y, r, *_ in rows if y == last_season})
-        rows = _match_spreads(rows, group_of, last_season, projections, position_ranks)
+        rows = _match_spreads(rows, group_of, last_season, projections, position_ranks, spread_marks)
     return rows
 
 
-def _spread_maps(rows, group_of):
+def _spread_maps(rows, group_of, marks=None):
     """{season: {group: (its regulars' sorted ranks, every regular's sorted ranks)}} from season
-    rows, regulars being SPREAD_MINUTES or more that season; groups with too few left out."""
+    rows, regulars being SPREAD_MINUTES or more that season (marks: {season: minutes} instead,
+    MC-0092); groups with too few left out."""
     by = defaultdict(lambda: defaultdict(list))
     for p, y, r, m, _ in rows:
-        if m >= SPREAD_MINUTES and group_of.get((p, y)):
+        if m >= (marks or {}).get(y, SPREAD_MINUTES) and group_of.get((p, y)):
             by[y][group_of[(p, y)]].append(r)
             by[y]["*"].append(r)
     maps = {}
@@ -1394,10 +1399,25 @@ def spread_rank(r, mine, pooled):
     return round(min(max(out, 0.0), 100.0), 1)
 
 
-def _match_spreads(rows, group_of, last_season, projections=None, position_ranks=None):
+def current_spread_marks(conn):
+    """MC-0092: {season under way: SPREAD_MINUTES x the share of its fixtures in config.PLAYER_LEAGUES
+    played (cancelled and abandoned ones left out)}, or {} once it is complete."""
+    row = conn.execute(
+        """select season, count(*) filter (where status_short in ('FT', 'AET', 'PEN')),
+                  count(*) filter (where status_short not in ('CANC', 'ABD', 'AWD', 'WO'))
+           from fixtures where league_id = any(%(l)s)
+             and season = (select max(season) from fixtures where league_id = any(%(l)s)
+                           and status_short in ('FT', 'AET', 'PEN'))
+           group by season""", {"l": config.PLAYER_LEAGUES}).fetchone()
+    if not row or not row[2] or row[1] >= row[2]:
+        return {}
+    return {row[0]: SPREAD_MINUTES * row[1] / row[2]}
+
+
+def _match_spreads(rows, group_of, last_season, projections=None, position_ranks=None, marks=None):
     """MC-0082: season rows, projections and position ranks mapped so each role group has the
     same spread of ranks as all regulars together that season (see spread_rank)."""
-    maps = _spread_maps(rows, group_of)
+    maps = _spread_maps(rows, group_of, marks)
 
     def remap(r, season, group):
         m = maps.get(season, {}).get(group)
@@ -2018,7 +2038,8 @@ def compute_player_ratings(conn):
     position_ranks, projections = {}, {}
     unmatched = {}                         # MC-0090: {player: this season's rank before matching}
     season_rows = _season_ranks(conn, norms, appearances, team_rank, retired, position_ranks, projections,
-                                keeper_share_markdown=False, unmatched=unmatched)
+                                keeper_share_markdown=False, unmatched=unmatched,
+                                spread_marks=current_spread_marks(conn) if SPREAD_SCALED else None)
     this_season = max(y for _, y, _, _, _ in season_rows)
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):

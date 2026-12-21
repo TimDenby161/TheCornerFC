@@ -47,6 +47,12 @@
    "source": "experiments/regular_mark/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-21",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for the wing-backs at 97.6 to be fixed; it passed its rule, and on the current season's data it leaves only each position's best at the ceiling (10, from 18)."
   }
  ]
 }

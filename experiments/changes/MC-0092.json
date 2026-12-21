@@ -1,0 +1,30 @@
+{
+ "id": "MC-0092",
+ "registration": {
+  "recorded": "2026-12-21",
+  "retrospective": false,
+  "date": "2026-12-21",
+  "title": "A regular's minutes in proportion to the season played",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "For the matched spreads of the season under way, a regular has SPREAD_MINUTES (900) x the share of that season's fixtures in the player-data leagues played; complete seasons keep 900.",
+  "why": "MC-0091: December ranks 3% closer to the end-of-season ranks, interval below zero. On 2026-12-14's data eight wing-backs just under 900 minutes were held at the ceiling (97.6); with the scaled mark only Dimarco is.",
+  "how": "player_ratings.SPREAD_SCALED, current_spread_marks, _spread_maps(marks), season_model(spread_marks); guide/player-ranks.md.",
+  "hypothesis": "As MC-0091: current-season ranks closer to where players end the season; one player per position at the ceiling.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run the players sharing the top Ability are about one per position, with no wing-back but the best at it.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/regular_mark",
+   "model_version": null
+  }
+ },
+ "events": []
+}
