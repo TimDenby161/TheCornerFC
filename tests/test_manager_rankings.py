@@ -15,6 +15,7 @@ from thecornerfc.publish.site_clubs import (
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATION = ROOT / "db/migrations/20261221_coach_careers.sql"
+CHECKS_MIGRATION = ROOT / "db/migrations/20261221_coach_checks.sql"
 
 NOW = datetime(2026, 12, 20, tzinfo=timezone.utc)
 START = datetime(2024, 8, 3, 15, tzinfo=timezone.utc)
@@ -278,6 +279,7 @@ class CareerTests(unittest.TestCase):
 
     def test_the_migration_is_in_the_schema(self):
         self.assertIn(MIGRATION.read_text(), (ROOT / "db/schema.sql").read_text())
+        self.assertIn(CHECKS_MIGRATION.read_text(), (ROOT / "db/schema.sql").read_text())
 
 
 class NationalRowsTests(unittest.TestCase):

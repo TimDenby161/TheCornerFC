@@ -54,6 +54,7 @@ class NationalLineupsTests(unittest.TestCase):
             [(10, kick, 5)],                            # their line-ups' coaches, newest first
             [],                                         # team_coaches: none stored yet
             mock.Mock(fetchone=lambda: ("coach_careers",)),   # coach_careers is there
+            mock.Mock(fetchone=lambda: (None,)),            # coach_checks not there yet
         ]
         api = mock.Mock()
         api.get.return_value = [{"id": 5, "name": "T. Tuchel", "photo": "p.png",
@@ -78,6 +79,7 @@ class NationalLineupsTests(unittest.TestCase):
         conn.execute.side_effect = [
             [(10, 5, before), (12, 7, after)],          # both checked this week
             mock.Mock(fetchone=lambda: ("coach_careers",)),
+            mock.Mock(fetchone=lambda: (None,)),            # coach_checks not there yet
         ]
         api = mock.Mock()
         api.get.return_value = []
@@ -86,10 +88,28 @@ class NationalLineupsTests(unittest.TestCase):
         # stored a job at 10); 12: checked since
         api.get.assert_called_once_with("coachs", team=10)
 
+    def test_a_team_whose_answer_names_no_coach_is_asked_again_a_week_later(self):
+        now = datetime.now(timezone.utc)
+        conn = mock.Mock()
+        conn.execute.side_effect = [
+            [(20, 5, ingest.CAREERS_FROM)],             # 20: a coach on record, last named a while ago
+            mock.Mock(fetchone=lambda: ("coach_careers",)),
+            mock.Mock(fetchone=lambda: ("coach_checks",)),
+            [(10, now - timedelta(days=2)), (11, now - timedelta(days=8)), (20, now - timedelta(days=1))],
+        ]
+        api = mock.Mock()
+        api.get.return_value = []                       # a youth side: nobody named
+        stored = {}
+        with mock.patch.object(ingest, "upsert", side_effect=lambda c, table, rows, *a, **k: stored.setdefault(table, list(rows))):
+            ingest._sync_team_coaches(api, conn, [10, 11, 12, 20], [], "national teams")
+        # 10: asked two days ago; 11: eight days ago; 12: never; 20: its answer named no one yesterday
+        self.assertEqual([c.kwargs["team"] for c in api.get.call_args_list], [11, 12])
+        self.assertEqual(sorted(r["team_id"] for r in stored["coach_checks"]), [11, 12])
+
     def test_only_fetches_just_the_teams_asked_for(self):
         fresh = datetime.now(timezone.utc)
         conn = mock.Mock()
-        conn.execute.side_effect = [[(25, 5, fresh)], mock.Mock(fetchone=lambda: ("coach_careers",))]
+        conn.execute.side_effect = [[(25, 5, fresh)], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks not there yet)
         api = mock.Mock()
         api.get.return_value = []
         ingest._sync_team_coaches(api, conn, [10, 11, 25], [], "national teams", only=[25])
@@ -98,7 +118,7 @@ class NationalLineupsTests(unittest.TestCase):
     def test_a_run_stopped_by_its_budget_keeps_what_it_fetched(self):
         teams = list(range(1, ingest.COACH_SAVE_EVERY + 5))
         conn = mock.Mock()
-        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",))]
+        conn.execute.side_effect = [[], mock.Mock(fetchone=lambda: ("coach_careers",)), mock.Mock(fetchone=lambda: (None,))]   # (coach_checks not there yet)
         def answer(_, team):
             if team == teams[-1]:
                 raise ingest.QuotaExhausted("Run budget reached")

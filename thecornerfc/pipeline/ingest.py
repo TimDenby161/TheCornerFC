@@ -783,17 +783,33 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
     # job stored at the team proves nothing: it can come from another team's answer, as Germany's
     # did from the clubs' coaches who once managed it)
     has_careers = conn.execute("select to_regclass('public.coach_careers')").fetchone()[0]
-    due = [t for t in teams if t not in known or now - known[t][1] > timedelta(days=COACH_RECHECK_DAYS)
-           or (lineup_coach.get(t) and lineup_coach[t] != known[t][0])
-           or (has_careers and known[t][1] < CAREERS_FROM)]
+    # when each team was last asked, whatever its answer: a team whose answer names no current
+    # coach (most youth sides) has no team_coaches row, and waits the week from this instead
+    # (until coach_checks' migration is applied: asked every run, as before)
+    has_checks = conn.execute("select to_regclass('public.coach_checks')").fetchone()[0]
+    checked = dict(conn.execute("select team_id, checked_at from coach_checks where team_id = any(%s)", [teams])) \
+        if has_checks else {}
+    week = timedelta(days=COACH_RECHECK_DAYS)
+
+    def is_due(t):
+        if t not in known:            # no current coach on record: asked once a week
+            return t not in checked or now - checked[t] > week
+        coach, fetched = known[t]
+        last = max(fetched, checked.get(t, fetched))   # (an answer naming no one leaves the row's date)
+        return (now - last > week or (lineup_coach.get(t) and lineup_coach[t] != coach)
+                or (has_careers and fetched < CAREERS_FROM))
+    due = [t for t in teams if is_due(t)]
     if only:
         due = [t for t in teams if t in set(only)]
     log.info("Coaches to fetch: %d of %d %s", len(due), len(teams), label)
-    rows, careers = [], {}
+    rows, careers, asked = [], {}, []
     hidden = suppression.load()["coaches"]
 
     def save():
         upsert(conn, "team_coaches", rows, ["team_id"], touch_updated_at=False)
+        if asked and has_checks:
+            upsert(conn, "coach_checks", [{"team_id": t, "checked_at": now} for t in asked], ["team_id"],
+                   touch_updated_at=False)
         # every job of every coach the answers list, for the Managers page's career ratings (the
         # table arrives with its migration: until then, skipped)
         if careers and has_careers:
@@ -802,12 +818,15 @@ def _sync_team_coaches(api, conn, teams, lineup_rows, label, only=None):
         conn.commit()
         rows.clear()
         careers.clear()
+        asked.clear()
 
     for n, team in enumerate(due, 1):
         if n % COACH_SAVE_EVERY == 0:
             save()
         spells = []                      # (start, coach) for each coach listed at the club, still there
-        for c in api.get("coachs", team=team) or []:
+        answer = api.get("coachs", team=team) or []
+        asked.append(team)
+        for c in answer:
             if c.get("id") and c.get("id") not in hidden:
                 careers.update(_career_rows(c, now))
             for job in c.get("career") or []:
