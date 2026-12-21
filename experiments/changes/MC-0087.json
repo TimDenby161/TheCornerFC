@@ -26,5 +26,24 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-21",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Current-season players ranked above the best regular's ceiling (2026-12-14 data), ceiling against production; the registered next-season check had no rows",
+   "metric": "other",
+   "delta": -7,
+   "n": null,
+   "baseline": 7,
+   "after": 0,
+   "interval": null,
+   "interval_level": null,
+   "meaningful": "Not decided: 0 rows. Only 7 player-seasons go past the ceiling, all in the current season (on 2026-12-14's data: non-regulars under 900 minutes, four of them at 100, Kimmich 99.1); no complete season has one. The ceiling arm puts none above it, moves only those 7 (1.7 points on average), and leaves regulars' season-to-season correlation at 0.885. Seventeen current-season players then share the ceiling (97.6).",
+   "source": "experiments/spread_ceiling/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
