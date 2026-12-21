@@ -47,6 +47,12 @@
    "source": "experiments/midfield_passing/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-21",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Failed its registered pass rule: less weight on passing made DM and CM next-match ratings 0.23% worse (interval above zero), with no difference in match results. Not released."
   }
  ]
 }
