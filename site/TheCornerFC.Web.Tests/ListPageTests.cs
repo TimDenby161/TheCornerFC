@@ -102,6 +102,14 @@ public class ListPageTests
     }
 
     [Fact]
+    public async Task Kits_gives_the_browser_every_clubs_chip_colours()
+    {
+        var (status, body) = await Get("/kits");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Equal("""{"157":"dc052d,ffffff","42":"ef0107,ffffff"}""", body);
+    }
+
+    [Fact]
     public async Task Clubs_ranks_by_defence_on_the_switch_with_world_places_by_defence()
     {
         var (status, html) = await Get("/clubs?view=def&sort=lt");

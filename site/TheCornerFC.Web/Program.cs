@@ -116,6 +116,14 @@ app.MapGet("/players/options", async (HttpContext c, Database db) =>
     c.Response.Headers.CacheControl = "public, max-age=300";
     return Results.Json(Players.Who(b.Site, b.Facets, b.Countries), Database.Json);
 });
+// Every ranked club's kit colours, {team: "shirt,number"} (KitsDoc), for the chips the browser
+// draws itself (the pickers, Beat the Model): asked for once a page, the first time one is drawn
+app.MapGet("/kits", async (HttpContext c, Database db) =>
+{
+    var kits = await db.KeptDocOrNull<KitsDoc>("kits");
+    c.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Json(kits?.All() ?? [], Database.Json);
+});
 // A player's clubs season by season, for the tip over a season's rank in the Players table: asked
 // for on the first hover over his row
 app.MapGet("/players/seasons", async (HttpContext c, Database db) =>

@@ -8,6 +8,12 @@ public sealed record KitsDoc([property: JsonPropertyName("kits")] Dictionary<str
 {
     public string[]? Kit(int team) => For(Kits, team);
 
+    // every team's chip colours as "shirt,number", for the browser (the /kits address)
+    public Dictionary<string, string> All() =>
+        (Kits ?? []).Keys.Where(k => int.TryParse(k, out _))
+            .Select(k => (k, Kit(int.Parse(k)))).Where(x => x.Item2 is not null)
+            .ToDictionary(x => x.k, x => string.Join(',', x.Item2!));
+
     // [shirt, number] for a team's chip; a missing number colour is white or black, whichever
     // reads on the shirt. Null where we have no good shirt colour.
     public static string[]? For(Dictionary<string, string?[]>? kits, int team)
