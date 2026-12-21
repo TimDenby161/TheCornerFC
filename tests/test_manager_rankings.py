@@ -207,6 +207,19 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(at(m, "rating"), 1200.0)
         self.assertEqual(manager_table(rows, {1: (7, "A", since)}, {LEAGUE}, NOW), [])   # no career: unranked
 
+    def test_his_line_ups_beat_an_assistant_the_api_lists_at_the_club(self):
+        rows = self.club(1, 1000.0) + self.club(2, 1200.0)
+        since = (self.start + timedelta(weeks=130)).date()
+        cups = [l for l in self.lineups(2, 7, 40, 120) if (self.kicks.index(l[1]) % 3) == 0]   # a cup tie now and then
+        careers = [(7, 2, date(2015, 10, 8), self.kicks[120].date(), "Two"),
+                   (66, 2, date(2018, 6, 1), self.kicks[120].date(), "Two")]               # his assistant, a later start
+        table = manager_table(rows, {1: (7, "Boss", since)}, {LEAGUE}, NOW, cups, careers, coach_names={66: "Assistant"})
+        [boss] = [m for m in table if at(m, "name") == "Boss"]
+        two = [s for s in at(boss, "spells") if s[0] == 2]
+        self.assertEqual(len(two), 1)
+        self.assertGreaterEqual(two[0][4], 79)                # every match from his first cup tie to his last
+        self.assertEqual(two[0][7], 1200.0)
+
     def test_a_manager_out_of_work_is_listed_and_loses_a_tenth_a_year(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0)
         since = (self.start + timedelta(weeks=101)).date()

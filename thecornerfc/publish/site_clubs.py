@@ -420,10 +420,11 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
     have no burn-in: their ratings go back long before the matches given.
 
     Who ran each rated match of a club: its current manager from the day he took over; before
-    that, the manager its line-up names; else the API's career listing that covers the date (the
-    latest start, if several, and a job it lists with no end stops when that coach's next job
-    starts, as the API leaves old managers listed); else the manager named on the line-ups
-    either side, if the same. A spell is a run of one manager's matches at one club; up to
+    that, the manager its line-up names; else the manager named on the line-ups either side, if
+    the same (line-ups are what happened: the API also lists assistants, and some managers twice
+    under two ids); else the API's career listing that covers the date (the latest start, if
+    several, and a job it lists with no end stops when that coach's next job starts, as the API
+    leaves old managers listed). A spell is a run of one manager's matches at one club; up to
     MANAGER_GAP matches under someone else between two of his runs (a touchline ban, a caretaker
     while he was ill) count as his.
 
@@ -472,9 +473,11 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
                 w = boss[0]
             elif seq[i] is not None:
                 w = seq[i]
+            elif prev[i] is not None and prev[i] == nxt[i]:
+                w = prev[i]               # between two of his line-ups: the line-ups beat any listing
             else:
                 cover = [(s, c) for s, e, c in listed.get(team, ()) if s <= day <= e]
-                w = max(cover)[1] if cover else (prev[i] if prev[i] == nxt[i] else None)
+                w = max(cover)[1] if cover else None
             who.append(w)
         runs = []                       # [coach, first, last]
         for i, w in enumerate(who):
