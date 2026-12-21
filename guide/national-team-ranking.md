@@ -5,6 +5,8 @@
 - Goal difference is capped at 8, not 3.
 - There's no xG.
 
+**Attack, Defence and Baseline Strength** (`thecornerfc/models/nation_sides.py`, not a model file: it watches the same replay and leaves the rank alone). Attack and Defence are the club method run over internationals: each nation has a split, Attack = rank + 2 × split and Defence = rank − 2 × split, so they average to Current Strength. After each match both sides' splits move by (actual total goals − expected total) / 2, goals capped at 5 a side, against a running international goal base. On 2014–26 this cut the error on total goals from 1.787 to 1.758 (learning rate 1.0 and the cap of 5, as for clubs, scored best). Baseline Strength is the clubs' LT ALGO over the nation's rank history, mostly the average of its last 100 internationals. The Nations page shows them in two views: Strength (Baseline, Gap = Current − Baseline, Current, 1 yr) and Att / Def (Attack, Defence, Style = Attack − Defence, Current). The match projections don't use them.
+
 Friendlies, qualifiers and tournament finals all count the same. Weighting them differently scored slightly worse, but `TIER_WEIGHT` is there if that changes.
 
 **Data.** The results come from the public [international_results](https://github.com/martj42/international_results) dataset, which has a neutral-venue flag and the tournament for every match. It is downloaded to `.cache/international_results.csv` and refreshed when it's more than 20 hours old. A failed download keeps the cached copy. Nothing goes in the database. The export rebuilds the ranking every night, and it isn't critical: if it fails, the last `nations.json` stays. To rebuild only this file: `python -m thecornerfc nations` (safe in local mode).

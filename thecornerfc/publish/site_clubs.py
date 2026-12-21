@@ -13,7 +13,7 @@ from .. import config
 from ..models.predictions import UPCOMING_STATUSES
 from ..pipeline.cache import WEEK, cached_rows, rank_history
 from . import tables as league_tables
-from .site_files import OUT_DIR, PAID_PREFIX, _paid_rows, _r
+from .site_files import OUT_DIR, PAID_PREFIX, _paid_rows, _r, _write_json_file
 
 # the export's one log, whichever module writes to it
 log = logging.getLogger("thecornerfc.publish.export")
@@ -51,11 +51,17 @@ def _xi_lines(vals):
 
 def export_nations(conn, out_dir=OUT_DIR):
     """data/nations.json, the national team ranking, and data/nations/, the national team pages
-    (nations.py). Not critical: if it fails (no copy of the public results and no download), the
-    last published files are kept."""
-    from ..models import nations
+    (nations.py), each nation with its baseline, attack and defence (nation_sides.py). Not critical:
+    if it fails (no copy of the public results and no download), the last published files are kept."""
+    from ..models import nation_sides, nations
     try:
-        nations.export_nations(conn, out_dir)
+        matches = nations.load(conn)
+        payload = nation_sides.add_sides(nations.build(matches), matches)
+        team_ids = nations.export_team_pages(conn, out_dir)
+        for row in payload["nations"]:
+            row["team_id"] = team_ids.get(row["name"])
+        _write_json_file(Path(out_dir) / "nations.json", payload)
+        log.info("Nations: %d ranked, latest match %s", len(payload["nations"]), payload["latest_match"])
     except Exception:
         log.exception("Nations export failed; keeping the last published nations.json and nations/")
         conn.rollback()

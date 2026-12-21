@@ -12,15 +12,20 @@ public sealed record NationsDoc(
     public sealed record Nation(string Name, string Flag, string? Confed, double Current,
         [property: JsonPropertyName("year_ago")] double? YearAgo, int Played, int W, int D, int L, Last Last,
         // the national team's own file (nations/<id>), where the feed has its internationals
-        [property: JsonPropertyName("team_id")] int? TeamId = null);
+        [property: JsonPropertyName("team_id")] int? TeamId = null,
+        // Baseline Strength, Attack and Defence (thecornerfc/models/nation_sides.py); missing from older files
+        double? Baseline = null, double? Attack = null, double? Defence = null);
     public sealed record Last(string Date, string Opp, int Gf, int Ga, string Comp);
 
     public static readonly IReadOnlyList<string> Confeds = ["UEFA", "CONMEBOL", "CONCACAF", "CAF", "AFC", "OFC"];
 
     // A rating's place among the nations, as the badge colours: top 5% green, 20% amber, half orange
-    public int Tier(double v)
+    public int Tier(double v) => TierAmong(v, Nations.Select(n => n.Current).ToList());
+
+    // the same colours for any figure, by its place among every nation's (Baseline, Attack, Defence)
+    public static int TierAmong(double v, IReadOnlyCollection<double> all)
     {
-        var share = (double)(Nations.Count(n => n.Current > v) + 1) / Nations.Count;
+        var share = (double)(all.Count(x => x > v) + 1) / all.Count;
         return share <= 0.05 ? 4 : share <= 0.2 ? 3 : share <= 0.5 ? 2 : 1;
     }
 

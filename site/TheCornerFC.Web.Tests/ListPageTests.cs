@@ -20,7 +20,7 @@ public class ListPageTests
         """;
     const string Nations = """
         {"latest_match":"2026-10-14","matches":49000,"from_api":12,"aliases":{},"nations":[
-          {"name":"Spain","flag":"es","confed":"UEFA","current":2100.4,"year_ago":2080,"played":700,"w":8,"d":2,"l":1,"last":{"date":"2026-10-14","opp":"Italy","gf":2,"ga":1,"comp":"Friendly"}},
+          {"name":"Spain","flag":"es","confed":"UEFA","current":2100.4,"year_ago":2080,"played":700,"w":8,"d":2,"l":1,"last":{"date":"2026-10-14","opp":"Italy","gf":2,"ga":1,"comp":"Friendly"},"baseline":2060.2,"attack":2150.4,"defence":2050.4},
           {"name":"Brazil","flag":"br","confed":"CONMEBOL","current":2050,"year_ago":null,"played":900,"w":6,"d":3,"l":2,"last":{"date":"2026-10-10","opp":"Chile","gf":1,"ga":1,"comp":"WCQ"}}]}
         """;
 
@@ -168,6 +168,21 @@ public class ListPageTests
         Assert.Contains("<span class=\"team-link\">Brazil</span>", html);
         Assert.Contains("World #1 · Last 12 months: 8W 2D 1L · Last match: 2–1 v Italy (Friendly, 14 Oct 2026)", html);
         Assert.DoesNotContain("Elo ratings from every men", html);                             // no footnote (owner, 2026-12-14)
+    }
+
+    [Fact]
+    public async Task Nations_shows_baseline_and_gap_and_switches_to_attack_defence_and_style()
+    {
+        var (_, html) = await Get("/nations");
+        Assert.Contains("<span class=\"rel-chip rel-1\">2060</span>", html);            // Spain's baseline
+        Assert.Contains("<span class=\"form-up\">+40</span>", html);                    // its gap
+        Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no baseline
+        var (status, side) = await Get("/nations?view=side&sort=style");
+        Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("<span class=\"rel-chip rel-1\">2150</span>", side);            // attack
+        Assert.Contains("<td class=\"num\">+100</td>", side);                           // style: attack minus defence
+        Assert.Contains("href=\"?view=side&amp;sort=defence\"", side);
+        Assert.True(side.IndexOf("Spain") < side.IndexOf("Brazil"));                    // a nation with no style sorts last
     }
 
     [Fact]
