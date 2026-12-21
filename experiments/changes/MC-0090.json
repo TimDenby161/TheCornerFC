@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-21",
+   "type": "deployed",
+   "commit": "b439949a5",
+   "note": "Reached main 2026-12-21. The order takes effect once db/migrations/20261221_player_rank_unmatched.sql is applied to production and a nightly run and export have run; until then equal ranks stay in name order."
+  }
+ ]
 }
