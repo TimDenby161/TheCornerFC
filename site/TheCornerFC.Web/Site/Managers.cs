@@ -6,7 +6,7 @@ namespace TheCornerFC.Web.Site;
 
 // The manager ranking ("managers", site_clubs.manager_table): each club's current manager by his
 // career rating (every spell we can rate, scored by how strong the club was while he ran it plus
-// a quarter of its league-adjusted move), and by how far his current club's Current Strength has moved
+// its league-adjusted move, counting less the nearer the club is to the top), and by how far his current club's Current Strength has moved
 // since he took over, less how far the rest of its league moved. One row per manager, its values
 // in the order `fields` names them. A doc from before the career figures reads them as missing.
 public sealed record ManagersDoc(
@@ -130,7 +130,7 @@ public static class Managers
     public static string Tip(ManagersDoc.Manager m)
     {
         var tip = m.Status == "free"
-            ? $"Out of work since {ShortMonth(m.Last ?? "")} · his rating loses a tenth a year until he has a job"
+            ? $"Out of work since {ShortMonth(m.Last ?? "")} · after a year out his rating loses a tenth a year until he has a job"
             : $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches";
         if (m.Start is { } start && m.Now is { } now && m.Change is { } change)
             tip += $" · Club strength {Js.RoundInt(start)} → {Js.RoundInt(now)} ({Signed(change)})";

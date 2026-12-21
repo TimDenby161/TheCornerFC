@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 from thecornerfc.publish import site_clubs
 from thecornerfc.publish.site_clubs import (
     MANAGER_BURN_IN, MANAGER_FIELDS, MANAGER_HALF_LIFE, MANAGER_LIFT_WEIGHT, MANAGER_MIN_MATCHES,
-    MANAGER_SMOOTH, MANAGER_IDLE_LOSS, MANAGER_IDLE_YEARS, MANAGER_NATION_WEIGHT, MANAGER_PULL, export_managers, manager_table, national_manager_rows,
+    MANAGER_SMOOTH, MANAGER_IDLE_GRACE, MANAGER_IDLE_LOSS, MANAGER_IDLE_YEARS, MANAGER_ROOM, MANAGER_TOP_LEVEL, _lift_share, MANAGER_NATION_WEIGHT, MANAGER_PULL, export_managers, manager_table, national_manager_rows,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,7 +159,19 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(at(top, "rating"), 1100.0)
         self.assertGreater(at(small, "adjusted"), at(top, "adjusted"))    # the other sort still says so
         level, lift = at(small, "level"), at(small, "spells")[0][6]
-        self.assertAlmostEqual(at(small, "rating"), level + MANAGER_LIFT_WEIGHT * lift, delta=0.2)
+        self.assertAlmostEqual(at(small, "rating"), level + MANAGER_LIFT_WEIGHT * lift * _lift_share(level), delta=0.2)
+
+    @patch.object(site_clubs, "MANAGER_PULL", 0)        # the spells' own figures, without the pull to the average
+    def test_a_move_counts_less_the_nearer_the_club_is_to_the_top(self):
+        self.assertEqual(_lift_share(MANAGER_TOP_LEVEL - MANAGER_ROOM - 50), 1.0)    # League Two: all of it
+        self.assertEqual(_lift_share(MANAGER_TOP_LEVEL - MANAGER_ROOM / 2), 0.5)
+        self.assertEqual(_lift_share(MANAGER_TOP_LEVEL + 20), 0.0)                    # the top: none of it
+        # the same fall costs a manager at a top club far less than one at a small club
+        since = (self.start + timedelta(weeks=MANAGER_BURN_IN)).date()
+        rows = self.club(1, 1100.0, step=-0.5) + self.club(2, 760.0, step=-0.5)
+        table = {at(m, "name"): m for m in manager_table(rows, {1: (7, "Top", since), 2: (8, "Small", since)}, {LEAGUE}, NOW)}
+        lost = {n: at(m, "level") - at(m, "rating") for n, m in table.items()}
+        self.assertLess(lost["Top"], lost["Small"] / 4)
 
     @patch.object(site_clubs, "MANAGER_PULL", 0)        # the spell's own figures, without the pull to the average
     def test_past_spells_come_from_the_line_ups_and_count_less_with_age(self):
@@ -255,7 +267,12 @@ class CareerTests(unittest.TestCase):
         last = self.kicks[100].date()
         years = (NOW.date() - last).days / 365.25
         self.assertEqual((at(free, "status"), at(free, "team"), at(free, "last")), ("free", 2, last.isoformat()))
-        self.assertAlmostEqual(at(free, "rating"), 1200 * (1 - MANAGER_IDLE_LOSS) ** years, delta=0.2)
+        self.assertAlmostEqual(at(free, "rating"), 1200 * (1 - MANAGER_IDLE_LOSS) ** max(0, years - MANAGER_IDLE_GRACE), delta=0.2)
+        # in his first MANAGER_IDLE_GRACE years out he keeps his whole rating
+        soon = self.kicks[100] + timedelta(days=200)
+        [free] = [m for m in manager_table(rows, {1: (7, "A", since), 2: (8, "B", since)}, {LEAGUE}, soon, lineups,
+                                           coach_names={9: "Free"}) if at(m, "name") == "Free"]
+        self.assertAlmostEqual(at(free, "rating"), 1200, delta=0.2)
         self.assertIsNone(at(free, "adjusted"))
         self.assertEqual({at(m, "status") for m in table if at(m, "name") != "Free"}, {"club"})
         # no name, too long out of work, or a newer job at a club we don't rate: not listed
@@ -273,7 +290,7 @@ class CareerTests(unittest.TestCase):
         self.assertNotIn("Free", [at(m, "name") for m in manager_table(
             rows, {1: (7, "A", since)}, {LEAGUE}, NOW, lineups, new_job, coach_names={9: "Free"})])
 
-    def test_a_short_career_is_pulled_towards_the_average_and_a_long_one_hardly(self):
+    def test_a_short_career_above_the_average_is_pulled_down_and_one_below_left_alone(self):
         rows = self.club(1, 1000.0) + self.club(2, 1200.0) + self.club(3, 1000.0)
         late = (self.start + timedelta(weeks=self.n - 25)).date()           # 25 matches: a short career
         early = (self.start + timedelta(weeks=MANAGER_BURN_IN)).date()      # every rated match: a long one
@@ -283,8 +300,12 @@ class CareerTests(unittest.TestCase):
         self.assertEqual((short, long), (25, self.n - MANAGER_BURN_IN))
         average = (1200 * short + 1000 * 2 * long) / (short + 2 * long)
         self.assertAlmostEqual(at(table["Short"], "rating"), (1200 * short + average * MANAGER_PULL) / (short + MANAGER_PULL), delta=0.2)
-        self.assertAlmostEqual(at(table["Long"], "rating"), (1000 * long + average * MANAGER_PULL) / (long + MANAGER_PULL), delta=0.2)
+        self.assertAlmostEqual(at(table["Long"], "rating"), 1000, delta=0.2)   # below the average: not pulled up
         self.assertLess(at(table["Short"], "rating"), 1100)                  # 1200 at a top club, but only 25 matches
+        # a short career below the average isn't lifted by the pull either
+        table = {at(m, "name"): m for m in manager_table(
+            rows, {1: (7, "Short low", late), 2: (8, "Long high", early), 3: (9, "Also high", early)}, {LEAGUE}, NOW)}
+        self.assertAlmostEqual(at(table["Short low"], "rating"), 1000, delta=0.2)
         # a national team's match counts as MANAGER_NATION_WEIGHT club matches of what we know of him
         nation = club(50, [1200.0] * 30, start=NOW - timedelta(weeks=29, days=1), league=None)
         since = (NOW - timedelta(weeks=29, days=2)).date()

@@ -269,7 +269,11 @@ MANAGER_BURN_IN = 38         # a club's first rated matches, while its rating se
 MANAGER_SMOOTH = 10          # each end is the club's average strength over this many matches
 MANAGER_ACTIVE_DAYS = 150    # the club has played within this (a summer break is ~90 days)
 MANAGER_MIN_PEERS = 3        # league clubs needed to measure the league's own drift
-MANAGER_LIFT_WEIGHT = 0.25   # a spell's score: the club's average strength + this x its league-adjusted move (owner, 2026-12-21: was 0.5)
+MANAGER_LIFT_WEIGHT = 1.0    # a spell's score: the club's average strength + this x its league-adjusted move,
+                             # scaled by the club's room below the top (_lift_share; owner, 2026-12-21)
+MANAGER_TOP_LEVEL = 1150     # about the strongest clubs: a move there counts for nothing, as a club at the top
+                             # can only stay there or fall (regression to the mean)
+MANAGER_ROOM = 400           # a club this far below the top or more has its whole move counted (League Two ~750)
 MANAGER_GAP = 3              # matches under someone else inside one manager's spell still his (a ban, a caretaker)
 MANAGER_HALF_LIFE = 4.0      # years: a spell that ended this long ago counts half as much as one running now
 MANAGER_PULL = 60            # rated matches' worth of the average manager in every rating, so a short
@@ -277,6 +281,7 @@ MANAGER_PULL = 60            # rated matches' worth of the average manager in ev
 MANAGER_NATION_WEIGHT = 4    # a national team plays ~10 matches a year to a club's ~45: each counts as
                              # this many club matches in how much of his career we have seen
 MANAGER_IDLE_LOSS = 0.10     # a manager out of work loses this share of his rating a year (owner, 2026-12-21)
+MANAGER_IDLE_GRACE = 1.0     # years out of work before he starts losing it: a manager between jobs (owner, 2026-12-21)
 MANAGER_IDLE_YEARS = 3       # out of work longer than this: off the list
 MANAGER_NATION_ACTIVE_DAYS = 365   # a national team plays a few times a year, so it is active for longer
 MANAGER_NATION_FROM = date(2020, 1, 1)   # national spells are rated from here, as the club ratings start in 2020
@@ -285,7 +290,8 @@ MANAGER_FIELDS = ["coach", "name", "team", "league", "since", "from", "matches",
                   "start", "now", "change", "league_change", "adjusted",
                   "rating", "level", "rated_matches", "spells", "status", "last"]
 # status: "club", "national" (a national team's head coach) or "free" (out of work: team is his
-# last rated job, last the day of its last match, his rating less MANAGER_IDLE_LOSS a year since)
+# last rated job, last the day of its last match, his rating less MANAGER_IDLE_LOSS a year after
+# his first MANAGER_IDLE_GRACE years out)
 # each of "spells": [team, club name, from, to (None: still there), matches, level, lift, score],
 # newest first; level, lift and score None for a spell we can't rate (a club outside the data, a
 # spell before 2020, or one too short)
@@ -378,7 +384,8 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
                     rows[j][0].date().isoformat() if j > i else None,
                     len(spell), *_record(spell), round(start, 1), round(strength, 1), round(change, 1),
                     _r(drift, 1), round(change - (drift or 0), 1), rating, level, rated, spells, status, None])
-    # out of work: listed on his past spells, losing MANAGER_IDLE_LOSS of his rating a year since his last match
+    # out of work: listed on his past spells, losing MANAGER_IDLE_LOSS of his rating a year once he
+    # has been out MANAGER_IDLE_GRACE years
     in_job = {c for c, _, _ in coaches.values()}
     for coach, (rating, level, rated, spells) in career.items():
         name = (coach_names or {}).get(coach)
@@ -402,7 +409,7 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
         years = (now.date() - date.fromisoformat(last[3])).days / 365.25
         if years > MANAGER_IDLE_YEARS:
             continue
-        idle = round(rating * (1 - MANAGER_IDLE_LOSS) ** years, 1)
+        idle = round(rating * (1 - MANAGER_IDLE_LOSS) ** max(0.0, years - MANAGER_IDLE_GRACE), 1)
         out.append([coach, name, last[0], None, None, None, 0, 0, 0, 0, None, None, None, None, None,
                     idle, level, rated, spells, "free", last[3]])
     rating, adjusted = MANAGER_FIELDS.index("rating"), MANAGER_FIELDS.index("adjusted")
@@ -477,6 +484,14 @@ def _record(spell):
     return w, d, l
 
 
+def _lift_share(level):
+    """How much of a spell's move counts at a club of this average strength: all of it
+    MANAGER_ROOM or more below MANAGER_TOP_LEVEL, none at the top. Strong clubs drift down and weak
+    ones up (regression to the mean), so holding City near the top is worth more than its fall
+    says, and lifting a League Two club counts in full."""
+    return min(1.0, max(0.0, (MANAGER_TOP_LEVEL - level) / MANAGER_ROOM))
+
+
 def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, team_names, national=frozenset()):
     """{coach: (rating, level, rated matches, spells)} for every manager the data names (each
     club's current one, and every one on a line-up or in a listed career), his whole career as
@@ -496,13 +511,15 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
     settling), if at least MANAGER_MIN_MATCHES remain: level, the club's average strength over
     them; lift, its move across them (each end MANAGER_SMOOTH matches, as _strength_move) less
     the average move of the other clubs in its league over the same dates; score, level +
-    MANAGER_LIFT_WEIGHT x lift. A club's level is the main thing: a good job at a top club beats
-    a good job at a small one. The rating is the scores' average, each spell weighted by its rated
-    matches and halved for every MANAGER_HALF_LIFE years since it ended, then pulled towards the
-    average manager's as if MANAGER_PULL rated matches of his were added (a national match counting
-    MANAGER_NATION_WEIGHT): a short career says less about a manager than a long one. The average
-    is every rated manager's, weighted by his rated matches. Jobs the API lists that match no rated
-    spell are listed with no figures."""
+    MANAGER_LIFT_WEIGHT x lift x _lift_share(level): a move counts in full at a club with room to
+    rise, and less the nearer the club is to the top, where it can only hold or fall. A club's
+    level is the main thing: a good job at a top club beats a good job at a small one. The rating
+    is the scores' average, each spell weighted by its rated matches and halved for every
+    MANAGER_HALF_LIFE years since it ended. A rating above the average manager's is then pulled
+    towards it as if MANAGER_PULL rated matches of his were added (a national match counting
+    MANAGER_NATION_WEIGHT): one good season shouldn't top the list. One below it is left alone, as
+    pulling it up would reward a short bad career. The average is every rated manager's, weighted
+    by his rated matches. Jobs the API lists that match no rated spell are listed with no figures."""
     current = {c: (t, s) for t, (c, _, s) in coaches.items() if c is not None and s is not None}
     named = {}
     for team, kickoff, coach in lineups:
@@ -617,7 +634,7 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
             league = league_of(team, a, j)
             if league is not None:
                 lift -= peer_drift(team, league, rows[a][0], rows[j][0])
-            score = level + MANAGER_LIFT_WEIGHT * lift
+            score = level + MANAGER_LIFT_WEIGHT * lift * _lift_share(level)
             n = j - a + 1
             years = max(0.0, (now - rows[j][0]).days / 365.25)
             w = n * 0.5 ** (years / MANAGER_HALF_LIFE)
@@ -646,7 +663,9 @@ def manager_careers(by_team, kicks, coaches, league_ids, now, lineups, careers, 
     average = sum(out[c][0] * out[c][2] for c in seen) / rated_total if rated_total else 0.0
     for coach, evidence in seen.items():
         raw, level, rated, listing = out[coach]
-        out[coach] = (round((raw * evidence + average * MANAGER_PULL) / (evidence + MANAGER_PULL), 1), level, rated, listing)
+        if raw > average:
+            raw = (raw * evidence + average * MANAGER_PULL) / (evidence + MANAGER_PULL)
+        out[coach] = (round(raw, 1), level, rated, listing)
     return out
 
 
