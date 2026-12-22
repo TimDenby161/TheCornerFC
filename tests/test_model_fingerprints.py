@@ -34,7 +34,7 @@ FINGERPRINTS = {
     "nations.py": ("models", "57b803e6546c12bba962619659bf635d8161ff542da611197a5da7f62b70dce9"),
     "paper_evidence.py": ("evidence", "c3e0d8ada110501908c0d055ca8729be156ba1fd2fc4d11a3184737dda3e3c8d"),
     "player_history.py": ("evidence", "64fb4fbe465f94bb0a73fc18f96bb91df2f2fb4e785851634297cb64c5845098"),
-    "player_ratings.py": ("models", "5e8fafa706c83f037d0a76d38594b79349c23f408ca2704b30f59ade4d9800be"),
+    "player_ratings.py": ("models", "53b26dd45edf7b0a6c706ef8dd26734f9831cdee62930d3759c3b9b85ee9a04e"),
     "positions.py": ("models", "9b048895007339ed68de0dadb2e1736f3aa8d0bd7a29ab4c6965d3e4f42a0dde"),
     "predictions.py": ("models", "462dd8ca22d49df66c1716d12cf68665ee8f8a3eeb9104be98dccab1cc1601a0"),
     "ranking.py": ("models", "bb5ab55a959fbfcaf048ee6c577e151555600e4d6bcbe2206550c021f2ee4069"),

@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Pearson r between season-Y and season-Y+1 rank, 2021-22 to 2024-25, players with 900+ league minutes in both (16,458 player-season pairs, 7,720 players): four broad groups against nine role groups",
+   "metric": "other",
+   "delta": 0.0087,
+   "n": 16458,
+   "baseline": 0.8556,
+   "after": 0.8643,
+   "interval": [
+    0.0073,
+    0.0103
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes (non-inferiority, lower end above -0.005); four groups are more repeatable, in every season pair and every role group (equal for CB, GK, ST). Teammates whose order differs from the unmatched ranks: 8.5% of pairs with four groups, 11.4% with nine. Among 2025's regulars each broad group has 8.2-8.5% at 80+; within M, AMs 17.0%, CMs 6.4%.",
+   "source": "experiments/broad_spreads/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for four groups (Gibbs-White below McAtee); it passed its rule."
+  }
+ ]
 }

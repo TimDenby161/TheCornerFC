@@ -184,6 +184,9 @@ SPREAD_MINUTES = 900       # every position's together, among that season's regu
 SPREAD_MIN_PLAYERS = 30    # group has the same share at 90+, 80+ ...; a group with fewer regulars than this is left
 SPREAD_SCALED = True       # MC-0092 (from MC-0091): in the season under way a regular has SPREAD_MINUTES x the share
                            # of its league fixtures played (December ranks 3% closer to the season's end)
+SPREAD_GROUPS = {"GK": "GK", "CB": "D", "FB": "D", "WB": "D", "DM": "M", "CM": "M", "AM": "M", "W": "F", "ST": "F"}
+                           # MC-0095 (from MC-0094, the owner's request): season ranks are matched in these four broad
+                           # groups, not the nine role groups, so an AM no longer drops below a CM he out-ranks
 MATCH_DAY_SPREADS = True   # MC-0083 (owner's decision): match-day ranks (predicted XIs, predictions) matched the same way
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
@@ -1415,12 +1418,14 @@ def current_spread_marks(conn):
 
 
 def _match_spreads(rows, group_of, last_season, projections=None, position_ranks=None, marks=None):
-    """MC-0082: season rows, projections and position ranks mapped so each role group has the
-    same spread of ranks as all regulars together that season (see spread_rank)."""
+    """MC-0082: season rows, projections and position ranks mapped so each group (SPREAD_GROUPS:
+    GK, D, M, F since MC-0095) has the same spread of ranks as all regulars together that season
+    (see spread_rank)."""
+    group_of = {k: SPREAD_GROUPS.get(g, g) for k, g in group_of.items()}
     maps = _spread_maps(rows, group_of, marks)
 
     def remap(r, season, group):
-        m = maps.get(season, {}).get(group)
+        m = maps.get(season, {}).get(SPREAD_GROUPS.get(group, group))
         return spread_rank(r, *m) if m else r
     rows = [(p, y, remap(r, y, group_of.get((p, y))), m, t) for p, y, r, m, t in rows]
     for p, ys in (projections or {}).items():

@@ -1,0 +1,30 @@
+{
+ "id": "MC-0095",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Season ranks matched in four broad groups",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "MC-0082's matched spreads for season ranks, projections and position ranks use four broad groups (player_ratings.SPREAD_GROUPS: GK; D = CB, FB, WB; M = DM, CM, AM; F = W, ST) instead of the nine role groups. Match-day ranks (MC-0083) are unchanged.",
+  "why": "MC-0094: as repeatable from season to season as nine groups or more (r 0.856 to 0.864, interval above zero), and fewer teammates turned round. The owner asked for it: Gibbs-White (AM) was below McAtee (CM).",
+  "how": "player_ratings.SPREAD_GROUPS, _match_spreads; guide/player-ranks.md.",
+  "hypothesis": "As MC-0094: GK, D, M and F each keep the same share in each band, and players within a broad group keep their order.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run on this version, Gibbs-White ranks above McAtee and the four broad groups have about the same share of regulars at 80+.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/broad_spreads",
+   "model_version": null
+  }
+ },
+ "events": []
+}

@@ -490,9 +490,20 @@ class SpreadMatchingTests(unittest.TestCase):
                 return type("R", (), {"fetchone": lambda self: (2025, 380, 380)})()
         self.assertEqual(pr.current_spread_marks(Conn()), {})
 
+    def test_midfielders_are_matched_together(self):
+        # MC-0095: AM and CM share the M group, so a strong AM stays above a CM he out-ranks
+        # even when attacking mids as a whole rank higher than central mids
+        rows = [(p, 2026, 70.0 + p * 0.5, 1000, None) for p in range(40)]            # AMs: 70 to 89.5
+        rows += [(100 + p, 2026, 55.0 + p * 0.5, 1000, None) for p in range(40)]     # CMs: 55 to 74.5
+        rows += [(200 + p, 2026, 60.0 + p * 0.5, 1000, None) for p in range(40)]     # CBs: 60 to 79.5
+        group_of = {(p, 2026): "AM" if p < 100 else "CM" if p < 200 else "CB" for p, *_ in rows}
+        out = {p: r for p, _, r, _, _ in pr._match_spreads(rows, group_of, 2026)}
+        self.assertGreater(out[10], out[139])          # AM 75.0 above the best CM, 74.5
+        self.assertEqual(pr.SPREAD_GROUPS["AM"], pr.SPREAD_GROUPS["CM"])
+
     def test_a_small_group_is_left_alone(self):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
-        group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "WB"}
+        group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "GK"}   # GK: a group of one
         self.assertEqual(pr._match_spreads(rows, group_of, 2026)[-1][2], 10.0)
 
 
