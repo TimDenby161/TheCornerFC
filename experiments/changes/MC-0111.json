@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Share of the predicted XI who started, a club's league matches straight after its players' national-team duty (within 14 days), 2024-07-01 to 2026-12-22: start logits of players who played for their country lowered (per90 -0.1, chosen on 2023-03-23 to 2024-06-30) against production, identical team-matches",
+   "metric": "accuracy",
+   "delta": 0.00040766408479409044,
+   "n": 1784,
+   "baseline": 0.8001936404402773,
+   "after": 0.8006013045250714,
+   "interval": [
+    -8.336459505647951e-05,
+    0.0010087823403750298
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.05% better on 1,784 rows, 95% interval -8.33646e-05 to +0.00100878 (across zero).",
+   "source": "experiments/lineup_international_duty/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.05% better, interval across zero)."
+  }
+ ]
 }
