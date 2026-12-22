@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied to staging 2026-12-22; production waiting for the owner.
 -- Two things for the free marketing push (2026-12-22):
 --
 -- 1. The deadline-day email list: anyone, signed in or not, can leave an email address on the home

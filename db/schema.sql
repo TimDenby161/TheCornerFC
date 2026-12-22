@@ -9493,7 +9493,7 @@ ALTER TABLE lineup_prediction_snapshots ENABLE TRIGGER lineup_prediction_guard;
 
 COMMIT;
 
--- Waiting for the owner: apply to staging, then production. Repeatable.
+-- Repeatable. Applied to staging 2026-12-22; production waiting for the owner.
 -- One predicted XI free each Premier League round (owner, 2026-12-22: give one XI away each round so
 -- a visitor can try the line-ups before the trial). The free match is the round's biggest: of the
 -- next Premier League round's matches still to kick off that have a predicted XI for both clubs, the
@@ -9632,7 +9632,7 @@ COMMIT;
 
 NOTIFY pgrst, 'reload schema';
 
--- Repeatable. Not yet applied.
+-- Repeatable. Applied to staging 2026-12-22; production waiting for the owner.
 -- Two things for the free marketing push (2026-12-22):
 --
 -- 1. The deadline-day email list: anyone, signed in or not, can leave an email address on the home
