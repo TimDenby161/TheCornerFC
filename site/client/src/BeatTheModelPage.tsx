@@ -213,6 +213,7 @@ function Preview() {
 							<span className="btm-dash">–</span>
 							<Stepper value={a} label={`${team(m.away)} goals`} set={(v) => stepTo(m.id, 1, v)} />
 						</div>
+						<ModelChances chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} />
 						<div className="stats-note btm-face-note">{done[String(m.id)] ? 'Kept on this phone until you create your free account.' : 'Tap + and − to set your score.'}</div>
 					</div>;
 				})()}
