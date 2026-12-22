@@ -1,0 +1,66 @@
+{
+ "generated_at": "2026-12-22T08:05:22.878530+00:00",
+ "code_sha256": "6beae0cfd80ce2666bb101aabccf388fa0da1f7b1c4ad08d5be61eb015af3013",
+ "input_sha256": "a1614038daddada8045d41c1cb6b4d26c6d90ee4cbdfcc7b8d7cb747b76d2545",
+ "environment": "production",
+ "extracted_at": "2026-12-22T08:05:05.679279+00:00",
+ "windows": {
+  "validation": 137,
+  "test": 5564
+ },
+ "validation": {
+  "production": 8.985401459854014,
+  "5": 8.963503649635037,
+  "3": 8.963503649635037,
+  "1": 8.956204379562044
+ },
+ "chosen": 5,
+ "test": {
+  "correct_starters": {
+   "production": 8.726096333572968,
+   "5": 8.72393961179008
+  },
+  "paired": {
+   "difference": -0.0021567217828888374,
+   "ci95": [
+    -0.006979449398991857,
+    0.0024885145482388973
+   ],
+   "weeks": 69,
+   "n": 5564
+  },
+  "changed_elevens": 410,
+  "by_match_number": {
+   "matches 1": {
+    "n": 733,
+    "production": 7.807639836289223,
+    "5": 7.807639836289223
+   },
+   "matches 2-4": {
+    "n": 2017,
+    "production": 8.843827466534457,
+    "5": 8.843827466534457
+   },
+   "matches 5-10": {
+    "n": 2814,
+    "production": 8.880952380952381,
+    "5": 8.876687988628287
+   }
+  }
+ },
+ "summary": {
+  "metric": "accuracy",
+  "evaluation": "backtest",
+  "unseen": "yes",
+  "label": "Share of the predicted XI who started, a new manager's first ten league matches, 2025-07-01 to 2026-12-22: features from his own matches once he has had 5 (chosen on 2024/25) against production, identical team-matches",
+  "n": 5564,
+  "baseline": 0.7932814848702698,
+  "after": 0.7930854192536436,
+  "delta": -0.00019606561662621758,
+  "interval": [
+   -0.0006344953999083507,
+   0.0002262285952944452
+  ],
+  "passes": false
+ }
+}
