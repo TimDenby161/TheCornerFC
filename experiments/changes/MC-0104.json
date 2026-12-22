@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18 refitted with training matches weighted by age (half-life 1460 days, chosen on development) against A18, final 2024-07-01 to 2026-10-11, identical matches; verdict: no gain shown",
+   "metric": "log_loss",
+   "delta": -4.7543191081800273e-05,
+   "n": 44383,
+   "baseline": 0.9907866846400651,
+   "after": 0.9907391414489833,
+   "interval": [
+    -0.0002171153455261269,
+    0.00012475882607259814
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.00% better on 44,383 rows, 95% interval -0.000217115 to +0.000124759 (across zero).",
+   "source": "experiments/a18_recency/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.00% better, interval across zero)."
+  }
+ ]
 }
