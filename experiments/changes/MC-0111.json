@@ -1,0 +1,30 @@
+{
+ "id": "MC-0111",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Predicted line-ups expect players back from international duty to start less",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "In a club's league match straight after its players' national-team duty (national minutes since the club's last match, within 14 days), the start chances of players who played for their country are lowered by a shift chosen on validation.",
+  "why": "Research queue I-019: clubs may rest players who have just played internationals; the start model does not know about national-team matches.",
+  "how": "experiments/lineup_international_duty/DESIGN.md: MC-0106's extract and start-model replay, plus national-team appearances (stored from 2023-03-23); seven shift arms chosen on 2023-03-23 to 2024-06-30; the chosen arm read once on 2024-07-01 to 2026-12-22 against production on identical team-matches.",
+  "hypothesis": "Predicted elevens after an international window hold more of the real starters when players who played for their country are less likely to be picked.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/lineup_international_duty/DESIGN.md"
+  },
+  "success_criteria": "experiments/lineup_international_duty/run.py: on test target team-matches, the chosen arm ahead of production by at least 0.05 correct starters a team-match with the 95% week-clustered interval wholly above zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_international_duty",
+   "model_version": null
+  }
+ },
+ "events": []
+}
