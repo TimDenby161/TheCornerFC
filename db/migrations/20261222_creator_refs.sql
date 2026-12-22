@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied to staging and production 2026-12-22.
 -- Creator links (the owner's creator deal, 2026-12-10): a creator is paid only for results, so each
 -- has a link of their own (thecornerfc.com/?ref=name) and the account that signs up from it keeps
 -- that name. The site keeps the first creator's name a visitor arrives with in a cookie (fc_ref, 30
