@@ -1,0 +1,30 @@
+{
+ "id": "MC-0112",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Late-season stakes from each league's real places, in A18's trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "MC-0105's eight stakes features, with each league season's real promotion, play-off, European and relegation places (the feed's stored table descriptions) in place of the top and bottom three, added to A18's boosted trees.",
+  "why": "MC-0105 used the top and bottom three as a stand-in for every league's places, failed its rule and showed a hint in the last eight rounds. Research queue idea I-016.",
+  "how": "experiments/league_places/DESIGN.md: places from the stored standings descriptions (no relegation place means every side is safe; no stored places falls back to three); MC-0105's run otherwise unchanged; nothing tuned; development 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once.",
+  "hypothesis": "A18 with stakes from real places has lower result log loss than A18 on matches it was not trained on, and is better in the last eight rounds.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "experiments/league_places/run.py: baseline reproduces A18; final log loss 95% interval (clustered by week) wholly below zero; development better; last-eight-rounds matches better on average.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/league_places",
+   "model_version": null
+  }
+ },
+ "events": []
+}
