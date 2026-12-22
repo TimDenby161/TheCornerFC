@@ -426,10 +426,20 @@ def manager_table(rank_rows, coaches, league_ids, now, lineups=(), careers=(), t
             a = i                     # the club has not settled yet: the move from his first match
         start, strength, change = _strength_move(rows, a)
         drift = league_change(team, rows[a][0], start) if spell else None
+        adjusted = change - (drift or 0)
+        # Club +/- is his current spell's line in his career, the very figure Career +/- adds up,
+        # so a manager who has run one club reads the same in both (owner, 2026-12-22: Arteta
+        # read -29 here and +39 on his career). The league's move is then whatever lies between
+        # the raw change and that figure, so the hover still adds up.
+        here = [s for s in spells if s[0] == team and s[6] is not None]
+        if spell and here:
+            adjusted = max(here, key=lambda s: (s[3] or "9999", s[2]))[6]
+            # (None stays None when no league club was there to compare and the two agree)
+            drift = None if drift is None and abs(change - adjusted) < 0.05 else change - adjusted
         frm = rows[a][0].date().isoformat() if a > i else None
         return [coach, name, team, league_now.get(team), since, frm, len(spell), *_record(spell),
                 round(start, 1), round(strength, 1), round(change, 1), _r(drift, 1),
-                round(change - (drift or 0), 1), rating, level, rated, spells,
+                round(adjusted, 1), rating, level, rated, spells,
                 "national" if team in national else "club", None]
 
     out = []

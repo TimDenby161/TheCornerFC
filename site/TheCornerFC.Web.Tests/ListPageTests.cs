@@ -28,7 +28,7 @@ public class ListPageTests
         {"generated_at":"2026-10-18T01:40:00+00:00","min_matches":20,
          "fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","rating","level","rated_matches","spells","status","last"],
          "managers":[[1,"M. Arteta",42,39,"2019-12-20","2021-04-23",272,165,48,59,1100.2,1150.6,50.4,10.2,40.2,1140.4,1120,234,
-                       [[42,"Arsenal","2019-12-20",null,272,1120,40.8,1140.4]]],
+                       [[42,"Arsenal","2019-12-20",null,272,1120,40.2,1140.4]]],
                      [2,"V. Kompany",157,78,"2024-07-01",null,90,60,15,15,1100,1130,30,-5,35,1050,1020,150,
                        [[157,"Bayern München","2024-07-01",null,90,1150,35,1167.5],[44,"Burnley","2022-07-01","2024-05-30",80,870,20,880],
                         [569,"Anderlecht","2020-08-01","2022-06-30",null,null,null,null]]],
@@ -213,7 +213,13 @@ public class ListPageTests
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
         Assert.Contains("In charge since Dec 2019 · ", html);
-        Assert.Contains("<span class=\"form-up\">+51</span>", html);
+        // one club: Club +/- is his Arsenal line in Career +/- (51 up, clubs at its level 10 up), not the raw +51
+        var arteta = System.Net.WebUtility.HtmlDecode(html);
+        arteta = arteta[arteta.IndexOf("Arsenal (Dec 2019 – now)")..arteta.IndexOf("</tr>", arteta.IndexOf("Arsenal (Dec 2019 – now)"))];
+        Assert.StartsWith("Arsenal (Dec 2019 – now)  +40\"><span class=\"form-up\">+40</span></td>", arteta);   // Career +/-
+        Assert.Contains("1100 → 1151</td>", arteta);
+        Assert.EndsWith("<td class=\"num\"><span class=\"form-up\">+40</span></td>\n                    ", arteta);   // Club +/-
+        Assert.DoesNotContain("<span class=\"form-up\">+51</span>", html);
         Assert.Contains("Measured from Apr 2021", html);
         Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
         Assert.Contains(" 1151 (+51) · Clubs that started at its level +10", System.Net.WebUtility.HtmlDecode(html));
@@ -224,7 +230,7 @@ public class ListPageTests
         Assert.Contains("id=\"manager-filters\" data-filter-menu", html);
         Assert.Contains("value=\"39\" class=\"filter-chip", html);
         Assert.Contains("1050 → 1025", System.Net.WebUtility.HtmlDecode(html));
-        Assert.Contains("<span class=\"form-down\">-25</span>", html);
+        Assert.Contains("<span class=\"form-up\">+10</span>", html);                       // Newman: 25 down, but clubs at his level fell 35
         Assert.DoesNotContain("tab-intro", html);                                              // no intro at the top
 
         (_, html) = await Get("/managers?c=78");
@@ -245,8 +251,8 @@ public class ListPageTests
         Assert.DoesNotContain("P. Guardiola", html);
 
         (_, html) = await Get("/managers?sort=adjusted");
-        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("R. Amorim")
-            && html.IndexOf("R. Amorim") < html.IndexOf("N. Newman"));                         // raw -25 even though league-adjusted +10
+        Assert.True(html.IndexOf("M. Arteta") < html.IndexOf("V. Kompany") && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman")
+            && html.IndexOf("N. Newman") < html.IndexOf("R. Amorim"));                         // league-adjusted, as Career +/- is: Newman +10
 
         (_, html) = await Get("/managers?sort=gain&c=nowhere");
         Assert.True(html.IndexOf("V. Kompany") < html.IndexOf("J. Klopp") && html.IndexOf("J. Klopp") < html.IndexOf("M. Arteta")

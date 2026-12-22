@@ -127,6 +127,8 @@ class ManagerTableTests(unittest.TestCase):
         self.assertLess(at(m, "league_change"), -30)       # the league's plain average is +45
         [spell] = at(m, "spells")
         self.assertGreater(spell[6], 30)                   # Career +/-: he beat clubs at his level
+        self.assertEqual(at(m, "adjusted"), spell[6])      # one club: Club +/- is Career +/-, league and all (Arteta)
+        self.assertEqual(round(at(m, "change") - at(m, "league_change"), 1), at(m, "adjusted"))   # and the hover adds up
         mean = (-100 - 80 + 200 + 180) / 4
         self.assertEqual(spell[7], round(1100 + MANAGER_LIFT_WEIGHT * (0 - mean) * _lift_share(1100), 1))   # the score keeps the league average
 

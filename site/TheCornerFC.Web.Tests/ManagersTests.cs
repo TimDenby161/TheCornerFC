@@ -13,7 +13,7 @@ public class ManagersTests
     [Fact]
     public void The_hover_says_what_the_figure_is_made_of()
     {
-        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10) · Clubs that started at its level −5",
+        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10) · Clubs that started at its level −5 · Club +/- −6",
             Managers.Tip(Manager(-5)));
         Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10)", Managers.Tip(Manager(null)));
         Assert.EndsWith(" · Measured from Aug 2021, once the club's rating had settled", Managers.Tip(Manager(0, "2021-08-14")));
@@ -93,6 +93,15 @@ public class ManagersTests
         };
         Assert.Equal(325, Managers.Gain(Manager(null) with { Spells = spells }));
         Assert.Null(Managers.Gain(Manager(null)));
+    }
+
+    [Fact]
+    public void One_club_reads_the_same_in_club_and_career()
+    {
+        // Arteta: the publisher writes his Arsenal spell's lift as adjusted; both columns round it alike
+        var m = Manager(-68.4) with { Adjusted = 38.6, Spells = [new(42, "Arsenal", "2019-12-20", null, 350, 1090, 38.6, 1120)] };
+        Assert.Equal(39, Managers.Gain(m));
+        Assert.Equal(39, Managers.ClubGain(m));
     }
 
     [Theory]
