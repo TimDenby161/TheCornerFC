@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { registration, rulesFor, wageBill } from './squadRules.ts';
+import { registration, rulesFor, signingFee, wageBill } from './squadRules.ts';
 
 describe('registration', () => {
 	it('counts over-21s, and EFL loanees at any age', () => {
@@ -17,5 +17,21 @@ describe('wageBill', () => {
 		const bill = wageBill([{ wage: 1000 }, { wage: 3000 }, { wage: 2000, loan: 'x' }, {}]);
 		expect(bill.weekly).toBe(1000 + 3000 + 1000 + 1000);
 		expect(bill.guessed).toBe(2);
+	});
+});
+
+describe('signingFee', () => {
+	const whitworth = { team: 61, contract: { club: 61, expiry: '2029-06', wage: 3100 } };
+	it('is free once the contract has ended', () => {
+		expect(signingFee(whitworth, 2029)).toEqual({ free: true });
+		expect(signingFee({ team: null }, 2027)).toEqual({ free: true });
+	});
+	it('guesses a fee from what is left of the contract', () => {
+		expect(signingFee(whitworth, 2027)).toEqual({ free: false, estimate: 160000, freeFrom: 2029 });
+		expect(signingFee(whitworth, 2028)).toMatchObject({ estimate: 80000 });
+	});
+	it('says when the contract is unknown or with another club', () => {
+		expect(signingFee({ team: 61 }, 2027)).toEqual({ free: false, unknown: true });
+		expect(signingFee({ team: 5, contract: whitworth.contract }, 2027)).toMatchObject({ unknown: true });
 	});
 });

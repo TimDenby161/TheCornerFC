@@ -308,7 +308,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 					</optgroup>)}
 				</select>
 			</label>
-			{adding && <AddPlayer expanded club={club} position={position} rows={roster} years={years} index={years.indexOf(year)} add={add}/>}
+			{adding && <AddPlayer expanded club={club} position={position} rows={roster} years={years} index={years.indexOf(year)} season={year} add={add}/>}
 		</dialog>
 		<dialog ref={dealsDialog} className="sp-dialog sp-deals" aria-labelledby="sp-deals-heading">
 			<h3 id="sp-deals-heading">Expiring contracts &amp; loans · {seasonLabel(year - 1)}</h3>

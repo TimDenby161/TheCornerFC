@@ -2824,3 +2824,7 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 /* The ability with its Buy / Ext / Loan badge underneath, so a badge never adds a line */
 .sp-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
 .sp-score b { font-size: 9px; line-height: 1.1; padding: 1px 3px; }
+.cp-free { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 6px 0; }
+.cp-fee { display: block; font-weight: 600; color: #b5541b; }
+.cp-fee[data-free] { color: var(--good-text); }
+.cp-link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
