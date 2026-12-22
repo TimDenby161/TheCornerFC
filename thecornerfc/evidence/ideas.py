@@ -1,7 +1,7 @@
 """The research queue: ideas for making a model better that have not been tested yet, in the order
 to test them (experiments/ideas.json).
 
-The nightly research routine takes the first queued idea, registers it as an experiment in the
+The weekly research routine (experiments/RESEARCH.md) takes the first queued ideas, registers each as an experiment in the
 model change register (experiments/changes) before running it, and then marks the idea as
 registered with that change's id. From then on the change record speaks for it: a test that fails
 is ruled out there, one that passes is ranked there by its gain. The routine also adds new ideas

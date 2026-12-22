@@ -53,7 +53,7 @@
         <h2 class="mc-h2">Next to test (@b.Next.Count)</h2>
         @if (b.Next.Count == 0)
         {
-            <div class="empty-state" id="mc-next">The research queue is empty. The nightly research adds new ideas to it.</div>
+            <div class="empty-state" id="mc-next">The research queue is empty. The weekly research adds new ideas to it.</div>
         }
         else
         {
@@ -63,7 +63,7 @@
                     <p class="mc-sub">@i.Why</p><p class="mc-sub">Test: @i.Test</p></li>
             }</ol>
         }
-        <div class="stats-note">The nightly research takes the first idea, registers its test before running it, and records the result here. If it fails it is ruled out; if it passes it is ranked under Ready for you by its gain. Nothing goes live without your yes.</div>
+        <div class="stats-note">Each Monday the research tests up to four ideas: it registers each test before running it, runs it on real data, and records the result here only if that run produced it. If it fails it is ruled out; if it passes it is ranked under Ready for you by its gain. Nothing goes live without your yes.</div>
 
         @foreach (var (id, title, items) in new[] { ("mc-ruled", "Ruled out", b.RuledOut), ("mc-in", "Already in the model", b.InModel) })
         {

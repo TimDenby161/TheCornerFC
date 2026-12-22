@@ -46,21 +46,35 @@ from. `thecornerfc/evidence/ideas.py` checks the file. `python -m thecornerfc ch
 unit tests check it too. The export adds the queued ideas to the Admin document only;
 `public_model` leaves them out.
 
-A cloud routine, "TheCornerFC: nightly model research", works through the queue each night. It
-takes the first queued idea and follows `/model-experiment`: it registers the test (DESIGN.md,
-evaluator, MC file) and pushes that before running anything. Then it runs the test read-only
-against production and records the result. Finally it marks the idea `registered` with its
-change's id.
+A cloud routine, "TheCornerFC: weekly model research" (Mondays 03:00 UTC), works through the
+queue once a week. In one session it tests up to four ideas, following the one-page brief
+`experiments/RESEARCH.md` rather than the whole guide, and reuses each model's extract and replay
+code. For each idea it does three things in order:
 
-- If the test fails, the routine adds a `decision` event (`Rejected`, giving the reason), and the
-  change drops to *Ruled out*.
-- If it passes, the routine records the result and stops there: the change rises under *Ready
-  for you*. Accepting it and building it into the model is the owner's decision.
+1. It registers the test (DESIGN.md, evaluator, MC file) and pushes that before running anything.
+2. It runs the evaluator read-only against production.
+3. It records the result with `experiments/research_record.py`.
 
-The routine also adds new ideas, from `guide/`, the literature and what the last result
-suggests, and re-orders the queue. A queued idea that can't be tested yet (missing data, a
-needed API call) is marked `dropped`, with the reason in its note. The routine pushes to
-`staging`. The tracker on the live site shows its work once `staging` is promoted.
+The recorder copies the figures from the summary that the evaluator itself wrote, and refuses
+unless all of these hold:
+
+- the evaluator was pushed before the result and is unchanged since;
+- the results carry the evaluator's own fingerprint and the data's fingerprint, and were made
+  after the evaluator's commit;
+- the figures agree with one another;
+- a pass has its whole interval on the better side of zero.
+
+No figure is typed into the register by hand.
+
+- If the test fails, it gets a `decision` event (`Rejected`) and drops to *Ruled out*.
+- If it passes, it gets no decision: it rises under *Ready for you*, and accepting it and
+  building it into the model is the owner's decision.
+
+The routine also adds new ideas and re-orders the queue. A queued idea that can't be tested
+(missing data, a needed API call) is marked `dropped`, with the reason in its note. Fantasy
+ideas need the owner's data, which the read-only login can't read, so they wait for a session on
+the Mac. The routine pushes to `staging`. The tracker on the live site shows its work once
+`staging` is promoted.
 
 ## Who gets in
 
