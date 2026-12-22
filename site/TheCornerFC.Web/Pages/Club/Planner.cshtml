@@ -5,6 +5,7 @@
     Layout = "/Pages/Shared/_Layout.cshtml";
     ViewData["Title"] = $"{Model.C.Name} Club Planner · The Corner FC";
     var path = $"/club/{Model.C.Id}/planner";
+    if (Model.Props != null || Model.Editing) ViewData["AppPage"] = true;   // the pitch and the planner: one screen on a phone
 }
 <section class="panel" data-tab="club" data-active="true">
     <div class="cp-heading">
@@ -21,7 +22,7 @@
         }
         else
         {
-            <a class="cp-switch" href="/account?view=subscribe">Plan transfers: subscribers</a>
+            <a class="cp-switch" href="/account?view=subscribe"><span class="cp-long">Plan transfers: subscribers</span><span class="cp-short">Plan transfers</span></a>
         }
     </div>
     @if (!Model.CanPlan)

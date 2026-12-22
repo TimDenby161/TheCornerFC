@@ -1,6 +1,6 @@
 // What the three fantasy pages share: the note anyone but the owner sees, a player's cell in their
 // tables, and the first column that stays put as a table scrolls sideways
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { shortName } from '../../../web/src/lib/club.ts';
 import { kitColours } from '../../../web/src/lib/fantasy.ts';
 import { crestHue, crestInitials } from '../../../web/src/lib/site.ts';
@@ -58,3 +58,54 @@ export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { 
 // A table that scrolls sideways on a narrow screen
 export const Scroll = ({ children }: { children: ReactNode }) =>
 	<div className="fpl-scroll" tabIndex={0} role="group" aria-label="Table: scrolls sideways">{children}</div>;
+
+// ---- one screen on a phone (app pages: ViewData["AppPage"]) ----
+// A page's parts become panes: a row of segments picks the one shown on a phone (at most 640px wide),
+// the rest wait behind it. On a wider screen the segments are hidden and every pane shows, one under
+// another, as before. Pane: a part of the page; on a phone only the chosen one, filling the screen.
+export function Segments<K extends string>({ tabs, value, onChange, label }: { tabs: readonly (readonly [K, string])[]; value: K; onChange: (k: K) => void; label: string }) {
+	return <div className="fx-seg" role="tablist" aria-label={label}>
+		{tabs.map(([k, text]) => <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => onChange(k)}>{text}</button>)}
+	</div>;
+}
+export const Pane = ({ on, name, className, children }: { on: boolean; name: string; className?: string; children: ReactNode }) =>
+	<div className={`fx-pane${className ? ' ' + className : ''}`} data-pane={name} data-on={on || undefined} role="tabpanel">{children}</div>;
+
+// A sheet that slides up from the foot of the screen (a box in the middle on a wide one): Escape,
+// the close button or a tap outside it closes it
+export function Sheet({ label, onClose, children, head }: { label: string; onClose: () => void; children: ReactNode; head?: ReactNode }) {
+	const box = useRef<HTMLDivElement>(null);
+	const close = useRef(onClose);
+	close.current = onClose;
+	useEffect(() => {
+		const before = document.activeElement as HTMLElement | null;
+		box.current?.focus();
+		const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
+		window.addEventListener('keydown', key);
+		return () => { window.removeEventListener('keydown', key); before?.focus?.(); };
+	}, []);
+	return <>
+		<div className="fx-sheet-back" onClick={onClose} aria-hidden="true" />
+		<div ref={box} className="fx-sheet" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1}>
+			<div className="fx-sheet-head">
+				<div className="fx-sheet-title">{head ?? label}</div>
+				<button type="button" className="fx-sheet-close" aria-label="Close" onClick={onClose}>×</button>
+			</div>
+			<div className="fx-sheet-body">{children}</div>
+		</div>
+	</>;
+}
+
+// A phone (the width at which an app page is one screen): for parts that sit in a different place there
+const PHONE = '(max-width: 640px)';
+export function usePhone() {
+	const [phone, setPhone] = useState(() => typeof matchMedia === 'function' && matchMedia(PHONE).matches);
+	useEffect(() => {
+		if (typeof matchMedia !== 'function') return;
+		const q = matchMedia(PHONE), f = () => setPhone(q.matches);
+		f();
+		q.addEventListener('change', f);
+		return () => q.removeEventListener('change', f);
+	}, []);
+	return phone;
+}

@@ -1,17 +1,20 @@
 // The points table on Fantasy points (/fantasy-points, FantasyPointsPage.tsx): each Premier League
 // player's predicted points by round, for any signed-in account (the owner's FPL page joined it 2026-12-13)
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { entryOf, FPL_ENTRY_KEY, FPL_PARTS, FPL_POS, FPL_SHOWN, fplList, squadMarks, fplSpan, oppCode, ownedLabel, partLines, predRows, priceLabel, priceStops, signed, statusTag, teamOf, versus,
 	type FplView, type Gameweek, type ListRow, type SortKey } from '../../../web/src/lib/fantasy.ts';
 import { stopIndex } from '../../../web/src/lib/playerFilters.ts';
-import { day, FantasyWho, Scroll, useFrozenColumns } from './FantasyParts.tsx';
+import { day, FantasyWho, Scroll, Sheet, useFrozenColumns, usePhone } from './FantasyParts.tsx';
 import { askKnown, type Owner } from './owner.ts';
 
 const METRICS = ['xp', 'goals', 'assists'] as const;
 type Metric = typeof METRICS[number];
 const labels = { xp: 'Points', goals: 'Goals', assists: 'Assists' };
-// Without FPL's name (owner's decision 2026-11-23)
-export function Predictions({ owner }: { owner: Owner }) {
+// Without FPL's name (owner's decision 2026-11-23). about: how the points are worked out, which a
+// phone opens in a sheet (a wider screen has it in a card under the list)
+export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode }) {
+	const phone = usePhone();
+	const [sheet, setSheet] = useState<'price' | 'about' | null>(null);
 	const d = owner.fpl;
 	const [v, setV] = useState<FplView>({ pos: 'all', q: '', sort: 'xp', mode: 'gw', gw: 0, price: [null, null], mine: false, target: false });
 	const [all, setAll] = useState(false), [open, setOpen] = useState<number | null>(null);
@@ -86,6 +89,16 @@ export function Predictions({ owner }: { owner: Owner }) {
 	const at = (i: number) => Math.round((i / (top || 1)) * 100);
 	const setMax = (hi: number) => change({ price: [null, hi >= top ? null : stops[Math.max(0, hi)]] });
 
+	const search = <input type="search" className="table-search fpl-search" id="fpl-q" placeholder="Search players or clubs" aria-label="Search players or clubs"
+		value={v.q} onChange={(e) => change({ q: e.currentTarget.value })} />;
+	const priceBlock = top >= 1 && <div className="fpl-price" id="fpl-price">
+			<div className="age-head"><span>Price</span><span className="rng-val">{priceLabel(stops, 0, b)}</span></div>
+			<div className="fpl-price-row">
+				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m less" disabled={b === 0} onClick={() => setMax(b - 1)}>−</button>
+				<div className="age-slider"><div className="age-track"><div className={`age-fill sx-0 sr-${100 - at(b)}`}></div></div>
+					<input type="range" min="0" max={top} step="1" value={b} aria-label="Maximum price" onChange={(e) => setMax(+e.currentTarget.value)} /></div>
+				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m more" disabled={b === top} onClick={() => setMax(b + 1)}>+</button></div>
+		</div>;
 	if (!d || !d.players.length)
 		return <div className="stats-card" id="fpl-next"><div className="stats-label">Predictions</div><div className="stats-note">No upcoming Premier League gameweeks yet.</div></div>;
 	return <div className="stats-card" id="fpl-next">
@@ -107,9 +120,13 @@ export function Predictions({ owner }: { owner: Owner }) {
 			{[['all', 'All'], ['G', 'GK'], ['D', 'DEF'], ['M', 'MID'], ['F', 'FWD']].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.pos === k} onClick={() => change({ pos: k })}>{label}</button>)}
 			<button type="button" className="filter-chip" id="fpl-myteam" aria-pressed={v.mine} disabled={busy} onClick={myTeam}>{busy ? 'Finding…' : 'My team'}</button>
-			<input type="search" className="table-search fpl-search" id="fpl-q" placeholder="Search players or clubs" aria-label="Search players or clubs"
-				value={v.q} onChange={(e) => change({ q: e.currentTarget.value })} />
+			{!phone && search}
 		</div>
+		{phone && <div className="fpl-filters fpl-m-find">
+			{search}
+			{top >= 1 && <button type="button" className="filter-chip fpl-m-btn" aria-pressed={v.price[1] != null} onClick={() => setSheet('price')}>{v.price[1] != null ? `≤ £${v.price[1].toFixed(1)}m` : 'Price'}</button>}
+			{about && <button type="button" className="filter-chip fpl-m-btn" aria-label="How the points are worked out" onClick={() => setSheet('about')}>?</button>}
+		</div>}
 		{asking && <form className="fpl-team-id" id="fpl-team-id" onSubmit={saveId}>
 			<label htmlFor="fpl-entry">Your fantasy team ID</label>
 			<div className="fpl-team-id-row">
@@ -124,14 +141,7 @@ export function Predictions({ owner }: { owner: Owner }) {
 			{!mine.ready ? 'Your players will show after tonight\'s update.' : `${squad.name || 'Your team'}: ${mine.matched} of ${squad.ids.length} players shown.`}
 			{' '}<button type="button" className="show-all" onClick={() => { setTyped(String(entry ?? '')); setTeamMsg(''); setAsking(true); }}>Change team ID</button>
 		</div>}
-		{top >= 1 && <div className="fpl-price" id="fpl-price">
-			<div className="age-head"><span>Price</span><span className="rng-val">{priceLabel(stops, 0, b)}</span></div>
-			<div className="fpl-price-row">
-				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m less" disabled={b === 0} onClick={() => setMax(b - 1)}>−</button>
-				<div className="age-slider"><div className="age-track"><div className={`age-fill sx-0 sr-${100 - at(b)}`}></div></div>
-					<input type="range" min="0" max={top} step="1" value={b} aria-label="Maximum price" onChange={(e) => setMax(+e.currentTarget.value)} /></div>
-				<button type="button" className="filter-chip fpl-price-step" aria-label="Maximum price: £0.1m more" disabled={b === top} onClick={() => setMax(b + 1)}>+</button></div>
-		</div>}
+		{!phone && priceBlock}
 		<div id="fpl-list">
 			<Scroll>
 				<table key={String(one)} className={`calib-table fpl-table${one ? '' : ' multi'}`} ref={frozen}>
@@ -148,6 +158,9 @@ export function Predictions({ owner }: { owner: Owner }) {
 			{!one && <div className="stats-note fpl-swipe">Swipe the table sideways for later rounds.</div>}
 			{rows.length > FPL_SHOWN && <button type="button" className="show-all" id="fpl-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
 		</div>
+		{sheet === 'price' && priceBlock && <Sheet label="Price" onClose={() => setSheet(null)}>{priceBlock}
+			<button type="button" className="mt-btn fx-sheet-done" onClick={() => setSheet(null)}>Show {rows.length} players</button></Sheet>}
+		{sheet === 'about' && <Sheet label="How the points are worked out" onClose={() => setSheet(null)}>{about}</Sheet>}
 	</div>;
 
 	function playerRows(r: ListRow, i: number) {

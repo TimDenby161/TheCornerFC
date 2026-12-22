@@ -2,10 +2,22 @@
 // by round, for any signed-in account (the owner's FPL page joined it 2026-12-13), with My team (the
 // visitor's own squad by their team ID) and ownership, without the game's name (owner's decisions 2026-11-23, 2026-12-13).
 import { Predictions } from './FplPage.tsx';
+import { usePhone } from './FantasyParts.tsx';
 import { usePoints } from './owner.ts';
+
+// how the points are worked out: a card under the list, or a sheet on a phone
+const about = <>
+	<div className="stats-note">Each player's points are our model's prediction for his position under the usual fantasy scoring: minutes, goals, assists,
+		clean sheets, goals conceded, saves, penalties, cards, bonus and defensive contributions. Goals come from our match predictions, shared out by each
+		player's shots and chances; minutes from how often he starts and how long he plays; injured and suspended players count as out until they are due back,
+		and doubtful ones at their chance of playing. Prices, positions and injury news are updated every night. Tap a player to see where his points come from.
+		In the multi-round view, capitals are home games and lower case away. Further ahead assumes today's form and fitness: a guide, not a pick list.</div>
+	<div className="stats-note">The Corner FC is not affiliated with the Premier League or any fantasy football game.</div>
+</>;
 
 export function FantasyPointsPage({ email }: { email: string | null }) {
 	const owner = usePoints(email);
+	const phone = usePhone();
 	return <div id="points-body">
 		{owner.points !== 'ok'
 			? <div className="stats-card"><div className="stats-label">Expected points</div>
@@ -18,16 +30,11 @@ export function FantasyPointsPage({ email }: { email: string | null }) {
 					</>}
 			</div>
 			: <>
-				<Predictions owner={owner} />
-				<div className="stats-card">
+				<Predictions owner={owner} about={about} />
+				{!phone && <div className="stats-card">
 					<div className="stats-label">How the points are worked out</div>
-					<div className="stats-note">Each player's points are our model's prediction for his position under the usual fantasy scoring: minutes, goals, assists,
-						clean sheets, goals conceded, saves, penalties, cards, bonus and defensive contributions. Goals come from our match predictions, shared out by each
-						player's shots and chances; minutes from how often he starts and how long he plays; injured and suspended players count as out until they are due back,
-						and doubtful ones at their chance of playing. Prices, positions and injury news are updated every night. Tap a player to see where his points come from.
-						In the multi-round view, capitals are home games and lower case away. Further ahead assumes today's form and fitness: a guide, not a pick list.</div>
-					<div className="stats-note">The Corner FC is not affiliated with the Premier League or any fantasy football game.</div>
-				</div>
+					{about}
+				</div>}
 			</>}
 	</div>;
 }

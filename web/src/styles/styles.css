@@ -2948,3 +2948,408 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 .xi-email-row .mt-btn { min-height: 44px; white-space: nowrap; }
 .xi-email-small { font-size: 11px; color: var(--text-muted); margin-top: 8px; line-height: 1.4; }
 @media (max-width: 480px) { .xi-email-row { flex-direction: column; } }
+/* Club planner: phone, one screen (agent A, round 2; PhonePitch.tsx). Owner, 2026-12-22: the whole
+   squad on one screen, players dragged by finger, no page scroll. The page is an app page (the
+   panel fills the screen under a 44px bar); the planner is a slim toolbar, one summary line, a pitch
+   whose tokens are sized by script to fit what's left, and a strip of drop targets at the foot.
+   Details live in bottom sheets. Rendered only at 640px and under; desktop keeps .sp as it was. */
+@media (max-width: 640px) {
+    body.app-page .cp-heading { flex-wrap: nowrap; gap: 8px; margin: 0 0 6px; min-height: 34px; }
+    body.app-page .cp-heading .club-logo-lg { width: 28px; height: 28px; flex: none; font-size: 11px; }
+    body.app-page .cp-heading h2 { flex: 1 1 auto; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    body.app-page .cp-heading h2 span, body.app-page .cp-heading .team-link { display: none; }
+    body.app-page .cp-heading .cp-switch[href] { display: inline-flex; flex: none; min-height: 34px; padding: 0 11px; margin: 0; font-size: 13px; white-space: nowrap; border-radius: 8px; }
+    body.app-page .cp-offer { display: none; }
+    body.app-page .cp-switch .cp-long { display: none; }
+}
+/* the subscribe switch: its full words, and on a phone's one-row heading just "Plan transfers" with a lock */
+.cp-switch .cp-short { display: none; }
+@media (max-width: 640px) {
+    body.app-page .cp-switch .cp-short { display: inline; }
+    body.app-page .cp-switch .cp-short::after { content: " \1F512"; font-size: 11px; }
+}
+.spm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.spm-bar { flex: none; display: flex; align-items: center; gap: 6px; }
+.spm-bar [role=group] { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--chip-bg); }
+.spm-bar [role=group] button { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.spm-bar [role=group] [aria-pressed=true] { background: var(--text-primary); color: var(--surface-1); }
+.spm-bar select { flex: none; height: 36px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-1); color: inherit; font: inherit; font-size: 16px; font-weight: 600; }
+.spm-more { flex: none; width: 40px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-1); color: inherit; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; }
+.spm-lock { opacity: .7; flex: none; }
+.spm-sum { flex: none; display: flex; align-items: baseline; gap: 10px; min-width: 0; height: 17px; padding: 0 2px; font-size: 12px; line-height: 17px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.spm-sum b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.spm-sum [data-over] b { color: #e5413c; }
+.spm-sum .spm-save { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
+.spm-sum[data-alert] .spm-save { color: #e0884c; font-weight: 650; }
+.spm-sum a { color: var(--blue-text); font-weight: 600; }
+.spm-sum button { padding: 0 6px; font: inherit; font-weight: 650; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-1); color: inherit; }
+
+/* the pitch: lines spaced down it, positions left to right, tokens sized by PhonePitch (--tw × --th) */
+.spm-pitch { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; justify-content: space-evenly; gap: 5px; padding: 8px;
+    overflow: hidden; border-radius: 12px; color: #fff; box-sizing: border-box;
+    background: repeating-linear-gradient(180deg,#ffffff09 0 12.5%,transparent 12.5% 25%), radial-gradient(ellipse at center,#247854,#104f3e); }
+.spm-pitch > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffffff36; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.spm-pitch > svg * { vector-effect: non-scaling-stroke; }
+.spm-line { position: relative; display: flex; justify-content: space-evenly; align-items: flex-start; gap: 8px; }
+.spm [data-drop] { outline: none; }
+.spm-pos { flex: none; display: flex; flex-direction: column; align-items: center; border-radius: 7px; }
+.spm-pos h3 { height: 15px; margin: 0; display: flex; align-items: center; gap: 4px; font-size: 10px; line-height: 1; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 2px #053528; white-space: nowrap; }
+.spm-pos h3 span { opacity: .7; font-variant-numeric: tabular-nums; }
+.spm-pos h3 small { font-size: 8.5px; padding: 1px 3px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
+.spm-pos h3 small[data-short] { background: #fa635e; }
+.spm-pos[data-unused] h3 { opacity: .6; }
+.spm-toks { display: grid; grid-template-columns: repeat(var(--cols, 1), var(--tw, 72px)); grid-auto-rows: var(--th, 40px); gap: 4px; }
+.spm-tok { width: var(--tw, 72px); height: var(--th, 40px); min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 1px;
+    padding: 1px 4px 1px 6px; border: 0; border-left: 3px solid var(--term,#929e98); border-radius: 5px; background: #f9fcf6; color: #0d2d23;
+    box-shadow: 0 1px 3px #061b1940; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.spm-tok[data-term=soon] { --term: #fa635e; }
+.spm-tok[data-term=later] { --term: #42d790; }
+.spm-tok b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; line-height: 1.15; font-weight: 700; font-stretch: 76%; letter-spacing: -.01em; }
+.spm-tok > span { display: flex; align-items: center; gap: 3px; overflow: hidden; white-space: nowrap; font-size: 11px; line-height: 1.15; font-weight: 650; color: #3d5c4f; font-variant-numeric: tabular-nums; }
+.spm-tok i { font-style: normal; font-size: 8.5px; line-height: 1.2; font-weight: 750; padding: 0 3px; border-radius: 3px; text-transform: uppercase; letter-spacing: .03em; background: #b5e4ff; color: #063559; }
+.spm-tok[data-depth] { background: #d6e6db; box-shadow: none; }
+.spm-tok[data-cover] { background: #c6e2d0; }
+.spm-tok:focus-visible { outline: 2px solid #ffda69; outline-offset: 1px; }
+.spm-tok[data-dragging] { opacity: .35; }
+.spm-tok.pdrag-ghost { opacity: 1; outline: 2px solid #ffda69; }
+.spm-pitch[data-small] .spm-tok b { font-size: 11.5px; }
+.spm-pitch[data-small] .spm-tok > span { font-size: 10px; }
+.spm-none { width: var(--tw, 72px); height: var(--th, 40px); box-sizing: border-box; display: grid; place-items: center; border: 1.5px dashed #ffffff5e; border-radius: 5px; font-size: 11px; color: #ffffffb0; }
+/* while a player is held: where he can go is ringed, where the finger is lights up */
+.spm .spm-pos[data-accept] { outline: 1.5px dashed #ffffffa0; outline-offset: 2px; }
+.spm .spm-pos[data-drop-over] { outline: 2px solid #ffda69; outline-offset: 2px; background: #ffda6930; }
+
+/* the foot: Sell, Out on loan and the rest, each a drop target with a count; a tap lists them */
+.spm-strip { flex: none; display: flex; gap: 6px; padding-bottom: env(safe-area-inset-bottom); }
+.spm-chip { flex: 1 1 auto; min-width: 0; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+    border: 1.5px solid var(--border); border-radius: 10px; background: var(--chip-bg); color: inherit; font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.spm-chip[data-drop] { border-style: dashed; border-color: #fa635e99; }
+.spm-chip b { min-width: 20px; padding: 1px 5px; border-radius: 10px; background: var(--surface-1); font-variant-numeric: tabular-nums; font-size: 12px; }
+.spm-chip[data-accept] { border-style: solid; border-color: #fa635e; background: color-mix(in srgb, #fa635e 14%, var(--chip-bg)); }
+.spm .spm-chip[data-drop-over] { outline: 2px solid #ffda69; background: color-mix(in srgb, #fa635e 30%, var(--chip-bg)); }
+.spm-chip[data-tone=note] { flex: 0 1 auto; }
+
+/* the sheets the phone pitch adds: a list (Sell, Out on loan) and the settings */
+.spm-row { display: block; width: 100%; min-height: 52px; margin: 0; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.spm-row strong { display: block; font-size: 16px; }
+.spm-row small { display: block; font-size: 13px; color: var(--text-secondary); font-weight: 450; }
+.spm-menu label, .spm-plan label { display: grid; gap: 4px; margin: 0 0 12px; font-size: 14px; font-weight: 600; }
+.spm-menu select, .spm-plan select { width: 100%; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: inherit; }
+.spm-buttons { display: grid; gap: 8px; margin: 4px 0 14px; }
+.spm-buttons button { margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--chip-bg); color: inherit; font-weight: 650; float: none; }
+.spm-buttons .sp-new { background: var(--text-primary); color: var(--surface-1); }
+.spm-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+.spm-facts dt { color: var(--text-secondary); }
+.spm-facts dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.spm-facts [data-over] { color: #e5413c; }
+.spm-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.spm-key span { display: inline-flex; align-items: center; }
+.spm-key span::before { content: ""; width: 4px; height: 14px; border-radius: 2px; margin-right: 6px; background: var(--term,#929e98); }
+.spm-key [data-term=soon] { --term: #fa635e; }
+.spm-key [data-term=later] { --term: #42d790; }
+.spm-key .spm-depth::before { width: 14px; background: #d6e6db; }
+.spm-key .spm-plain::before { display: none; }
+.spm-help { font-size: 13px; color: var(--text-secondary); margin: 10px 0; }
+.spm-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.spm-links .team-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; }
+
+/* the plan (ClubPlanner.tsx) is inside .cp, whose buttons and selects are 44px boxes: the phone pitch's own sizes win */
+.cp.spm { margin: 0; }
+.cp.spm .spm-tok, .cp.spm .spm-tok:hover { min-height: 0; padding: 1px 4px 1px 6px; border: 0; border-left: 3px solid var(--term,#929e98); border-radius: 5px; background: #f9fcf6; color: #0d2d23; font-size: 13px; cursor: pointer; }
+.cp.spm .spm-chip { min-height: 0; padding: 0 8px; border: 1.5px dashed #fa635e99; border-radius: 10px; background: var(--chip-bg); font-size: 13px; }
+.cp.spm .spm-chip[data-accept] { border-style: solid; border-color: #fa635e; background: color-mix(in srgb, #fa635e 14%, var(--chip-bg)); }
+.cp.spm .spm-bar select { flex: 1 1 auto; min-width: 0; min-height: 0; height: 36px; padding: 0 4px 0 8px; border-radius: 9px; }
+.cp.spm :is(.spm-more, .spm-sign) { min-height: 0; height: 36px; border-radius: 9px; }
+.cp.spm .spm-more { padding: 0; font-size: 20px; }
+.cp.spm .spm-sign { flex: none; padding: 0 14px; font-size: 14px; background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
+.cp.spm .spm-sum button { min-height: 0; padding: 0 6px; font-size: 12px; }
+.cp.spm .spm-row, .cp.spm .spm-row:hover { min-height: 52px; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); background: none; font-size: inherit; }
+.spm-plan .cp-suggestions .cp-bar { margin-top: 0; }
+.spm-plan .spm-links button { flex: 1 1 0; }
+
+/* App pages: one screen on a phone (agent C)
+   A page that is a tool rather than a list (the Club Planner's pitch, the fantasy pages) sets
+   ViewData["AppPage"] = true and the layout gives <body> the class app-page. On a phone the page is
+   then exactly the screen: a 44px bar, the page's panel filling the rest, nothing below it, and
+   nothing scrolls as a page (a list inside the tool scrolls on its own). --app-h is the height the
+   panel has, for an island that sizes itself to it; [data-island] in the panel flexes to fill it.
+   Desktop and wider phones in landscape are untouched. */
+body.app-page { --app-bar-h: 44px; --app-pad-y: 6px; }
+@media (max-width: 640px) {
+    html:has(body.app-page) { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body.app-page {
+        height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none;
+        --app-h: calc(100vh - var(--app-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--app-pad-y));
+    }
+    @supports (height: 100dvh) {
+        body.app-page { --app-h: calc(100dvh - var(--app-bar-h) - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 2 * var(--app-pad-y)); }
+    }
+    /* the bar: 44px under the notch, menu and name still there */
+    body.app-page > header { flex: none; box-sizing: border-box; height: calc(var(--app-bar-h) + env(safe-area-inset-top));
+        padding: env(safe-area-inset-top) 10px 0; display: flex; flex-direction: column; justify-content: center; }
+    body.app-page header .brand { font-size: 15px; gap: 7px; }
+    body.app-page .brand-mark { border-width: 7px; }
+    body.app-page .menu-btn { font-size: 20px; padding: 8px 8px; margin: 0 2px 0 -8px; }   /* a 36px tap target inside the bar */
+    body.app-page .app-title { font-size: 12px; }
+    /* the panel is the rest of the screen; main no longer scrolls */
+    body.app-page > main { flex: 1 1 auto; min-height: 0; overflow: hidden; scrollbar-gutter: auto;
+        display: flex; flex-direction: column; padding: var(--app-pad-y) 8px; }
+    body.app-page > main > :is(.tab-head, .ad-slot, .tab-key-foot, footer) { display: none; }
+    /* (a safety net: if a tool is still taller than the screen, its panel scrolls rather than cuts it off) */
+    body.app-page > main > .panel[data-active="true"] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
+        overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    body.app-page > main > .panel [data-island] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    /* staging's red strip: a small tag in the bar's corner, not over the tool's foot */
+    body.app-page #staging-strip { top: 0; bottom: auto; left: auto; right: 0; padding: 0 6px; font-size: 9px; opacity: .85; }
+}
+
+/* Finger dragging (pointerDrag.ts): what can be dragged, the drop zone under the finger, the ghost */
+.pdrag { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pdrag[data-dragging="true"] { opacity: .35; }
+[data-drop-over="true"] { outline: 2px solid #42d790; outline-offset: -2px; background-color: color-mix(in srgb, #42d790 16%, transparent); }
+.pdrag-ghost { position: fixed; left: 0; top: 0; z-index: 2000; margin: 0; pointer-events: none; opacity: .95;
+    transform-origin: center; box-shadow: 0 10px 26px rgba(0,0,0,.35); will-change: transform; }
+html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; cursor: grabbing; }
+
+/* Fantasy pages: one screen on a phone (agent B)
+   The transfer planner, Fantasy points, EFL Fantasy and Fantasy record are app pages: on a phone
+   each is one screen. A row of segments (.fx-seg) picks the pane shown (.fx-pane); a pane that
+   holds a long list scrolls inside itself, never the page. The planner's squad fills the pane: four
+   lines of players on a pitch sized to the height left, the bench of four under it, each player
+   dragged (pointerDrag.ts) onto another to swap, or tapped for his sheet (.fx-sheet). Wider than a
+   phone the segments are hidden and every pane shows, one under another, as before. */
+.fx-seg, .fr-top { display: none; }
+.fx-sheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.45); }
+.fx-sheet { position: fixed; z-index: 1001; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, 92vw); max-height: 82vh;
+    overflow-y: auto; overscroll-behavior: contain; background: var(--surface-1); color: var(--text-primary);
+    border-top: 3px solid var(--text-primary); box-shadow: 0 18px 50px rgba(0,0,0,.4); padding: 0 16px 16px; box-sizing: border-box; }
+.fx-sheet:focus { outline: none; }
+.fx-sheet-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: flex-start; gap: 8px; padding: 12px 0 8px; background: var(--surface-1); }
+.fx-sheet-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 17px; font-weight: 800; }
+.fx-sheet-title small { font-size: 12px; font-weight: 600; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.fx-sheet-close { flex: none; width: 44px; height: 44px; margin: -8px -10px 0 0; border: 0; background: none; color: var(--text-primary); font-size: 28px; line-height: 1; cursor: pointer; }
+.fx-sheet-body > * + * { margin-top: 10px; }
+.mt-sh-weeks { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.mt-sh-weeks > div { display: flex; flex-direction: column; align-items: center; padding: 6px 2px; border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.mt-sh-weeks > div.on { border-color: var(--text-primary); background: var(--chip-bg); }
+.mt-sh-weeks span { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+.mt-sh-weeks b { font-size: 17px; }
+.mt-sh-weeks small { font-size: 10px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.mt-sh-roles, .mt-sh-swaps { display: flex; flex-wrap: wrap; gap: 6px; }
+.mt-sh-roles .filter-chip, .mt-sh-swaps .filter-chip { min-height: 40px; }
+.mt-sh-roles .filter-chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-primary); opacity: 1; }
+.mt-sh-swaps small { color: var(--text-muted); font-weight: 600; margin-left: 4px; }
+.mt-preview .mt-player.pdrag { cursor: grab; }
+.mt-preview .mt-player:focus-visible { outline: 2px solid #ffdc65; outline-offset: 2px; }
+.mt-player.mt-cant { opacity: .32; }
+.mt-player.mt-can .mt-nm { box-shadow: 0 0 0 2px #42d790; }
+.mt-player.mt-over, .mt-player[data-drop-over="true"] { outline: 0; background: transparent; transform: scale(1.06); }
+.mt-player[data-drop-over="true"] .mt-nm { box-shadow: 0 0 0 3px #ffdc65; }
+.mt-note, .mt-own { margin-top: 6px; }
+.mt-own .show-all { padding: 0; }
+@media (max-width: 640px) {
+    .fx-seg { display: flex; flex: none; border: 1px solid var(--border); }
+    .fx-seg button { flex: 1 1 0; min-width: 0; height: 36px; padding: 0 2px; border: 0; border-left: 1px solid var(--border); background: transparent;
+        color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+    .fx-seg button:first-child { border-left: 0; }
+    .fx-seg button[aria-selected="true"] { background: var(--text-primary); color: var(--surface-1); }
+    .fx-pane:not([data-on]) { display: none; }
+    .fx-sheet { left: 0; right: 0; top: auto; bottom: 0; transform: none; width: auto; max-height: 82dvh; padding: 0 14px calc(14px + env(safe-area-inset-bottom));
+        animation: fx-sheet-up .18s ease-out; }
+    @keyframes fx-sheet-up { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
+
+    /* the planner on a phone */
+    body.app-page #myteam-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    .mt-m { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+    .mt-m > .fx-pane { flex: 1 1 auto; min-height: 0; }
+    .mt-m-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 42px; }
+    .mt-m-step { flex: none; width: 34px; height: 40px; padding: 0; border: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: 22px; line-height: 1; cursor: pointer; }
+    .mt-m-step:disabled { opacity: .3; }
+    .mt-m-gw { flex: none; min-width: 74px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; padding: 0 2px; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
+    .mt-m-gw:disabled { cursor: default; }
+    .mt-m-gw b { font-size: 18px; font-weight: 800; font-stretch: 76%; letter-spacing: .02em; }
+    .mt-m-gw small { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+    .mt-m-stats { margin-left: auto; display: flex; gap: 10px; }
+    .mt-m-stats span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+    .mt-m-stats b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .mt-m-stats span:first-child b { font-size: 18px; color: var(--good-text); }
+    .mt-m-bar small { background: none; width: auto; }
+    .mt-m-stats small { font-size: 9px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+    .mt-m-team { display: flex; flex-direction: column; gap: 4px; }
+    .mt-m-team > .stats-note { flex: none; margin: 0; }
+    .mt-m-team > .mt-own { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+    .mt-m-team > .mt-own > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+    .mt-m-team > .mt-own .show-all { flex: none; font-size: 12px; }
+    .mt-m .mt-pitch { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px 2px; gap: 0; justify-content: space-around; container-type: size; }
+    .mt-m .mt-pitch .mt-row { flex: 1 1 0; min-height: 0; align-items: center; gap: 3px; }
+    .mt-m .mt-player { flex: 0 1 76px; }
+    .mt-m .mt-pitch .mt-shirt { width: clamp(26px, 10.5cqh, 50px); margin-bottom: 2px; }
+    .mt-m .mt-nm, .mt-m small { font-size: 12px; line-height: 1.5; }
+    .mt-m .mt-player small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mt-m .mt-player .bet-tag.warn { position: absolute; top: 0; left: 0; max-width: 60%; margin: 0; padding: 0 3px; font-size: 9px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mt-m .mt-c { top: -2px; right: 6%; width: 17px; line-height: 17px; font-size: 11px; }
+    .mt-m-benchbar { flex: none; display: flex; align-items: center; justify-content: space-between; height: 22px; }
+    .mt-m-show { display: inline-flex; border: 1px solid var(--border); background: none; padding: 0; font: inherit; cursor: pointer; }
+    .mt-m-show span { padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--text-muted); }
+    .mt-m-show span[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+    .mt-m .mt-bench { flex: none; margin: 0; padding: 5px 2px; gap: 3px; justify-content: space-around; flex-wrap: nowrap;
+        background: color-mix(in srgb, var(--text-primary) 7%, transparent); border-top: 1px dashed var(--border); }
+    .mt-m .mt-bench .mt-shirt { width: 30px; }
+    .mt-m-scroll { overflow-y: auto; overscroll-behavior: contain; border-top: 2px solid var(--text-primary); padding: 8px 0 12px; }
+    .mt-m-ft { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+    .mt-m-ft .mt-ft { margin-left: 0; }
+    .mt-m-extra { margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--gridline); }
+    .mt-m .mt-plan tbody tr { cursor: pointer; }
+    .mt-m .mt-foot { margin: 12px 0 0; }
+
+    /* Fantasy points on a phone: the filters in three short rows, the list filling the rest and scrolling in its box */
+    body.app-page #points-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    body.app-page #fpl-next { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px 0 0; }
+    body.app-page #fpl-next > .stats-label { display: none; }
+    body.app-page #fpl-next > .fpl-filters { flex: none; flex-wrap: nowrap; margin: 0 0 6px; gap: 4px; }
+    body.app-page #fpl-next > .fpl-filters .filter-chip { min-height: 34px; padding: 4px 8px; }
+    body.app-page #fpl-next > .fpl-filters:first-of-type .filter-chip:not([aria-label]) { padding: 4px 6px; }
+    body.app-page #fpl-next .fpl-search { flex: 1 1 60px; min-height: 34px; font-size: 16px; padding: 4px 8px; }
+    body.app-page #fpl-next .fpl-m-btn { flex: none; }
+    body.app-page #fpl-next .fpl-m-btn[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-primary); }
+    body.app-page #fpl-next > .fpl-filters:not(.fpl-m-find) .filter-chip { flex: 1 1 auto; padding-left: 4px; padding-right: 4px; }
+    body.app-page #fpl-next > .fpl-filters .fpl-pager .filter-chip { flex: none; }
+    body.app-page #fpl-list > .fpl-swipe { display: none; }
+    body.app-page #fpl-next > :is(.fpl-team-id, .fpl-team-line, .mt-warn) { flex: none; margin: 0 0 6px; }
+    body.app-page #fpl-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+    body.app-page #fpl-list > .fpl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    body.app-page #fpl-list thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-1); }
+    body.app-page #fpl-list > :is(.fpl-swipe, .show-all) { flex: none; margin: 4px 0 0; }
+
+    /* EFL Fantasy on a phone: the filters, then one part at a time */
+    body.app-page #efl-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    body.app-page #efl-body > .fpl-filters { flex: none; flex-wrap: nowrap; margin: 0 0 6px; gap: 4px; }
+    body.app-page #efl-body > .fpl-filters .filter-chip { min-height: 34px; padding: 4px 8px; }
+    body.app-page #efl-body > .efl-leagues { overflow-x: auto; scrollbar-width: none; }
+    body.app-page #efl-body > .efl-leagues .efl-club { flex: none; max-width: 150px; min-height: 34px; font-size: 16px; }
+    body.app-page #efl-body > .fx-seg { margin-bottom: 6px; }
+    body.app-page #efl-body .fpl-gw-day { display: none; }
+    body.app-page #efl-body .fpl-pager { gap: 4px; }
+    body.app-page #efl-body .fpl-pager .filter-chip { min-width: 34px; padding-left: 0; padding-right: 0; }
+    body.app-page #efl-body .efl-pane[data-on] { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    body.app-page #efl-body .efl-pane > .stats-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; padding-bottom: 4px; }
+    body.app-page #efl-body .efl-pane > .stats-card > * { flex: none; }
+    body.app-page #efl-body .efl-pane .fpl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+    body.app-page #efl-body .efl-pane thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-1); }
+    body.app-page #efl-body .efl-pane .show-all { margin: 4px 0 0; }
+    body.app-page #efl-body .efl-scroll > .stats-card { overflow-y: auto; overscroll-behavior: contain; }
+    body.app-page #efl-body .efl-pane > .stats-card > .mt-pitch { flex: 1 1 auto; min-height: 0; justify-content: space-around; margin-top: 6px; }
+    body.app-page #efl-body .efl-pane .mt-row { gap: 4px; flex-wrap: nowrap; }
+    body.app-page #efl-body .efl-pane .mt-player { min-width: 0; flex: 0 1 108px; }
+    body.app-page #efl-body .efl-pane .mt-bench { justify-content: center; }
+    body.app-page #efl-body .efl-pane .mt-bench .mt-player { max-width: 48%; flex-basis: 48%; }
+
+    /* Fantasy record on a phone: the gameweek, then one part at a time */
+    body.app-page #fantasy-record { flex: 1 1 auto; min-height: 0; min-width: 0; width: 100%; display: flex; flex-direction: column; }
+    body.app-page #fantasy-record .fr-top { display: block; flex: none; }
+    body.app-page #fantasy-record .fr-top .fr-tools { margin-bottom: 6px; }
+    body.app-page #fantasy-record .fr-top select { font-size: 16px; padding: 4px 6px; }
+    body.app-page #fantasy-record .fr-pane .fr-tools:first-child { display: none; }
+    body.app-page #fantasy-record .fr-pane[data-on] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-top: 6px; }
+    body.app-page #fantasy-record .fr-pane > .stats-card { padding-top: 6px; }
+    body.app-page #fantasy-record .fr-players[data-on] { overflow: hidden; display: flex; flex-direction: column; }
+    body.app-page #fantasy-record .fr-players > .stats-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    body.app-page #fantasy-record .fr-players > .stats-card > * { flex: none; margin: 0 0 6px; }
+    body.app-page #fantasy-record .fr-players .fpl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; margin: 0; }
+    body.app-page #fantasy-record .fr-players thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-1); }
+    body.app-page #efl-body .efl-pane .fpl-filters { flex-wrap: nowrap; gap: 4px; }
+    body.app-page #efl-body .efl-pane .fpl-filters .filter-chip { min-height: 34px; padding: 4px 7px; }
+    body.app-page #efl-body .efl-pane .fpl-search { flex: 1 1 70px; min-height: 34px; font-size: 16px; padding: 4px 8px; }
+    .fx-sheet .fpl-price { margin: 4px 0 8px; max-width: none; }
+    .fx-sheet .fx-sheet-done { width: 100%; }
+    .fx-sheet small { background: none; width: auto; }
+}
+
+/* Beat the Model on a phone (agent C): one screen. The round is a strip of chips (every match, its
+   pick or result at a glance) over one match at a time, moved by a swipe, the arrows or a chip, with
+   steppers for the score. Everything else in the game (tables, leagues, rules) scrolls under it */
+.btm-deck { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.btm-strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.btm-chip { width: 100%; min-height: 36px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2px; padding: 0 3px;
+    border: 1px solid var(--border); border-radius: var(--radius-control); background: transparent; color: var(--text-secondary);
+    font: inherit; font-size: 10px; font-weight: 700; font-stretch: 76%; cursor: pointer; touch-action: manipulation; }
+.btm-chip > span { overflow: hidden; white-space: nowrap; text-overflow: clip; }
+.btm-chip > span:first-child { text-align: left; } .btm-chip > span:last-child { text-align: right; }
+.btm-chip > b { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-muted); font-weight: 800; }
+.btm-chip.is-open { border-style: dashed; }
+.btm-chip:is(.is-picked, .is-typed, .is-live) { background: var(--chip-bg); color: var(--text-primary); }
+.btm-chip:is(.is-picked, .is-live) > b { color: var(--text-primary); }
+.btm-chip.is-typed > b { color: var(--text-secondary); }
+.btm-chip.is-done.p3 > b { color: var(--good-text); } .btm-chip.is-done.p1 > b { color: var(--text-primary); }
+.btm-chip.is-shut { opacity: .6; }
+.btm-chip[aria-current="true"] { outline: 2px solid var(--text-primary); outline-offset: -1px; color: var(--text-primary); }
+.btm-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; touch-action: pan-y;
+    border-top: 1px solid var(--gridline); border-bottom: 1px solid var(--gridline); padding: 10px 0; }
+.btm-face { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+.btm-face > .btm-when { font-size: 12px; }
+.btm-face-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.btm-face-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
+.btm-face-side > span { font-size: 16px; font-weight: 800; font-stretch: 76%; line-height: 1.1; overflow-wrap: anywhere; }
+.btm-face-mid { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.btm-face-teams .btm-face-mid:not(:empty) { min-width: 40px; text-align: center; }
+.btm-face-form { display: flex; flex-direction: column; gap: 12px; }
+.btm-steps { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; justify-items: center; }
+.btm-dash { font-size: 22px; color: var(--text-muted); }
+.btm-step { display: flex; align-items: center; gap: 6px; }
+.btm-step button { width: 46px; height: 46px; border: 1px solid var(--border); border-radius: 50%; background: var(--chip-bg); color: var(--text-primary);
+    font: inherit; font-size: 24px; line-height: 1; cursor: pointer; touch-action: manipulation; padding: 0; }
+.btm-step button:disabled { opacity: .35; cursor: default; }
+.btm-step output { min-width: 40px; text-align: center; font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; font-stretch: 76%; }
+.btm-step output.unset { color: var(--text-muted); opacity: .5; }
+.btm-lock { width: 100%; min-height: 48px; }
+.btm-lock:disabled { opacity: .45; cursor: default; }
+.btm-face .btm-line { text-align: center; font-size: 14px; }
+.btm-face-note { text-align: center; }
+.btm-deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
+.btm-deck-nav .filter-chip { min-width: 52px; min-height: 40px; font-size: 14px; }
+.btm-mini { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.btm-mini.ahead { color: var(--good-text); }
+:is(#btm-try, #btm-round):has(> .btm-deck) > .fpl-filters { flex-wrap: nowrap; margin: 4px 0 0; }
+:is(#btm-try, #btm-round):has(> .btm-deck) > .fpl-filters .fpl-pager { margin-left: auto; display: flex; gap: 4px; }
+@media (max-width: 640px) {
+    body.app-page #btm-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+    body.app-page #btm-body > * { flex: none; }
+    body.app-page #btm-body > [role="tabpanel"] { flex: 1 0 auto; display: flex; flex-direction: column; }
+    body.app-page #btm-body :is(#btm-try, #btm-round):has(> .btm-deck) { flex: 1 0 auto; display: flex; flex-direction: column; padding-bottom: 6px; }
+    body.app-page #btm-body .btm-deck { flex: 1 1 auto; }
+    body.app-page #btm-try:has(> .btm-deck) > .stats-label { font-size: 11px; }
+    body.app-page #btm-try:has(> .btm-deck) > .stats-label + .stats-note { display: none; }   /* an intro line: the round says it */
+    body.app-page #btm-try:has(> .btm-deck) .mt-lock { margin-top: 8px; }
+    body.app-page #btm-try:has(> .btm-deck) .mt-lock .mt-btn { flex: 1 1 100%; text-align: center; min-height: 48px; }
+    body.app-page #btm-try:has(> .btm-deck) .mt-lock.btm-sticky { position: static; padding: 0; border: 0; }
+    /* the game's tabs and leagues: one line each, slid sideways */
+    body.app-page :is(#btm-game, #btm-comp) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 4px -8px; padding: 0 8px; }
+    body.app-page :is(#btm-game, #btm-comp) > * { flex: none; }
+    body.app-page #btm-comp .stats-label { display: none; }
+    /* the subscribers' offer: under the round, not over it; signed out, one short block under the round to try */
+    body.app-page #btm-body > [role="tabpanel"] > #btm-lineups-offer { order: 1; }
+    body.app-page #btm-body > #btm-lineups-offer { padding: 6px 0 4px; border-top-width: 1px; }
+    body.app-page #btm-body > #btm-lineups-offer > .stats-note { display: none; }
+    body.app-page #btm-body > #btm-lineups-offer .mt-lock { margin-top: 4px; gap: 4px 12px; }
+    body.app-page #btm-body > #btm-lineups-offer .mt-btn { font-size: 13px; padding: 6px 12px; }
+    body.app-page #btm-body > #btm-lineups-offer .mt-lock > a:not(.mt-btn) { font-size: 12px; color: var(--blue-text); }
+    body.app-page :is(#btm-game, #btm-comp) .filter-chip { min-height: 34px; padding: 4px 10px; }
+    body.app-page #btm-name.stats-note { margin: 0; }
+    body.app-page #btm-name .filter-chip { min-height: 30px; padding: 2px 8px; }
+}
+@media (max-width: 640px) and (max-height: 700px) {
+    .btm-face { gap: 8px; }
+    .btm-face .club-logo-lg { width: 40px; height: 40px; }
+    .btm-step button { width: 42px; height: 42px; }
+    .btm-step output { font-size: 28px; }
+    .btm-chip { min-height: 32px; }
+}
+@media (max-width: 640px) and (min-height: 780px) {
+    .btm-face { gap: 16px; }
+    .btm-face .club-logo-lg { width: 68px; height: 68px; }
+    .btm-face-side > span { font-size: 19px; }
+    .btm-step button { width: 52px; height: 52px; }
+    .btm-step output { font-size: 40px; min-width: 46px; }
+    .btm-chip { min-height: 40px; }
+}

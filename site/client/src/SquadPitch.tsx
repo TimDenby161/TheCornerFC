@@ -1,4 +1,6 @@
-import { useRef, useState, type DragEvent, type MouseEvent } from 'react';
+import { useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { PhonePitch, PhoneStrip, usePhone, type Chip, type Token } from './PhonePitch.tsx';
+import { usePointerDrag } from './pointerDrag.ts';
 import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 
 import { AddPlayer } from './AddPlayer.tsx';
@@ -61,6 +63,16 @@ function starts(p: Member) {
 	return p.starts != null && p.games ? p.starts + '/' + p.games + ' recent league starts' : undefined;
 }
 
+// The phone pitch's lines, top of the screen to the bottom (PhonePitch.tsx)
+const PHONE_BANDS = [['ST'], ['LW', 'LM', 'AM', 'RM', 'RW'], ['CM'], ['LWB', 'LB', 'CB', 'RB', 'RWB'], ['GK', 'Other']];
+type Shown = 'ability' | 'wage' | 'contract' | 'age';
+const monthYear = (expiry?: string) => {
+	if (!expiry) return '—';
+	const [y, m] = expiry.split('-').map(Number);
+	return m ? new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'short' }) + ' ' + String(y).slice(2) : String(y);
+};
+const lock = <svg className="spm-lock" aria-label="Locked" width="9" height="10" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg>;
+
 const flag = (p: Member) => p.flag && <img className="flag" src={`https://flagcdn.com/w40/${p.flag}.png`} alt="" loading="lazy" />;
 
 function Details({ p }: { p: Member }) {
@@ -120,6 +132,15 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const [profiles, setProfiles] = useTargetProfiles(plan);
 	const { lines, selling, away, unknown, departures } = pitch(groups, plan, current, year, years, profiles);
 	const [view, setView] = useState('position');
+	const phone = usePhone();
+	const [shownValue, setShownValue] = useState<Shown>('ability');
+	const [list, setList] = useState<'sell' | 'away'>();
+	const listDialog = useRef<HTMLDialogElement>(null);
+	const menuDialog = useRef<HTMLDialogElement>(null);
+	function showList(which: 'sell' | 'away') {
+		setList(which);
+		listDialog.current?.showModal();
+	}
 	const positions: Record<string, Member[]> = {};
 	for (const [role, list] of Object.entries(byRole(lines, view === 'cover'))) {
 		const group = positions[shown(role)!] ??= [];
@@ -260,6 +281,208 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			</section>;
 		})}</div>;
 	}
+	// The phone: the whole squad on one screen (PhonePitch.tsx). Every token can be dragged by finger
+	// to another position or onto Sell; a tap opens the player's sheet.
+	const everyone = [...Object.values(lines).flat(), ...selling, ...away];
+	const find = (id: string) => everyone.find(p => String(p.id) === id);
+	const finger = usePointerDrag({
+		canDrag: id => { const p = find(id); return !!p && !isAway(p); },
+		onDrop(id, target) {
+			const p = find(id);
+			if (!p || !accepts(p, target)) return;
+			if (target === 'sell') move(p);
+			else reposition(p, target);
+		}
+	});
+	const held = finger.dragging ? find(finger.dragging) : undefined;
+	function open(p: Member) {
+		listDialog.current?.close();
+		select(p);
+		dialog.current?.showModal();
+	}
+	function token(p: Member, role?: string, depth?: boolean): Token {
+		const loanIn = p.loan && !isAway(p);
+		const expires = p.deal?.expiry;
+		const term = loanIn ? 'soon' : !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
+		const value = shownValue === 'wage' ? wage(p) : shownValue === 'age' ? p.age ?? '—'
+			: shownValue === 'contract' ? (loanIn ? 'Loan' : monthYear(expires))
+			: p.locked ? lock : score(p);
+		return {
+			id: p.id, name: p.name, value, term, depth, cover: !!role && role !== 'Other' && role !== shown(p.position),
+			badge: p.retained === 'Renew' ? 'Ext' : p.target || p.retained ? 'Buy' : loanIn ? 'L' : undefined,
+			fixed: isAway(p),
+			aria: [p.name, p.position, 'Age ' + (p.age ?? 'unknown'), 'Ability ' + score(p), contractSummary(p)].filter(Boolean).join(', ')
+		};
+	}
+	function phoneView(sheets: ReactNode) {
+		const groups: Record<string, Token[]> = {};
+		if (view === 'ability') groups.All = ranked.map(p => token(p));
+		else for (const [role, list] of Object.entries(positions)) groups[role] = list.map((p, i) => token(p, role, i >= (need[role] ?? 0)));
+		const chips: Chip[] = [
+			{ key: 'sell', label: 'Sell', count: selling.length, drop: true, accept: !!held && accepts(held, 'sell'), tone: 'sell', tap: () => showList('sell') },
+			{ key: 'away', label: 'Out on loan', count: away.length, tone: 'away', tap: () => showList('away') },
+			...departures.length ? [{ key: 'deals', label: 'Expiring', count: departures.length, tone: 'note' as const, tap: () => dealsDialog.current?.showModal() }] : [],
+			...unknown.length ? [{ key: 'unknown', label: 'Unknown', count: unknown.length, tone: 'note' as const, tap: () => unknownDialog.current?.showModal() }] : []
+		];
+		const saving = !canPlan ? <a href="/account?view=subscribe">Planning: subscribers</a> : status === 'saving' ? 'Saving…'
+			: status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
+			: status === 'conflict' ? 'Unsaved · reload' : status === 'expired' ? 'Unsaved · sign in' : account ? 'Saved' : 'On this device';
+		const shownList = list === 'sell' ? selling : list === 'away' ? away : [];
+		return <div className="sp spm" data-dragging={held ? true : undefined}>
+			<div className="spm-bar">
+				<div role="group" aria-label="Season">{[current, current + 1, current + 2].map(y =>
+					<button key={y} aria-pressed={year === y} aria-label={seasonLabel(y) + (!canPlan && y !== current ? ', for subscribers' : '')}
+						onClick={() => { if (!canPlan && y !== current) { offer(); return; } setYear(y); }}>{String(y).slice(2)}/{String(y + 1).slice(2)}{!canPlan && y !== current && lock}</button>)}</div>
+				<select aria-label="Shown on each player" value={shownValue} onChange={e => setShownValue(e.target.value as Shown)}>
+					<option value="ability">Ability</option>
+					<option value="wage">Wage</option>
+					<option value="contract">Contract</option>
+					<option value="age">Age</option>
+				</select>
+				<button className="spm-more" aria-label="Squad settings" onClick={() => menuDialog.current?.showModal()}>⋯</button>
+			</div>
+			<div className="spm-sum" role="status" data-alert={(canPlan && status !== 'ready') || undefined}>
+				<span><b>{onBooks.length}</b> players</span>
+				<span data-over={reg.listOver || undefined}>{rules.listMax != null ? <>List <b>{reg.listed}/{rules.listMax}</b></> : <>Loans <b>{reg.loans}</b></>}</span>
+				<span><b>~{money(bill.weekly)}</b>/wk</span>
+				{canPlan && <span className="spm-save">{saving}</span>}
+			</div>
+			<PhonePitch bands={view === 'ability' ? [['All']] : PHONE_BANDS} groups={groups} need={view === 'ability' ? {} : need}
+				label={role => role === 'All' ? 'By ability' : role} tap={id => { const p = find(String(id)); if (p) open(p); }}
+				drag={id => finger.dragProps(String(id))} dragging={!!held} accepts={role => !!held && role !== 'All' && role !== 'Other' && accepts(held, role)} />
+			<PhoneStrip chips={chips} dragging={!!held} />
+			<dialog ref={listDialog} className="sp-dialog spm-list" aria-labelledby="spm-list-heading" onClick={closeOutside}>
+				<Shut to={listDialog}/>
+				<h3 id="spm-list-heading">{list === 'sell' ? 'Sell' : 'Out on loan'} · {shownList.length}</h3>
+				{!shownList.length && <p>{list === 'sell' ? 'No one yet. Drag a player onto Sell, or tap one and choose Move to Sell.' : 'No one out on loan.'}</p>}
+				{shownList.map(p => <button key={p.id} className="spm-row" onClick={() => open(p)}>
+					<strong>{p.name} {flag(p)}</strong>
+					<small>{p.position ?? '—'} · Age {p.age ?? '—'} · {p.locked ? 'Locked' : 'Ability ' + score(p)} · {wage(p)}/wk{list === 'away' && p.loan && ' · ' + p.loan.replace('On loan at ', 'at ')}</small>
+				</button>)}
+			</dialog>
+			<dialog ref={menuDialog} className="sp-dialog spm-menu" aria-labelledby="spm-menu-heading" onClick={closeOutside}>
+				<Shut to={menuDialog}/>
+				<h3 id="spm-menu-heading">Squad · {seasonLabel(year)}</h3>
+				<label>Formation
+					<select value={formation} onChange={e => setFormation(e.target.value)}>
+						{formationsFor(usual).map(f => <option key={f} value={f}>{f}{f === usual ? ' (usual)' : ''}</option>)}
+					</select>
+				</label>
+				<label>Show
+					<select value={view} onChange={e => setView(e.target.value)}>
+						<option value="position">By position</option>
+						<option value="cover">All positions (cover)</option>
+						<option value="ability">By ability</option>
+					</select>
+				</label>
+				<div className="spm-buttons">
+					<button className="sp-new" onClick={() => {
+						menuDialog.current?.close();
+						if (!canPlan) { offer(); return; }
+						setPosition(selling.at(-1)?.position ?? '');
+						setAdding(true);
+						addDialog.current?.showModal();
+					}}>+ Sign a player</button>
+					{departures.length > 0 && <button onClick={() => { menuDialog.current?.close(); dealsDialog.current?.showModal(); }}>Expiring contracts &amp; loans ({departures.length})</button>}
+					{unknown.length > 0 && <button onClick={() => { menuDialog.current?.close(); unknownDialog.current?.showModal(); }}>Unknown contracts ({unknown.length})</button>}
+				</div>
+				<dl className="spm-facts">
+					<dt>Players</dt><dd>{onBooks.length}</dd>
+					{rules.listMax != null && <><dt>Squad list (21+{rules.loansCount ? ' and loanees' : ''})</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax}</dd></>}
+					<dt>Loans in</dt><dd data-over={reg.loansOver || undefined}>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</dd>
+					<dt>Wage bill</dt><dd>~{money(bill.weekly)}/wk · {money(bill.yearly)} a year{bill.guessed > 0 && ` · ${bill.guessed} guessed`}</dd>
+					{spent.signings > 0 && <><dt>Signings</dt><dd>{spent.total ? '~' + money(spent.total) : '£0'} · {spent.free}/{spent.signings} free</dd></>}
+				</dl>
+				<div className="spm-key">
+					<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span><span>Unknown</span>
+					<span className="spm-depth">Paler: beyond the {formation} XI</span>
+					{year !== current && <span className="spm-plain">Projected · July {year}</span>}
+				</div>
+				<p className="spm-help">{usual ? `Usually plays ${usual}. ` : ''}Hold a player, then drag him to another position or onto Sell. Tap him for details.</p>
+				<div className="spm-links">
+					<a className="team-link" href={'/club/' + club + '/planner?list=true'}>Contracts list</a>
+					<a className="team-link" href="/club-planner?change=true">Change club</a>
+				</div>
+				<div className="sp-actions"><button onClick={() => menuDialog.current?.close()}>Done</button></div>
+			</dialog>
+			{sheets}
+		</div>;
+	}
+	const sheets = <>
+		<dialog ref={offerDialog} className="sp-dialog" aria-labelledby="sp-offer-heading" onClick={closeOutside}>
+			<Shut to={offerDialog}/>
+			<h3 id="sp-offer-heading">Planning is for subscribers</h3>
+			<p>Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. The current squad, contracts and wages stay free.</p>
+			<div className="sp-actions">
+				<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
+				<button className="sp-shut" onClick={() => offerDialog.current?.close()}>Close</button>
+			</div>
+		</dialog>
+		<dialog ref={addDialog} className="sp-dialog sp-search" aria-label="Add player" onClose={() => setAdding(false)} onClick={closeOutside}>
+			<Shut to={addDialog}/>
+			<button className="sp-shut" onClick={() => addDialog.current?.close()}>Close</button>
+			<h3>Sign for {seasonLabel(year)}</h3>
+			<label>Position on pitch
+				<select value={position} onChange={e => setPosition(e.target.value)}>
+					<option value="">Player’s position</option>
+					{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>
+						{list.map(role => <option key={role}>{role}</option>)}
+					</optgroup>)}
+				</select>
+			</label>
+			{adding && <AddPlayer expanded club={club} position={position} rows={roster} years={years} index={years.indexOf(year)} season={year} add={add}/>}
+		</dialog>
+		<dialog ref={dealsDialog} className="sp-dialog sp-deals" aria-labelledby="sp-deals-heading" onClick={closeOutside}>
+			<Shut to={dealsDialog}/>
+			<h3 id="sp-deals-heading">Expiring contracts &amp; loans · {seasonLabel(year - 1)}</h3>
+			<p>Keep players for {seasonLabel(year)}. New deals run to June {finalEnd} in your plan.</p>
+			{departures.map(departure => {
+				const { player: p, loan, end, planned } = departure;
+				const action = planned ? 'Undo' : loan ? 'Sign permanently' : 'Extend contract';
+				return <div className="sp-deal" key={p.id}>
+					<div><strong>{p.name}</strong> · {p.position ?? '—'}
+						<small>{loan ? p.loan : 'Contract ended ' + end}</small>
+						{planned && <small role="status">{loan ? 'Signed' : 'Extended'} to {planned}</small>}
+					</div>
+					<button aria-label={action + ' · ' + p.name} onClick={() => {
+						save(planned ? undoDeal(plan, p.id) : retain(plan, departure, year, finalEnd));
+						show(undefined);
+					}}>{action}</button>
+				</div>;
+			})}
+			<div className="sp-actions"><button onClick={() => dealsDialog.current?.close()}>Done</button></div>
+		</dialog>
+		<dialog ref={unknownDialog} className="sp-dialog" aria-label="Unknown contracts" onClick={closeOutside}>
+			<Shut to={unknownDialog}/>
+			<h3>Contract dates unavailable</h3>
+			<p>These players are left out of the projection for {seasonLabel(year)}.</p>
+			{unknown.map(p => <p key={p.id}>{p.position} · {p.name}</p>)}
+			<button className="sp-shut" onClick={() => unknownDialog.current?.close()}>Close</button>
+		</dialog>
+		<dialog className="sp-dialog" ref={dialog} onClose={() => select(undefined)} onClick={closeOutside}>
+			{selected && <>
+				<Shut to={dialog}/>
+				<div className="sp-info"><Details p={selected}/></div>
+				{!isAway(selected) && <label className="sp-move">Position
+					<select value={listed(selected) ? '' : selected.position ?? ''} onChange={e => {
+						reposition(selected, e.target.value);
+						dialog.current?.close();
+					}}>
+						{(listed(selected) || !selected.position) && <option value="" disabled>{listed(selected) ? 'Selling · choose to keep' : 'Choose position'}</option>}
+						{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>
+							{list.map(role => <option key={role}>{role}</option>)}
+						</optgroup>)}
+					</select>
+				</label>}
+				<div className="sp-actions">
+					{!selected.loan && <button className="cp-switch" onClick={() => move(selected)}>{selected.retained === 'Renew' ? 'Undo extension' : selected.retained || selected.target ? 'Remove signing' : listed(selected) ? 'Return to pitch' : 'Move to Sell'}</button>}
+					{selected.id > 0 && <a className="team-link" href={'/player/' + selected.id}>Profile</a>}
+					<button className="sp-shut" onClick={() => dialog.current?.close()}>Close</button>
+				</div>
+			</>}
+		</dialog>
+	</>;
+	if (phone) return phoneView(sheets);
 	return <div className="sp">
 		<div className="sp-tools">
 			<label className="sp-formation">Formation
@@ -333,77 +556,6 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				</section>
 			</aside>
 		</div>
-		<dialog ref={offerDialog} className="sp-dialog" aria-labelledby="sp-offer-heading" onClick={closeOutside}>
-			<Shut to={offerDialog}/>
-			<h3 id="sp-offer-heading">Planning is for subscribers</h3>
-			<p>Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. The current squad, contracts and wages stay free.</p>
-			<div className="sp-actions">
-				<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
-				<button className="sp-shut" onClick={() => offerDialog.current?.close()}>Close</button>
-			</div>
-		</dialog>
-		<dialog ref={addDialog} className="sp-dialog sp-search" aria-label="Add player" onClose={() => setAdding(false)} onClick={closeOutside}>
-			<Shut to={addDialog}/>
-			<button className="sp-shut" onClick={() => addDialog.current?.close()}>Close</button>
-			<h3>Sign for {seasonLabel(year)}</h3>
-			<label>Position on pitch
-				<select value={position} onChange={e => setPosition(e.target.value)}>
-					<option value="">Player’s position</option>
-					{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>
-						{list.map(role => <option key={role}>{role}</option>)}
-					</optgroup>)}
-				</select>
-			</label>
-			{adding && <AddPlayer expanded club={club} position={position} rows={roster} years={years} index={years.indexOf(year)} season={year} add={add}/>}
-		</dialog>
-		<dialog ref={dealsDialog} className="sp-dialog sp-deals" aria-labelledby="sp-deals-heading" onClick={closeOutside}>
-			<Shut to={dealsDialog}/>
-			<h3 id="sp-deals-heading">Expiring contracts &amp; loans · {seasonLabel(year - 1)}</h3>
-			<p>Keep players for {seasonLabel(year)}. New deals run to June {finalEnd} in your plan.</p>
-			{departures.map(departure => {
-				const { player: p, loan, end, planned } = departure;
-				const action = planned ? 'Undo' : loan ? 'Sign permanently' : 'Extend contract';
-				return <div className="sp-deal" key={p.id}>
-					<div><strong>{p.name}</strong> · {p.position ?? '—'}
-						<small>{loan ? p.loan : 'Contract ended ' + end}</small>
-						{planned && <small role="status">{loan ? 'Signed' : 'Extended'} to {planned}</small>}
-					</div>
-					<button aria-label={action + ' · ' + p.name} onClick={() => {
-						save(planned ? undoDeal(plan, p.id) : retain(plan, departure, year, finalEnd));
-						show(undefined);
-					}}>{action}</button>
-				</div>;
-			})}
-			<div className="sp-actions"><button onClick={() => dealsDialog.current?.close()}>Done</button></div>
-		</dialog>
-		<dialog ref={unknownDialog} className="sp-dialog" aria-label="Unknown contracts" onClick={closeOutside}>
-			<Shut to={unknownDialog}/>
-			<h3>Contract dates unavailable</h3>
-			<p>These players are left out of the projection for {seasonLabel(year)}.</p>
-			{unknown.map(p => <p key={p.id}>{p.position} · {p.name}</p>)}
-			<button className="sp-shut" onClick={() => unknownDialog.current?.close()}>Close</button>
-		</dialog>
-		<dialog className="sp-dialog" ref={dialog} onClose={() => select(undefined)} onClick={closeOutside}>
-			{selected && <>
-				<Shut to={dialog}/>
-				<div className="sp-info"><Details p={selected}/></div>
-				{!isAway(selected) && <label className="sp-move">Position
-					<select value={listed(selected) ? '' : selected.position ?? ''} onChange={e => {
-						reposition(selected, e.target.value);
-						dialog.current?.close();
-					}}>
-						{(listed(selected) || !selected.position) && <option value="" disabled>{listed(selected) ? 'Selling · choose to keep' : 'Choose position'}</option>}
-						{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>
-							{list.map(role => <option key={role}>{role}</option>)}
-						</optgroup>)}
-					</select>
-				</label>}
-				<div className="sp-actions">
-					{!selected.loan && <button className="cp-switch" onClick={() => move(selected)}>{selected.retained === 'Renew' ? 'Undo extension' : selected.retained || selected.target ? 'Remove signing' : listed(selected) ? 'Return to pitch' : 'Move to Sell'}</button>}
-					{selected.id > 0 && <a className="team-link" href={'/player/' + selected.id}>Profile</a>}
-					<button className="sp-shut" onClick={() => dialog.current?.close()}>Close</button>
-				</div>
-			</>}
-		</dialog>
+		{sheets}
 	</div>;
 }

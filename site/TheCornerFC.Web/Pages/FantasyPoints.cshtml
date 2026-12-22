@@ -3,6 +3,7 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Fantasy points · The Corner FC";
+    ViewData["AppPage"] = true;   // one screen on a phone
     // what anyone sees before the browser has asked for the points (FantasyPointsPage.tsx): the
     // points themselves are never written here
     var signedIn = Visitor.Of(HttpContext).SignedIn;

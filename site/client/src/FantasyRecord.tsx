@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { RecordRow, RecordWeek, TeamDoc } from '../../../web/src/lib/fantasy.ts';
-import { OwnerGate, Scroll } from './FantasyParts.tsx';
+import { OwnerGate, Pane, Scroll, Segments } from './FantasyParts.tsx';
 import { useOwner } from './owner.ts';
 import { benchmark, benchAlternative, difference, historyFor, learning, scores, type Advice } from './review.ts';
 
@@ -25,15 +25,23 @@ function RecordView({ team, record }: { team: TeamDoc; record: NonNullable<TeamD
 	const feedback = learning(history, results);
 	const week = record.weeks.find(w => w.gw === gw)!;
 	const advice = history.find(a => a.gw === gw);
+	// a phone shows one part at a time (the segments); a wider screen all of them
+	const [tab, setTab] = useState<'summary' | 'moves' | 'players'>('summary');
+	const tools = <div className="fr-tools"><label>Gameweek <select value={gw} onChange={e => select(Number(e.target.value))}>
+		{record.weeks.map(w => <option key={w.gw} value={w.gw}>GW{w.gw} · {w.final ? 'Final' : 'Pending'}</option>)}
+	</select></label><a className="team-link" href="/transfer-planner">Transfer planner</a></div>;
 	return <>
+		<div className="fr-top">{tools}
+			<Segments label="Fantasy record" value={tab} onChange={setTab} tabs={[['summary', 'Forecasts'], ['moves', 'Transfers'], ['players', 'Players']] as const} /></div>
+		<Pane name="summary" on={tab === 'summary'} className="fr-pane">
 		<section className="stats-card">
-			<div className="fr-tools"><label>Gameweek <select value={gw} onChange={e => select(Number(e.target.value))}>
-				{record.weeks.map(w => <option key={w.gw} value={w.gw}>GW{w.gw} · {w.final ? 'Final' : 'Pending'}</option>)}
-			</select></label><a className="team-link" href="/transfer-planner">Transfer planner</a></div>
+			{tools}
 			<p className="stats-note">{record.model} · Last forecast before the deadline, saved {new Date(week.captured).toLocaleString('en-GB')}. Up to 12 gameweeks shown.</p>
 			{!week.final && <p role="status">Waiting for final scores. Missing results stay blank.</p>}
 			<Summary weeks={record.weeks} selected={gw} />
 		</section>
+		</Pane>
+		<Pane name="moves" on={tab === 'moves'} className="fr-pane">
 		<section className="stats-card">
 			<h2 className="stats-label">Transfers &amp; bench · GW{gw}</h2>
 			{advice ? <Review advice={advice} week={week} results={results} /> :
@@ -42,7 +50,10 @@ function RecordView({ team, record }: { team: TeamDoc; record: NonNullable<TeamD
 				{feedback.caution ? ' The planner now needs an extra ' + feedback.caution.toFixed(2) + ' points per optional transfer.' :
 					' No extra margin. It takes at least three sets, losses in a majority and an overall loss to raise the threshold.'}</p>
 		</section>
+		</Pane>
+		<Pane name="players" on={tab === 'players'} className="fr-pane fr-players">
 		<Players key={gw} week={week} />
+		</Pane>
 	</>;
 }
 

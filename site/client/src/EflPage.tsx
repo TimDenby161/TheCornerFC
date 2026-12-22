@@ -7,7 +7,7 @@ import { codeOf, EFL_CLUB_PARTS, EFL_LEAGUE_SHORT, EFL_PARTS, EFL_SHOWN, eflClub
 	oppCode, partLines, predRows, signed, statusTag, teamOf, versus, type ClubCell, type EflView, type FantasyPlayer, type Gameweek, type PredDoc } from '../../../web/src/lib/fantasy.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { Crest } from './Crest.tsx';
-import { day, FantasyWho, OwnerGate, Scroll, useFrozenColumns } from './FantasyParts.tsx';
+import { day, FantasyWho, OwnerGate, Pane, Scroll, Segments, useFrozenColumns } from './FantasyParts.tsx';
 import { askKnown, useOwner, type Owner } from './owner.ts';
 
 const range = (g: Gameweek) => `${day(g.start + 'T12:00:00')} – ${day(g.end + 'T12:00:00')}`;
@@ -34,6 +34,8 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 	const [v, setV] = useState<Omit<EflView, 'gw'>>({ pos: 'all', league: 'all', club: 'all', q: '', sort: 'xp', mode: 'gw' });
 	const [gwPicked, setGwPicked] = useState<number | null>(null);
 	const [all, setAll] = useState(false), [clubsAll, setClubsAll] = useState(false), [open, setOpen] = useState<number | null>(null);
+	// a phone shows one part at a time (the segments); a wider screen all of them
+	const [tab, setTab] = useState<'team' | 'players' | 'clubs' | 'about'>('team');
 	const change = (c: Partial<EflView>) => { setV((x) => ({ ...x, ...c })); setAll(false); };
 	const gw = Math.max(0, Math.min(gwPicked ?? next, gws.length - 1));
 	const view = useMemo<EflView>(() => ({ ...v, gw }), [v, gw]);
@@ -67,11 +69,11 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.mode === k} onClick={() => change({ mode: k, ...(k !== 'gw' ? { sort: 'xp' as const } : {}) })}>{label}</button>)}
 			{one
 				? <span className="fpl-pager"><button type="button" className="filter-chip" aria-label="Previous gameweek" disabled={gw === 0} onClick={() => setGwPicked(gw - 1)}>◀</button>
-					<span className="fpl-span">GW{gws[gw].id} · {range(gws[gw])}</span>
+					<span className="fpl-span">GW{gws[gw].id}<span className="fpl-gw-day"> · {range(gws[gw])}</span></span>
 					<button type="button" className="filter-chip" aria-label="Next gameweek" disabled={gw === gws.length - 1} onClick={() => setGwPicked(gw + 1)}>▶</button></span>
 				: <span className="fpl-span">GW{span[0]}–{span[span.length - 1]}</span>}
 		</div>
-		<div className="fpl-filters">
+		<div className="fpl-filters efl-leagues">
 			{[['all', 'All leagues'], ...Object.entries(d.leagues || {})].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.league === k} onClick={() => { change({ league: k, club: 'all' }); setClubsAll(false); }}>{label}</button>)}
 			<select id="efl-club" className="efl-club" aria-label="Club" value={v.club} onChange={(e) => { change({ club: e.currentTarget.value }); setClubsAll(false); }}>
@@ -79,7 +81,9 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 				{clubChoices.map(([id, n]) => <option key={id} value={id}>{n}</option>)}
 			</select>
 		</div>
+		<Segments label="EFL Fantasy" value={tab} onChange={setTab} tabs={[['team', 'Team'], ['players', 'Players'], ['clubs', 'Clubs'], ['about', 'Scoring']] as const} />
 
+		<Pane name="team" on={tab === 'team'} className="efl-pane">
 		{best && g0 && <div className="stats-card">
 			<div className="stats-label">Suggested team · GW{g0.id} ({range(g0)}) · {(best.total + best.clubs.reduce((a, r) => a + r.xp, 0)).toFixed(1)} expected points</div>
 			<div className="mt-pitch">
@@ -99,7 +103,9 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 			<div className="stats-note">{best.formation}, at most two players from a club, captain (C) on the most expected points.
 				{' '}{v.league === 'all' ? '' : `Only ${d.leagues?.[v.league]}. `}It doesn't know how many of your five picks of each club you've used.</div>
 		</div>}
+		</Pane>
 
+		<Pane name="players" on={tab === 'players'} className="efl-pane">
 		<div className="stats-card">
 			<div className="stats-label">Predicted points</div>
 			<div className="fpl-filters">
@@ -134,7 +140,9 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 			</Scroll>
 			{rows.length > EFL_SHOWN && <button type="button" className="show-all" id="efl-more" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>}
 		</div>
+		</Pane>
 
+		<Pane name="clubs" on={tab === 'clubs'} className="efl-pane">
 		<div className="stats-card">
 			<div className="stats-label">Club picks</div>
 			<Scroll>
@@ -157,7 +165,9 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 			</Scroll>
 			{clubs.length > 12 && <button type="button" className="show-all" id="efl-clubs-more" onClick={() => setClubsAll(!clubsAll)}>{clubsAll ? 'Show fewer' : `Show all ${clubs.length}`}</button>}
 		</div>
+		</Pane>
 
+		<Pane name="about" on={tab === 'about'} className="efl-pane efl-scroll">
 		<div className="stats-card"><div className="stats-note">
 			Points use Fantasy EFL's scoring. Everyone: 1 for playing, 2 for 60 minutes, 3 an assist, 5 a hat-trick, −3 a missed penalty, −1 a yellow and −3 a red.
 			Goals: 10 goalkeeper, 7 defender, 6 midfielder, 5 forward. Goalkeepers and defenders: 5 a clean sheet (60+ minutes), −1 per 2 conceded; goalkeepers 2 per 3 saves and 5 a penalty save.
@@ -169,5 +179,6 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 			<br /><br />Positions marked * are guessed from match data and may not match Fantasy EFL's; corrected ones have no mark.
 			Gameweeks run Thursday to Wednesday, numbered from the season's first week, so check the numbers against the game. Predictions further ahead assume today's form and fitness.
 			This is {d.model}, not yet tested against real Fantasy EFL scores: a guide, not a pick list. Click a player's points to see where they come from.</div></div>
+		</Pane>
 	</>;
 }

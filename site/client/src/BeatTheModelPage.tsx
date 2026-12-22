@@ -14,6 +14,9 @@ import { Crest } from './Crest.tsx';
 import { LocalTime } from './LocalTime.tsx';
 import { RoundCard } from './RoundCard.tsx';
 import { XiBoard, XiPicker } from './XiPicker.tsx';
+// the phone's one-match-at-a-time round (Deck, at the foot)
+import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react';
+import { crestInitials } from '../../../web/src/lib/site.ts';
 
 const UNREACHABLE = "Couldn't reach the database just now.";
 async function ask<T>(path: string, body?: unknown): Promise<T | { ok: false; error: string }> {
@@ -155,6 +158,8 @@ function writeDraft(d: Draft) {
 
 function Preview() {
 	const [p, setP] = useState<BtmPreview | null>(null);
+	const narrow = useNarrow();                                // a phone: one match at a time (Deck)
+	const [at, setAt] = useState<number | null>(null);         // the match shown there
 	const [boxes, setBoxes] = useState<Record<string, [string, string]>>(() =>
 		Object.fromEntries(Object.entries(readDraft()).map(([k, [h, a]]) => [k, [String(h), String(a)]])));
 	useEffect(() => { void ask<BtmPreview>('/btm/preview').then(setP); }, []);
@@ -177,12 +182,41 @@ function Preview() {
 		writeDraft(keep);
 		return next;
 	});
+	// a stepper touched makes the match a score: the other side starts at 0
+	const stepTo = (id: number, side: 0 | 1, text: string) => {
+		const [h, a] = boxes[String(id)] || ['', ''];
+		if (at === null) setAt(shown);     // the match stays put while its score is set
+		type(id, side, text);
+		if ((side === 0 ? a : h) === '') type(id, side === 0 ? 1 : 0, '0');
+	};
+	const deck = narrow && !!p?.ok && open.length > 0;
+	const shown = deck ? Math.min(at ?? Math.max(0, open.findIndex((m) => !done[String(m.id)])), open.length - 1) : 0;
 	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
 	return <div className="stats-card" id="btm-try">
 		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round}: have a go` : 'This round'}</div>
 		<div className="stats-note">Predict every Premier League score and try to beat our model. No account needed to start: type your scores below.</div>
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
+			: deck ? <Deck index={shown} setIndex={setAt} label={`Round ${p.round ?? ''} matches`}
+				chips={open.map((m) => {
+					const d = done[String(m.id)];
+					return { home: team(m.home), away: team(m.away), mid: d ? `${d[0]}–${d[1]}` : 'v', cls: d ? 'is-picked' : 'is-open' };
+				})}>
+				{(() => {
+					const m = open[shown];
+					const [h, a] = boxes[String(m.id)] || ['', ''];
+					return <div className="btm-face" data-fixture={m.id} key={m.id}>
+						<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
+						<FaceTeams home={m.home} away={m.away} homeName={team(m.home)} awayName={team(m.away)} />
+						<div className="btm-steps">
+							<Stepper value={h} label={`${team(m.home)} goals`} set={(v) => stepTo(m.id, 0, v)} />
+							<span className="btm-dash">–</span>
+							<Stepper value={a} label={`${team(m.away)} goals`} set={(v) => stepTo(m.id, 1, v)} />
+						</div>
+						<div className="stats-note btm-face-note">{done[String(m.id)] ? 'Kept on this phone until you create your free account.' : 'Tap + and − to set your score.'}</div>
+					</div>;
+				})()}
+			</Deck>
 			: <div className="btm-list">
 				{open.length ? open.map((m) => {
 					const [h, a] = boxes[String(m.id)] || ['', ''];
@@ -658,9 +692,45 @@ function Name({ name, onSaved }: { name: string | null; onSaved: (name: string) 
 }
 
 function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | null; comp: number; step: (by: number) => void; put: (m: BtmMatch) => void }) {
+	const narrow = useNarrow();
 	const ms = round.matches || [];
 	const score = roundScore(ms);
 	const team = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
+	// on a phone: one match at a time, the round as a strip above it; the scores being set are kept
+	// here, so moving between matches doesn't lose them
+	const [typed, setTyped] = useState<Record<number, [string, string]>>({});
+	const [at, setAt] = useState<number | null>(null);
+	const deck = narrow && ms.length > 0;
+	const now = Date.now();
+	const first = ms.findIndex((m) => matchState(m, now) === 'open');
+	const shown = Math.min(at ?? Math.max(0, first), ms.length - 1);
+	const nextOpen = (from: number, list: BtmMatch[]) => {
+		for (let k = 1; k <= list.length; k++) { const j = (from + k) % list.length; if (matchState(list[j], Date.now()) === 'open') return j; }
+		return from;
+	};
+	const turn = (by: number) => { setAt(null); setTyped({}); step(by); };
+	if (deck) return <div className="stats-card" id="btm-round">
+		<div className="fpl-filters">
+			<span className="stats-label">{n ? `${compName(comp)} round ${n}` : 'No round to play yet'}</span>
+			{score.marked > 0 && <span className={`btm-mini${score.you > score.model ? ' ahead' : ''}`} title={scoreHeadline(score)}>You <b>{score.you}</b> · Model <b>{score.model}</b></span>}
+			{n && <span className="fpl-pager">
+				<button type="button" className="filter-chip" aria-label="Previous round" disabled={n <= 1} onClick={() => turn(-1)}>◀</button>
+				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= compRounds(comp)} onClick={() => turn(1)}>▶</button></span>}
+		</div>
+		<Deck index={shown} setIndex={setAt} label={n ? `Round ${n} matches` : 'Matches'}
+			chips={ms.map((m) => {
+				const st = matchState(m, now);
+				const t = typed[m.id];
+				const mid = st === 'done' || st === 'live' ? `${m.hg ?? 0}–${m.ag ?? 0}` : m.pick ? `${m.pick[0]}–${m.pick[1]}` : st === 'off' ? 'P' : t && t[0] !== '' ? `${t[0]}–${t[1]}` : 'v';
+				const cls = st === 'done' ? `is-done${m.points != null ? ` p${m.points}` : ''}` : st === 'live' ? 'is-live' : m.pick ? 'is-picked' : st === 'open' ? (t ? 'is-typed' : 'is-open') : 'is-shut';
+				return { home: team(m.home), away: team(m.away), mid, cls };
+			})}>
+			<MatchRow key={ms[shown].id} m={ms[shown]} home={team(ms[shown].home)} away={team(ms[shown].away)} card
+				value={typed[ms[shown].id]} setValue={(v) => setTyped((x) => ({ ...x, [ms[shown].id]: v }))}
+				put={(m) => { put(m); setAt(nextOpen(shown, ms.map((y) => (y.id === m.id ? m : y)))); }} />
+		</Deck>
+		<div className="stats-note btm-face-note">A pick is final once saved, and you'll see the model's score straight away. Picks close at kick-off.</div>
+	</div>;
 	return <div className="stats-card" id="btm-round">
 		<div className="fpl-filters">
 			<span className="stats-label">{n ? `${compName(comp)} round ${n}` : 'No round to play yet'}</span>
@@ -679,9 +749,15 @@ function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | nul
 	</div>;
 }
 
-function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: string; put: (m: BtmMatch) => void }) {
+function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: BtmMatch; home: string; away: string; put: (m: BtmMatch) => void;
+	card?: boolean; value?: [string, string]; setValue?: (v: [string, string]) => void }) {
 	const state = matchState(m, Date.now());
-	const [h, setH] = useState(''), [a, setA] = useState('');
+	// the boxes' text: the card's is kept by the round (value, setValue), the list's here
+	const [own, setOwn] = useState<[string, string]>(['', '']);
+	const [h, a] = setValue ? value ?? ['', ''] : own;
+	const set = setValue ?? setOwn;
+	const setH = (v: string) => set([v, a]);
+	const setA = (v: string) => set([h, v]);
 	const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
 	const save = async () => {
 		const hg = goals(h), ag = goals(a);
@@ -698,6 +774,32 @@ function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: str
 		<div className={`btm-side ${cls}`}><Crest id={id} name={name} href={pageHref('club', id)} />
 			<span title={name}><span className="nm-full">{name}</span><span className="nm-short">{CLUB_SHORT[id] || name}</span></span></div>;
 	const pts = (n: number | null) => n != null && <> <span className={`btm-pts p${n}`}>{pointsText(n)}</span></>;
+	const when = state === 'done' ? 'Full time' : state === 'live' || state === 'missed' ? 'Kicked off' : state === 'off' ? 'Postponed'
+		: <><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></>;
+	const lines = (m.pick || m.model) && <div className="btm-line">
+		{m.pick ? <>You <b>{m.pick[0]}–{m.pick[1]}</b>{pts(m.points)}</> : 'No pick'}
+		{m.model && <> · Model <b>{m.model.replace('-', '–')}</b>{pts(m.model_points)}</>}
+	</div>;
+	// a phone's card: the match large, steppers for the score (a touched side makes the other 0)
+	if (card) {
+		const stepTo = (side: 0 | 1, v: string) => set(side === 0 ? [v, a === '' ? '0' : a] : [h === '' ? '0' : h, v]);
+		const ready = goals(h) !== null && goals(a) !== null;
+		return <div className="btm-face" data-fixture={m.id}>
+			<div className="btm-when">{when}</div>
+			<FaceTeams home={m.home} away={m.away} homeName={home} awayName={away}
+				score={state === 'done' || state === 'live' ? `${m.hg ?? 0}–${m.ag ?? 0}` : null} />
+			{state === 'open' && <form className="btm-face-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+				<div className="btm-steps">
+					<Stepper value={h} label={`${home} goals`} set={(v) => stepTo(0, v)} />
+					<span className="btm-dash">–</span>
+					<Stepper value={a} label={`${away} goals`} set={(v) => stepTo(1, v)} />
+				</div>
+				<button type="submit" className="mt-btn btm-lock" disabled={busy || !ready}>{ready ? `Lock in ${h}–${a}` : 'Set your score'}</button>
+			</form>}
+			{lines}
+			{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
+		</div>;
+	}
 	return <div className="btm-match" data-fixture={m.id}>
 		{side(m.home, home, 'home')}
 		<div className="btm-mid">{state === 'done' || state === 'live'
@@ -711,12 +813,8 @@ function MatchRow({ m, home, away, put }: { m: BtmMatch; home: string; away: str
 				<input inputMode="numeric" maxLength={2} value={a} aria-label={`${away} goals`} onChange={(e) => setA(e.currentTarget.value)} />
 				<button type="submit" className="mt-btn btm-save" disabled={busy}>Lock in</button>
 			</form>}
-			<div className="btm-when">{state === 'done' ? 'Full time' : state === 'live' || state === 'missed' ? 'Kicked off' : state === 'off' ? 'Postponed'
-				: <><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></>}</div>
-			{(m.pick || m.model) && <div className="btm-line">
-				{m.pick ? <>You <b>{m.pick[0]}–{m.pick[1]}</b>{pts(m.points)}</> : 'No pick'}
-				{m.model && <> · Model <b>{m.model.replace('-', '–')}</b>{pts(m.model_points)}</>}
-			</div>}
+			<div className="btm-when">{when}</div>
+			{lines}
 			{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 		</div>
 	</div>;
@@ -887,5 +985,65 @@ function CompSwitch({ comp, setComp }: { comp: number; setComp: (c: number) => v
 	return <div className="fpl-filters" id="btm-comp" role="group" aria-label="League">
 		<span className="stats-label">League</span>
 		{COMPS.map(([c, name]) => <button type="button" key={c} className="filter-chip" aria-pressed={comp === c} onClick={() => setComp(c)}>{name}</button>)}
+	</div>;
+}
+
+// ---- On a phone (owner, 2026-12-22: a page like this fits one screen): the round as a strip of
+// chips, every match at a glance, and one match at a time below it, moved by a swipe, the arrows or
+// a chip. Wider screens keep the list ----
+const NARROW = '(max-width: 640px)';
+function useNarrow(): boolean {
+	const [narrow, setNarrow] = useState(() => typeof matchMedia === 'function' && matchMedia(NARROW).matches);
+	useEffect(() => {
+		if (typeof matchMedia !== 'function') return;
+		const q = matchMedia(NARROW);
+		const f = () => setNarrow(q.matches);
+		f();
+		q.addEventListener('change', f);
+		return () => q.removeEventListener('change', f);
+	}, []);
+	return narrow;
+}
+
+type Chip = { home: string; away: string; mid: string; cls: string };
+function Deck({ chips, index, setIndex, label, children }: { chips: Chip[]; index: number; setIndex: (i: number) => void; label: string; children: ReactNode }) {
+	const [press] = useState<{ current: { x: number; y: number; id: number } | null }>(() => ({ current: null }));   // the finger down, for a swipe
+	const go = (i: number) => setIndex(Math.max(0, Math.min(chips.length - 1, i)));
+	const down = (e: ReactPointerEvent) => { press.current = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
+	const up = (e: ReactPointerEvent) => {
+		const p = press.current;
+		press.current = null;
+		if (!p || p.id !== e.pointerId) return;
+		const dx = e.clientX - p.x, dy = e.clientY - p.y;
+		if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + (dx < 0 ? 1 : -1));
+	};
+	return <div className="btm-deck">
+		<ol className="btm-strip" aria-label={label}>
+			{chips.map((c, i) => <li key={i}><button type="button" className={`btm-chip ${c.cls}`} aria-current={i === index ? 'true' : undefined}
+				aria-label={`${c.home} ${c.mid} ${c.away}`} onClick={() => go(i)}>
+				<span>{crestInitials(c.home, true)}</span><b>{c.mid}</b><span>{crestInitials(c.away, true)}</span></button></li>)}
+		</ol>
+		<div className="btm-card" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; }}>{children}</div>
+		<div className="btm-deck-nav">
+			<button type="button" className="filter-chip" aria-label="Previous match" disabled={index <= 0} onClick={() => go(index - 1)}>◀</button>
+			<span aria-live="polite">Match {index + 1} of {chips.length}</span>
+			<button type="button" className="filter-chip" aria-label="Next match" disabled={index >= chips.length - 1} onClick={() => go(index + 1)}>▶</button>
+		</div>
+	</div>;
+}
+
+function FaceTeams({ home, away, homeName, awayName, score = null }: { home: number; away: number; homeName: string; awayName: string; score?: string | null }) {
+	const side = (id: number, name: string) => <div className="btm-face-side">
+		<Crest id={id} name={name} href={pageHref('club', id)} size="club-logo-lg" /><span>{name}</span></div>;
+	return <div className="btm-face-teams">{side(home, homeName)}<b className="btm-face-mid">{score ?? 'v'}</b>{side(away, awayName)}</div>;
+}
+
+// a score of 0 to 20 by taps: no keyboard over the match
+function Stepper({ value, set, label }: { value: string; set: (v: string) => void; label: string }) {
+	const n = goals(value);
+	return <div className="btm-step" role="group" aria-label={label}>
+		<button type="button" aria-label={`${label}: one fewer`} disabled={n === 0} onClick={() => set(String(Math.max(0, (n ?? 1) - 1)))}>−</button>
+		<output className={n === null ? 'unset' : undefined} aria-live="polite">{n ?? 0}</output>
+		<button type="button" aria-label={`${label}: one more`} disabled={n === 20} onClick={() => set(String(Math.min(20, (n ?? 0) + 1)))}>+</button>
 	</div>;
 }

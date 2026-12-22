@@ -38,7 +38,7 @@
     <link rel="stylesheet" href="/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
-<body data-tab="@tab" data-tz="@visitor.Zone.Tz" data-uk-time="@(visitor.Zone.UkTime ? "1" : "0")">
+<body class="@(ViewData["AppPage"] is true ? "app-page" : null)" data-tab="@tab" data-tz="@visitor.Zone.Tz" data-uk-time="@(visitor.Zone.UkTime ? "1" : "0")">
 @if (!Env.IsProduction)
 {
     <p id="staging-strip">Staging: test data, not the live site</p>

@@ -5,6 +5,7 @@
     // Its data is never written here: the browser asks for the team (/fantasy/team, or the owner's own
     // through /fantasy/data) and the points (/fantasy/points). Drawn here is only what anyone sees first.
     ViewData["Title"] = "Transfer planner · The Corner FC";
+    ViewData["AppPage"] = true;   // one screen on a phone
     ViewData["TabHead"] = TabHead.For("Transfer planner", "myteam");
     var visitor = Visitor.Of(HttpContext);
 }

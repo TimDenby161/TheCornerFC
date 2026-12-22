@@ -3,6 +3,7 @@
 @using System.Text.Json
 @{
     ViewData["Title"] = "Beat the Model · The Corner FC";
+    ViewData["AppPage"] = true;   // one screen on a phone: the round a match at a time
     // the game itself is drawn by the browser (BeatTheModelPage.tsx), asking /btm/* as the visitor
     var signedIn = Visitor.Of(HttpContext).SignedIn;
 }

@@ -178,14 +178,35 @@ try {
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 	await run(`document.querySelector('.mt-preview').scrollIntoView()`);
 	await until(`document.elementFromPoint(30, 220)?.closest('.mt-pitch') != null`);
-	check('formation fits a phone', await run(`[...document.querySelectorAll('.mt-preview .mt-row, .mt-weeks')].every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= 375)`));
+	check('formation fits a phone', await run(`[...document.querySelectorAll('.mt-preview .mt-row, .mt-m-bar')].every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= 375)`));
+	// one screen: all fifteen in view, nothing scrolls as a page
+	check('phone: the whole squad on one screen', await run(`(() => { const ps = [...document.querySelectorAll('.mt-m .mt-pitch .mt-player, .mt-m .mt-bench .mt-player')]; return ps.length === 15 && ps.every((e) => e.getBoundingClientRect().bottom <= innerHeight) && document.scrollingElement.scrollHeight <= innerHeight + 1; })()`));
 	if (shots) writeFileSync(`${shots}/planner-phone.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
 	for (const [from, to, gw] of [[285, 90, 9], [90, 285, 8]]) {
 		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 240 }] });
 		await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to, y: 240 }] });
 		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-		check(`swipe to GW${gw}`, await until(`document.querySelector('.mt-summary').textContent.includes('GW${gw}')`));
+		check(`swipe to GW${gw}`, await until(`document.querySelector('.mt-m-gw b').textContent === 'GW${gw}'`));
 	}
+	// a finger held on a bench player, then dragged onto a starter: the two swap (pointerDrag.ts)
+	const at = (sel) => run(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+	const benchId = await run(`[...document.querySelectorAll('.mt-m .mt-bench .mt-player')][1].dataset.drop`);
+	await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: (await at(`[data-drop="${benchId}"]`))[0], y: (await at(`[data-drop="${benchId}"]`))[1] }] });
+	await sleep(300);
+	const lit = await run(`document.querySelectorAll('.mt-m .mt-player.mt-can').length`);
+	const target = await run(`document.querySelector('.mt-m .mt-pitch .mt-player.mt-can')?.dataset.drop || ''`);
+	if (target) { const [x, y] = await at(`[data-drop="${target}"]`); for (let i = 1; i <= 6; i++) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (6 - i) * 20 }] }); await sleep(100); }
+	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	check('phone: drag a bench player onto a starter to swap', !!target && lit > 0 && await until(`!!document.querySelector('.mt-m .mt-pitch [data-drop="${benchId}"]') && !!document.querySelector('.mt-own')`), `${lit} places lit, onto ${target}`);
+	check('phone: the swap is kept in this browser', await run(`Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:')) && document.querySelector('.mt-own').textContent.includes('Saved on this device')`));
+	await click('.mt-own .show-all');
+	check('the plan\'s line-up again: nothing kept', await until(`!Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:'))`));
+	// a quick tap opens his sheet
+	const [tx, ty] = await at('.mt-m .mt-pitch .mt-player');
+	await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tx, y: ty }] });
+	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	check('phone: a tap opens the player\'s sheet', await until(`!!document.querySelector('.fx-sheet .mt-sh-weeks')`));
+	await click('.fx-sheet-close');
 	await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 	await send('Emulation.clearDeviceMetricsOverride');
 	const fhWeek = await run(`document.querySelector('#mt-pin-freehit option:nth-child(3)')?.value || ''`);
