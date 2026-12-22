@@ -1,0 +1,30 @@
+{
+ "id": "MC-0099",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Sharper chances at the ends",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "A18's home, draw and away chances each raised to one power, chosen on development matches, and scaled back to sum to one.",
+  "why": "Chances near 0% and 100% may be too cautious. MC-0007 and MC-0009 asked this of the old base model; A18's trees move the projected goals, so its calibration may differ. Research queue idea I-004.",
+  "how": "experiments/sharper_ends/DESIGN.md: A18 replayed as in a18_on_release; the power chosen on a grid on 2022-07 to 2024-06 only; scored once on 2024-07-01 to 2026-10-11 against A18 on the same rows.",
+  "hypothesis": "A18 with its chances raised to the chosen power has lower result log loss than A18 on the final period.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/sharper_ends/DESIGN.md"
+  },
+  "success_criteria": "experiments/sharper_ends/run.py: the 95% interval of the log-loss difference, clustered by week, on the final period's matches finished in 90 minutes, wholly below zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/sharper_ends",
+   "model_version": null
+  }
+ },
+ "events": []
+}
