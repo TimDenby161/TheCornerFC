@@ -1,0 +1,30 @@
+{
+ "id": "MC-0104",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "A18's trees refitted with recent matches weighted more",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "A18's boosted trees refitted with each training match weighted by its age, 0.5 to the power of age over a half-life (365, 730 or 1460 days, chosen on development), with the same features, settings and rows.",
+  "why": "A18's trees learn from every earlier match equally, while football changes. Six extra-feature tests on A18 failed on 2026-12-22; how the trees are fitted had not been tried. From the research queue (I-020).",
+  "how": "experiments/a18_recency/DESIGN.md: half-life chosen on the development window 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once, against A18 on identical matches.",
+  "hypothesis": "A18 refitted with recent matches weighted more has lower result log loss than A18 on matches it has not been trained on.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/a18_recency/DESIGN.md"
+  },
+  "success_criteria": "experiments/a18_recency/run.py: baseline reproduces A18 within 0.0002; final log loss better with its 99% interval below zero, development better, final Brier better, better in 2024/25 and 2025/26, no goal market worse by more than 0.0005, 60% of competitions with 300+ matches no worse. A pass is a lead for the owner, not a release.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/a18_recency",
+   "model_version": null
+  }
+ },
+ "events": []
+}

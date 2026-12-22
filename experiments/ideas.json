@@ -221,8 +221,8 @@
     "test": "A18 against A18 with sample weights decaying by match age (half-life chosen on validation), identical matches, final period; gap_ratings' rule.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0104"
   },
   {
     "id": "I-021",
