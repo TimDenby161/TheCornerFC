@@ -217,7 +217,7 @@ class SiteAccess(unittest.TestCase):
         return {r[0] for r in self.conn.execute(
             "SELECT n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' "
             "FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace "
-            "WHERE n.nspname IN ('public', 'site', 'auth') AND p.proname <> 'uid' "
+            "WHERE n.nspname IN ('public', 'site', 'auth') AND p.proname NOT IN ('uid', 'jwt') "
             "AND has_function_privilege(%s, p.oid, 'execute')", [role])}
 
     def test_the_public_key_calls_only_the_sites_functions(self):

@@ -37,3 +37,12 @@ LANGUAGE sql STABLE AS $$
                     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid;
 $$;
 GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+
+-- auth.jwt(): the request's JWT claims as Supabase gives them (the Club Planner's functions read
+-- is_anonymous from it)
+CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb
+LANGUAGE sql STABLE AS $$
+    SELECT coalesce(nullif(current_setting('request.jwt.claim', true), ''),
+                    nullif(current_setting('request.jwt.claims', true), ''))::jsonb;
+$$;
+GRANT EXECUTE ON FUNCTION auth.jwt() TO anon, authenticated, service_role;
