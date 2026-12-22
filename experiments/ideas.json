@@ -177,8 +177,8 @@
     "test": "A18 against A18 plus stakes from a hand-checked table of places per league and season, last eight rounds and all matches; MC-0105's rule.",
     "source": "MC-0105 (experiments/late_season_stakes)",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0112"
   },
   {
     "id": "I-017",
@@ -188,8 +188,8 @@
     "test": "Share of the predicted XI who started for settled clubs in the last eight rounds, chances shifted by each player's minutes over the previous three weeks; MC-0106's rule.",
     "source": "MC-0106 (experiments/lineup_dead_rubbers)",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0110"
   },
   {
     "id": "I-018",
@@ -199,8 +199,8 @@
     "test": "A18 against A18 plus a running home-advantage figure per competition (half-life chosen on validation), log loss, final period; gap_ratings' rule shape.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0109"
   },
   {
     "id": "I-019",
@@ -209,6 +209,50 @@
     "why": "The first club match after an international break may see players who travelled far rested. Check the database holds national-team appearances with dates first.",
     "test": "Share of the predicted XI who started in the first club match after each break, against the live start model.",
     "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "registered",
+    "change": "MC-0111"
+  },
+  {
+    "id": "I-020",
+    "model": "match",
+    "title": "A18's trees refitted with recent matches weighted more",
+    "why": "A18's trees learn from every earlier match equally. Football changes (rules, styles, scoring), so weighting recent seasons more may fit today better. Tested extra features (MC-0097, 0098, 0103, 0105, 0109, 0112) all failed; how the trees are fitted has not been tried.",
+    "test": "A18 against A18 with sample weights decaying by match age (half-life chosen on validation), identical matches, final period; gap_ratings' rule.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-021",
+    "model": "player",
+    "title": "Expected assists for creative players",
+    "why": "Assists are noisy like goals. If the feed stores expected assists per appearance, credit for chances created may predict better than assists, as finishing from xG did (MC-0084/0086). Check the data holds it first.",
+    "test": "Next-match adjusted rating error against production on AM, W and CM rows; the players' 0.5% bar.",
+    "source": "MC-0084 (finishing from expected goals)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-022",
+    "model": "match",
+    "title": "The referee in the goal markets",
+    "why": "Some referees give more penalties and cards, which may move goal totals. Check fixtures store the referee for most matches first.",
+    "test": "A18 against A18 plus a shrunk referee goals-per-match figure from earlier matches, mean log loss of the goal markets, final period.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-023",
+    "model": "lineup",
+    "title": "Start chances recalibrated by league",
+    "why": "Two tests found the start model over-picks groups (returning internationals: picked 65.5%, started 56.8%, MC-0111; settled clubs, MC-0106/0110) and shifting single groups did not help. A calibration of start chances learned per league may fix the over-picking more broadly.",
+    "test": "Share of the predicted XI who started, all league team-matches, against the live start model; MC-0106's rule shape.",
+    "source": "MC-0106, MC-0110, MC-0111",
     "added": "2026-12-22",
     "status": "queued",
     "change": null
