@@ -1,0 +1,30 @@
+{
+ "id": "MC-0106",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Predicted line-ups expect rotation when a club has nothing to play for",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "On the last eight league rounds, for a club that can no longer reach the top three or be caught by the bottom three (MC-0105's table proxy), young players' start chances are raised and older players' lowered by an age shift chosen on validation.",
+  "why": "Research queue I-013: a club with nothing at stake may rest regulars and play young players; the start model knows neither the table nor a player's age.",
+  "how": "experiments/lineup_dead_rubbers/DESIGN.md: production's start model replayed; eleven age-shift arms chosen on 2022-07 to 2024-06; the chosen arm read once on 2024-07 to 2026-12-22 against production on identical team-matches.",
+  "hypothesis": "Predicted elevens for settled clubs late in the season hold more of the real starters with the age shift.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/lineup_dead_rubbers/DESIGN.md"
+  },
+  "success_criteria": "experiments/lineup_dead_rubbers/run.py: on test target team-matches, the chosen arm ahead of production by at least 0.05 correct starters a team-match with the 95% week-clustered interval wholly above zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_dead_rubbers",
+   "model_version": null
+  }
+ },
+ "events": []
+}
