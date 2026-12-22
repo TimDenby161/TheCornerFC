@@ -16,13 +16,14 @@
 <main>
 <p class="back"><a href="./">The Corner FC</a></p>
 <h1>Privacy, corrections and security</h1>
-<p class="updated">Last updated 13 December 2026</p>
+<p class="updated">Last updated 22 December 2026</p>
 
 <h2 id="privacy">Privacy</h2>
 <p>The Corner FC has no advertising, and it counts visits without cookies (below). You can use the
 free pages without an account, and it stores nothing about you unless you choose to create one or
-to <a href="#subscribers">subscribe</a>. It sets two cookies at most: one that
-remembers your time zone, and one that keeps you signed in if you sign in. Both are described
+to <a href="#subscribers">subscribe</a>. It sets three cookies at most: one that
+remembers your time zone, one that keeps you signed in if you sign in, and, only if you arrive
+by a creator's link, one that remembers which creator sent you. All three are described
 below.</p>
 <ul>
   <li><strong>Hosting.</strong> The site is served by Cloudflare. Like any web host, Cloudflare
@@ -61,6 +62,20 @@ below.</p>
     shows every time in UK time. The cookie then holds only that choice (<code>off</code>), and
     <strong>My time</strong> turns it back on. Clearing this site's data in your browser removes
     all of these settings.</li>
+  <li><strong>Creator links.</strong> Some football creators share a link to the site with their
+    own name in it (for example <code>thecornerfc.com/?ref=name</code>), and are paid only when
+    someone who arrives that way subscribes and keeps paying after the free trial. If you arrive by
+    such a link and aren't signed in, a cookie (<code>fc_ref</code>, for 30 days) keeps that
+    creator's name, and only the first one: it holds nothing about you. If you then create an
+    account, the name is saved with it (and goes with the sign-up details when you sign up with an
+    email address), and the cookie is removed. Against that account the site then keeps the
+    creator's name, when you signed up, and when your free trial started and your first payment
+    after it was taken; the name also goes to Stripe with your checkout. The owner sees only totals
+    for each creator (how many sign-ups, trials and payments), and creators are told only those
+    totals, never who you are. The legal basis is the site's legitimate interest in paying
+    creators fairly for the people they send (UK GDPR Article 6(1)(f)). To avoid it, use the site
+    without the creator's part of the address, or clear this site's cookies before you sign up.
+    Deleting your account deletes all of this.</li>
   <li><strong>FPL predictions and My FPL team.</strong> These are for the site owner only, and
     are shown once the owner has signed in. Visitors who don't sign in connect to nothing for
     them. In the owner's browser only, a cookie (<code>owner</code>) remembers to list those pages
@@ -163,7 +178,8 @@ below.</p>
     <a href="https://stripe.com/gb/privacy">Stripe Privacy Policy</a>.</li>
   <li><strong>What the site keeps.</strong> Against your account: whether you subscribe, the plan
     (monthly or yearly), the date it's paid up to, whether it's set to end then, and the reference
-    numbers Stripe gives for you and your subscription. It doesn't keep your payment details or
+    numbers Stripe gives for you and your subscription; if you came by a creator's link, the
+    creator's name goes with your checkout to Stripe (see Creator links above). It doesn't keep your payment details or
     payment history; Link and Stripe keep those. It also keeps any emails you send about your
     subscription.</li>
   <li><strong>Why, and the legal basis.</strong> To give you what you've paid for (the contract with

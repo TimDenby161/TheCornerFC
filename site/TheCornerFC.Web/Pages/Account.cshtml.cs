@@ -173,7 +173,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         // Model from its "Save my picks": an address with no "?" of its own, since the email's template
         // adds its token after one)
         var a = await auth.SignUp(email, Text("password"), Captcha, $"{Origin}{(Then ? "/subscribe" : Play ? Game : "/")}", Text("weekly") == "yes", Text("news") == "yes",
-            SignupDraft.Parse(Text("draft")));
+            SignupDraft.Parse(Text("draft")), CreatorRef.Kept(Request));
         if (!a.Ok) return await Fail(AuthClient.ErrorText(a), "signup", email);
         // the same answer whether or not the email has an account, so the box can't be used to find out
         if (a.Session is { } s) { Sessions.Keep(HttpContext, s); return await Done("signin"); }
@@ -265,6 +265,8 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         if (me is null) return refused!;
         var userId = me.Id;
         var plan = Text("plan") == "yearly" ? "yearly" : "monthly";
+        // the creator whose link the account came from, if any, so Stripe's records show it too
+        var creator = Who.Token is { } token ? await CreatorRef.Of(db, token) : null;
         string to;
         try
         {
@@ -277,11 +279,14 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
                 // Stripe sells as the merchant of record and takes care of the VAT
                 ["managed_payments"] = new { enabled = true },
                 ["client_reference_id"] = userId,
+                ["metadata"] = new { user_id = userId, @ref = creator },
                 // a first subscription starts with a free trial (owner, 2026-12-08): the card is taken
                 // now and first charged when the trial ends; anyone who has subscribed before pays at once
-                ["subscription_data"] = kept is null
-                    ? new { metadata = new { user_id = userId }, trial_period_days = (int?)Payments.TrialDays }
-                    : new { metadata = new { user_id = userId }, trial_period_days = (int?)null },
+                ["subscription_data"] = new
+                {
+                    metadata = new { user_id = userId, @ref = creator },
+                    trial_period_days = kept is null ? Payments.TrialDays : (int?)null,
+                },
                 ["payment_method_collection"] = "always",
                 // a returning subscriber keeps their record with Stripe
                 [kept?.ProviderCustomer is { Length: > 0 } ? "customer" : "customer_email"] = kept?.ProviderCustomer is { Length: > 0 } customer ? customer : me.Email,

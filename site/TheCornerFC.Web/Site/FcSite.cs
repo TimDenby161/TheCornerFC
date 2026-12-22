@@ -80,10 +80,11 @@ public static class FcSite
     // Sign-up keeps FC's own details with the account: the round email's box and the site
     // news's, which email_prefs_get() and email_site_news_get() (or the site-news job) record
     // the first time, and the scores typed on Beat the Model before signing up (btm_draft,
-    // SignupDraft.cs)
+    // SignupDraft.cs), and the creator's link it came from, which the database records as the account
+    // is made (CreatorRef.cs)
     public static Task<AuthAnswer> SignUp(this AuthClient auth, string email, string password, string? captcha, string redirectTo,
-        bool weeklyEmail, bool newsEmail = false, Dictionary<string, int[]>? draft = null) =>
-        auth.SignUp(email, password, captcha, redirectTo, new { weekly_email = weeklyEmail, news_email = newsEmail, btm_draft = draft });
+        bool weeklyEmail, bool newsEmail = false, Dictionary<string, int[]>? draft = null, string? creator = null) =>
+        auth.SignUp(email, password, captcha, redirectTo, new { weekly_email = weeklyEmail, news_email = newsEmail, btm_draft = draft, @ref = creator });
 
     // The scores carried by the sign-up let go once they've been offered back and used, so they
     // aren't kept with the account
@@ -130,6 +131,8 @@ public static class FcSite
             // FC's visitor: their time zone, and their account where the session has an email
             var visitor = Visitor.For(context, TheCorner.Core.Visitor.Of(context).Session);
             context.Items[Visitor.Key] = visitor;
+            // a creator's link (?ref=), kept for a sign-up, and claimed by a new account (Site/CreatorRef.cs)
+            await CreatorRef.Note(context, visitor);
             // the fantasy points copy, fetched in the background after a restart (Site/FantasyPoints.cs):
             // on a page a browser opens, not on the asks its scripts make
             if (visitor.Token is { } token && HttpMethods.IsGet(context.Request.Method)

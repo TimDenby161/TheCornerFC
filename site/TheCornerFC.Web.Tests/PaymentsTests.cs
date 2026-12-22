@@ -232,6 +232,8 @@ public class PaymentsTests
         // a first subscription starts with the free trial, the card taken now
         Assert.Contains($"subscription_data%5Btrial_period_days%5D={Payments.TrialDays}", form);
         Assert.Contains("payment_method_collection=always", form);
+        // no creator's link on this account: none in the metadata
+        Assert.DoesNotContain("%5Bref%5D", form);
         Assert.Contains("success_url=https%3A%2F%2Fstaging.thecornerfc.com%2Faccount%3Fpaid%3D1", form);
         Assert.Equal("Bearer access-1", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/auth/v1/user").Headers.Authorization!.ToString());
         Assert.Equal("?user_id=eq.user-1&select=status,provider_customer,provider_subscription", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/rest/v1/subscriptions").RequestUri!.Query);
@@ -254,6 +256,27 @@ public class PaymentsTests
         var form = site.Handler.Bodies[site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com")];
         Assert.DoesNotContain("trial_period_days", form);
         Assert.Contains("customer=cus_1", form);
+    }
+
+    // An account from a creator's link carries the creator's name to Stripe, on the checkout and its subscription
+    [Fact]
+    public async Task A_creators_name_goes_with_the_checkout()
+    {
+        using var site = new SiteFactory("staging", r =>
+            r.RequestUri!.Host == "api.stripe.com" ? StubHandler.Json("""{"url":"https://checkout.stripe.com/c/pay/cs_3"}""")
+            : r.RequestUri.AbsolutePath == "/auth/v1/user" ? StubHandler.Json("""{"id":"user-1","email":"fan@example.com"}""")
+            : r.RequestUri.AbsolutePath == "/rest/v1/subscriptions" ? StubHandler.Json("[]")
+            : r.RequestUri.AbsolutePath == "/rest/v1/rpc/my_referral" ? StubHandler.Json("\"anna\"")
+            : StubHandler.Json("null"), All);
+        var m = new HttpRequestMessage(HttpMethod.Post, "/account?/subscribe") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["plan"] = "monthly" }) };
+        m.Headers.Add("Origin", "https://staging.thecornerfc.com");
+        m.Headers.Add("Accept", "application/json");
+        m.Headers.Add("Cookie", Cookie("user-1", "fan@example.com"));
+        await Client(site).SendAsync(m);
+        var form = site.Handler.Bodies[site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com")];
+        Assert.Contains("subscription_data%5Bmetadata%5D%5Bref%5D=anna", form);
+        Assert.Contains("metadata%5Bref%5D=anna", form);
+        Assert.Contains($"subscription_data%5Btrial_period_days%5D={Payments.TrialDays}", form);
     }
 
     static string Cookie(string userId, string email) =>

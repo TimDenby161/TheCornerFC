@@ -97,6 +97,10 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.email_prefs_set(p_weekly boolean)",
     "public.fantasy_points_doc()",
     "public.fantasy_points_stamp()",
+    # creator links (20261222_creator_refs.sql): a new account takes its creator's name, and the
+    # checkout reads it back; each acts on the caller's own row only
+    "public.my_referral()",
+    "public.referral_claim(p_ref text)",
 }
 
 # The visitors: (role, account). Accounts are made in setUpClass.
@@ -166,6 +170,12 @@ INSERT INTO public.fixture_player_ranks (fixture_id, player_id, player_rank) VAL
 
 UPDATE site.settings SET value = 'true' WHERE key = 'paywall';
 """
+
+
+class CreatorRefsMigration(unittest.TestCase):
+    def test_creator_refs_in_schema(self):
+        migration = ROOT / "db/migrations/20261222_creator_refs.sql"
+        self.assertIn(migration.read_text(), (ROOT / "db/schema.sql").read_text())
 
 
 class LineupMigration(unittest.TestCase):
@@ -375,6 +385,47 @@ class SiteAccess(unittest.TestCase):
                 self.assertIs(self.ask(visitor, sql), True)
         with self.subTest("paywall off"):
             self.assertIs(self.ask("free_account", sql, paywall=False), True)
+
+    # --- creator links (20261222_creator_refs.sql) ---
+
+    def test_a_new_account_claims_its_creator_once_and_an_old_one_never(self):
+        with self.assertRaises(self.psycopg.errors.InsufficientPrivilege):
+            self.ask("signed_out", "SELECT public.referral_claim('anna')")
+        with self.conn.transaction(force_rollback=True):
+            self.conn.execute("SELECT set_config('request.jwt.claims', %s, true)",
+                              [json.dumps({"role": "authenticated", "sub": self.ids["free_account"]})])
+            self.conn.execute("SET LOCAL ROLE authenticated")
+            self.assertIs(self.conn.execute("SELECT public.referral_claim('not a name!')").fetchone()[0], False)
+            self.assertIs(self.conn.execute("SELECT public.referral_claim('Anna_FPL')").fetchone()[0], True)
+            self.assertIs(self.conn.execute("SELECT public.referral_claim('bob')").fetchone()[0], False)
+            self.assertEqual(self.conn.execute("SELECT public.my_referral()").fetchone()[0], "anna_fpl")
+        with self.conn.transaction(force_rollback=True):
+            self.conn.execute("UPDATE auth.users SET created_at = now() - interval '2 hours' WHERE id = %s",
+                              [self.ids["free_account"]])
+            self.conn.execute("SELECT set_config('request.jwt.claims', %s, true)",
+                              [json.dumps({"role": "authenticated", "sub": self.ids["free_account"]})])
+            self.conn.execute("SET LOCAL ROLE authenticated")
+            self.assertIs(self.conn.execute("SELECT public.referral_claim('anna')").fetchone()[0], False)
+            self.assertIsNone(self.conn.execute("SELECT public.my_referral()").fetchone()[0])
+
+    def test_the_report_counts_sign_ups_trials_and_payments_after_the_trial(self):
+        a, b, c = (str(uuid.uuid4()) for _ in range(3))
+        with self.conn.transaction(force_rollback=True):
+            # email sign-ups carry the name in their details; a bad one never stops the sign-up
+            self.conn.execute(
+                "INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data) VALUES "
+                "(%s, 'a@example.test', now(), '{\"ref\": \"Anna\"}'), (%s, 'b@example.test', now(), '{\"ref\": \"anna\"}'), "
+                "(%s, 'c@example.test', NULL, '{\"ref\": \"anna\"}'), (gen_random_uuid(), 'd@example.test', now(), '{\"ref\": \"no way\"}')",
+                [a, b, c])
+            self.conn.execute("INSERT INTO public.subscriptions (user_id, status) VALUES (%s, 'trialing'), (%s, 'trialing')", [a, b])
+            self.conn.execute("UPDATE public.subscriptions SET status = 'active' WHERE user_id = %s", [a])
+            self.conn.execute("UPDATE public.subscriptions SET status = 'canceled' WHERE user_id = %s", [b])
+            rows = self.conn.execute(
+                "SELECT ref, sign_ups, trials_started, paid_past_trial, still_paying FROM public.creator_refs_report").fetchall()
+            self.assertEqual(rows, [("anna", 2, 2, 1, 1)])
+            self.conn.execute("UPDATE public.subscriptions SET status = 'canceled' WHERE user_id = %s", [a])
+            self.assertEqual(self.conn.execute(
+                "SELECT paid_past_trial, still_paying FROM public.creator_refs_report").fetchone(), (1, 0))
 
 
 if __name__ == "__main__":

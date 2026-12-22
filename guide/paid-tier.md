@@ -20,3 +20,27 @@
 - **Tested on every push** (`tests/test_site_access_db.py`, in `tests.yml` beside a throwaway Postgres 17): the schema is built from `db/schema.sql` on a stand-in for Supabase's roles and `auth` (`tests/db/supabase_stand_in.sql`, with Supabase's default grants), and every gated function is asked as a signed-out visitor, a plain account, a lapsed and a cancelled subscriber, an owner whose email isn't confirmed (all cut down), and a subscriber, a late payer inside 3 days and the owner (all whole). It also holds the public key and a signed-in visitor to an exact list of functions and no table, `site_doc` to never handing out a paid row, the Admin documents to the administrator and the FPL data to the owner. To run it on this Mac, see the file's docstring.
 - **Not done:** the same questions asked from outside, against staging through the site, with real accounts, and the checkout.
 - **Checked** on a throwaway Postgres with the migration applied twice: switched off, the answers are the same as before it; switched on, a signed-out visitor, a plain account and a lapsed subscriber get the cut-down rows, and a subscriber, a late payer inside 3 days and the owner get everything; neither key can read the tables.
+
+## Creator links
+
+The owner's creator deal (2026-12-10): a small FPL creator is paid only for results, for example a
+fixed sum for each person who signs up from their link and stays paying past the free trial. Each
+creator has a link of their own, any page with `?ref=name` (letters, digits, `-` and `_`, up to 32,
+kept in lower case).
+
+- **Kept** (`Site/CreatorRef.cs`): a signed-out visitor who arrives with `?ref=` gets a cookie,
+  `fc_ref`, for 30 days, holding only the name; the first link wins. That answer is `private,
+  no-store`, so Cloudflare never keeps a copy with the cookie in it.
+- **Saved on the account** (`db/migrations/20261222_creator_refs.sql`): an email sign-up carries the
+  name in its details (`raw_user_meta_data.ref`) and a trigger on `auth.users` writes it to
+  `referrals` as the account is made, whichever browser opens the confirmation link. A Google sign-up
+  has no details of ours, so on its first page back the site calls `referral_claim`, which only an
+  account made in the last hour can use, once. The cookie is then removed.
+- **Carried to Stripe**: the checkout reads `my_referral()` and puts `ref` in the session's and the
+  subscription's metadata.
+- **Moved on by the webhook**: a trigger on `subscriptions` stamps `trial_started_at` when the status
+  becomes `trialing` and `paid_at` when it becomes `active` (Stripe stays `trialing` until the first
+  charge after the trial succeeds).
+- **The report**: `select * from creator_refs_report;` in the Supabase SQL editor: per name, confirmed
+  sign-ups, trials started, paid past the trial (what the creator is owed for) and still paying (who
+  has since cancelled or been refunded). Neither key can read it.
