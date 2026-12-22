@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Pearson r between season-Y and season-Y+1 rank, 2021-22 to 2024-25, players with 900+ league minutes in both (16,458 pairs, 7,720 players): top gaps against four-group production",
+   "metric": "other",
+   "delta": -0.0002,
+   "n": 16458,
+   "baseline": 0.8643,
+   "after": 0.8641,
+   "interval": [
+    -0.0005,
+    -0.0
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its non-inferiority rule (lower end above -0.005), though very slightly less repeatable (interval just below zero). Top-1% rows (250): r 0.397 against 0.394. Regulars sharing the season's top rank: 4-5 a season with four groups, 1-2 with top gaps. On the current season (2026-12-14 data, mark 900) Cubarsí is alone at the top (97.6), Yamal 97.5, Haaland and Mbappé 96.2; Raya falls from 97.6 to outside the top 20.",
+   "source": "experiments/top_gaps/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
