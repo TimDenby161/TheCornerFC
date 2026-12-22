@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18 + late-season stakes from the league table against A18, final 2024-07-01 to 2026-10-11, identical matches finished in 90 minutes; trees as A18",
+   "metric": "log_loss",
+   "delta": -8.850596151144252e-05,
+   "n": 44383,
+   "baseline": 0.9907866846400651,
+   "after": 0.9906981786785537,
+   "interval": [
+    -0.0002701907904795064,
+    8.917889966674398e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% better on 44,383 rows, 95% interval -0.000270191 to +8.91789e-05 (across zero).",
+   "source": "experiments/late_season_stakes/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% better, interval across zero)."
+  }
+ ]
 }
