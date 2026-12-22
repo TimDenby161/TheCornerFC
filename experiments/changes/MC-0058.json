@@ -47,6 +47,12 @@
    "source": "experiments/possession_adjusted/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-15",
+   "type": "released",
+   "as": "MC-0063",
+   "note": "Its idea, possession-adjusted defending, went live inside MC-0063 (released from MC-0062) on main 2026-12-15. Recorded late, on 2026-12-22."
   }
  ]
 }
