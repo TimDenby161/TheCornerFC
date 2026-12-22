@@ -45,8 +45,8 @@ public sealed class CountryModel(Database db) : PageModel
         var cups = comps.Where(c => c.Comp.Type != "League").OrderBy(c => Order(c.Lid)).ToList();
         var list = leagues.SelectMany(c => c.List).OrderByDescending(r => r.Lt).ToList();
         var avg = Leagues.AvgRating(list.Take(15).ToList()); // the country's level: its 15 best clubs
-        // sorted by Baseline Strength to start, as on league pages
-        Sort = Leagues.PickSort(Leagues.StrengthCols, "lt", Request.Query["sort"].FirstOrDefault(), Request.Query.ContainsKey("rev"));
+        // sorted by Current Strength to start; # stays the Baseline Strength rank
+        Sort = Leagues.PickSort(Leagues.StrengthCols, "current", Request.Query["sort"].FirstOrDefault(), Request.Query.ContainsKey("rev"));
         ShowAll = Request.Query["all"] == "1";
         var rows = Leagues.SortRows(Leagues.RatingRows(all, site.TeamName)(list, null,
             leagues.Count > 1 ? r => (r.League, site.LeagueShort(r.League)) : null), Sort, Leagues.StrengthCols);
