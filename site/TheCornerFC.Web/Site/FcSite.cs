@@ -130,8 +130,10 @@ public static class FcSite
             // FC's visitor: their time zone, and their account where the session has an email
             var visitor = Visitor.For(context, TheCorner.Core.Visitor.Of(context).Session);
             context.Items[Visitor.Key] = visitor;
-            // the fantasy points copy, fetched in the background after a restart (Site/FantasyPoints.cs)
-            if (visitor.Token is { } token)
+            // the fantasy points copy, fetched in the background after a restart (Site/FantasyPoints.cs):
+            // on a page a browser opens, not on the asks its scripts make
+            if (visitor.Token is { } token && HttpMethods.IsGet(context.Request.Method)
+                && context.Request.Headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase))
                 context.RequestServices.GetService<FantasyPointsCache>()?.Prime(context.RequestServices.GetRequiredService<TheCornerFC.Web.Data.Database>(), token);
             // nothing in the Admin area is kept, whoever asks; and it is the administrator's only,
             // checked here before any of it runs (Site/Admin.cs)

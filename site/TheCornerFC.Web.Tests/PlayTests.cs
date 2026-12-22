@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
@@ -176,6 +177,29 @@ public class PlayTests
         Assert.Equal(HttpStatusCode.Unauthorized, outside.StatusCode);
         Assert.DoesNotContain("Secret", await outside.Content.ReadAsStringAsync());
         Assert.Equal(3, site.Handler.Sent.Count(x => Fn(x) == "fantasy_points_stamp"));
+    }
+
+    // After a restart the first signed-in page a browser opens fetches the points in the background,
+    // as that visitor; the Fantasy points page then finds them kept (owner 2026-12-22)
+    [Fact]
+    public async Task A_signed_in_page_fetches_the_points_ahead_after_a_restart()
+    {
+        using var site = Make();
+        var page = Ask(HttpMethod.Get, "/beat-the-model");
+        page.Headers.Add("Accept", "text/html");
+        await Client(site).SendAsync(page);
+        for (var i = 0; i < 100 && site.Services.GetRequiredService<FantasyPointsCache>().Kept is null; i++) await Task.Delay(20);
+        Assert.Single(site.Handler.Sent, x => Fn(x) == "fantasy_points_doc");
+        Assert.All(site.Handler.Sent.Where(x => Fn(x).StartsWith("fantasy_points")), x => Assert.Equal("Bearer access-9", x.Headers.Authorization!.ToString()));
+        Assert.Contains("Secret Player", await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/fantasy/points"))).Content.ReadAsStringAsync());
+        Assert.Single(site.Handler.Sent, x => Fn(x) == "fantasy_points_doc");
+        // signed out, nothing is fetched
+        using var other = Make();
+        var outside = Ask(HttpMethod.Get, "/beat-the-model", signedIn: false);
+        outside.Headers.Add("Accept", "text/html");
+        await Client(other).SendAsync(outside);
+        await Task.Delay(100);
+        Assert.DoesNotContain(other.Handler.Sent, x => Fn(x).StartsWith("fantasy_points"));
     }
 
     [Fact]
