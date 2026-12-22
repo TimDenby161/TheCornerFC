@@ -1,12 +1,11 @@
-import reports from '../../../web/src/lib/contracts.json';
+// A player's reported contract, as the server sends it with his profile (the wage file stays on the
+// server), when it is with this club.
+export type Contract = { club: number; expiry: string; wage: number; label: string; source: string };
 
-export function contract(id: number, club: number | null) {
-	const row = reports[String(id) as keyof typeof reports];
+export function contract(row: Contract | null | undefined, club: number | null) {
 	if (!row || row.club !== club) return;
-	const source = 'slug' in row
-		? { label: 'Capology', source: 'https://www.capology.com/player/' + row.slug + '/' }
-		: { label: row.source, source: 'url' in row ? row.url : 'https://salarysport.com/football/league-two/chesterfield/' };
-	return { expiry: row.expiry, wage: row.wage, ...source };
+	const { expiry, wage, label, source } = row;
+	return { expiry, wage, label, source };
 }
 
 export function displayExpiry(value: string) {

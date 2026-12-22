@@ -46,6 +46,9 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     public int Covered { get; private set; }
     public int Total { get; private set; }
 
+    // A player's reported contract, whichever club it is with (the edit view checks the club).
+    public static Contract? Reported(int player) => Reports.GetValueOrDefault(player);
+
     static Contract? Report(int player, int club) =>
         Reports.GetValueOrDefault(player) is { } deal && deal.Club == club ? deal : null;
 

@@ -2,8 +2,9 @@ import { ability, need } from './Signings.tsx';
 import { expect, it } from 'vitest';
 import { projection, squad } from './plan.ts';
 
-const saka = { id: 1460, name: 'Saka', position: 'RW' };
-const target = { id: 1100, name: 'Haaland', team: 50, position: 'ST' };
+const capology = (club: number, expiry: string, wage: number) => ({ club, expiry, wage, label: 'Capology', source: 'https://www.capology.com/' });
+const saka = { id: 1460, name: 'Saka', position: 'RW', contract: capology(42, '2030-06-30', 195000) };
+const target = { id: 1100, name: 'Haaland', team: 50, position: 'ST', contract: capology(50, '2034-06-30', 525000) };
 
 it('only uses an estimate for the reported club and allows overrides', () => {
 	expect(squad([saka], 42, {})[0].expiry).toBe('2030-06-30');
@@ -43,7 +44,8 @@ it('keeps wage shares unknown when the current club is borrowing a player', () =
 });
 
 it('uses reported months for Chesterfield deals and excludes the full parent wage from its budget', () => {
-	const rows = squad([{ id: 18090, name: 'Boot' }, { id: 365660, name: 'Dyer', loanFrom: 'Chelsea', loanParent: 49 }], 1345, {});
+	const rows = squad([{ id: 18090, name: 'Boot', contract: { ...capology(1345, '2027-06', 1200), label: 'Salary Sport' } },
+		{ id: 365660, name: 'Dyer', loanFrom: 'Chelsea', loanParent: 49, contract: capology(49, '2030-06', 8000) }], 1345, {});
 	expect(rows[0]).toMatchObject({ expiry: '2027-06', wage: 1200 });
 	expect(rows[1].parentDeal).toMatchObject({ expiry: '2030-06', wage: 8000 });
 	expect(projection(rows).weekly).toBe(1200);

@@ -76,6 +76,7 @@
                 </tbody>
             }
         </table>
+        @{ var salarySport = Model.C.Id != ChesterfieldSquad.Club && groups.Any(g => g.Members.Any(m => m.Deal?.Source == "Salary Sport")); }
         <p class="page-note">— means unavailable. Weekly wages are estimates.
             @if (Model.C.Id == ChesterfieldSquad.Club)
             {
@@ -84,9 +85,9 @@
                 <a href="https://www.chesterfield-fc.co.uk/teams/">Chesterfield FC</a>. Contract months are reported estimates.
                 Sources disagree on Elliott and Owolabi-Belewu. The table uses Salary Sport for those two.</text>
             }
-            else if (Model.C.Id == 63)
+            else if (salarySport)
             {
-                <text>Wages and contract months from <a href="https://salarysport.com/football/premier-league/leeds-united/">Salary Sport</a>. Players out on loan are not listed there.</text>
+                <text>Wages and contract months from <a href="https://salarysport.com/football/">Salary Sport</a>, checked 22 December 2026. Follow each wage for the player's page there.</text>
             }
             else
             {
@@ -96,7 +97,7 @@
             {
                 <text>For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
             }
-            Checked 18 December 2026.</p>
+            @if (!salarySport) { <text>Checked 18 December 2026.</text> }</p>
         </div>
     }
     else if (Model.Groups is { Count: 0 })

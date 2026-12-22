@@ -34,8 +34,10 @@ public static class ClubPlans
     public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null)
     {
         var ability = Assess(p);
+        var deal = Pages.ClubTabs.PlannerModel.Reported(p.Id);
         return new
         {
+            contract = deal is null ? null : new { club = deal.Club, expiry = deal.Expiry, wage = deal.Wage, label = deal.Source ?? "Capology", source = deal.Link },
             id = p.Id, name = p.Name, age = p.Age, flag = FlagCode(p.Nationality), position = p.Position, team = p.Team,
             loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
             loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
