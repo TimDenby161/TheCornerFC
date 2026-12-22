@@ -11,6 +11,7 @@ THROTTLE = MIGRATIONS / '20261214_snapshot_far_ahead_throttle.sql'
 CLEANUP = MIGRATIONS / '20261214_snapshot_far_ahead_cleanup.sql'
 ACROSS = MIGRATIONS / '20261214_snapshot_far_ahead_across_versions.sql'
 MONTHLY = MIGRATIONS / '20261214_snapshot_monthly_far_ahead.sql'
+ANY_VERSION = MIGRATIONS / '20261222_snapshot_far_ahead_any_version.sql'
 MATCH, MATCH2, LINEUP, MATCH3, LINEUP2 = ('mv_' + c * 64 for c in 'abcde')
 
 
@@ -21,9 +22,10 @@ class SchemaCopyTests(unittest.TestCase):
         self.assertIn(CLEANUP.read_text(), schema)
         self.assertIn(ACROSS.read_text(), schema)
         self.assertIn(MONTHLY.read_text(), schema)
+        self.assertIn(ANY_VERSION.read_text(), schema)
 
     def test_cleanup_turns_each_guard_back_on(self):
-        for sql in (CLEANUP.read_text(), ACROSS.read_text(), MONTHLY.read_text()):
+        for sql in (CLEANUP.read_text(), ACROSS.read_text(), MONTHLY.read_text(), ANY_VERSION.read_text()):
             self.assert_guards_back_on(sql)
 
     def assert_guards_back_on(self, sql):
@@ -58,6 +60,8 @@ class FarAheadPostgresTests(unittest.TestCase):
         self.throttle = THROTTLE.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
         self.monthly = (MONTHLY.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
                         .replace('BEGIN;', '').replace('COMMIT;', ''))
+        self.any_version = (ANY_VERSION.read_text().replace('public, pg_temp', f'{schema}, pg_temp')
+                            .replace('BEGIN;', '').replace('COMMIT;', ''))
 
     def match(self, captured, kickoff, version=None, fixture=1):
         self.n += 1
@@ -209,6 +213,66 @@ class FarAheadPostgresTests(unittest.TestCase):
         self.assertLessEqual(len(kept.intersection(middle)), 7 + 1)   # one a week of 46 days
         self.assertEqual(self.count('lineup_prediction_snapshots'), len(kept))
         self.conn.execute(self.monthly)  # repeatable
+        self.assertEqual(self.count('match_prediction_snapshots'), len(kept))
+        import psycopg
+        for table in ('match_prediction_snapshots', 'lineup_prediction_snapshots'):
+            with self.assertRaises(psycopg.errors.RaiseException):
+                with self.conn.transaction():
+                    self.conn.execute(f'DELETE FROM {table}')
+
+    def test_any_version_throttle_skips_new_versions_far_out_but_not_another_model(self):
+        self.conn.execute(self.throttle)
+        self.conn.execute(self.monthly)
+        self.conn.execute(self.any_version)
+        self.conn.execute(self.any_version)  # repeatable
+        far = self.now + timedelta(days=100)
+        # Three versions of one model, one a night, 100 days out: only the first is written.
+        for d, v in enumerate((MATCH, MATCH2, MATCH3)):
+            self.match(self.now - timedelta(days=2 - d), far, version=v)
+        self.assertEqual(self.count('match_prediction_snapshots'), 1)
+        # Another model (the national one, say) keeps its own.
+        other = 'mv_' + 'f' * 64
+        self.conn.execute("INSERT INTO model_versions (model_version_id, model_type, version_name) "
+                          "VALUES (%s, 'match', 'other')", [other])
+        self.match(self.now, far, version=other)
+        self.assertEqual(self.count('match_prediction_snapshots'), 2)
+        # Inside the site's 60 days a new version is written every night as before.
+        near = self.now + timedelta(days=30)
+        for d, v in enumerate((MATCH, MATCH2, MATCH3)):
+            self.match(self.now - timedelta(days=2 - d), near, version=v, fixture=2)
+        self.assertEqual(self.count('match_prediction_snapshots'), 5)
+        # Line-ups 100 days out: a new version is skipped; 30 days out, each version gets its first.
+        self.lineup(self.now - timedelta(days=1), far)
+        self.lineup(self.now, far, version=LINEUP2)
+        self.assertEqual(self.count('lineup_prediction_snapshots'), 1)
+        self.lineup(self.now - timedelta(days=1), near, team=20)
+        self.lineup(self.now, near, team=20, version=LINEUP2)
+        self.assertEqual(self.count('lineup_prediction_snapshots'), 3)
+
+    def test_any_version_cleanup_keeps_each_models_earliest_and_one_a_month(self):
+        kickoff = self.now + timedelta(days=3)
+        days = 150
+        times = [self.now - timedelta(days=days - 1 - d) for d in range(days)]
+        other = 'mv_' + 'f' * 64
+        self.conn.execute("INSERT INTO model_versions (model_version_id, model_type, version_name) "
+                          "VALUES (%s, 'lineup', 'other')", [other])
+        for d, t in enumerate(times):
+            self.match(t, kickoff, version=(MATCH, MATCH2, MATCH3)[d % 3])
+            self.lineup(t, kickoff, version=(LINEUP, LINEUP2)[d % 2])
+            self.lineup(t, kickoff, version=other)
+        self.backdate()
+        ids = [r[0] for r in self.conn.execute(
+            'SELECT snapshot_id FROM match_prediction_snapshots ORDER BY captured_at')]
+        self.conn.execute(self.any_version)
+        kept = {r[0] for r in self.conn.execute('SELECT snapshot_id FROM match_prediction_snapshots')}
+        self.assertIn(ids[0], kept)
+        self.assertIn(ids[-1], kept)
+        self.assertTrue(all(i in kept for i, t in zip(ids, times) if kickoff - t <= timedelta(days=14)))
+        beyond = [i for i, t in zip(ids, times) if kickoff - t > timedelta(days=60)]
+        self.assertLessEqual(len(kept.intersection(beyond)), 1 + 4)
+        # each line-up model keeps its own: twice the match rows
+        self.assertEqual(self.count('lineup_prediction_snapshots'), 2 * len(kept))
+        self.conn.execute(self.any_version)  # repeatable
         self.assertEqual(self.count('match_prediction_snapshots'), len(kept))
         import psycopg
         for table in ('match_prediction_snapshots', 'lineup_prediction_snapshots'):
