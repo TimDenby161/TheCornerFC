@@ -3,7 +3,7 @@ in: how far the last 7 days' new accounts got (confirmed, played, joined a leagu
 in Beat the Model, the week's views of the pages that lead to an account (T-120), and the checkouts
 opened yesterday and in the last 7 days, finished or not (T-134); and how the models are doing
 (owner, 2026-12-21): the Scores model against the bookmakers by month, the predicted line-ups by
-week and the fantasy guesses by gameweek, with a bar chart for each in the HTML part.
+week and the fantasy guesses by gameweek, with a line chart for each in the HTML part.
 
     python -m thecornerfc report            # read the figures and email them
     python -m thecornerfc report --dry-run  # read them and print the email, send nothing
@@ -14,6 +14,7 @@ It reads production (one connection, read-only statements), asks Cloudflare's We
 yesterday's visits and Stripe for the week's checkout sessions (a read-only key), and sends one
 email through Resend. It writes nothing and calls no feed.
 """
+import base64
 import html as htmllib
 import json
 import os
@@ -22,6 +23,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import requests
+
+from . import line_chart
 
 UK = ZoneInfo("Europe/London")
 CLOUDFLARE_GRAPHQL = "https://api.cloudflare.com/client/v4/graphql"
@@ -565,64 +568,73 @@ def _month(m, short=False):
     return f"{d:%b}" if short else f"{d:%B %Y}"
 
 
-# The HTML email: the same lines, with a bar chart under each model (tables and coloured cells,
-# which Gmail shows; no images, nothing fetched)
+# The HTML email: the same lines, with a line chart under each model: a PNG attached inline
+# (cid:, line_chart.py), the axis ends and figures in HTML round it (Gmail shows no SVG)
 GOOD, BAD, GREY = "#1f8a4c", "#c0392b", "#8a8f98"
+SMALL = "font-size:12px;color:#666"
 
 
-def _bar_rows(items, scale, width=180, floor=0.0):
-    """Rows of a chart: (label, value, text, colour) -> table rows with a bar from `floor` (0, or
-    say 7 of 11 so that small changes show) to the value, `scale` being the full width's value."""
-    out = []
-    for label, value, text, colour in items:
-        px = max(2, round(max(0.0, abs(value) - floor) / (scale - floor) * width)) if scale > floor else 2
-        out.append(f'<tr><td style="padding:2px 8px 2px 0;white-space:nowrap;font-size:12px;color:#444">{htmllib.escape(label)}</td>'
-                   f'<td style="padding:2px 0;width:{width}px"><div style="background:{colour};height:12px;width:{px}px"></div></td>'
-                   f'<td style="padding:2px 0 2px 8px;font-size:12px;white-space:nowrap">{htmllib.escape(text)}</td></tr>')
-    return "".join(out)
-
-
-def _floor(weeks):
-    """Where the line-up bars start: 7 of 11, or a whole number below the worst week."""
-    return min(7, int(min(a for _, _, a in weeks)))
-
-
-def _chart(title, rows, note=""):
+def _line_chart(title, images, cid, values, labels, texts, *, fmt, ref=None, ref_text="", colours=None, note=""):
+    """A chart's HTML: the title, the y axis's top and bottom beside the image, the first and last
+    label under it, and each point's figures in a small table. The PNG goes into `images` as
+    (cid, bytes)."""
+    low, high = line_chart.axis(values, ref)
+    images.append((cid, line_chart.line_png(values, low=low, high=high, ref=ref, colours=colours)))
+    figures = "".join(f'<tr><td style="padding:1px 10px 1px 0;white-space:nowrap;{SMALL}">{htmllib.escape(l)}</td>'
+                      f'<td style="padding:1px 0;font-size:12px;white-space:nowrap">{htmllib.escape(t)}</td></tr>'
+                      for l, t in zip(labels, texts))
     return (f'<p style="margin:14px 0 4px;font-weight:bold">{htmllib.escape(title)}</p>'
-            f'<table cellpadding="0" cellspacing="0" style="border-collapse:collapse">{rows}</table>'
-            + (f'<p style="margin:4px 0;font-size:12px;color:#666">{htmllib.escape(note)}</p>' if note else ""))
+            '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse">'
+            f'<tr><td style="vertical-align:top;padding-right:6px;text-align:right;{SMALL}">{format(high, fmt)}</td>'
+            f'<td rowspan="2"><img src="cid:{cid}" width="520" height="150" alt="{htmllib.escape(title)}" '
+            'style="display:block;width:100%;max-width:520px;height:auto;border:0"></td></tr>'
+            f'<tr><td style="vertical-align:bottom;padding-right:6px;text-align:right;{SMALL}">{format(low, fmt)}</td></tr>'
+            f'<tr><td></td><td><table width="100%" cellpadding="0" cellspacing="0"><tr>'
+            f'<td style="{SMALL}">{htmllib.escape(labels[0])}</td>'
+            f'<td style="{SMALL};text-align:right">{htmllib.escape(labels[-1])}</td></tr></table></td></tr></table>'
+            + (f'<p style="margin:4px 0;{SMALL}">- - - {htmllib.escape(ref_text)}</p>' if ref_text else "")
+            + (f'<p style="margin:4px 0;{SMALL}">{htmllib.escape(note)}</p>' if note else "")
+            + f'<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:4px">{figures}</table>')
 
 
-def model_charts(models):
-    """{part key: chart HTML}, keyed as model_parts names them."""
+def model_charts(models, images=None):
+    """{part key: chart HTML}, keyed as model_parts names them; each chart's PNG is added to
+    `images` as (cid, bytes) for the email to attach inline."""
+    images = [] if images is None else images
     parts = {}
     scores = (models or {}).get("scores")
     if scores:
         gaps = [o - b for _, _, o, b, _, _ in scores]
-        scale = max(abs(g) for g in gaps) or 1
-        rows = _bar_rows([(_month(m), g, f"{'behind' if g > 0 else 'ahead'} {abs(g):.4f}  |  us {r:.1%}, them {br:.1%}",
-                           BAD if g > 0 else GOOD) for (m, _, _, _, r, br), g in zip(scores, gaps)], scale)
-        parts["scores"] = (_chart("Scores model against the bookmakers, by month",
-                            rows, "Bar = how far behind the bookmakers (log loss). Shorter is closer; green would mean ahead."))
+        parts["scores"] = _line_chart(
+            "Scores model against the bookmakers, by month", images, "scores",
+            gaps, [_month(m) for m, *_ in scores],
+            [f"{'behind' if g > 0 else 'ahead'} {abs(g):.4f}  |  us {r:.1%}, them {br:.1%}"
+             for (m, _, _, _, r, br), g in zip(scores, gaps)],
+            fmt="+.4f", ref=0.0, ref_text="level with the bookmakers",
+            colours=[BAD if g > 0 else GOOD for g in gaps],
+            note="Line = how far behind the bookmakers (log loss). Lower is better; under the dashed line is ahead.")
     lineups = (models or {}).get("lineups")
     if lineups:
         for key, name in (("pl", "Premier League"), ("all", "All clubs")):
             weeks = lineups[key]
             if weeks:
-                rows = _bar_rows([(f"w/c {m.day} {m:%b}", a, f"{a:.2f} of 11  ({n})",
-                                   GOOD if a >= lineups[f"{key}_avg"] else GREY) for m, n, a in weeks],
-                                 11, floor=_floor(weeks))
-                parts[f"lineups_{key}"] = (_chart(f"Predicted line-ups, {name}: starters right, by week", rows,
-                                    f"Green = above the whole record's {lineups[f'{key}_avg']:.2f}. (n) = team line-ups. Bars start at {_floor(weeks)} of 11, to show the changes."))
+                avg = lineups[f"{key}_avg"]
+                parts[f"lineups_{key}"] = _line_chart(
+                    f"Predicted line-ups, {name}: starters right, by week", images, f"lineups_{key}",
+                    [a for _, _, a in weeks], [f"w/c {m.day} {m:%b}" for m, _, _ in weeks],
+                    [f"{a:.2f} of 11  ({n})" for _, n, a in weeks],
+                    fmt=".2f", ref=avg, ref_text=f"the whole record's {avg:.2f}",
+                    colours=[GOOD if a >= avg else GREY for _, _, a in weeks],
+                    note="Higher is better. Green = above the whole record. (n) = team line-ups.")
     fantasy = (models or {}).get("fantasy")
     if fantasy and fantasy["weeks"]:
         weeks = [w for w in fantasy["weeks"] if w[2] is not None]
         if weeks:
-            scale = max(w[2] for w in weeks)
-            rows = _bar_rows([(f"GW{gw}", miss, f"miss {miss:.2f}  |  top 10: said {said:.1f}, scored {scored}", GREY)
-                              for gw, _, miss, said, scored in weeks], scale)
-            parts["fantasy"] = _chart("Fantasy guesses: average miss per player, by gameweek", rows,
-                                      "Players we expected to play (2+ points). Shorter is better.")
+            parts["fantasy"] = _line_chart(
+                "Fantasy guesses: average miss per player, by gameweek", images, "fantasy",
+                [w[2] for w in weeks], [f"GW{w[0]}" for w in weeks],
+                [f"miss {miss:.2f}  |  top 10: said {said:.1f}, scored {scored}" for _, _, miss, said, scored in weeks],
+                fmt=".2f", note="Players we expected to play (2+ points). Lower is better.")
         last_gw, picks = fantasy["last"]
         cells = "".join(f'<tr><td style="padding:2px 10px 2px 0;font-size:12px">{htmllib.escape(n)}</td>'
                         f'<td style="padding:2px 10px 2px 0;font-size:12px;color:#666">{htmllib.escape(p or "")}</td>'
@@ -637,11 +649,12 @@ def model_charts(models):
     return parts
 
 
-def compose_html(text, models):
+def compose_html(text, models, images=None):
     """The email as HTML: the text's lines, with the models' part as each model's headline and
-    its chart (the charts stand in for the text's rows of figures)."""
+    its chart (the charts stand in for the text's rows of figures). The charts' PNGs are added to
+    `images` as (cid, bytes)."""
     body, skipping = [], False
-    charts = model_charts(models) if models is not None else {}
+    charts = model_charts(models, images) if models is not None else {}
     for line in text.rstrip("\n").split("\n"):
         if line == "How the models are doing":
             body.append('<h3 style="margin:18px 0 6px">How the models are doing</h3>')
@@ -664,10 +677,13 @@ def compose_html(text, models):
             f'color:#222;max-width:640px">{"".join(body)}</div></body></html>')
 
 
-def send(subject, text, *, api_key, to, html=None, post=requests.post):
+def send(subject, text, *, api_key, to, html=None, images=(), post=requests.post):
     message = {"from": SENDER, "to": [to], "subject": subject, "text": text}
     if html:
         message["html"] = html
+    if html and images:      # inline: the HTML shows each as <img src="cid:...">
+        message["attachments"] = [{"filename": f"{cid}.png", "content": base64.b64encode(png).decode(),
+                                   "content_type": "image/png", "content_id": cid} for cid, png in images]
     response = post(RESEND_EMAILS, json=message, headers={"Authorization": f"Bearer {api_key}"}, timeout=30)
     if response.status_code >= 300:
         raise RuntimeError(f"Resend refused the email (HTTP {response.status_code})")
@@ -703,11 +719,12 @@ def run(dry_run=False):
     stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
     carts = checkouts(start, end, key=stripe_key, owners=owners)
     subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models)
-    html = compose_html(text, models)
+    images = []
+    html = compose_html(text, models, images)
     if dry_run:
         print(subject, text, sep="\n\n")
         return
-    send(subject, text, api_key=api_key, to=to, html=html)
+    send(subject, text, api_key=api_key, to=to, html=html, images=images)
     # Nothing else: the logs are public
     print("Report sent" + ("" if web else " (without visits: Cloudflare couldn't be read)")
           + ("" if week else " (without the week's visits: Cloudflare couldn't be read)")

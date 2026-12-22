@@ -1,4 +1,6 @@
+import base64
 import json
+import struct
 import unittest
 from datetime import date, datetime, timezone
 
@@ -294,6 +296,27 @@ class ModelReportTests(unittest.TestCase):
         self.assertIn("Scores model against the bookmakers, by month", html)
         self.assertIn("Our top 10 for gameweek 17", html)
         self.assertLess(html.index("Our top 10"), html.index("Visits and page views"))
+
+    def test_each_model_is_a_line_chart_attached_inline(self):
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, models=self.models())
+        images = []
+        html = owner_report.compose_html(text, self.models(), images)
+        self.assertEqual([cid for cid, _ in images], ["scores", "lineups_pl", "lineups_all", "fantasy"])
+        for cid, png in images:
+            self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertEqual(struct.unpack(">II", png[16:24]), (1040, 300))
+            self.assertIn(f'src="cid:{cid}"', html)
+        self.assertNotIn("<div style=\"background:", html)     # no bars left
+        sent = {}
+
+        def post(url, json, headers, timeout):
+            sent.update(json)
+            return Response(status=200)
+
+        owner_report.send("s", "t", api_key="k", to="owner@example.com", html=html, images=images, post=post)
+        self.assertEqual([(a["content_id"], a["content_type"]) for a in sent["attachments"]],
+                         [(cid, "image/png") for cid, _ in images])
+        self.assertEqual(base64.b64decode(sent["attachments"][0]["content"]), images[0][1])
 
     def test_nothing_read_still_says_so(self):
         _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None,
