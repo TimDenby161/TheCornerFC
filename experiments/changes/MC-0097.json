@@ -1,0 +1,30 @@
+{
+ "id": "MC-0097",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Rest days as a feature in A18's trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "Days since each side's previous match (capped at 14) and the gap between the two sides, added as three features to A18's boosted trees.",
+  "why": "A18 does not know how long each side has rested. MC-0041 looked only at the week after a European match; rest in general is untested. Research queue idea I-009.",
+  "how": "experiments/rest_days/DESIGN.md: A18 replayed as in a18_on_release; the same trees refitted walk-forward with the three rest features added, nothing tuned; scored once on 2024-07-01 to 2026-10-11 against A18 on the same rows.",
+  "hypothesis": "A18 with rest-day features has lower result log loss than A18 on the final period.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/rest_days/DESIGN.md"
+  },
+  "success_criteria": "experiments/rest_days/run.py: the 95% interval of the log-loss difference, clustered by week, on the final period's matches finished in 90 minutes, wholly below zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/rest_days",
+   "model_version": null
+  }
+ },
+ "events": []
+}
