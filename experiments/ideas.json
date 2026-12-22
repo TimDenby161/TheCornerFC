@@ -88,7 +88,8 @@
     "source": "Plus-minus literature (e.g. Kharrat, McHale and Peña 2020)",
     "added": "2026-12-21",
     "status": "queued",
-    "change": null
+    "change": null,
+    "note": "Waiting on data: goal and substitution times are stored only since 2026-10-30 (fixture_events, about 15,000 rows by 22 Dec). Testable from about 2028. The read-only login cannot see the table (row-level security with no policy), so a test will need a read policy for it."
   },
   {
     "id": "I-009",
