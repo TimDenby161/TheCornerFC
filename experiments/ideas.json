@@ -7,8 +7,8 @@
     "test": "Next-match adjusted rating error and match results, against production, as MC-0084 was tested, on a new production extract with total shots.",
     "source": "MC-0084 and MC-0086 (experiments/xg_finishing)",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0096"
   },
   {
     "id": "I-002",
@@ -42,8 +42,8 @@
     "test": "Power fitted on matches before a cut-off, log loss after it, against the live model, with a 95% interval.",
     "source": "Calibration literature (e.g. Štrumbelj 2014, probabilities from odds); the Stats page's reliability chart",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0099"
   },
   {
     "id": "I-005",
@@ -53,8 +53,8 @@
     "test": "A18 with and without the feature, log loss on matches neither was built on.",
     "source": "Constantinou and Fenton (2013); Berrar et al. (2019), the 2017 Soccer Prediction Challenge",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0098"
   },
   {
     "id": "I-006",
@@ -64,8 +64,8 @@
     "test": "Share of predicted starters who started, on matches within 10 games of a manager change, against production.",
     "source": "Coaches data (Fetch coaches job)",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0100"
   },
   {
     "id": "I-007",
@@ -86,6 +86,83 @@
     "test": "Next-match adjusted rating error, against production, once a season of events is stored.",
     "source": "Plus-minus literature (e.g. Kharrat, McHale and Peña 2020)",
     "added": "2026-12-21",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-009",
+    "model": "match",
+    "title": "Rest days as a feature in A18's trees",
+    "why": "Days since each side's last match, and the gap between them, are not in A18. MC-0041 looked only at the week after a European match; congestion in general is untested.",
+    "test": "A18 against A18 plus rest-day features on identical matches, final period, log loss; gap_ratings' rule shape.",
+    "source": "Scoppa 2015, Journal of Sports Economics (fatigue and team performance)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-010",
+    "model": "match",
+    "title": "Late-season matches with nothing at stake",
+    "why": "In the last rounds a side that can neither go up, go down nor qualify may play below its rank. A18 does not know the table.",
+    "test": "A18 against A18 plus a stakes flag from the table before each match (last eight rounds of league seasons), log loss on those matches and on all.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-011",
+    "model": "player",
+    "title": "Per-stat shrinkage for players with few minutes",
+    "why": "Per-90 figures from a few hundred minutes are noisy. Each stat pulled towards the position's average by minutes played (empirical Bayes), not one prior for the whole rating as MC-0071 did.",
+    "test": "Next-match adjusted rating error against production, players under 900 minutes and all rows; the players' 0.5% bar.",
+    "source": "Efron and Morris 1975 (empirical Bayes shrinkage)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-012",
+    "model": "player",
+    "title": "Age curve on season ranks",
+    "why": "Young players tend to improve and older ones decline. A rank that knows a player's age may predict next season's rank better.",
+    "test": "Next-season rank error against production on players with a birth date, chosen on 2022/23 to 2023/24, scored on 2024/25 onwards.",
+    "source": "Dendir 2016, Journal of Sports Analytics (when footballers peak)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-013",
+    "model": "lineup",
+    "title": "Rotation when a club has nothing to play for",
+    "why": "Late in a season a club with nothing at stake may rest regulars and play young players.",
+    "test": "Share of the predicted XI who started, last eight league rounds, against the live start model.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-014",
+    "model": "match",
+    "title": "Goalkeeper change as a feature in A18",
+    "why": "A first-choice keeper missing changes goals conceded more than most positions. A18 sees line-ups by line, not the keeper's own rank.",
+    "test": "A18 against A18 plus the starting keeper's rank gap to the club's usual keeper, log loss, final period.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-015",
+    "model": "player",
+    "title": "Stats adjusted for the opponent's strength",
+    "why": "A defender's tackles against a top side may mean more than against a weak one. Ratings adjust for league (MC-0032) but not for each opponent.",
+    "test": "Next-match adjusted rating error against production, each stat scaled by the opponent's club rank, chosen on validation.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
     "status": "queued",
     "change": null
   }
