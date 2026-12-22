@@ -47,6 +47,12 @@
    "source": "experiments/strong_club_boosts/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Failed its registered pass rule: on the player-matches it moves it was 0.34% better, under the 0.5% bar, and over all test rows it was slightly worse (interval above zero), with no difference in match results. Not released."
   }
  ]
 }
