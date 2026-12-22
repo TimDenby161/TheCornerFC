@@ -18,8 +18,9 @@
     "test": "Next-match adjusted rating error on DM and CM rows, against production, as MC-0085 was tested.",
     "source": "MC-0058 and MC-0085 (experiments/possession_adjusted, experiments/midfield_passing)",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "dropped",
+    "change": null,
+    "note": "Already tested: possession-adjusted passing was an arm of MC-0058 and MC-0061, and made defensive midfielders worse on both."
   },
   {
     "id": "I-003",
@@ -29,8 +30,9 @@
     "test": "Next-season goals per 90 and next-match adjusted rating error, against production.",
     "source": "Standard practice in player scouting (non-penalty goals and xG)",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null
+    "status": "dropped",
+    "change": null,
+    "note": "Cannot be tested: penalties scored is empty in every season before 2026 (experiments/player_extras/extract.py, 22 Dec)."
   },
   {
     "id": "I-004",
