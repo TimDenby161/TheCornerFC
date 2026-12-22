@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18 + goalkeeper-change features (last match's keeper against the usual one) against A18, final 2024-07-01 to 2026-10-11, identical matches, trees as A18; verdict: no gain shown",
+   "metric": "log_loss",
+   "delta": 9.796391292238305e-05,
+   "n": 44383,
+   "baseline": 0.9907866846400651,
+   "after": 0.9908846485529875,
+   "interval": [
+    -2.2313329769988526e-05,
+    0.00023029943134318347
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% worse on 44,383 rows, 95% interval -2.23133e-05 to +0.000230299 (across zero).",
+   "source": "experiments/keeper_change_a18/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% worse, interval across zero)."
+  }
+ ]
 }
