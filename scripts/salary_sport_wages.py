@@ -35,7 +35,8 @@ CUP = re.compile(r"Cup|Trophy|League$(?<=Champions League)|Europa|Conference Lea
 MONTHS = {m: i for i, m in enumerate("JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(), 1)}
 # Words that say nothing about which club it is, and our short names' long forms.
 GENERIC = {"fc", "afc", "cf", "sc", "ac", "the", "and", "de", "club", "football", "calcio", "1", "sv", "vfl", "vfb", "tsg"}
-ALIASES = {"utd": "united", "man": "manchester", "wolves": "wolverhampton", "spurs": "tottenham", "qpr": "queens park rangers",
+COMMON = {"athletic", "city", "united", "town", "rovers", "sporting", "real", "racing", "olympic", "athletico", "county", "albion", "wanderers"}
+ALIASES = {"accrington stanley": "accrington st", "ct": "caledonian thistle","utd": "united", "man": "manchester", "wolves": "wolverhampton", "spurs": "tottenham", "qpr": "queens park rangers",
            "west brom": "west bromwich", "boro": "middlesbrough", "psg": "paris saint germain", "inter": "internazionale"}
 
 
@@ -128,6 +129,8 @@ def match_club(name: str, ours: list[dict]) -> dict | None:
     if len(hits) > 1:  # "Manchester" alone inside "Manchester City": keep the closest
         best = max(len(tokens(c["name"])) for c in hits)
         hits = [c for c in hits if len(tokens(c["name"])) == best]
+    if len(hits) > 1:  # "Athletic Club" inside "Wigan Athletic": a name of common words alone loses
+        hits = [c for c in hits if not tokens(c["name"]) <= COMMON] or hits
     if len(hits) > 1:  # "Liverpool" and the FA Cup's "AFC Liverpool": the club in a league
         hits = [c for c in hits if not CUP.search(c["league"] or "")]
     return hits[0] if len(hits) == 1 else None

@@ -200,8 +200,11 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			onClick={() => { select(p); dialog.current?.showModal(); }}>
 			<span><strong>{p.name.length > 15 ? p.name.split(' ').at(-1) : p.name} {flag(p)}</strong><small>{secondary ? '↳ ' : ''}{p.position ?? '—'}{!secondary && !!p.cover?.length && '+'} · {p.age ?? '—'}
 					{p.position === 'GK' && !p.loan && p.starts != null && <span className="sp-starts">{p.starts}/{p.games} starts</span>}
-					{(p.target || p.retained) && <b className="sp-buy" title={p.retained === 'Renew' ? 'Contract extended' : undefined}>{p.retained === 'Renew' ? 'Ext' : 'Buy'}</b>}{p.loan && !away.includes(p) && <b>Loan</b>}</small></span>
-			<em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
+					</small></span>
+			{/* Badges sit under the ability, so every card keeps one height. */}
+			<span className="sp-score"><em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
+				{(p.target || p.retained) && <b className="sp-buy" title={p.retained === 'Renew' ? 'Contract extended' : undefined}>{p.retained === 'Renew' ? 'Ext' : 'Buy'}</b>}
+				{p.loan && !away.includes(p) && <b>Loan</b>}</span>
 			<small className="sp-stats">{wage(p)}/wk{stats && <> · {stats.minutes}′ · {stats.goals}G&nbsp;{stats.assists}A</>}</small>
 		</button>;
 		if (!removable) return button;
