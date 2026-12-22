@@ -130,8 +130,9 @@
     "test": "Next-season rank error against production on players with a birth date, chosen on 2022/23 to 2023/24, scored on 2024/25 onwards.",
     "source": "Dendir 2016, Journal of Sports Analytics (when footballers peak)",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "dropped",
+    "change": null,
+    "note": "Already live: season ranks follow a measured age curve per role group (player_ratings.py: growth to 24, flat prime, decline from 31, or 33 for keepers)."
   },
   {
     "id": "I-013",
