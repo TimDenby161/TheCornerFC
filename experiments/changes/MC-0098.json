@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18 + pi-ratings against A18, final 2024-07-01 to 2026-10-11, identical matches; ratings tuned on 2021/22 goal difference, trees as A18; verdict: no gain shown",
+   "metric": "log_loss",
+   "delta": 0.00013846025253061445,
+   "n": 44383,
+   "baseline": 0.9907866846400651,
+   "after": 0.9909251448925958,
+   "interval": [
+    -7.91881749754374e-05,
+    0.00036833130703663
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% worse on 44,383 rows, 95% interval -7.91882e-05 to +0.000368331 (across zero).",
+   "source": "experiments/pi_ratings/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% worse, interval across zero)."
+  }
+ ]
 }
