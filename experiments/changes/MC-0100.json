@@ -1,0 +1,30 @@
+{
+ "id": "MC-0100",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Line-ups after a manager change use the new manager's own matches",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "In a new manager's first ten league matches, the chance of starting is worked out from his own matches only once he has had K of them (K 1, 3 or 5, chosen on 2024/25), instead of the team's last 20 whoever picked them. Everything else is the released start model.",
+  "why": "After a manager change, the XIs from before the change say less about who starts (research queue idea I-006).",
+  "how": "experiments/lineup_new_manager/run.py: a light replay of the released pick rule (as lineup_rotation), the manager from the coach on each line-up; one read-only extract. Validation 2024/25 (manager data starts there), test 2025-07-01 to 2026-12-22 read once.",
+  "hypothesis": "More of the real starters in a new manager's first ten predicted XIs than the released start model.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On test windows the chosen K at least +0.05 correct starters a team-match over the released model (0.05/11 in share of the XI) with the 95% week-bootstrap interval above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_new_manager",
+   "model_version": null
+  }
+ },
+ "events": []
+}
