@@ -1,0 +1,83 @@
+{
+ "generated_at": "2026-12-22T09:00:22.726969+00:00",
+ "code_sha256": "d95aa2bde14d55d7e0a5d6653204a2961fc5224e010d2fc8490cf4bf46e76143",
+ "input_sha256": "11dc2247cdc7b18279903bed1b2a22fa92d4a61ce50fda2f3813374e5a851ae6",
+ "environment": "production",
+ "extracted_at": "2026-12-22T08:57:04.620621+00:00",
+ "stakes": {
+  "regular_league_fixtures": 30785,
+  "late_fixtures": 6141
+ },
+ "rows": {
+  "validation_target": 1001,
+  "test_target": 935,
+  "test_other_late": 3622,
+  "test_all_league_team_matches": 25022
+ },
+ "validation": {
+  "production": 8.795204795204794,
+  "(0, -0.5)": 8.778221778221779,
+  "(0.5, 0)": 8.795204795204794,
+  "(0, -1)": 8.749250749250749,
+  "(0.5, -0.5)": 8.757242757242757,
+  "(1, 0)": 8.766233766233766,
+  "(0.5, -1)": 8.746253746253746,
+  "(1, -0.5)": 8.735264735264735,
+  "(1, -1)": 8.706293706293707,
+  "(2, 0)": 8.644355644355644,
+  "(2, -0.5)": 8.597402597402597,
+  "(2, -1)": 8.551448551448551
+ },
+ "chosen": [
+  0.5,
+  0
+ ],
+ "test": {
+  "correct_starters": {
+   "production": 8.706951871657754,
+   "chosen": 8.708021390374332
+  },
+  "paired": {
+   "difference": 0.0010695187165775401,
+   "ci95": [
+    -0.013513513513513514,
+    0.015625
+   ],
+   "weeks": 35,
+   "n": 935
+  },
+  "all_league_team_matches": {
+   "difference": 3.6331664498877354e-06,
+   "weeks": 125,
+   "n": 25022,
+   "ci95": [
+    -4.324199662712426e-05,
+    5.26573137247527e-05
+   ]
+  },
+  "production_by_kind": {
+   "target": 8.706951871657754,
+   "other_late": 8.904472667034787
+  },
+  "young_share_of_starters": {
+   "target": 0.12877381533952126,
+   "other_late": 0.11696541277455189
+  },
+  "changed_elevens": 137
+ },
+ "summary": {
+  "metric": "accuracy",
+  "evaluation": "backtest",
+  "unseen": "yes",
+  "label": "Share of the predicted XI who started, settled teams in the last eight league rounds (top/bottom three as the zones), 2024-07-01 to 2026-12-22: start logits shifted by age (under 22 +0.5, 30 and over +0, chosen on 2022-07 to 2024-06) against production, identical team-matches",
+  "n": 935,
+  "baseline": 0.791541079241614,
+  "after": 0.7916383082158484,
+  "delta": 9.722897423436461e-05,
+  "interval": [
+   -0.0012285012285012285,
+   0.0014204545454545455
+  ],
+  "passes": false
+ }
+}

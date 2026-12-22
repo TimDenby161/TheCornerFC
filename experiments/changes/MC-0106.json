@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Share of the predicted XI who started, settled teams in the last eight league rounds (top/bottom three as the zones), 2024-07-01 to 2026-12-22: start logits shifted by age (under 22 +0.5, 30 and over +0, chosen on 2022-07 to 2024-06) against production, identical team-matches",
+   "metric": "accuracy",
+   "delta": 9.722897423436461e-05,
+   "n": 935,
+   "baseline": 0.791541079241614,
+   "after": 0.7916383082158484,
+   "interval": [
+    -0.0012285012285012285,
+    0.0014204545454545455
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% better on 935 rows, 95% interval -0.0012285 to +0.00142045 (across zero).",
+   "source": "experiments/lineup_dead_rubbers/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% better, interval across zero)."
+  }
+ ]
 }
