@@ -1,0 +1,30 @@
+{
+ "id": "MC-0105",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Late-season matches with nothing at stake, in A18's trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "Eight features from the league table before each match (share of the season left; for each side how far it is from the top three and from the bottom three, against the points it can still win; whether it is settled) added to A18's boosted trees.",
+  "why": "In the last rounds a side that can neither go up, go down nor qualify may play below its rank, and A18 does not know the table. Research queue idea I-010.",
+  "how": "experiments/late_season_stakes/DESIGN.md: top and bottom three stand in for every league's places; nothing tuned; A18 refitted walk-forward with and without the features on identical matches, development 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once.",
+  "hypothesis": "A18 with stakes features has lower result log loss than A18 on matches it was not trained on, and is better in the last eight rounds.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "experiments/late_season_stakes/run.py: baseline reproduces A18; final log loss 95% interval (clustered by week) wholly below zero; development better; last-eight-rounds matches better on average.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/late_season_stakes",
+   "model_version": null
+  }
+ },
+ "events": []
+}
