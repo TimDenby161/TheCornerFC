@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, ST, W and AM rows (86,288): all_shots_counted (chosen on validation) against production",
+   "metric": "mse",
+   "delta": -0.00039778808765533746,
+   "n": 86288,
+   "baseline": 0.4501520150615678,
+   "after": 0.4497542269739125,
+   "interval": [
+    -0.0007505887117729234,
+    -3.465507832650571e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.09% better on 86,288 rows, 95% interval -0.000750589 to -3.46551e-05 (clear of zero).",
+   "source": "experiments/xg_all_shots/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.09% better, interval clear of zero)."
+  }
+ ]
 }
