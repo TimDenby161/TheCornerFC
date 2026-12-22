@@ -47,6 +47,12 @@
    "source": "experiments/top_gaps/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for the top to keep its own gaps; it passed its rule. Released together with the owner's cap on keepers' and defenders' ranks at 95 (MC-0108), after the owner judged a defender at the top of the world ranking wrong."
   }
  ]
 }

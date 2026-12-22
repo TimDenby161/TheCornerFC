@@ -187,6 +187,12 @@ SPREAD_SCALED = True       # MC-0092 (from MC-0091): in the season under way a r
 SPREAD_GROUPS = {"GK": "GK", "CB": "D", "FB": "D", "WB": "D", "DM": "M", "CM": "M", "AM": "M", "W": "F", "ST": "F"}
                            # MC-0095 (from MC-0094, the owner's request): season ranks are matched in these four broad
                            # groups, not the nine role groups, so an AM no longer drops below a CM he out-ranks
+TOP_GAPS_Q = 0.99          # MC-0108 (from MC-0101, the owner's request): above his group's 99th-percentile regular a
+                           # rank is all regulars' 99th percentile plus his distance above his group's, scaled so the
+                           # furthest-clear group's best reaches the top: each group's best no longer shares one number
+TOP_CAP = {"GK": 95.0, "D": 95.0}   # MC-0108 (the owner's decision): a keeper's or defender's matched rank tops out
+                           # here, the gaps above his group's top 1% squeezed in below it ("a defender can't be the
+                           # best player in the world")
 MATCH_DAY_SPREADS = True   # MC-0083 (owner's decision): match-day ranks (predicted XIs, predictions) matched the same way
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
@@ -1420,19 +1426,46 @@ def current_spread_marks(conn):
 def _match_spreads(rows, group_of, last_season, projections=None, position_ranks=None, marks=None):
     """MC-0082: season rows, projections and position ranks mapped so each group (SPREAD_GROUPS:
     GK, D, M, F since MC-0095) has the same spread of ranks as all regulars together that season
-    (see spread_rank)."""
+    (see spread_rank). Above a group's TOP_GAPS_Q regular (MC-0108) the rank keeps its distance
+    above that line instead, scaled so the furthest-clear group's best reaches the best regular's
+    rank, and GK and D top out at TOP_CAP."""
     group_of = {k: SPREAD_GROUPS.get(g, g) for k, g in group_of.items()}
     maps = _spread_maps(rows, group_of, marks)
+    tops = {}
+    for y, groups in maps.items():
+        if not groups:
+            continue
+        pooled = next(iter(groups.values()))[1]
+        lines = {g: (_quantile(mine, TOP_GAPS_Q), mine[-1]) for g, (mine, _) in groups.items()}
+        widest = max((best - line for line, best in lines.values()), default=0.0)
+        tops[y] = (_quantile(pooled, TOP_GAPS_Q), pooled[-1], widest, lines)
 
     def remap(r, season, group):
-        m = maps.get(season, {}).get(SPREAD_GROUPS.get(group, group))
-        return spread_rank(r, *m) if m else r
+        g = SPREAD_GROUPS.get(group, group)
+        m = maps.get(season, {}).get(g)
+        if not m:
+            return r
+        p99, best, widest, lines = tops[season]
+        top = min(TOP_CAP.get(g, best), best)
+        line = lines[g][0]
+        if r <= line or widest <= 0 or p99 >= top:
+            return min(spread_rank(r, *m), top)
+        return round(min(p99 + (r - line) * (top - p99) / widest, top), 1)
     rows = [(p, y, remap(r, y, group_of.get((p, y))), m, t) for p, y, r, m, t in rows]
     for p, ys in (projections or {}).items():
         projections[p] = {y: remap(r, last_season, group_of.get((p, last_season))) for y, r in ys.items()}
     for p, gs in (position_ranks or {}).items():
         position_ranks[p] = {g: remap(r, last_season, g) for g, r in gs.items()}
     return rows
+
+
+def _quantile(sorted_v, q):
+    """The q quantile of a sorted list, interpolated between neighbours."""
+    if len(sorted_v) == 1:
+        return sorted_v[0]
+    x = q * (len(sorted_v) - 1)
+    j = min(int(x), len(sorted_v) - 2)
+    return sorted_v[j] + (sorted_v[j + 1] - sorted_v[j]) * (x - j)
 
 
 RETIRED_AGE = 34           # a player in no club's squad counts as retired from this age (younger ones

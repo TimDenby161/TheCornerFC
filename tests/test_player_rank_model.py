@@ -501,6 +501,21 @@ class SpreadMatchingTests(unittest.TestCase):
         self.assertGreater(out[10], out[139])          # AM 75.0 above the best CM, 74.5
         self.assertEqual(pr.SPREAD_GROUPS["AM"], pr.SPREAD_GROUPS["CM"])
 
+    def test_the_top_keeps_its_gaps_and_defenders_stop_at_the_cap(self):
+        # MC-0108: each group's best no longer shares one number, and GK and D top out at TOP_CAP
+        rows, group_of = [], {}
+        for i, g in enumerate(("CB", "CM", "ST", "GK")):
+            for k in range(100):
+                p = i * 1000 + k
+                rows.append((p, 2026, 75.0 + k * 0.2 + (5.0 if k == 99 else 0.0) * (i + 1) / 4, 1000, None))
+                group_of[(p, 2026)] = g
+        out = {p: r for p, _, r, _, _ in pr._match_spreads(rows, group_of, 2026)}
+        bests = [out[i * 1000 + 99] for i in range(4)]
+        self.assertEqual(len(set(bests)), 4, bests)                   # no shared top number
+        self.assertLessEqual(out[99], pr.TOP_CAP["D"])                # best CB at most 95
+        self.assertLessEqual(out[3099], pr.TOP_CAP["GK"])
+        self.assertGreater(out[2099], pr.TOP_CAP["D"])                # a striker can go past it
+
     def test_a_small_group_is_left_alone(self):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
         group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "GK"}   # GK: a group of one

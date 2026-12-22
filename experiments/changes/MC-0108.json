@@ -1,0 +1,30 @@
+{
+ "id": "MC-0108",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "The top keeps its gaps; keepers and defenders top out at 95",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "Above each spread group's 99th-percentile regular, a matched season rank is all regulars' 99th percentile plus his distance above his group's line, scaled so the furthest-clear group's best reaches the best regular's rank (TOP_GAPS_Q, from MC-0101). Keepers' and defenders' matched ranks top out at 95 (TOP_CAP), their gaps above the line squeezed in below it. Applies to season ranks, projections and position ranks; match-day ranks are unchanged.",
+  "why": "MC-0101 passed (repeat r 0.8643 to 0.8641, within its rule): one or two regulars at the top instead of four or five sharing 97.6. It put Cubarsí top of the world, and the owner decided (2026-12-22): 'a defender can't be the best player in the world... same with the goalkeeper', so keepers and defenders stop at 95. The cap is the owner's decision, not tested.",
+  "how": "player_ratings.TOP_GAPS_Q, TOP_CAP, _match_spreads, _quantile; guide/player-ranks.md.",
+  "hypothesis": "On 2026-12-14's data: Yamal alone at the top (97.5), then Haaland and Mbappé (96.2); the best defender Cubarsí 95.0 (7th), the best keeper Raya 91.6.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run on this version no keeper or defender is above 95 and at most two players share the top Ability.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/top_gaps",
+   "model_version": null
+  }
+ },
+ "events": []
+}
