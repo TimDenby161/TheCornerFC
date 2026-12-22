@@ -18,7 +18,7 @@ Does matching in four groups keep the ranks as repeatable from one season to the
 
 `season_model` as production (MC-0081 exact-role percentiles, MC-0076 squad absence, matched
 spreads with MC-0088's ceiling), on `experiments/recent_form`'s saved inputs (production,
-read-only, 2026-12-14). For each season Y from 2020 to 2025, the model is run on the appearances
+read-only, 2026-12-14). For each season Y from 2021 to 2025, the model is run on the appearances
 of seasons up to Y only (stat norms and club levels as known at 1 July Y+1), and season Y's ranks
 are taken from that run. Complete seasons, so the regular mark is 900 in both arms.
 
@@ -29,7 +29,7 @@ are taken from that run. Complete seasons, so the regular mark is 900 in both ar
 
 ## Endpoint and rule
 
-Rows: player-seasons (Y, Y+1), Y = 2020 to 2024, where he has a rank for both seasons in both
+Rows: player-seasons (Y, Y+1), Y = 2021 to 2024, where he has a rank for both seasons in both
 arms and 900+ league minutes in each. Endpoint: Pearson r between his season-Y rank and his
 season-Y+1 rank, all positions pooled (the repeat r the project has used for every rank change).
 
@@ -44,6 +44,12 @@ the same club and season swap order against the ranks before matching (`off`, al
 
 Known limit: the next season's rank is the model's own, not an outside truth, and both arms use
 the same evidence, so this measures stability, not accuracy.
+
+## Amendment, 2026-12-22
+
+The first run stopped with an error before producing any result: with the 2020 season alone the
+model has no season pairs to fit its age curve. The seasons now start at 2021 (pairs 2021-22 to
+2024-25). Nothing else changed.
 
 ## Running
 

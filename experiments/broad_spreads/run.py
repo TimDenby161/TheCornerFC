@@ -25,7 +25,7 @@ _spec = importlib.util.spec_from_file_location("rf_run", ROOT / "experiments/rec
 rf = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rf)
 
-SEASONS = (2020, 2021, 2022, 2023, 2024, 2025)
+SEASONS = (2021, 2022, 2023, 2024, 2025)   # amended 2026-12-22 before any result: 2020 alone cannot fit the age curve
 SEED, DRAWS = 20260927, 2000
 REGULAR = 900
 BROAD = {"GK": "GK", "CB": "D", "FB": "D", "WB": "D", "DM": "M", "CM": "M", "AM": "M", "W": "F", "ST": "F"}

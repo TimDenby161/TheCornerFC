@@ -10,7 +10,7 @@
   "kind": "experiment",
   "what": "MC-0082's matched spreads map each season's ranks onto all regulars' spread in four broad groups (GK; D = CB, FB, WB; M = DM, CM, AM; F = W, ST) instead of nine role groups.",
   "why": "The owner judged Gibbs-White below McAtee wrong (2026-12-22): matching in nine groups maps attacking midfielders down and central midfielders up, turning teammates' order round (Gibbs-White 86.8 -> 79.6, McAtee 80.9 -> 82.1 on 2026-12-14's data). The owner asked for four groups.",
-  "how": "experiments/broad_spreads/run.py: season_model at the end of each season 2020 to 2025 on recent_form's saved production inputs, each arm's season ranks against the next season's.",
+  "how": "experiments/broad_spreads/run.py: season_model at the end of each season 2021 to 2025 on recent_form's saved production inputs, each arm's season ranks against the next season's.",
   "hypothesis": "Matching in four groups keeps season ranks as repeatable as nine.",
   "expected": {
    "improves": null,
@@ -19,7 +19,7 @@
    "confidence": null,
    "evidence": null
   },
-  "success_criteria": "Pearson r between season-Y and season-Y+1 rank (players with 900+ league minutes in both, 2020-21 to 2024-25 pairs): the 95% paired bootstrap interval of four minus nine has its lower end above -0.005 (DESIGN.md).",
+  "success_criteria": "Pearson r between season-Y and season-Y+1 rank (players with 900+ league minutes in both, 2021-22 to 2024-25 pairs): the 95% paired bootstrap interval of four minus nine has its lower end above -0.005 (DESIGN.md).",
   "code": {
    "commit": null,
    "experiment": "experiments/broad_spreads",
