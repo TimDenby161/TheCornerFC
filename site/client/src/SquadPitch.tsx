@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from 'react';
+import { useRef, useState, type DragEvent, type MouseEvent } from 'react';
 import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 
 import { AddPlayer } from './AddPlayer.tsx';
@@ -80,6 +80,16 @@ function Details({ p }: { p: Member }) {
 		{p.loan && <small>Full wage estimate. Loan split unknown.</small>}
 	</>;
 }
+
+// A tap on the backdrop, outside the dialog's box, closes it, as on a phone sheet.
+function closeOutside(e: MouseEvent<HTMLDialogElement>) {
+	if (e.target !== e.currentTarget) return;
+	const box = e.currentTarget.getBoundingClientRect();
+	if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) e.currentTarget.close();
+}
+// The × of a phone bottom sheet (hidden on wider screens, where each dialog keeps its Close button).
+const Shut = ({ to }: { to: { current: HTMLDialogElement | null } }) =>
+	<button type="button" className="sp-close" aria-label="Close" onClick={() => to.current?.close()}>×</button>;
 
 // Planning is for subscribers (owner, 2026-12-22): without canPlan the current season shows as it is,
 // and any move, signing, extension or later season opens the offer instead
@@ -226,7 +236,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			<span className="sp-score"><em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
 				{(p.target || p.retained) && <b className="sp-buy" title={p.retained === 'Renew' ? 'Contract extended' : undefined}>{p.retained === 'Renew' ? 'Ext' : 'Buy'}</b>}
 				{p.loan && !away.includes(p) && <b>Loan</b>}</span>
-			<small className="sp-stats">{wage(p)}/wk{stats && <> · {stats.minutes}′ · {stats.goals}G&nbsp;{stats.assists}A</>}</small>
+			<small className="sp-stats">{wage(p)}/wk{stats && <span className="sp-played"> · {stats.minutes}′ · {stats.goals}G&nbsp;{stats.assists}A</span>}</small>
 		</button>;
 		if (!removable) return button;
 		const what = p.retained === 'Renew' ? 'Undo extension' : 'Remove signing';
@@ -246,7 +256,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				{...(role === 'Other' ? {} : zone(role))}>
 				<h3>{role} <span>{list.length}</span>{!!starters && <small className="sp-need" data-short={list.length < starters || undefined}>XI {starters}</small>}</h3>
 				{list.map(p => card(p, role))}
-				{!list.length && <small className="sp-empty">Drop here</small>}
+				{!list.length && <small className="sp-empty"><span className="sp-drop">Drop here</span><span className="sp-tap">No one yet · tap a player to move him here</span></small>}
 			</section>;
 		})}</div>;
 	}
@@ -316,21 +326,25 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				<section className="sp-sell" {...zone('sell')}>
 					<h3>Sell <span>{selling.length}</span></h3>
 					{selling.map(p => card(p))}
-					{!selling.length && <small>Drag here or select a player to sell</small>}
+					{!selling.length && <small>Drag a player here, or tap one and choose Move to Sell</small>}
 				</section>
 				<section><h3>Out on loan <span>{away.length}</span></h3>
 					{away.map(p => <div key={p.id}>{card(p)}<small>{p.loan?.replace('On loan at ', '')}</small></div>)}
 				</section>
 			</aside>
 		</div>
-		<dialog ref={offerDialog} className="sp-dialog" aria-labelledby="sp-offer-heading">
+		<dialog ref={offerDialog} className="sp-dialog" aria-labelledby="sp-offer-heading" onClick={closeOutside}>
+			<Shut to={offerDialog}/>
 			<h3 id="sp-offer-heading">Planning is for subscribers</h3>
 			<p>Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. The current squad, contracts and wages stay free.</p>
-			<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
-			<button onClick={() => offerDialog.current?.close()}>Close</button>
+			<div className="sp-actions">
+				<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
+				<button className="sp-shut" onClick={() => offerDialog.current?.close()}>Close</button>
+			</div>
 		</dialog>
-		<dialog ref={addDialog} className="sp-dialog sp-search" aria-label="Add player" onClose={() => setAdding(false)}>
-			<button onClick={() => addDialog.current?.close()}>Close</button>
+		<dialog ref={addDialog} className="sp-dialog sp-search" aria-label="Add player" onClose={() => setAdding(false)} onClick={closeOutside}>
+			<Shut to={addDialog}/>
+			<button className="sp-shut" onClick={() => addDialog.current?.close()}>Close</button>
 			<h3>Sign for {seasonLabel(year)}</h3>
 			<label>Position on pitch
 				<select value={position} onChange={e => setPosition(e.target.value)}>
@@ -342,7 +356,8 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			</label>
 			{adding && <AddPlayer expanded club={club} position={position} rows={roster} years={years} index={years.indexOf(year)} season={year} add={add}/>}
 		</dialog>
-		<dialog ref={dealsDialog} className="sp-dialog sp-deals" aria-labelledby="sp-deals-heading">
+		<dialog ref={dealsDialog} className="sp-dialog sp-deals" aria-labelledby="sp-deals-heading" onClick={closeOutside}>
+			<Shut to={dealsDialog}/>
 			<h3 id="sp-deals-heading">Expiring contracts &amp; loans · {seasonLabel(year - 1)}</h3>
 			<p>Keep players for {seasonLabel(year)}. New deals run to June {finalEnd} in your plan.</p>
 			{departures.map(departure => {
@@ -359,16 +374,18 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 					}}>{action}</button>
 				</div>;
 			})}
-			<button onClick={() => dealsDialog.current?.close()}>Done</button>
+			<div className="sp-actions"><button onClick={() => dealsDialog.current?.close()}>Done</button></div>
 		</dialog>
-		<dialog ref={unknownDialog} className="sp-dialog" aria-label="Unknown contracts">
+		<dialog ref={unknownDialog} className="sp-dialog" aria-label="Unknown contracts" onClick={closeOutside}>
+			<Shut to={unknownDialog}/>
 			<h3>Contract dates unavailable</h3>
 			<p>These players are left out of the projection for {seasonLabel(year)}.</p>
 			{unknown.map(p => <p key={p.id}>{p.position} · {p.name}</p>)}
-			<button onClick={() => unknownDialog.current?.close()}>Close</button>
+			<button className="sp-shut" onClick={() => unknownDialog.current?.close()}>Close</button>
 		</dialog>
-		<dialog className="sp-dialog" ref={dialog} onClose={() => select(undefined)}>
+		<dialog className="sp-dialog" ref={dialog} onClose={() => select(undefined)} onClick={closeOutside}>
 			{selected && <>
+				<Shut to={dialog}/>
 				<div className="sp-info"><Details p={selected}/></div>
 				{!isAway(selected) && <label className="sp-move">Position
 					<select value={listed(selected) ? '' : selected.position ?? ''} onChange={e => {
@@ -381,9 +398,11 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 						</optgroup>)}
 					</select>
 				</label>}
-				{!selected.loan && <button className="cp-switch" onClick={() => move(selected)}>{selected.retained === 'Renew' ? 'Undo extension' : selected.retained || selected.target ? 'Remove signing' : listed(selected) ? 'Return to pitch' : 'Move to Sell'}</button>}
-				{selected.id > 0 && <a className="team-link" href={'/player/' + selected.id}>Profile</a>}
-				<button onClick={() => dialog.current?.close()}>Close</button>
+				<div className="sp-actions">
+					{!selected.loan && <button className="cp-switch" onClick={() => move(selected)}>{selected.retained === 'Renew' ? 'Undo extension' : selected.retained || selected.target ? 'Remove signing' : listed(selected) ? 'Return to pitch' : 'Move to Sell'}</button>}
+					{selected.id > 0 && <a className="team-link" href={'/player/' + selected.id}>Profile</a>}
+					<button className="sp-shut" onClick={() => dialog.current?.close()}>Close</button>
+				</div>
 			</>}
 		</dialog>
 	</div>;

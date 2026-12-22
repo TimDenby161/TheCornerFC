@@ -45,7 +45,7 @@ export function AddPlayer({ rows, add, years, index, expanded, club, position, s
 	const shown = results.filter(p => !freeOnly || fee(p)?.free).slice(0, query ? undefined : 5);
 	const hidden = results.length - results.filter(p => !freeOnly || fee(p)?.free).length;
 	const content = <>
-		<input aria-label="Player name" placeholder="Search by surname" maxLength={80} value={name} onChange={e => setName(e.target.value)} />
+		<input enterKeyHint="search" autoComplete="off" aria-label="Player name" placeholder="Search by surname" maxLength={80} value={name} onChange={e => setName(e.target.value)} />
 		{season != null && <label className="cp-free"><input type="checkbox" checked={freeOnly} onChange={e => setFreeOnly(e.target.checked)} />
 			Free signings only · contract ended by June {season}</label>}
 		{!query && shown.length > 0 && <small>Suggested {position} signings · ages 16–25</small>}

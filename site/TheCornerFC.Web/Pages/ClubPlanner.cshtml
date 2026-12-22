@@ -10,7 +10,6 @@
 }
 <section class="panel" data-tab="clubplanner" data-active="true">
     <h2>Choose a club</h2>
-    <p>Plan transfers, check contract dates and see how your squad would look by position.</p>
     <div data-island="club-picker"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { clubs, saved = Model.Saved, account = Model.Account, preferred = Model.Preferred }, Database.Json).Replace("<", "\\u003c"))</script>
         <a href="/clubs">Open a club and choose Club Planner</a>
     </div>

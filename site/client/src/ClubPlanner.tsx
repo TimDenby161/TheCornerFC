@@ -12,7 +12,13 @@ function Editor({ row, save, cancel, remove, years }: {
 }) {
 	const dialog = useRef<HTMLDialogElement>(null);
 	useEffect(() => { dialog.current?.showModal(); }, []);
-	return <dialog ref={dialog} onCancel={cancel} aria-label={'Plan for ' + row.name}>
+	// A tap on the backdrop, outside the dialog's box, closes it, as on a phone sheet.
+	return <dialog ref={dialog} className="cp-editor" onCancel={cancel} aria-label={'Plan for ' + row.name}
+		onClick={e => {
+			if (e.target !== e.currentTarget) return;
+			const box = e.currentTarget.getBoundingClientRect();
+			if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) cancel();
+		}}>
 		<form onSubmit={event => {
 			event.preventDefault();
 			const data = new FormData(event.currentTarget);
@@ -25,6 +31,7 @@ function Editor({ row, save, cancel, remove, years }: {
 				expiry: expiry === (row.report?.expiry ?? '') ? undefined : expiry
 			});
 		}}>
+			<button type="button" className="cp-close" aria-label="Close" onClick={cancel}>×</button>
 			<h3>{row.name}</h3>
 			{row.rating != null ? <div className="cp-years">
 				<span title={row.estimate}>Now<b>{row.rating.toFixed(1)}</b></span>
@@ -35,11 +42,11 @@ function Editor({ row, save, cancel, remove, years }: {
 			<label>Plan<select name="move" defaultValue={row.move}>{moves.filter(m => !row.loanFrom || m !== 'Sell').map(m => <option key={m}>{m}</option>)}</select></label>
 			<label>Position<select name="position" defaultValue={row.position}>{positions.map(p => <option key={p}>{p}</option>)}</select></label>
 			{row.parentDeal && <small>Parent contract ends {displayExpiry(row.parentDeal.expiry)} · <a href={row.parentDeal.source} target="_blank" rel="noreferrer">{row.parentDeal.label} estimate {money(row.parentDeal.wage)}/wk</a></small>}
-			<label>{row.loanFrom ? 'Planned deal ends' : 'Contract ends'}<input name="expiry" type={row.expiry.length === 7 ? 'month' : 'date'} defaultValue={row.expiry} /></label>
-			<label>{row.loanFrom ? "Club’s weekly share (£)" : "Weekly wage (£)"}<input name="wage" type="number" min="0" max="99999999" placeholder="Unknown" defaultValue={row.wage ?? ''} /></label>
+			<label>{row.loanFrom ? 'Planned deal ends' : 'Contract ends'}<input name="expiry" className="cp-date" type={row.expiry.length === 7 ? 'month' : 'date'} defaultValue={row.expiry} /></label>
+			<label>{row.loanFrom ? "Club’s weekly share (£)" : "Weekly wage (£)"}<input name="wage" type="number" inputMode="numeric" min="0" max="99999999" placeholder="Unknown" defaultValue={row.wage ?? ''} /></label>
 			{row.report && <small><a href={row.report.source} target="_blank" rel="noreferrer">{row.report.label} estimate</a>
 				{' · '}{money(row.report.wage)}/wk · ends {displayExpiry(row.report.expiry)} · 2026/27</small>}
-			<div className="cp-bar">
+			<div className="cp-bar cp-actions">
 				<button className="cp-primary">Save</button>
 				<button type="button" onClick={cancel}>Cancel</button>
 				<button type="button" onClick={remove}>{row.extra ? 'Remove' : 'Restore player'}</button>
@@ -82,6 +89,8 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 		hover('');
 	}
 
+	const saveState = !account ? (status === 'failed' ? 'Not saved' : 'On this device')
+		: status === 'saving' ? 'Saving…' : status === 'ready' ? 'Saved' : 'Not saved';
 	return <div className="cp">
 		<div className="cp-stats" aria-live="polite">
 			<div>Listed squad<strong>{players.length}</strong></div>
@@ -114,15 +123,15 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 		</div>}
 		<Signings club={club} rows={rows} active={active} years={years} index={index} add={add} />
 		<AddPlayer rows={rows} years={years} index={index} add={add} />
-		<div className="cp-bar">
+		<div className="cp-bar cp-tools">
 			<button aria-pressed={!byPosition} onClick={() => group(false)}>By decision</button>
 			<button aria-pressed={byPosition} onClick={() => group(true)}>By position</button>
-			<input type="search" placeholder="Filter players" aria-label="Filter players" value={query} onChange={e => search(e.target.value)} />
+			<input type="search" enterKeyHint="search" placeholder="Filter players" aria-label="Filter players" value={query} onChange={e => search(e.target.value)} />
 			<button disabled={!Object.keys(plan).length} onClick={() => {
 				if (confirm('Clear all changes and additions for this club?')) { commit({}); search(''); }
 			}}>Reset plan</button>
 		</div>
-		<small>Drag between groups or select a player to edit.</small>
+		<small><span className="cp-desk">Drag between groups or select a player to edit.</span><span className="cp-phone">Tap a player to change his plan, position, contract or wage.</span></small>
 		{!players.length && <p>No squad listed for this club.</p>}
 		{query && !visible.length && <p>No players match this filter.</p>}
 		<div className="cp-board">{(byPosition ? positions : moves).map(label => {
@@ -159,6 +168,13 @@ export function ClubPlanner({ club, players, years = [], account, saved, targets
 				</button>)}
 			</section>;
 		})}</div>
+		{/* Phones only (styles.css): the plan's totals and save state stay on screen while scrolling the squad (sticky, so it sits last) */}
+		<div className="cp-dock">
+			<span aria-hidden="true">Squad<b>{active.length}</b></span>
+			<span aria-hidden="true">Wages/wk<b>{known ? money(weekly) : '—'}</b></span>
+			{account && status === 'failed' ? <button onClick={retry}>Retry saving</button>
+				: <span aria-hidden="true" data-alert={(status !== 'ready' && status !== 'saving') || undefined}>{saveState}</span>}
+		</div>
 		{editing && <Editor years={years} row={editing} cancel={() => edit(undefined)} remove={() => {
 			const next = { ...plan };
 			delete next[editing.id];

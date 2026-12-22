@@ -2560,19 +2560,47 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .cp-group span { color: var(--text-muted); margin-left: 6px; font-weight: 500; }
 .cp-roster a { color: inherit; text-decoration: none; }
 .cp-roster a:hover { text-decoration: underline; }
-@media (max-width: 600px) {
-    .cp-heading { gap: 8px; margin-bottom: 8px; }
-    .cp-heading h2 { font-size: 21px; flex: 1 0 65%; }
-    .cp-switch { margin-left: auto; }
-    .cp-roster .cp-ability { display: none; }
-    .cp-roster { font-size: 13px; font-stretch: 85%; }
-    .cp-roster :is(th, td) { padding: 9px 3px; }
-    .cp-roster thead th { font-size: 12px; }
-    .cp-roster th:first-child { width: 34%; }
-    .cp-roster td { white-space: nowrap; }
-}
 .cp-coverage { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
-.cp-offer { margin: 0 0 12px; font-size: 14px; color: var(--text-secondary); }
+.cp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; color: var(--text-secondary); background: var(--chip-bg); border-left: 3px solid var(--good-text); }
+.cp-offer .link-btn { font-weight: 650; }
+
+/* Club planner: phone, page shell and list (agent A) */
+@media (max-width: 640px) {
+    /* heading: crest + name on one line, links and the switch on the next */
+    .cp-heading { gap: 4px 12px; margin: 8px 0 12px; }
+    .cp-heading h2 { font-size: 21px; flex: 1 1 calc(100% - 80px); min-width: 0; overflow-wrap: anywhere; }
+    .cp-heading .team-link { display: inline-flex; align-items: center; min-height: 40px; }
+    .cp-switch { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; margin-left: auto; }
+    /* non-subscribers: the offer strip below carries the subscribe button, so the heading doesn't repeat it */
+    .cp-heading:has(~ .cp-offer) .cp-switch[href^="/account"] { display: none; }
+    .cp-offer { flex-wrap: nowrap; gap: 10px; padding: 6px 6px 6px 10px; font-size: 12px; line-height: 1.3; }
+    .cp-offer span { flex: 1 1 0; min-width: 0; }
+    .cp-offer .link-btn { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; font-size: 13px; white-space: nowrap; background: var(--text-primary); color: var(--surface-1); text-decoration: none; }
+
+    /* roster: each player is two lines, name (+ loan) and ability badge, then pos · age · contract · wage */
+    .cp-roster, .cp-roster tbody { display: block; width: 100%; }
+    .cp-roster thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .cp-roster tr { display: flex; flex-wrap: wrap; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--gridline); }
+    .cp-roster :is(th, td) { padding: 0; border: 0; text-align: left; }
+    .cp-roster tr.cp-group { padding: 0; border: 0; }
+    .cp-roster .cp-group th { flex: 1 1 100%; padding: 9px 6px; }
+    .cp-roster tbody tr:not(.cp-group) > th { flex: 1 1 0; min-width: 0; font-size: 15px; }
+    .cp-roster tbody tr:not(.cp-group)::after { content: ""; flex-basis: 100%; }
+    .cp-roster td.cp-ability { margin-left: 10px; min-width: 40px; padding: 2px 7px; text-align: center; font-size: 13px; font-weight: 650; background: var(--chip-bg); }
+    .cp-roster td.cp-locked { font-weight: 500; color: var(--text-muted); background: none; border: 1px solid var(--border); }
+    .cp-roster td:not(.cp-ability) { order: 2; margin-top: 3px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+    .cp-roster td:nth-child(3)::before { content: "  ·  Age "; white-space: pre; }
+    .cp-roster td:nth-child(5)::before { content: "  ·  Until "; white-space: pre; }
+    .cp-roster td:nth-child(6)::before { content: "  ·  "; white-space: pre; }
+    .cp-roster td:nth-child(6) a::after { content: "/wk"; }
+    .cp-roster + .page-note, .cp-coverage { font-size: 12px; overflow-wrap: anywhere; }
+
+    /* club chooser: full-width search that stays in reach, denser rows */
+    .cp:has(> .cp-clubs) > input[type=search] { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 44px; font-size: 16px; }
+    .cp:has(> .cp-clubs) > p button { display: block; min-height: 40px; margin: 8px 0; }
+    .cp-clubs { gap: 0; margin-top: 8px; }
+    .cp-clubs a { min-height: 52px; padding: 8px 4px; }
+}
 .cp-loan { display: block; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--blue-text); }
 
 /* Club planner squad pitch */
@@ -2623,9 +2651,6 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-card:has(.sp-stats) { flex-wrap: wrap; row-gap: 0; }
 .sp-card .sp-stats { display: block; flex: 0 0 100%; font-size: 10px; font-weight: 600; color: #557265; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .sp-column .sp-card:has(.sp-stats), .sp-ranked .sp-card:has(.sp-stats), .sp-side .sp-card:has(.sp-stats) { height: auto; min-height: clamp(36px,5.6dvh,56px); padding-block: 3px; }
-@container (max-width: 600px) {
-    .sp-card .sp-stats { white-space: normal; padding-right: 30px; font-size: 9px; line-height: 1.25; }
-}
 .sp-info { background: #112e26; color: #e0eee6; display: flex; flex-direction: column; gap: 7px; line-height: 1.35; overflow-wrap: anywhere; }
 .sp-side .sp-info { min-height: 202px; }
 .sp-info strong { font-size: 20px; font-stretch: 76%; line-height: 1.1; color: white; }
@@ -2645,33 +2670,9 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .sp-side section { padding: 6px; }
     .sp-side .sp-info { display: none; }
 }
-@container (max-width: 600px) {
-    .sp-field { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px 4px; padding: 8px 5px; align-items: start; }
-    .sp-first { grid-column: 1/-1; gap: 3px; }
-    .sp-first .sp-line { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
-    .sp-first h3 { display: none; }
-    .sp-first .sp-line + .sp-line h3 { display: flex; font-size: 11px; }
-    .sp-key { gap: 4px 8px; font-size: 10px; padding: 3px 0 6px; }
-    .sp-key div { display: none; }
-    .sp-key div[data-alert] { display: block; }
-    .sp h3 { font-size: 12px; margin: 0; gap: 3px; }
-    .sp-field .sp-line { gap: 3px; }
-    .sp-card { height: clamp(34px,4.7dvh,45px); padding: 2px 4px; border-left-width: 3px; position: relative; }
-    .sp-card strong { font-size: 13px; }
-    .sp-card small { font-size: 10px; gap: 2px; }
-    .sp-card small b { font-size: 8px; padding: 0 2px; }
-    .sp-card em { position: absolute; bottom: 3px; right: 3px; font-size: 10px; padding: 1px 2px; }
-}
 @container (min-width: 601px) and (max-width: 810px) {
     .sp-line .sp-card { height: clamp(36px,5dvh,50px); }
     .sp-field { padding-block: 12px; }
-}
-@media (max-height: 730px) {
-    @container (max-width: 600px) {
-        .sp-card { height: 32px; }
-        .sp-card strong { font-size: 12px; }
-        .sp-field .sp-line { gap: 2px; }
-    }
 }
 
 .sp-tools, .sp-tools [role=group] { display: flex; align-items: center; }
@@ -2693,28 +2694,12 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-search small { display: block; color: var(--text-secondary); font-weight: 450; }
 .sp-search button:disabled { opacity: .55; cursor: default; }
 .sp-card .sp-buy { background: #ffe29d; color: #674300; }
-@container (max-width: 600px) {
-    .sp-tools { gap: 3px; font-size: 12px; }
-    .sp-tools button { padding: 6px 7px; }
-    .sp-tools > button:not(.sp-new) { order: 3; }
-}
-@media (max-height: 740px) {
-    @container (max-width: 600px) {
-        .sp-key { gap: 3px; font-size: 9px; }
-        .sp-field .sp-line { gap: 1px; }
-    }
-}
 
 @media (max-height: 740px) and (max-width: 620px) {
     .panel:has(.sp) .cp-heading { gap: 4px 8px; }
     .panel:has(.sp) .cp-heading .club-logo-lg { width: 32px; height: 32px; font-size: 12px; }
     .panel:has(.sp) .cp-heading h2 span { display: none; }
     .panel:has(.sp) .cp-switch { padding: 6px 12px; }
-}
-@container (max-width: 340px) {
-    .sp-card small { font-size: 9px; }
-    .sp-card small b { font-size: 7px; }
-    .sp-card em { font-size: 9px; right: 1px; }
 }
 
 /* Primary roles, overlapping cover and a single squad-wide ability order. */
@@ -2736,42 +2721,10 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .sp-column .sp-card { height: clamp(34px,4.6dvh,48px); }
     .sp-column { gap: 5px; }
 }
-@container (max-width: 600px) {
-    .sp-tools select { font-size: 11px; padding: 5px 1px; max-width: 92px; }
-    .sp-tools button { padding-inline: 4px; }
-    .sp-key { gap: 4px; }
-    .sp-key small { display: none; }
-    .sp-field { padding-block: 7px; }
-    .sp-column { gap: 4px; }
-    .sp-column .sp-line { gap: 2px; }
-    .sp-column .sp-line h3 { font-size: 10px; }
-    .sp-column .sp-card { height: clamp(32px,4.2dvh,43px); }
-    .sp-card em svg { width: 9px; height: 10px; }
-    .sp-ranked { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 3px; }
-    .sp-first .sp-line { display: grid; }
-    .sp-first .sp-line h3 { display: none; }
-}
-@container (max-width: 340px) {
-    .sp-tools button { font-size: 10px; padding-inline: 3px; }
-    .sp-tools select { max-width: 82px; font-size: 10px; }
-    .sp-column .sp-line { gap: 1px; }
-}
 .sp-field[data-view=cover] .sp-column { gap: 4px; }
 .sp-field[data-view=cover] .sp-card { height: clamp(32px,4.6dvh,48px); }
 .sp-field[data-view=cover] .sp-card strong { font-size: 14px; }
 .sp-field[data-view=cover] .sp-card small { font-size: 10px; }
-@container (max-width: 600px) {
-    .sp-field[data-view=cover] .sp-card { height: 31px; }
-    .sp-field[data-view=cover] .sp-card strong { font-size: 12px; }
-    .sp-field[data-view=cover] .sp-card small { font-size: 9px; }
-}
-@container (max-width: 340px) {
-    .sp-tools .sp-new { font-size: 0; padding: 4px 8px; }
-    .sp-tools .sp-new::after { content: "+"; font-size: 14px; }
-    .sp-column .sp-card { height: 29px; }
-    .sp-column .sp-line h3 { line-height: 1; }
-    .sp-column .sp-card small { font-size: 9px; }
-}
 .sp-starts { font-size: 10px; white-space: nowrap; }
 @container (max-width: 850px) {
     .sp-starts { display: none; }
@@ -2812,7 +2765,6 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 .sp-line[data-unused] { opacity: .55; }
 .sp-line h3 .sp-need { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
 .sp-line h3 .sp-need[data-short] { background: #fa635e; }
-@container (max-width: 600px) { .sp-tools .sp-formation { font-size: 0; gap: 0; } }
 .sp-season { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
 .sp-season b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .sp-season [data-over] b { color: #e5413c; }
@@ -2821,11 +2773,161 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 .sp-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
     background: #0d2d23; color: #fff; font: 700 13px/18px system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px #0006; }
 .sp-x:hover, .sp-x:focus-visible { background: #e5413c; outline: none; }
-@container (max-width: 600px) { .sp-season { font-size: 11px; gap: 2px 10px; padding-top: 4px; } }
 /* The ability with its Buy / Ext / Loan badge underneath, so a badge never adds a line */
 .sp-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+/* .sp-card > span gives every span flex: 1; the ability column takes only its own width, so the name gets the rest */
+.sp-card > .sp-score { flex: none; }
 .sp-score b { font-size: 9px; line-height: 1.1; padding: 1px 3px; }
+/* Club planner: phone, pitch (agent B). Under 600px of planner the position columns stack: each
+   position is a row of cards two (or three) across, goalkeepers first, strikers last, so the squad
+   fits the screen and surnames read in full. Minutes and goals drop off the cards (they stay in the
+   player's box); every drag has a tap in that box. */
+@container (max-width: 600px) {
+    .sp-tools { gap: 6px; font-size: 14px; }
+    .sp-tools [role=group] { order: -1; flex: 1 1 100%; }
+    .sp-tools [role=group] button { flex: 1 1 0; min-height: 40px; padding: 6px 2px; white-space: nowrap; }
+    .sp-tools .sp-formation { flex: 1 1 40%; min-width: 0; font-size: 0; gap: 0; }
+    .sp-tools select { flex: 1 1 40%; min-width: 0; max-width: none; width: 100%; min-height: 40px; padding: 6px 4px; font-size: 16px; }
+    .sp-tools > button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; font-size: 13px; order: 3; }
+    .sp-tools .sp-new { order: 4; margin-left: 0; }
+    .sp-season { font-size: 12px; gap: 2px 12px; padding-top: 8px; }
+    .sp-key { gap: 4px 10px; font-size: 11px; padding: 4px 0 8px; }
+    .sp-key div { display: none; }
+    .sp-key div[data-alert] { display: block; flex-basis: 100%; margin: 0; }
+
+    .sp-field {
+        display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 10px 8px 12px;
+        background: repeating-linear-gradient(180deg,#ffffff08 0 90px,transparent 90px 180px), linear-gradient(#247854,#104f3e);
+    }
+    .sp-field > svg { display: none; }
+    .sp-field .sp-first, .sp-field .sp-column { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+    .sp-field .sp-line { display: grid; grid-template-columns: repeat(auto-fill,minmax(148px,1fr)); gap: 6px; align-items: stretch; }
+    .sp-field .sp-line h3, .sp-field .sp-first .sp-line h3, .sp-field .sp-first .sp-line + .sp-line h3 {
+        display: flex; grid-column: 1/-1; justify-content: flex-start; margin: 0 0 1px 2px; font-size: 13px; line-height: 1.2; gap: 6px;
+    }
+    .sp-field .sp-line > .sp-empty { grid-column: 1/-1; }
+    .sp-field .sp-ranked { grid-template-columns: repeat(auto-fill,minmax(148px,1fr)); gap: 6px; }
+
+    .sp .sp-field[data-view] .sp-card, .sp .sp-side .sp-card {
+        position: relative; height: auto; min-height: 50px; padding: 5px 7px 5px 8px; gap: 0 4px; border-left-width: 4px;
+        flex-wrap: wrap; align-items: flex-start;
+    }
+    .sp .sp-field[data-view] .sp-card strong, .sp .sp-side .sp-card strong { font-size: 15px; line-height: 1.2; }
+    .sp .sp-field[data-view] .sp-card small, .sp .sp-side .sp-card small { font-size: 11px; gap: 3px; margin: 0; }
+    .sp .sp-card small b { font-size: 9px; padding: 0 3px; }
+    .sp .sp-card em { position: static; font-size: 12px; padding: 2px 4px; }
+    .sp .sp-card em svg { width: 10px; height: 11px; }
+    .sp .sp-card .sp-score b { font-size: 9px; padding: 1px 3px; }
+    .sp .sp-card .sp-stats { display: block; flex: 0 0 100%; padding: 0; font-size: 11px; line-height: 1.25; white-space: nowrap; }
+    .sp .sp-card .sp-played { display: none; }
+    .sp-x { top: -7px; right: -6px; width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
+    .sp-x::before { content: ""; position: absolute; inset: -8px; }
+
+    .sp-board { gap: 10px; }
+    .sp .sp-side { display: flex; flex-direction: column; gap: 10px; }
+    .sp .sp-side section { padding: 10px; gap: 6px; }
+    .sp-side .sp-sell { min-height: 64px; }
+}
+/* An empty position says how to fill it: drop on a mouse, tap on a touch screen */
+.sp-empty .sp-tap { display: none; }
+@media (hover: none) {
+    .sp-empty .sp-drop { display: none; }
+    .sp-empty .sp-tap { display: inline; }
+}
+/* The pitch's dialogs (player, add player, expiring deals, offer, unknown contracts) as phone
+   bottom sheets, matching the planner's editor (agent C): a 44px × at the top right, actions pinned
+   at the foot, 16px inputs. Above 640px each keeps its own Close button. */
+.sp-close { display: none; }
+.sp-search .cp-free { justify-content: flex-start; gap: 8px; }
+.sp-actions { display: flow-root; }
+@media (max-width: 640px) {
+    /* main is the page's scroller (html is already overflow: hidden): hold both while a sheet is open */
+    html:has(.sp-dialog[open]), html:has(.sp-dialog[open]) main { overflow: hidden; }
+    .sp .sp-dialog { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+        padding: 18px 16px 0; border: 0; border-top: 2px solid var(--text-primary); border-radius: 14px 14px 0 0; font-size: 15px; }
+    .sp .sp-dialog:not(:has(.sp-actions)) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+    .sp .sp-dialog h3 { margin: 0 48px 12px 0; min-height: 0; font-size: 20px; line-height: 1.2; }
+    .sp .sp-dialog .sp-close { display: block; position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; margin: 0;
+        float: none; border: 0; background: transparent; color: inherit; font-size: 28px; line-height: 1; font-weight: 400; }
+    .sp .sp-dialog .sp-shut { display: none; }
+    .sp-dialog .sp-close + .sp-info { margin-top: 36px; }
+    .sp-dialog :is(button, select, input:not([type=checkbox]), .cp-switch, .team-link) { min-height: 44px; font-size: 16px; }
+    .sp-dialog .sp-move select { width: 100%; }
+    .sp-dialog .sp-actions { position: sticky; bottom: 0; display: flex; gap: 8px;
+        margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        background: var(--surface-1); border-top: 1px solid var(--border); }
+    .sp-dialog .sp-actions > * { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; margin: 0; float: none; text-align: center; }
+    .sp-dialog .sp-actions .team-link { flex: 0 0 auto; padding: 0 16px; border: 1px solid var(--border); border-radius: 6px; }
+    /* add player: the position over the search, each result a full-width row */
+    .sp-search > label { flex-direction: column; align-items: stretch; gap: 4px; }
+    .sp-search select, .sp-search input:not([type=checkbox]) { width: 100%; }
+    .sp-search .cp-add { padding: 4px 0 0; border: 0; }
+    .sp-search .cp-add button { display: block; width: 100%; min-height: 52px; padding: 10px 12px; margin-top: 6px; text-align: left; line-height: 1.3; }
+    .sp-search .cp-add button.cp-link { display: inline; width: auto; min-height: 0; padding: 0; margin: 0; border: 0; background: none; font-size: inherit; }
+    .sp-search .cp-free { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
+    .sp-search .cp-free input { width: 20px; height: 20px; min-height: 0; }
+    /* expiring deals: name on the left, the action a full 44px button */
+    .sp-deal button { min-width: 44%; padding: 8px 10px; }
+    .sp-deals .sp-actions button { background: var(--text-primary); color: var(--surface-1); }
+}
+
 .cp-free { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 6px 0; }
 .cp-fee { display: block; font-weight: 600; color: #b5541b; }
 .cp-fee[data-free] { color: var(--good-text); }
 .cp-link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* Club planner: phone, edit flow (agent C). The subscriber editor (/club/<id>/planner?edit=true,
+   ClubPlanner.tsx): totals docked at the foot, the player editor as a bottom sheet, 16px inputs
+   (no iOS zoom), 44px tap targets, compact squad rows and no nested scrolling. Desktop unchanged:
+   the phone-only parts are hidden above 640px. */
+.cp-dock, .cp-phone, .cp-close { display: none; }
+@media (max-width: 640px) {
+    .cp :is(button, input, select) { font-size: 16px; min-height: 44px; }
+    .cp-desk { display: none; }
+    .cp-phone { display: inline; }
+    .cp details > summary { padding: 11px 0; }
+    .cp-stats { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; font-size: 13px; line-height: 1.3; }
+    .cp-stats strong { font-size: 24px; margin-top: 2px; }
+    .cp-bar label { display: flex; align-items: center; gap: 8px; }
+    .cp-suggestions .cp-bar strong { flex: 1 1 100%; }
+    .cp-suggestions .cp-bar select { flex: 1 1 0; min-width: 0; }
+    .cp-options { min-height: 0; }
+    .cp-options button { min-height: 56px; }
+    .cp-add :is(button, input:not([type=checkbox])) { width: 100%; }
+    .cp-add button { padding: 11px 12px; }
+    .cp-free { min-height: 40px; }
+    .cp-free input { min-height: 0; width: 20px; height: 20px; }
+    .cp-tools > button { flex: 1 1 40%; }
+    .cp-tools > input { flex: 1 1 55%; min-width: 0; }
+    .cp-tools > button:last-child { flex: 0 0 auto; }
+    /* the page scrolls, not each group; headings stay in view under the thumb */
+    .cp-board { gap: 12px; }
+    .cp-board section { max-height: none; overflow: visible; min-height: 0; }
+    /* main scrolls the page and sticky edges sit inside its padding (10px top, 32px bottom on phones) */
+    .cp-board h3 { z-index: 1; top: -10px; }
+    .cp-board button { padding: 9px 30px 9px 4px; position: relative; cursor: pointer; }
+    .cp-board button::after { content: "›"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--text-muted); }
+    .cp-board b { flex-basis: 36px; }
+    .cp-board button small { line-height: 1.35; }
+    /* totals and save state, always on screen while the planner is */
+    .cp-dock { position: sticky; bottom: -32px; z-index: 2; display: flex; align-items: center; gap: 14px;
+        margin: 12px -12px 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+        background: var(--surface-1); border-top: 2px solid var(--text-primary); font-size: 12px; color: var(--text-muted); }
+    .cp-dock b { display: block; font-size: 18px; color: var(--text-primary); font-stretch: 76%; }
+    .cp-dock > :last-child { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-secondary); }
+    .cp-dock [data-alert] { color: #e0884c; }
+    .cp-dock button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
+    /* the player editor: a bottom sheet, actions pinned at its foot */
+    html:has(.cp dialog[open]), html:has(.cp dialog[open]) main { overflow: hidden; }
+    .cp dialog.cp-editor { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+        padding: 18px 16px 0; border: 0; border-top: 2px solid var(--text-primary); border-radius: 14px 14px 0 0; }
+    .cp-editor h3 { margin: 0 48px 12px 0; font-size: 22px; }
+    .cp-editor .cp-close { display: block; position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0;
+        border: 0; background: transparent; font-size: 28px; line-height: 1; font-weight: 400; }
+    .cp-editor .cp-years { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .cp-editor label :is(input, select) { width: 100%; }
+    .cp-editor .cp-date { display: block; text-align: left; appearance: none; -webkit-appearance: none; }
+    .cp-editor .cp-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px -16px 0;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--border); }
+    .cp-editor .cp-actions .cp-primary { grid-column: 1 / -1; }
+}

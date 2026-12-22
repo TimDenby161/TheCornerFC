@@ -26,7 +26,7 @@
     </div>
     @if (!Model.CanPlan)
     {
-        <p class="cp-offer">Free: the current squad, contracts and wages. Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. <a class="link-btn" href="/account?view=subscribe">What subscribers get</a></p>
+        <p class="cp-offer"><span>Subscribers plan signings and contracts two seasons ahead, and see every rating.</span> <a class="link-btn" href="/account?view=subscribe">What subscribers get</a></p>
     }
     @if (Model.Groups is { Count: > 0 } groups)
     {
@@ -70,7 +70,7 @@
                             </th>
                             <td>@(p.Position ?? "—")</td>
                             <td>@(p.Age?.ToString() ?? "—")</td>
-                            <td class="cp-ability" title="@p.Estimate">@(p.Ability?.ToString("0.0") ?? (p.Locked ? "Locked" : "—"))</td>
+                            <td class="cp-ability@(p.Ability is null && p.Locked ? " cp-locked" : "")" title="@p.Estimate">@(p.Ability?.ToString("0.0") ?? (p.Locked ? "Locked" : "—"))</td>
                             <td>@(deal?.Ends ?? "—")</td>
                             <td>
                                 @if (deal is not null)
@@ -106,9 +106,9 @@
             }
             @if (groups.Any(g => g.Members.Any(m => m.Loan != null)))
             {
-                <text>For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
+                <text> For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
             }
-            @if (!salarySport) { <text>Checked 18 December 2026.</text> }</p>
+            @if (!salarySport) { <text> Checked 18 December 2026.</text> }</p>
         </div>
     }
     else if (Model.Groups is { Count: 0 })
