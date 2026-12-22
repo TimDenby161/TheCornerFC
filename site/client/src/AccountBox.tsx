@@ -21,8 +21,8 @@ const TITLES: Record<View, string> = {
 
 // What a subscription adds, and what is free without one: the account page has the same words
 // (AccountModel.Benefits, Free and Promise in Account.cshtml.cs): change the two together
-const BENEFITS = ['Who starts', 'Predicted line-ups', 'The projected score', 'The key reasons', 'Projected tables', 'Every player ranked', 'Matches further ahead'];
-const FREE = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, and the top 50 players with the top 10 of each league and position.";
+const BENEFITS = ['Who starts', 'Predicted line-ups', 'Club Planner', 'The projected score', 'The key reasons', 'Projected tables', 'Every player ranked', 'Matches further ahead'];
+const FREE = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, the top 50 players with the top 10 of each league and position, and every club's squad with its contracts and wages.";
 const PROMISE = 'Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.';
 // the free trial for an account that has never subscribed (AccountModel.Trial, Payments.TrialDays)
 const TRIAL_DAYS = 7;

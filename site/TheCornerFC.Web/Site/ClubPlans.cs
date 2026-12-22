@@ -70,6 +70,8 @@ public static class ClubPlans
                 body.Plan.Any(kv => kv.Value is null || kv.Value.Added is { } a &&
                     (a.Id != kv.Key || string.IsNullOrWhiteSpace(a.Name) || a.Name.Length > 100)))
                 return Results.Text("Invalid plan", statusCode: 400);
+            if (!Pages.ClubTabs.PlannerModel.Plans(await Pages.Subscription.Of(db, c)))
+                return Results.Text("Subscribers only", statusCode: 403);
             var ok = await db.SiteAsk<bool>("club_plan_save", new
             {
                 p_club = club, p_plan = body.Plan, p_previous = body.Previous, p_revision = body.Revision

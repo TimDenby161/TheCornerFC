@@ -33,6 +33,8 @@ public class PlayTests
         var writes = 0;
         using var site = new SiteFactory("production", r =>
         {
+            if (Fn(r) == "my_subscription")
+                return StubHandler.Json("""{"paywall":true,"signed_in":true,"subscriber":true,"status":null,"plan":null,"renews_at":null,"ends":false}""");
             Assert.Equal("club_plan_save", Fn(r));
             Assert.Equal("Bearer access-9", r.Headers.Authorization!.ToString());
             var body = JsonDocument.Parse(r.Content!.ReadAsStringAsync().Result).RootElement;
@@ -50,6 +52,20 @@ public class PlayTests
         Assert.Equal(HttpStatusCode.OK, (await Save(body)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Save(body)).StatusCode);
         Assert.Equal(2, writes);
+    }
+
+    [Fact]
+    public async Task Planner_saves_nothing_for_an_account_without_a_subscription()
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            Assert.Equal("my_subscription", Fn(r));                    // club_plan_save is never asked
+            return StubHandler.Json("""{"paywall":true,"signed_in":true,"subscriber":false,"status":null,"plan":null,"renews_at":null,"ends":false}""");
+        });
+        using var client = Client(site);
+        var response = await client.SendAsync(Ask(HttpMethod.Post, "/club-planner/42/save", true,
+            """{"account":"user-9","plan":{"1460":{"move":"Sell"}},"revision":"5526da06-cb05-47ac-845e-48175bdf5326"}"""));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]

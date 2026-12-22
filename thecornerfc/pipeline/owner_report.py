@@ -113,6 +113,36 @@ SELECT (SELECT count(*) FROM (SELECT p.user_id FROM public.btm_picks p JOIN auth
         WHERE m.joined_at >= %(start)s AND m.joined_at < %(end)s AND m.user_id IS DISTINCT FROM l.made_by AND NOT ({OWNER}))
 """
 
+# The Club Planner (owner, 2026-12-22: is it used enough to sell?): accounts with a saved plan and
+# the plans they hold, and accounts that changed a plan yesterday and over the last 7 days. The
+# owner is left out. Since 2026-12-22 only subscribers can save a plan, so a change is a payer's
+PLANNER_SQL = f"""
+SELECT count(DISTINCT p.user_id) FILTER (WHERE p.plan <> '{{}}'::jsonb),
+       count(*) FILTER (WHERE p.plan <> '{{}}'::jsonb),
+       count(DISTINCT p.user_id) FILTER (WHERE p.changed_at >= %(start)s AND p.changed_at < %(end)s),
+       count(DISTINCT p.user_id) FILTER (WHERE p.changed_at >= %(week_start)s AND p.changed_at < %(end)s)
+FROM public.club_plans p JOIN auth.users u ON u.id = p.user_id
+WHERE NOT ({OWNER})
+"""
+
+# The Club Planner's pages viewed over the last 7 days: the club picker and every club's planner
+# (/club/<id>/planner), a request of its own so that if Cloudflare refuses the pattern only this
+# line is lost
+PLANNER_QUERY = """
+query ($account: String!, $site: String!, $weekStart: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: {accountTag: $account}) {
+      clubs: rumPageloadEventsAdaptiveGroups(limit: 1, filter: {AND: [
+        {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site},
+        {requestPath_like: "/club/%/planner"}]}) { count }
+      picker: rumPageloadEventsAdaptiveGroups(limit: 1, filter: {AND: [
+        {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site},
+        {requestPath: "/club-planner"}]}) { count }
+    }
+  }
+}
+"""
+
 # The pages that lead to an account, viewed over the last 7 days (a request of its own, so that if
 # Cloudflare refuses it only this line is lost)
 # (/account: Beat the Model's "Save my picks" opens it as a page of its own, so its views are the step
@@ -184,10 +214,11 @@ def database_figures(conn, start, end):
                                                       "prev_start": end - timedelta(days=14)}).fetchone()
         funnel = conn.execute(FUNNEL_SQL, {"end": end, "week_start": end - timedelta(days=7)}).fetchone()
         play = conn.execute(PLAY_SQL, params).fetchone()
+        planner = conn.execute(PLANNER_SQL, {**params, "week_start": end - timedelta(days=7)}).fetchone()
     return {"new_accounts": new, "new_confirmed": confirmed, "accounts": accounts, "yours": mine,
             "paid": paid, "monthly": monthly, "yearly": yearly, "cancelling": cancelling,
             "paid_changed": changed, "trials": trials, "trials_changed": trials_changed, "week_accounts": week, "prev_accounts": prev,
-            "funnel": tuple(funnel), "play": tuple(play)}
+            "funnel": tuple(funnel), "play": tuple(play), "planner": tuple(planner)}
 
 
 def owner_ids(conn):
@@ -296,6 +327,41 @@ def page_views(end, *, token, account, site, post=requests.post):
     return views
 
 
+def planner_views(end, *, token, account, site, post=requests.post):
+    """The last 7 days' views of the Club Planner: {"clubs": n, "picker": n}; None when Cloudflare
+    can't be read."""
+    if not (token and account and site):
+        return None
+    iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    variables = {"account": account, "site": site, "end": iso(end), "weekStart": iso(end - timedelta(days=7))}
+    try:
+        response = post(CLOUDFLARE_GRAPHQL, json={"query": PLANNER_QUERY, "variables": variables},
+                        headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        response.raise_for_status()
+        body = response.json()
+        if body.get("errors"):
+            return None
+        a = body["data"]["viewer"]["accounts"][0]
+        return {k: sum(r["count"] for r in a[k]) for k in ("clubs", "picker")}
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return None
+
+
+def _planner_lines(figures, views):
+    """The Club Planner: is it used? Page views, then saved plans."""
+    lines = ["Club Planner"]
+    if views is None:
+        lines.append("Pages viewed (last 7 days): Cloudflare couldn't be read this morning.")
+    else:
+        lines.append(f"Pages viewed (last 7 days): club planners {views['clubs']:,}, choose a club {views['picker']:,}")
+    if "planner" in figures:
+        accounts, plans, day, week = figures["planner"]
+        lines.append(f"Accounts with a saved plan: {accounts:,} ({_plural(plans, 'plan')});"
+                     f" changed a plan yesterday {day:,}, in the last 7 days {week:,}")
+        lines.append("Saving a plan is for subscribers since 22 December; the squad view stays free.")
+    return lines
+
+
 def _way_in_lines(figures, pages, carts=None, stripe=True):
     """The way in (T-120): where the last 7 days' new accounts got to, yesterday in Beat the Model,
     the week's views of the pages that lead to an account, and the checkouts opened (T-134)."""
@@ -335,7 +401,7 @@ def _plural(n, word):
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None):
+def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None, planner=None):
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
     subject = (f"TheCorner FC, {day.day} {day:%b}: {visits_short}, "
@@ -363,6 +429,7 @@ def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, m
         "",
         *_way_in_lines(figures, pages, carts, stripe),
         "",
+        *(_planner_lines(figures, planner) + [""] if "planner" in figures or planner is not None else []),
         *(model_lines(models) + [""] if models is not None else []),
         "Visits and page views are Cloudflare Web Analytics' figures (sampled). Your own visits",
         "count too. Your own accounts are left out of the account and subscriber figures.",
@@ -716,9 +783,13 @@ def run(dry_run=False):
     pages = page_views(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
                        account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
                        site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
+    planner = planner_views(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
+                            account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
+                            site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
     stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
     carts = checkouts(start, end, key=stripe_key, owners=owners)
-    subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models)
+    subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models,
+                            planner=planner)
     images = []
     html = compose_html(text, models, images)
     if dry_run:

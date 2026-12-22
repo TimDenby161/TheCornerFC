@@ -67,13 +67,14 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     [
         ("Who starts", "Every Premier League player's chance of starting this round, with his expected minutes and fantasy points."),
         ("Predicted line-ups", "The eleven the model expects each club to start, before the team sheets."),
+        ("Club Planner", "Plan your club's signings, sales and new contracts, and see the squad two seasons ahead."),
         ("The projected score", "Goals for each side and the likeliest scoreline, for every match."),
         ("The key reasons", "What moved each prediction, with the model's working step by step."),
         ("Projected tables", "Where every club finishes its league, with its chance of each place."),
         ("Every player ranked", "The full 0 to 100 list in every position, not only the top 50."),
         ("Matches further ahead", "The model's chances for matches beyond the next 7 days and each league's next round."),
     ];
-    public const string Free = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, and the top 50 players with the top 10 of each league and position.";
+    public const string Free = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, the top 50 players with the top 10 of each league and position, and every club's squad with its contracts and wages.";
     // (the promise is the terms', #subscriptions: a full refund within 14 days of first subscribing)
     public const string Promise = "Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.";
     // the free trial, for an account that has never subscribed (Payments.TrialDays; the box's script

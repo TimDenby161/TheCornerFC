@@ -360,6 +360,22 @@ class SiteAccess(unittest.TestCase):
         got = self.ask("owner", sql)
         self.assertEqual((got["ok"], got["docs"]), (True, {"fpl_team": {"secret": "fpl"}}))
 
+    # --- the Club Planner: saving a plan is for subscribers (owner, 2026-12-22) ---
+
+    def test_only_the_entitled_save_a_club_plan(self):
+        sql = ("SELECT public.club_plan_save(7, '{\"1\": {\"move\": \"Sell\"}}'::jsonb, NULL, "
+               "'00000000-0000-0000-0000-000000000001'::uuid)")
+        with self.assertRaises(self.psycopg.errors.InsufficientPrivilege):
+            self.ask("signed_out", sql)
+        for visitor in [v for v in NOT_ENTITLED if v != "signed_out"]:
+            with self.subTest(visitor=visitor), self.assertRaisesRegex(self.psycopg.errors.RaiseException, "Subscribers only"):
+                self.ask(visitor, sql)
+        for visitor in ENTITLED:
+            with self.subTest(visitor=visitor):
+                self.assertIs(self.ask(visitor, sql), True)
+        with self.subTest("paywall off"):
+            self.assertIs(self.ask("free_account", sql, paywall=False), True)
+
 
 if __name__ == "__main__":
     unittest.main()

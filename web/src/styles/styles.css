@@ -2572,6 +2572,7 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .cp-roster td { white-space: nowrap; }
 }
 .cp-coverage { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
+.cp-offer { margin: 0 0 12px; font-size: 14px; color: var(--text-secondary); }
 .cp-loan { display: block; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--blue-text); }
 
 /* Club planner squad pitch */

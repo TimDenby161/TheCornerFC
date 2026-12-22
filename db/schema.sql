@@ -9040,6 +9040,10 @@ BEGIN
     IF me IS NULL OR coalesce((auth.jwt()->>'is_anonymous')::boolean, false) THEN
         RAISE EXCEPTION 'Sign in first';
     END IF;
+    -- Planning is for subscribers (owner, 2026-12-22): the squad view stays free
+    IF NOT site.entitled() THEN
+        RAISE EXCEPTION 'Subscribers only';
+    END IF;
     PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(me::text));
     SELECT * INTO prior FROM public.club_plans WHERE user_id = me AND club_id = p_club;
     IF FOUND THEN

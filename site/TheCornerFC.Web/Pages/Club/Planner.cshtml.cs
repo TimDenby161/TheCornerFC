@@ -42,6 +42,9 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     public List<Group>? Groups { get; private set; }
     public object? Props { get; private set; }
     public bool Editing { get; private set; }
+    // Planning (moves, signings, extensions, later seasons) is for subscribers (owner, 2026-12-22);
+    // anyone can see the current squad, its contracts and wages
+    public bool CanPlan { get; private set; }
 
     public int Covered { get; private set; }
     public int Total { get; private set; }
@@ -96,7 +99,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             group.Members.Add(new(p.Id, p.Name, p.Position, p.Age, ability.Score,
                 Report(p.Id, incoming ? loan!.Parent : C.Id),
                 incoming ? $"On loan from {loan!.ParentName}" : outOnLoan ? $"On loan at {loan!.HostName}" : null,
-                loan?.Term, p.Locked ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
+                loan?.Term, p.Locked || !CanPlan ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
                 outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count,
                 p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality)));
         }
@@ -111,6 +114,9 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
         }).ToList();
     }
 
+    // Whether this visitor may plan: the paywall is off, or they subscribe (the owner counts)
+    public static bool Plans(Subscription? sub) => sub is { } s && (!s.Paywall || s.Subscriber);
+
     public async Task<IActionResult> OnGetAsync(string id, bool edit = false, bool list = false)
     {
         var club = await ClubBase.Load(db, id);
@@ -120,6 +126,8 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
         ViewData["Name"] = C.Name;
         var visitor = Visitor.Of(HttpContext);
         if (!visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
+        CanPlan = Plans(await Subscription.Of(db, HttpContext));
+        if (edit && !CanPlan) return Redirect($"/club/{C.Id}/planner");
         try
         {
             var players = (await C.Players(db, visitor.Token)).List;
@@ -136,7 +144,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
 
             ClubPlans.Saved? saved = null;
             List<Player> targets = [];
-            if (visitor.Token is { } token)
+            if (CanPlan && visitor.Token is { } token)
             {
                 saved = await db.SiteAsk<ClubPlans.Saved>("club_plan_get", new { p_club = C.Id }, token);
             }
@@ -144,7 +152,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             {
                 Props = new
                 {
-                    club = C.Id, account = visitor.UserId, saved, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
+                    club = C.Id, account = visitor.UserId, saved, canPlan = CanPlan, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
                     formation = BeatTheModel.UsualFormation(C.Doc?.Starts?.XiFormation),
                     league = C.Rank?.League,
                     seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)

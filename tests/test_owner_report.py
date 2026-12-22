@@ -25,7 +25,7 @@ class Response:
 class Connection:
     def __init__(self):
         self.statements = []
-        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1, 2, 1), (6, 4), (6, 5, 3, 1, 2, 0), (2, 4, 1, 3)]
+        self.answers = [(9, 9, 9, 3), (2, 1, 40, 0), (3, 2, 1, 1, 1, 2, 1), (6, 4), (6, 5, 3, 1, 2, 0), (2, 4, 1, 3), (4, 6, 1, 3)]
 
     def transaction(self):
         return self
@@ -46,7 +46,7 @@ class Connection:
 
 FIGURES = {"new_accounts": 2, "new_confirmed": 1, "accounts": 40, "yours": 3, "paid": 3, "monthly": 2,
            "yearly": 1, "cancelling": 1, "paid_changed": 1, "week_accounts": 6, "prev_accounts": 4,
-           "funnel": (6, 5, 3, 1, 2, 0), "play": (2, 4, 1, 3), "trials": 2, "trials_changed": 1}
+           "funnel": (6, 5, 3, 1, 2, 0), "play": (2, 4, 1, 3), "planner": (4, 6, 1, 3), "trials": 2, "trials_changed": 1}
 
 
 class OwnerReportTests(unittest.TestCase):
@@ -69,7 +69,8 @@ class OwnerReportTests(unittest.TestCase):
             self.assertTrue(sql.strip().startswith("SELECT"))
 
     def test_the_owners_accounts_are_left_out(self):
-        for sql in (owner_report.ACCOUNTS_SQL, owner_report.SUBSCRIBERS_SQL, owner_report.FUNNEL_SQL, owner_report.PLAY_SQL):
+        for sql in (owner_report.ACCOUNTS_SQL, owner_report.SUBSCRIBERS_SQL, owner_report.FUNNEL_SQL, owner_report.PLAY_SQL,
+                    owner_report.PLANNER_SQL):
             self.assertIn("LIKE 'timdenby161%%'", sql)
             self.assertIn("site_admins", sql)
             self.assertIn("fpl_team_owners", sql)
@@ -114,6 +115,26 @@ class OwnerReportTests(unittest.TestCase):
         subject, text = owner_report.compose(date(2026, 11, 23), FIGURES, None)
         self.assertIn("visits unknown", subject)
         self.assertIn("Cloudflare couldn't be read", text)
+
+    def test_the_club_planner_says_how_much_it_is_used(self):
+        sent = {}
+
+        def post(url, json=None, headers=None, timeout=None):
+            sent.update(json)
+            return Response(body={"data": {"viewer": {"accounts": [{"clubs": [{"count": 57}], "picker": [{"count": 12}]}]}}})
+        end = datetime(2026, 11, 24, tzinfo=timezone.utc)
+        views = owner_report.planner_views(end, token="t", account="a", site="s", post=post)
+        self.assertEqual(views, {"clubs": 57, "picker": 12})
+        self.assertIn('requestPath_like: "/club/%/planner"', sent["query"])
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, planner=views)
+        self.assertIn("Club Planner", text)
+        self.assertIn("club planners 57, choose a club 12", text)
+        self.assertIn("Accounts with a saved plan: 4 (6 plans); changed a plan yesterday 1, in the last 7 days 3", text)
+        errors = lambda *a, **k: Response(body={"errors": [{"message": "no"}], "data": None})
+        self.assertIsNone(owner_report.planner_views(end, token="t", account="a", site="s", post=errors))
+        self.assertIsNone(owner_report.planner_views(end, token="", account="a", site="s", post=post))
+        _, text = owner_report.compose(date(2026, 11, 23), FIGURES, None, planner=None)
+        self.assertIn("Club Planner\nPages viewed (last 7 days): Cloudflare couldn't be read", text)
 
     def test_the_week_against_the_week_before_and_where_visits_came_from(self):
         sent = {}

@@ -109,9 +109,11 @@ public class ClubOverviewTests
         Assert.Contains("\"starts\":1,\"games\":2", html);
         Assert.DoesNotContain("300,000", html);
         Assert.Contains("No verified contract dates", html);
-        var editor = await client.GetStringAsync("/club/42/planner?edit=true");
-        Assert.Contains("\"loanFrom\":\"City\"", editor);
-        Assert.DoesNotContain("Keeper", editor);
+        // planning is for subscribers: a visitor without one is sent back to the squad
+        var editor = await client.GetAsync("/club/42/planner?edit=true");
+        Assert.Equal("/club/42/planner", editor.RequestMessage!.RequestUri!.PathAndQuery);
+        Assert.Contains("\"canPlan\":false", html);
+        Assert.Contains("What subscribers get", html);
     }
 
     [Fact]
@@ -119,6 +121,7 @@ public class ClubOverviewTests
     {
         using var site = new SiteFactory("production", r =>
         {
+            if (r.RequestUri!.AbsolutePath.EndsWith("my_subscription")) return StubHandler.Json(Subscribed(true));
             if (r.RequestUri!.AbsolutePath.EndsWith("club_plan_get"))
             {
                 Assert.Equal("Bearer my-token", r.Headers.Authorization!.ToString());
@@ -150,6 +153,37 @@ public class ClubOverviewTests
         Assert.Equal("/club/42/planner", landing.Headers.Location?.OriginalString);
         Assert.True(landing.Headers.CacheControl?.NoStore);
         Assert.Contains("\"saved\":[42]", await client.GetStringAsync("/club-planner?change=true"));
+    }
+
+    static string Subscribed(bool yes) =>
+        $$"""{"paywall":true,"signed_in":true,"subscriber":{{(yes ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}""";
+
+    [Fact]
+    public async Task A_free_account_sees_the_squad_but_plans_nothing()
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (path.EndsWith("my_subscription")) return StubHandler.Json(Subscribed(false));
+            Assert.False(path.EndsWith("club_plan_get"), "a free account's plan isn't read");
+            if (path.EndsWith("site_players")) return StubHandler.Json(Players);
+            var q = r.RequestUri.Query;
+            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : "null");
+        });
+        using var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com"), AllowAutoRedirect = false, HandleCookies = false });
+        var session = new TheCorner.Core.Session("my-token", "refresh", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com");
+        client.DefaultRequestHeaders.Add("Cookie", TheCorner.Core.Sessions.Cookie + "=" +
+            Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(session)));
+        var squad = await client.GetStringAsync("/club/42/planner");
+        Assert.Contains("30 Jun 2030", squad);                      // contracts stay free
+        Assert.Contains("300,000", squad);                          // and so do wages
+        Assert.Contains("\"canPlan\":false", squad);
+        Assert.Contains("\"saved\":null", squad);
+        Assert.DoesNotContain("\"future\":[", squad);              // no later seasons' ability
+        Assert.Contains("Plan transfers: subscribers", squad);
+        var edit = await client.GetAsync("/club/42/planner?edit=true");
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, edit.StatusCode);
+        Assert.Equal("/club/42/planner", edit.Headers.Location?.OriginalString);
     }
 
     [Fact]

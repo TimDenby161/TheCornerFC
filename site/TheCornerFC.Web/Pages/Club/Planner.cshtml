@@ -15,8 +15,19 @@
         {
             <a class="team-link" href="@(Model.Props == null ? path : path + "?list=true")">@(Model.Props == null ? "Pitch" : "Contracts")</a>
         }
-        <a class="cp-switch" href="@(Model.Editing ? path : path + "?edit=true")">@(Model.Editing ? "Current squad" : "Edit plan")</a>
+        @if (Model.CanPlan)
+        {
+            <a class="cp-switch" href="@(Model.Editing ? path : path + "?edit=true")">@(Model.Editing ? "Current squad" : "Edit plan")</a>
+        }
+        else
+        {
+            <a class="cp-switch" href="/account?view=subscribe">Plan transfers: subscribers</a>
+        }
     </div>
+    @if (!Model.CanPlan)
+    {
+        <p class="cp-offer">Free: the current squad, contracts and wages. Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. <a class="link-btn" href="/account?view=subscribe">What subscribers get</a></p>
+    }
     @if (Model.Groups is { Count: > 0 } groups)
     {
         <div data-island="@(Model.Props != null ? "squad-pitch" : null)">

@@ -3,11 +3,11 @@ import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
 
 import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
-import type { Player } from './plan.ts';
+import type { Plan, Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
 import { FEE_SHARE, LOAN_SHARE, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
-type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null };
+type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean };
 
 function contractSummary(p: Member) {
 	const term = p.loan ? 'Parent contract' : 'Contract ends';
@@ -81,7 +81,9 @@ function Details({ p }: { p: Member }) {
 	</>;
 }
 
-export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league }: Props) {
+// Planning is for subscribers (owner, 2026-12-22): without canPlan the current season shows as it is,
+// and any move, signing, extension or later season opens the offer instead
+export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league, canPlan = true }: Props) {
 	const [formation, setFormationState] = useState(() => {
 		const kept = storedFormation(club);
 		return linesOf(kept) ? kept! : linesOf(usual) ? usual! : DEFAULT_FORMATION;
@@ -91,7 +93,12 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		try { if (f === usual) localStorage.removeItem(formationKey(club)); else localStorage.setItem(formationKey(club), f); } catch { /* private mode */ }
 	}
 	const need = needs(formation);
-	const { plan, save, status, retry } = useClubPlan(club, account, saved);
+	const planner = useClubPlan(club, canPlan ? account : undefined, canPlan ? saved : undefined);
+	const offerDialog = useRef<HTMLDialogElement>(null);
+	const offer = () => { dialog.current?.close(); offerDialog.current?.showModal(); };
+	const plan: Plan = canPlan ? planner.plan : {};
+	const save: (next: Plan) => void = canPlan ? planner.save : offer;
+	const { status, retry } = planner;
 	const dialog = useRef<HTMLDialogElement>(null);
 	const [selected, select] = useState<Member>();
 	const [preview, show] = useState<Member>();
@@ -251,7 +258,8 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				</select>
 			</label>
 			<div role="group" aria-label="Season">{[current, current + 1, current + 2].map(y =>
-				<button key={y} aria-pressed={year === y} onClick={() => { setYear(y); show(undefined); }}>{seasonLabel(y)}</button>)}</div>
+				<button key={y} aria-pressed={year === y} title={!canPlan && y !== current ? 'For subscribers' : undefined}
+					onClick={() => { if (!canPlan && y !== current) { offer(); return; } setYear(y); show(undefined); }}>{seasonLabel(y)}{!canPlan && y !== current && ' 🔒'}</button>)}</div>
 			<select aria-label="Squad view" value={view} onChange={e => { setView(e.target.value); show(undefined); }}>
 				<option value="position">By position</option>
 				<option value="cover">All positions</option>
@@ -262,6 +270,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			</button>}
 			{unknown.length > 0 && <button onClick={() => unknownDialog.current?.showModal()}>Unknown contracts ({unknown.length})</button>}
 			<button className="sp-new" onClick={() => {
+				if (!canPlan) { offer(); return; }
 				setPosition(selling.at(-1)?.position ?? '');
 				setAdding(true);
 				addDialog.current?.showModal();
@@ -282,7 +291,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
 			<span>Unknown</span>{year === current ? <b>Loan in</b> : <strong>Projected · July {year}</strong>}
 			<small>+ Cover</small>
-			<div role="status" data-alert={status !== "ready" || undefined}>{status === 'saving' ? 'Saving…' : status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
+			<div role="status" data-alert={(canPlan && status !== "ready") || undefined}>{!canPlan ? <a href="/account?view=subscribe">Planning: subscribers</a> : status === 'saving' ? 'Saving…' : status === 'failed' ? <>Unsaved {account && <button onClick={retry}>Retry</button>}</>
 				: status === 'conflict' ? 'Unsaved · reload to update' : status === 'expired' ? 'Unsaved · sign in again'
 				: account ? 'Account plan' : 'Saved on this device'}</div>
 		</div>
@@ -314,6 +323,12 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				</section>
 			</aside>
 		</div>
+		<dialog ref={offerDialog} className="sp-dialog" aria-labelledby="sp-offer-heading">
+			<h3 id="sp-offer-heading">Planning is for subscribers</h3>
+			<p>Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. The current squad, contracts and wages stay free.</p>
+			<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
+			<button onClick={() => offerDialog.current?.close()}>Close</button>
+		</dialog>
 		<dialog ref={addDialog} className="sp-dialog sp-search" aria-label="Add player" onClose={() => setAdding(false)}>
 			<button onClick={() => addDialog.current?.close()}>Close</button>
 			<h3>Sign for {seasonLabel(year)}</h3>
