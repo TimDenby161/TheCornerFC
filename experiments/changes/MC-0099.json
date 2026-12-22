@@ -50,6 +50,12 @@
     "2026-10-11"
    ],
    "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Owner's decision: the gain passed its rule but is fragile. It comes mostly from cup ties and disappears when ties settled after extra time or penalties are counted at 90 minutes, and only 28 of 62 competitions were no worse. Not released."
   }
  ]
 }
