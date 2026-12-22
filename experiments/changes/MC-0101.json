@@ -1,0 +1,30 @@
+{
+ "id": "MC-0101",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "The very top keeps its own gaps",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Above each spread group's 99th-percentile regular, a season rank is all regulars' 99th percentile plus his distance above his group's, scaled so the group whose best stands furthest clear of its own top 1% has its best at the best regular's rank; everyone else's best sits below in proportion. Below the 99th percentile nothing changes.",
+  "why": "The owner asked (2026-12-22) why ten players share 97.6: matching maps every group's best regular to the best regular's rank of all (MC-0082, MC-0088), so each group's best ties.",
+  "how": "experiments/top_gaps/run.py: season_model at the end of each season 2021 to 2025 on recent_form's saved production inputs, each arm's season ranks against the next season's.",
+  "hypothesis": "Spreading the top keeps season ranks as repeatable as production.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Pearson r between season-Y and season-Y+1 rank (players with 900+ league minutes in both, 2021-22 to 2024-25 pairs): the 95% paired bootstrap interval of gaps minus production has its lower end above -0.005 (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/top_gaps",
+   "model_version": null
+  }
+ },
+ "events": []
+}
