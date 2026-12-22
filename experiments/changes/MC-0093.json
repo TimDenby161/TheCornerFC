@@ -1,0 +1,37 @@
+{
+ "id": "MC-0093",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": true,
+  "date": "2026-12-14",
+  "title": "Fantasy points v1.7: injury-list doubts scale a player's chances",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "production change",
+  "what": "Fantasy points use v1.7: API-Football's Questionable and Missing Fixture lists no longer enter the start and sub logistics; each becomes an availability factor (fitted on live pre-kickoff evidence) on every chance of playing and on expected minutes. Manual absences stay at 0; FPL's status factor is v1.6's.",
+  "why": "MC-0055: players listed only as Questionable played 70% of the time against a predicted 0.2%, and Missing Fixture only 48% against 0.0%. The owner asked for the fix the same day.",
+  "how": "fantasy.predict_team (api_availability), fantasy_snapshots, fantasy_params_v1_7.json; experiments/fantasy_v1_7.",
+  "hypothesis": "As MC-0055: v1.7 predicts who plays better than v1.6 on the same player-fixtures.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "As MC-0055: judged prospectively by P20.",
+  "code": {
+   "commit": "5a3b0ff34",
+   "experiment": "experiments/fantasy_v1_7",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "deployed",
+   "commit": "5a3b0ff34",
+   "note": "Reached main 2026-12-14 22:31 UTC; the 2026-12-15 01:17 UTC nightly was the first to run it. Recorded late, on 2026-12-22, from the push history."
+  }
+ ]
+}

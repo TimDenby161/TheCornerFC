@@ -21,7 +21,9 @@ public static class ResearchBoard
     // where that is known; Evidence: what its strongest test showed, in words
     public sealed record Item(string Id, string Short, string Title, string Model, string Evidence, double? Share, string Mark, string? Reason, string? Date);
     public sealed record Verdict(bool Better, string Headline, string Note);
-    public sealed record TrackRow(string Model, int Shipped, int Measured, string Better, string First, string Last, int Recent);
+    public sealed record TrackRow(string Model, int Shipped, int Proven, string First, string Last, int Recent);
+    // models no longer run: the paper bets were retired on 2026-12-14
+    static readonly HashSet<string> Retired = ["betting"];
     public sealed record Board(Verdict Verdict, List<TrackRow> Track, List<Item> Ready, List<Item> Testing, List<ModelDoc.Idea> Next,
         List<Item> RuledOut, List<Item> InModel, int TestedRecently, int RuledOutRecently);
 
@@ -108,30 +110,19 @@ public static class ResearchBoard
             $"Best: {best.Short} · {best.Title} ({best.Model}){(best.Share is { } s ? $", {Pct(s)} better" : "")}. Releasing it is your call. " + research);
     }
 
-    // How much the changes that went live have improved each model: how many shipped, and the sum of
-    // their own tests' gains as shares (an experiment released inside a production change speaks for
-    // it, so each gain is counted once). Different tests on different samples: a running tally, not a
-    // measured total, and the page says so.
+    // What the changes that went live have done for each model: how many shipped, and how many of
+    // those were proven better when tested (on rows they were not built on, the interval clear of
+    // zero), counting a production change by its own test or that of an experiment released inside
+    // it. No gains are added up: the tests use different measures, which can't be summed.
     static List<TrackRow> Track(List<ModelDoc.Change> changes, string since)
     {
-        var byId = changes.ToDictionary(c => c.Id);
-        var shipped = changes.Where(c => c.Deployed && c.DeployedOn is not null).ToList();
+        var shipped = changes.Where(c => c.Deployed && c.DeployedOn is not null && !Retired.Contains(c.Model ?? "")).ToList();
         return shipped.GroupBy(c => c.Model ?? "").Select(g =>
         {
-            double total = 0;
-            var measured = 0;
-            foreach (var c in g)
-            {
-                // the change's own result, or that of each experiment released inside it
-                var tests = new[] { c }.Concat(changes.Where(x => x.ReleasedIn == c.Id)).Select(Strongest).Where(r => r is not null && r.Evaluation != "development").ToList();
-                var shares = tests.Select(r => ShareOf(r!)).Where(s => s is not null).Select(s => s!.Value).ToList();
-                if (shares.Count == 0) continue;
-                measured++;
-                total += shares.Max();
-            }
+            var proven = g.Count(c => new[] { c }.Concat(changes.Where(x => x.ReleasedIn == c.Id))
+                .SelectMany(x => x.Results ?? []).Any(r => r.Evaluation != "development" && ModelRecord.Tone(r) == "better"));
             var days = g.Select(c => c.DeployedOn![..Math.Min(10, c.DeployedOn!.Length)]).OrderBy(d => d, StringComparer.Ordinal).ToList();
-            return new TrackRow(ModelName(g.Key == "" ? null : g.Key), g.Count(), measured,
-                measured == 0 ? "Not measured" : $"{Pct(total)} {(total >= 0 ? "better" : "worse")}", days[0], days[^1],
+            return new TrackRow(ModelName(g.Key == "" ? null : g.Key), g.Count(), proven, days[0], days[^1],
                 days.Count(d => string.CompareOrdinal(d, since) >= 0));
         }).OrderByDescending(t => t.Shipped).ThenBy(t => t.Model, StringComparer.Ordinal).ToList();
     }

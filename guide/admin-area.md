@@ -22,10 +22,11 @@ the model better"), drawn by `Site/ResearchBoard.cs`:
 1. **One answer at the top:** is any change outside the model proven better than what is live?
    If so, the best one by gain. If not, how many changes were tested and ruled out in the last
    30 days, and the next idea to test.
-2. **How far this has taken each model:** for each model, how many changes have shipped, and the
-   sum of their own tests' gains as a share of where each test started. An experiment released
-   inside a production change speaks for it, so each gain is counted once. This is a running
-   tally across different measures and samples, not one measured total, and the page says so.
+2. **Changes shipped, model by model:** for each model still running (Betting left out since the
+   paper bets were retired), how many changes have shipped, and how many of those were proven
+   better when tested: a gain clear of the noise, on rows the change was not built on. No gains
+   are added up, because the tests use different measures (a summed share once read "138%
+   better" for Players). How accurate each model is now is in the morning email and on Stats.
 3. **Every change in rank order, for every model** (not only the match model's log loss). Each
    is judged on its strongest test. *Ready for you* is ranked by gain. *Being tested* holds
    changes with no result yet or still on live matches. *Next to test* is the research queue.

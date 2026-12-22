@@ -67,25 +67,23 @@ public class ResearchBoardTests
     }
 
     [Fact]
-    public void The_track_record_counts_each_shipped_change_once_through_the_experiment_released_inside_it()
+    public void The_track_record_counts_shipped_changes_and_those_proven_better_and_leaves_retired_models_out()
     {
         var doc = Doc(
-            Change("MC-0010", "player", "Accepted", releasedIn: "MC-0011", result: Result("mae", -0.05, 2.5, -0.08, -0.02)),   // 2.00%
+            Change("MC-0010", "player", "Accepted", releasedIn: "MC-0011", result: Result("mae", -0.05, 2.5, -0.08, -0.02)),   // proven
             Change("MC-0011", "player", "Accepted", deployed: true, deployedOn: "2026-12-21", kind: "production change"),
             Change("MC-0012", "player", "Accepted", deployed: true, deployedOn: "2026-10-01", kind: "production change",
-                result: Result("mae", -0.025, 2.5, -0.04, -0.01, date: "2026-09-30")),                                        // 1.00%
-            Change("MC-0013", "match", "Accepted", deployed: true, deployedOn: "2026-11-01", kind: "production change"));
+                result: Result("mae", -0.01, 2.5, -0.04, 0.02, date: "2026-09-30")),                                         // not proven
+            Change("MC-0013", "match", "Accepted", deployed: true, deployedOn: "2026-11-01", kind: "production change"),
+            Change("MC-0014", "betting", "Accepted", deployed: true, deployedOn: "2026-10-05", kind: "production change"));
         var b = ResearchBoard.Of(doc, null, Now);
         var players = b.Track.First(t => t.Model == "Players");
         Assert.Equal(2, players.Shipped);
-        Assert.Equal(2, players.Measured);
-        Assert.Equal("3.00% better", players.Better);
+        Assert.Equal(1, players.Proven);
         Assert.Equal("2026-10-01", players.First);
         Assert.Equal(1, players.Recent);
-        var scores = b.Track.First(t => t.Model == "Scores");
-        Assert.Equal("Not measured", scores.Better);
-        // all three are in the model, none on the list to decide
-        Assert.Equal(4, b.InModel.Count);
+        Assert.Equal(0, b.Track.First(t => t.Model == "Scores").Proven);
+        Assert.DoesNotContain(b.Track, t => t.Model == "Betting");
         Assert.Empty(b.Ready);
     }
 }

@@ -33,10 +33,10 @@
 
         @if (b.Track.Count > 0)
         {
-            <h2 class="mc-h2">How far this has taken each model</h2>
-            <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows mc-track" id="mc-track"><thead><tr><th>Model</th><th>Changes shipped</th><th>Better by</th><th>Last 30 days</th><th>Since</th></tr></thead>
-                <tbody>@foreach (var t in b.Track){<tr><td>@t.Model</td><td>@t.Shipped</td><td>@t.Better@if (t.Measured < t.Shipped){<span class="mc-sub">@t.Measured of @t.Shipped measured</span>}</td><td>@t.Recent</td><td>@t.First</td></tr>}</tbody></table></div>
-            <div class="stats-note">Better by adds up each shipped change's own test against the model it replaced, as a share of where that test started. The tests used different measures and samples, so this is a running tally, not one measured total.</div>
+            <h2 class="mc-h2">Changes shipped, model by model</h2>
+            <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows mc-track" id="mc-track"><thead><tr><th>Model</th><th>Changes shipped</th><th>Proven better when tested</th><th>Last 30 days</th><th>Since</th></tr></thead>
+                <tbody>@foreach (var t in b.Track){<tr><td>@t.Model</td><td>@t.Shipped</td><td>@t.Proven of @t.Shipped</td><td>@t.Recent</td><td>@t.First</td></tr>}</tbody></table></div>
+            <div class="stats-note">Proven better: its test, on rows it was not built on, showed a gain clear of the noise. The rest shipped for other reasons (a fix the owner asked for, a gain too small to prove, or a test still running). How accurate each model is now, week by week, is in the morning email and on Stats.</div>
         }
 
         @foreach (var (id, title, items, empty) in new[]

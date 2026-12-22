@@ -26,5 +26,18 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-14",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner asked for the fix ('fix the Questionable flag') and it was released the same day; its test is the prospective protocol P20. Recorded late, on 2026-12-22."
+  },
+  {
+   "date": "2026-12-14",
+   "type": "released",
+   "as": "MC-0093",
+   "note": "Released as fantasy v1.7 (MC-0093), on main 2026-12-14."
+  }
+ ]
 }
