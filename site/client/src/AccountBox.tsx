@@ -26,7 +26,7 @@ const FREE = "Free without an account: the club ratings, the league tables, resu
 const PROMISE = 'Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.';
 // the free trial for an account that has never subscribed (AccountModel.Trial, Payments.TrialDays)
 const TRIAL_DAYS = 7;
-const TRIAL = `New subscribers get the first ${TRIAL_DAYS} days free. Your card is taken now and first charged when the ${TRIAL_DAYS} days are up; cancel before then and you pay nothing.`;
+const TRIAL = `New subscribers get the first ${TRIAL_DAYS} days free, no card needed. Add a card before the ${TRIAL_DAYS} days are up to keep going; otherwise the trial simply ends and you pay nothing.`;
 const NO_TRIAL = "This account has subscribed before, so the free trial doesn't apply: a new subscription is charged from the start.";
 const STATUS: Record<string, string> = { past_due: 'payment due', trialing: 'free trial' };
 

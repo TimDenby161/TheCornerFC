@@ -79,11 +79,11 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     public const string Promise = "Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.";
     // the free trial, for an account that has never subscribed (Payments.TrialDays; the box's script
     // has the same words, AccountBox.tsx TRIAL)
-    public static readonly string Trial = $"New subscribers get the first {Payments.TrialDays} days free. Your card is taken now and first charged when the {Payments.TrialDays} days are up; cancel before then and you pay nothing.";
+    public static readonly string Trial = $"New subscribers get the first {Payments.TrialDays} days free, no card needed. Add a card before the {Payments.TrialDays} days are up to keep going; otherwise the trial simply ends and you pay nothing.";
     // ... and for an account that has subscribed before, which pays from the start
     public const string NoTrial = "This account has subscribed before, so the free trial doesn't apply: a new subscription is charged from the start.";
     // the buttons that lead to it (Home, Predicted line-ups)
-    public static readonly string TrialButton = $"{Payments.TrialDays} days free for new subscribers";
+    public static readonly string TrialButton = $"{Payments.TrialDays} days free, no card needed";
     // what a subscription's status is called on the profile
     public static string StatusName(string? status) => status switch { null => "active", "past_due" => "payment due", "trialing" => "free trial", _ => status };
     const string NoCheck = "Wait for the check above the button to finish, then try again.";
@@ -272,7 +272,8 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         {
             var kept = await payments.KeptFor(p, userId);
             if (kept is not null && kept.Status != "canceled") return await Fail("This account already has a subscription.", "subscribe");
-            var session = await payments.Stripe(p, HttpMethod.Post, "checkout/sessions", new Dictionary<string, object?>
+            var trial = kept is null;
+            Dictionary<string, object?> Form(bool cardFree) => new()
             {
                 ["mode"] = "subscription",
                 ["line_items"] = new[] { new { price = p.PriceOf(plan, clock.GetUtcNow()), quantity = 1 } },
@@ -280,19 +281,29 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
                 ["managed_payments"] = new { enabled = true },
                 ["client_reference_id"] = userId,
                 ["metadata"] = new { user_id = userId, @ref = creator },
-                // a first subscription starts with a free trial (owner, 2026-12-08): the card is taken
-                // now and first charged when the trial ends; anyone who has subscribed before pays at once
+                // a first subscription starts with a free trial (owner, 2026-12-08) that needs no card
+                // (owner, 2026-12-22): one added before it ends is first charged then; with none, Stripe
+                // cancels the subscription when the trial ends. Anyone who has subscribed before pays at once.
                 ["subscription_data"] = new
                 {
                     metadata = new { user_id = userId, @ref = creator },
-                    trial_period_days = kept is null ? Payments.TrialDays : (int?)null,
+                    trial_period_days = trial ? Payments.TrialDays : (int?)null,
+                    trial_settings = cardFree ? new { end_behavior = new { missing_payment_method = "cancel" } } : null,
                 },
-                ["payment_method_collection"] = "always",
+                ["payment_method_collection"] = cardFree ? "if_required" : "always",
                 // a returning subscriber keeps their record with Stripe
                 [kept?.ProviderCustomer is { Length: > 0 } ? "customer" : "customer_email"] = kept?.ProviderCustomer is { Length: > 0 } customer ? customer : me.Email,
                 ["success_url"] = $"{Origin}/account?paid=1",
                 ["cancel_url"] = $"{Origin}/account?view=subscribe",
-            });
+            };
+            System.Text.Json.JsonElement session;
+            try { session = await payments.Stripe(p, HttpMethod.Post, "checkout/sessions", Form(trial)); }
+            // should Stripe refuse the card-free trial (Managed Payments may not take it), the trial
+            // still opens, with the card taken at the start as before, rather than no checkout at all
+            catch (HttpRequestException e) when (trial && e.StatusCode == System.Net.HttpStatusCode.BadRequest)
+            {
+                session = await payments.Stripe(p, HttpMethod.Post, "checkout/sessions", Form(false));
+            }
             to = session.GetProperty("url").GetString()!;
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)

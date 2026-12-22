@@ -33,8 +33,11 @@ public sealed record Payments(string Key, string Hook, string Monthly, string Ye
     };
 
     // A first subscription is free for this many days (owner, 2026-12-08), then charged at the price
-    // picked; anyone who has subscribed before pays at once. Stripe takes the card at the start, emails
-    // that the trial has begun, and the account counts as a subscriber while it is 'trialing'.
+    // picked; anyone who has subscribed before pays at once. The trial needs no card (owner, 2026-12-22):
+    // Checkout asks for one only if the price needs it (payment_method_collection=if_required), the
+    // account counts as a subscriber while it is 'trialing', and a trial that ends with no card added
+    // is cancelled by Stripe (trial_settings.end_behavior.missing_payment_method=cancel): the webhook
+    // gets customer.subscription.deleted, the row turns 'canceled' and the paid pages lock again.
     public const int TrialDays = 7;
 
     // Only the live site takes real money: anywhere else a live Stripe key is treated as no key at
@@ -127,7 +130,7 @@ public sealed class PaymentsClient(HttpClient http, SiteEnvironment env)
         m.Headers.Add("Stripe-Version", Payments.ApiVersion);
         if (form is not null) m.Content = new FormUrlEncodedContent(Payments.FormBody(JsonSerializer.SerializeToElement(form)));
         using var r = await http.SendAsync(m);
-        if (!r.IsSuccessStatusCode) throw new HttpRequestException($"Stripe {path}: {(int)r.StatusCode}");
+        if (!r.IsSuccessStatusCode) throw new HttpRequestException($"Stripe {path}: {(int)r.StatusCode}", null, r.StatusCode);
         return JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.Clone();
     }
 

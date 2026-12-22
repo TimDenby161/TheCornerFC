@@ -229,9 +229,11 @@ public class PaymentsTests
         Assert.Equal(Payments.ApiVersion, site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com").Headers.GetValues("Stripe-Version").Single());
         Assert.Contains("subscription_data%5Bmetadata%5D%5Buser_id%5D=user-1", form);
         Assert.Contains("customer_email=fan%40example.com", form);
-        // a first subscription starts with the free trial, the card taken now
+        // a first subscription starts with the free trial, no card needed: Stripe cancels it at the
+        // trial's end if no card was added
         Assert.Contains($"subscription_data%5Btrial_period_days%5D={Payments.TrialDays}", form);
-        Assert.Contains("payment_method_collection=always", form);
+        Assert.Contains("payment_method_collection=if_required", form);
+        Assert.Contains("subscription_data%5Btrial_settings%5D%5Bend_behavior%5D%5Bmissing_payment_method%5D=cancel", form);
         // no creator's link on this account: none in the metadata
         Assert.DoesNotContain("%5Bref%5D", form);
         Assert.Contains("success_url=https%3A%2F%2Fstaging.thecornerfc.com%2Faccount%3Fpaid%3D1", form);
@@ -255,7 +257,36 @@ public class PaymentsTests
         await Client(site).SendAsync(m);
         var form = site.Handler.Bodies[site.Handler.Sent.Single(x => x.RequestUri!.Host == "api.stripe.com")];
         Assert.DoesNotContain("trial_period_days", form);
+        Assert.DoesNotContain("trial_settings", form);
+        // no trial: the card is taken at once
+        Assert.Contains("payment_method_collection=always", form);
         Assert.Contains("customer=cus_1", form);
+    }
+
+    // Should Stripe refuse the card-free trial (Managed Payments might), the trial opens the old way,
+    // the card taken at the start, rather than no checkout at all
+    [Fact]
+    public async Task A_refused_card_free_trial_falls_back_to_taking_the_card()
+    {
+        var stripeCalls = 0;
+        using var site = new SiteFactory("staging", r =>
+            r.RequestUri!.Host == "api.stripe.com"
+                ? (++stripeCalls == 1 ? StubHandler.Json("""{"error":{"message":"no"}}""", System.Net.HttpStatusCode.BadRequest) : StubHandler.Json("""{"url":"https://checkout.stripe.com/c/pay/cs_4"}"""))
+            : r.RequestUri.AbsolutePath == "/auth/v1/user" ? StubHandler.Json("""{"id":"user-1","email":"fan@example.com"}""")
+            : r.RequestUri.AbsolutePath == "/rest/v1/subscriptions" ? StubHandler.Json("[]")
+            : StubHandler.Json("null"), All);
+        var m = new HttpRequestMessage(HttpMethod.Post, "/account?/subscribe") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["plan"] = "monthly" }) };
+        m.Headers.Add("Origin", "https://staging.thecornerfc.com");
+        m.Headers.Add("Accept", "application/json");
+        m.Headers.Add("Cookie", Cookie("user-1", "fan@example.com"));
+        var r = await Client(site).SendAsync(m);
+        Assert.Contains("\"location\":\"https://checkout.stripe.com/c/pay/cs_4\"", await r.Content.ReadAsStringAsync());
+        var forms = site.Handler.Sent.Where(x => x.RequestUri!.Host == "api.stripe.com").Select(x => site.Handler.Bodies[x]).ToList();
+        Assert.Equal(2, forms.Count);
+        Assert.Contains("payment_method_collection=if_required", forms[0]);
+        Assert.Contains("payment_method_collection=always", forms[1]);
+        Assert.DoesNotContain("trial_settings", forms[1]);
+        Assert.Contains($"subscription_data%5Btrial_period_days%5D={Payments.TrialDays}", forms[1]);
     }
 
     // An account from a creator's link carries the creator's name to Stripe, on the checkout and its subscription
