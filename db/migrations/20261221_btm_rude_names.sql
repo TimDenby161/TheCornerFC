@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-22.
 -- Beat the Model: no rude names (owner's request, 2026-12-21). A rude display name had reached the
 -- leaderboard: btm_set_name took any 3 to 20 letters or numbers. Now a name, or a private league's
 -- name, is refused when it holds a rude word, and the display names already in use that do are
