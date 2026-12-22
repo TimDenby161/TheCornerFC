@@ -71,3 +71,10 @@ function roundFee(n: number) {
 export const feeLabel = (fee: Fee, money: (n: number) => string, seasonLabel: (y: number) => string) =>
 	fee.free ? 'Free' : fee.unknown ? 'Fee · contract unknown'
 		: `Fee ~${money(fee.estimate!)} · free from ${seasonLabel(fee.freeFrom!)}`;
+
+// A season's spending on signings: the fee guesses added up, with how many were guesses or unknown.
+export function spend(fees: Fee[]) {
+	const paid = fees.filter((f): f is Extract<Fee, { free: false }> => !f.free);
+	return { total: paid.reduce((a, f) => a + (f.estimate ?? 0), 0), signings: fees.length,
+		free: fees.length - paid.length, unknown: paid.filter(f => f.unknown).length };
+}

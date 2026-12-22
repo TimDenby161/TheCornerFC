@@ -5,7 +5,7 @@ import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
-import { LOAN_SHARE, registration, rulesFor, wageBill } from './squadRules.ts';
+import { FEE_SHARE, LOAN_SHARE, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
 type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null };
 
@@ -114,6 +114,20 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const onBooks = Object.values(lines).flat();
 	const reg = registration(onBooks, rules);
 	const bill = wageBill(onBooks.map(p => ({ wage: p.deal?.wage, loan: p.loan })));
+	// Signings joining this season: planned buys, and loanees signed permanently (a fee to the
+	// parent club while his contract there runs).
+	const listedNow = groups.flatMap(g => g.members);
+	const fees = Object.entries(plan).flatMap(([id, change]) => {
+		if (change.move !== 'Buy' || (change.start ?? current) !== year) return [];
+		if (change.added) {
+			const profile = profiles.find(p => p.id === change.added!.id);
+			return [signingFee(profile ?? { team: change.added.team }, year)];
+		}
+		const loanee = listedNow.find(p => p.id === Number(id) && p.loan);
+		const deal = loanee?.deal;
+		return loanee ? [signingFee({ team: 0, contract: deal?.expiry && deal.wage != null ? { club: 0, expiry: deal.expiry, wage: deal.wage } : null }, year)] : [];
+	});
+	const spent = spend(fees);
 	const listed = (p: Member) => selling.some(row => row.id === p.id);
 	const addDialog = useRef<HTMLDialogElement>(null);
 	const dealsDialog = useRef<HTMLDialogElement>(null);
@@ -260,6 +274,9 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			<span data-over={reg.loansOver || undefined} title={rules.loansNote}>Loans <b>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</b></span>
 			<span title={`Weekly wages of the squad on the pitch. Loanees at ${LOAN_SHARE * 100}% of their wage; ${bill.guessed} of ${bill.total} wages guessed (loan shares and unknown wages at the squad median). Extended contracts keep their last wage.`}>
 				Wage bill <b>~{money(bill.weekly)}/wk</b> · {money(bill.yearly)} a year{bill.guessed > 0 && <small> · {bill.guessed} guessed</small>}</span>
+			{spent.signings > 0 && <span data-over={spent.total > 0 || undefined}
+				title={`Fees for this season's ${spent.signings} signing${spent.signings === 1 ? '' : 's'}: ${spent.free} free. A fee is a rough guess, ${FEE_SHARE * 100}% of his wages for the rest of his contract${spent.unknown ? `; ${spent.unknown} unknown (no contract found)` : ''}.`}>
+				Signings <b>{spent.total ? '~' + money(spent.total) : '£0'}</b> · {spent.free}/{spent.signings} free{spent.unknown > 0 && <small> · {spent.unknown} fee unknown</small>}</span>}
 		</div>
 		<div className="sp-key">
 			<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>

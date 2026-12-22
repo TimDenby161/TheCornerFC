@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { registration, rulesFor, signingFee, wageBill } from './squadRules.ts';
+import { registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
 describe('registration', () => {
 	it('counts over-21s, and EFL loanees at any age', () => {
@@ -33,5 +33,12 @@ describe('signingFee', () => {
 	it('says when the contract is unknown or with another club', () => {
 		expect(signingFee({ team: 61 }, 2027)).toEqual({ free: false, unknown: true });
 		expect(signingFee({ team: 5, contract: whitworth.contract }, 2027)).toMatchObject({ unknown: true });
+	});
+});
+
+describe('spend', () => {
+	it('adds the fees and counts the free and unknown', () => {
+		expect(spend([{ free: true }, { free: false, estimate: 160000, freeFrom: 2029 }, { free: false, unknown: true }]))
+			.toEqual({ total: 160000, signings: 3, free: 1, unknown: 1 });
 	});
 });
