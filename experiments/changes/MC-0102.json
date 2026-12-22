@@ -1,0 +1,30 @@
+{
+ "id": "MC-0102",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Each stat pulled towards its position's mean by its own reliability, for players with few minutes",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Each metric in a player's window is pulled towards his position's mean by minutes / (minutes + s x M0), M0 measured per position and metric from split-half reliability before 2022; s chosen on validation from 0.5, 1 and 2. Production's whole-score shrinkage stays.",
+  "why": "Per-90 figures from a few hundred minutes are noisy, and some stats settle much faster than others; production pulls the whole score towards one prior instead (idea I-011). Not MC-0071 (starting point) or MC-0079 (squad players with no minutes).",
+  "how": "experiments/stat_shrinkage/run.py: the player_club_strength chronological replay once per arm, patched in memory; club_level_speed's read-only extract.",
+  "hypothesis": "With each stat shrunk by its reliability, Ability of players with under 900 window minutes predicts their next-match adjusted provider rating better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE (rows under 900 window minutes); on 2024-07 onwards rows under 900 window minutes: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). Match results reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/stat_shrinkage",
+   "model_version": null
+  }
+ },
+ "events": []
+}
