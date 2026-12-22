@@ -171,17 +171,20 @@ public class ListPageTests
     }
 
     [Fact]
-    public async Task Nations_shows_baseline_and_gap_and_switches_to_attack_defence_and_style()
+    public async Task Nations_shows_one_table_of_attack_defence_style_current_and_the_last_year()
     {
+        // one table, no switch (owner, 2026-12-22)
         var (_, html) = await Get("/nations");
-        Assert.Contains("<span class=\"rel-chip rel-1\">2060</span>", html);            // Spain's baseline
-        Assert.Contains("<span class=\"form-up\">+40</span>", html);                    // its gap
-        Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no baseline
-        var (status, side) = await Get("/nations?view=side&sort=style");
+        Assert.DoesNotContain("nations-view", html);
+        Assert.DoesNotContain(">Baseline</a>", html);
+        Assert.Contains("<span class=\"rel-chip rel-1\">2150</span>", html);            // Spain's attack
+        Assert.Contains("<td class=\"num\">+100</td>", html);                           // style: attack minus defence
+        Assert.Contains("<td class=\"num\"><span class=\"form-up\">+20</span></td>", html);   // 1 yr: how it's playing now
+        Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no attack
+        Assert.Contains("href=\"?sort=change\"", html);
+        var (status, side) = await Get("/nations?sort=style");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains("<span class=\"rel-chip rel-1\">2150</span>", side);            // attack
-        Assert.Contains("<td class=\"num\">+100</td>", side);                           // style: attack minus defence
-        Assert.Contains("href=\"?view=side&amp;sort=defence\"", side);
+        Assert.Contains("href=\"?sort=defence\"", side);
         Assert.True(side.IndexOf("Spain") < side.IndexOf("Brazil"));                    // a nation with no style sorts last
     }
 

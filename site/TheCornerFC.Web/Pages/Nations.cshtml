@@ -9,32 +9,18 @@
         @{
             const string scale = "100 points is about one goal a game on a neutral ground.";
             const string colours = "Colour: green is the top 5% of nations, amber the top 20%, orange the top half, red the rest.";
-            var current = ("current", "", $"Current Strength: the Elo rating now. {scale} {colours}", "Current");
-            (string Key, string Cls, string Tip, string Label)[] columns = Model.View == "ovr"
-                ?
-                [
-                    ("baseline", "", $"Baseline Strength: the long-term rating, mostly the average over the nation's last 100 internationals. Slow to move. {colours}", "Baseline"),
-                    ("gap", "col-gap", "Gap: Current Strength minus Baseline Strength. Green: playing above its long-term level; red: below it.", "Gap"),
-                    current,
-                    ("change", "", "1 yr: the change in Current Strength over the last 12 months.", "1 yr"),
-                ]
-                :
-                [
-                    ("attack", "", $"Attack: how many goals the nation is rated to score, on the same scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
-                    ("defence", "", $"Defence: how few goals the nation is rated to concede (higher concedes fewer). Attack and Defence average to Current Strength. {colours}", "Defence"),
-                    ("style", "", "Style: Attack minus Defence. Positive: an attacking side, whose games have more goals than its level suggests; negative: a defensive one. +100 is about half a goal a game more in its matches.", "Style"),
-                    current,
-                ];
+            (string Key, string Cls, string Tip, string Label)[] columns =
+            [
+                ("attack", "", $"Attack: how many goals the nation is rated to score, on the same scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
+                ("defence", "", $"Defence: how few goals the nation is rated to concede (higher concedes fewer). Attack and Defence average to Current Strength. {colours}", "Defence"),
+                ("style", "", "Style: Attack minus Defence. Positive: an attacking side, whose games have more goals than its level suggests; negative: a defensive one. +100 is about half a goal a game more in its matches.", "Style"),
+                ("current", "", $"Current Strength: the Elo rating now. {scale} {colours}", "Current"),
+                ("change", "", "1 yr: how well it's playing at the minute, the change in Current Strength over the last 12 months. Green: up; red: down.", "1 yr"),
+            ];
         }
         <div class="filter-row u-mb10">
             <a role="button" class="filter-chip" href="@Model.Address(c: "all")" aria-pressed="@(Model.Confed == "all" ? "true" : "false")">World</a>
             @foreach (var c in NationsDoc.Confeds){<a role="button" class="filter-chip" href="@Model.Address(c: c)" aria-pressed="@(Model.Confed == c ? "true" : "false")">@c</a>}
-            <div class="seg" id="nations-view" role="group" aria-label="Show">
-                @foreach (var v in NationsModel.Views)
-                {
-                    <a role="button" class="seg-link" href="@Model.Address(view: v.Key)" aria-pressed="@(Model.View == v.Key ? "true" : "false")" title="Show @v.Name.ToLowerInvariant()">@v.Label</a>
-                }
-            </div>
         </div>
         <div class="table-scroll"><table class="leaderboard clubs">
             <thead><tr>
@@ -56,20 +42,11 @@
                         <td>@i</td>
                         <td>@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</td>
                         <td><div class="club-cell">@if (n.Page is not null){<a class="team-link" href="/nation/@Js.EncodeUriComponent(n.Page)">@n.Name</a>}else{<span class="team-link">@n.Name</span>}@if (n.Confed is not null){<text> </text><span class="club-meta">@n.Confed</span>}</div></td>
-                        @if (Model.View == "ovr")
-                        {
-                            <td class="num">@Chip(n.Baseline, n.BaselineTier)</td>
-                            <td class="num col-gap">@Markup.Move(n.Gap)</td>
-                            <td class="num"><span class="rel-chip rel-@n.Tier">@n.Current</span></td>
-                            <td class="num">@Markup.Move(n.Change)</td>
-                        }
-                        else
-                        {
-                            <td class="num">@Chip(n.Attack, n.AttackTier)</td>
-                            <td class="num">@Chip(n.Defence, n.DefenceTier)</td>
-                            <td class="num">@Signed(n.Style)</td>
-                            <td class="num"><span class="rel-chip rel-@n.Tier">@n.Current</span></td>
-                        }
+                        <td class="num">@Chip(n.Attack, n.AttackTier)</td>
+                        <td class="num">@Chip(n.Defence, n.DefenceTier)</td>
+                        <td class="num">@Signed(n.Style)</td>
+                        <td class="num"><span class="rel-chip rel-@n.Tier">@n.Current</span></td>
+                        <td class="num">@Markup.Move(n.Change)</td>
                     </tr>
                 }
             </tbody>
