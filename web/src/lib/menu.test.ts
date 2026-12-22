@@ -43,7 +43,7 @@ describe('menu', () => {
 	it('keeps every Admin page out of the menus anyone else is shown', () => {
 		const shown = [...MENU, OWNER_MENU].flatMap((g) => g.sections);
 		expect(shown.some((s) => (s.path || '').startsWith('/admin') || /Paper Simulation|Model vs Market|Model Change/.test(s.label))).toBe(false);
-		expect(ADMIN_MENU.sections.map((s) => s.label)).toEqual(['Model Change Tracker', 'Model vs Market', 'Paper Simulation']);
+		expect(ADMIN_MENU.sections.map((s) => s.label)).toEqual(['Model Changes', 'Model vs Market', 'Paper Simulation']);
 		expect(ADMIN_MENU.sections.every((s) => s.path!.startsWith('/admin/'))).toBe(true);
 	});
 	it('links every kind of page on this site', () => {

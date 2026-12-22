@@ -4,7 +4,7 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Tests;
 
-// The Admin area on the C# site: the gate before any of it runs, the Model Change Tracker drawn from
+// The Admin area on the C# site: the gate before any of it runs, Model Changes (the tracker) drawn from
 // the administrator's documents, and the switch (against a stand-in database: nothing sent anywhere)
 public class AdminTests
 {

@@ -31,7 +31,7 @@ public sealed class ChangesModel(Database db) : PageModel
 
     async Task<IActionResult> Load()
     {
-        ViewData["TabHead"] = TabHead.For("Model Change Tracker", "changes");
+        ViewData["TabHead"] = TabHead.For("Model Changes", "changes");
         var token = Visitor.Of(HttpContext).Token;
         var docTask = TheCornerFC.Web.Site.Admin.Doc<ModelDoc>(db, token, "model_changes");
         var liveTask = TheCornerFC.Web.Site.Admin.Doc<ModelDoc.LiveDoc>(db, token, "live_tracking");

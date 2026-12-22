@@ -36,7 +36,7 @@ public static partial class Menu
         new("btm", "Beat the Model", "/beat-the-model"),
     ]);
     static readonly MenuGroup Results = new("Results", [
-        new("changes", "Model Change Tracker", "/admin/changes"),
+        new("changes", "Model Changes", "/admin/changes"),
     ]);
 
     public static IEnumerable<MenuGroup> For(bool owner, bool admin)

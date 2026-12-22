@@ -21,7 +21,7 @@ export const MENU: { label: string; sections: Section[] }[] = [
 // /admin is refused to anyone else by the server (hooks.server.ts) and by the database. The two
 // betting pages were public until 2026-10-13.
 export const ADMIN_MENU = { label: 'Admin', sections: [
-	{ tab: 'changes', label: 'Model Change Tracker', path: '/admin/changes' },
+	{ tab: 'changes', label: 'Model Changes', path: '/admin/changes' },
 	{ tab: 'tips', label: 'Model vs Market', path: '/admin/model-vs-market' },
 	{ tab: 'bets', label: 'Paper Simulation', path: '/admin/simulation' }
 ] as Section[] };

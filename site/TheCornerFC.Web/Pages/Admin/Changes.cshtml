@@ -3,7 +3,7 @@
 @removeTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @using AdminSite = TheCornerFC.Web.Site.Admin
 @{
-    ViewData["Title"] = "Model Change Tracker · The Corner FC";
+    ViewData["Title"] = "Model Changes · The Corner FC";
     ViewData["NoIndex"] = true;
     var visitor = Visitor.Of(HttpContext);
     IHtmlContent When(string iso, string show) => Markup.LocalTime(DateTimeOffset.Parse(iso), show, visitor);
