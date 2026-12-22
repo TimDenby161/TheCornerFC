@@ -66,12 +66,13 @@ export function BeatTheModelPage({ email, offer = false, pay = false, record = n
 				aria-selected={game === g} aria-pressed={game === g} onClick={() => pick(g)}>{label}</button>)}
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
-			{game !== 'leagues' && <CompSwitch comp={comp} setComp={setComp} />}
+			{game !== 'leagues' && game !== 'rules' && <CompSwitch comp={comp} setComp={setComp} />}
 			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer pay={pay} record={record} />}
 			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} comp={comp} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} comp={comp} key={`board-${round.season}-${comp}-${n}`} />}
 			{game === 'leagues' && <Leagues n={n} comp={comp} focus={focus} onMade={() => setJoined(true)} />}
+			{game === 'rules' && <Rules />}
 		</div>
 		<Remind key={game} prefs={prefs} setPrefs={setPrefs} moment={remindMoment(game, picked, joined)} n={n} />
 	</div>;
@@ -510,14 +511,15 @@ function LeagueCard({ id, n, comp, onLeft }: { id: number; n: number | null; com
 	</div>;
 }
 
-// The tab shown, kept in the address (?game=xi for Line-ups, ?game=table for the Leaderboard) so a
+// The tab shown, kept in the address (?game=xi for Line-ups, ?game=table for the Leaderboard,
+// ?game=rules for the Rules) so a
 // link or a reload keeps it; Scores has no parameter
-type Game = 'scores' | 'xi' | 'table' | 'leagues';
-const TABS: [Game, string][] = [['scores', 'Scores'], ['xi', 'Line-ups'], ['table', 'Leaderboard'], ['leagues', 'Leagues']];
+type Game = 'scores' | 'xi' | 'table' | 'leagues' | 'rules';
+const TABS: [Game, string][] = [['scores', 'Scores'], ['xi', 'Line-ups'], ['table', 'Leaderboard'], ['leagues', 'Leagues'], ['rules', 'Rules']];
 function useGame(): [Game, (g: Game) => void] {
 	const [game, setGame] = useState<Game>(() => {
 		const g = new URLSearchParams(window.location.search).get('game');
-		return g === 'xi' || g === 'table' || g === 'leagues' ? g : 'scores';
+		return g === 'xi' || g === 'table' || g === 'leagues' || g === 'rules' ? g : 'scores';
 	});
 	return [game, (g) => {
 		setGame(g);
@@ -778,7 +780,6 @@ function Leaderboard({ n, comp }: { n: number | null; comp: number }) {
 			<button type="button" className="filter-chip" aria-pressed={which === 'season'} onClick={() => setWhich('season')}>Season</button>
 			{n && <button type="button" className="filter-chip" aria-pressed={which === 'round'} onClick={() => setWhich('round')}>{compName(comp)} round {n}</button>}
 		</div>
-		<Rules />
 		{!t ? <div className="stats-note">Loading…</div>
 			: !t.ok ? <div className="stats-note mt-warn" role="alert">{t.error || UNREACHABLE}</div>
 			: <div className="fpl-scroll"><table className="calib-table btm-table btm-board">
@@ -811,19 +812,21 @@ function BotLine({ r, rank }: { r: BotRow; rank: number }) {
 	</tr>;
 }
 
-// The rules, on the leaderboard (owner, 2026-12-10): nobody has to play everything; the rating is
-// accuracy, with a little more for accuracy over more teams and leagues
+// The rules (owner, 2026-12-10): nobody has to play everything; the rating is accuracy, with a
+// little more for accuracy over more teams and leagues. Their own tab since 2026-12-22 (owner: not
+// inside the leaderboard).
 function Rules() {
-	return <details className="btm-rules" open>
-		<summary className="stats-label">Rules</summary>
+	return <div className="stats-card btm-rules" id="btm-rules">
+		<div className="stats-label">Rules</div>
 		<ul className="stats-note">
 			<li>Play as much or as little as you like: you don't have to predict every match, every team or every league. You're rated on how accurate your picks are, not on how many you make.</li>
 			<li>Scores: 3 points for the exact score, 1 for the right result. Line-ups: a point for each correct starter.</li>
 			<li>Your rating is the average of your three accuracies (correct starters, exact scores, right results), out of 100. With only a few picks it is pulled toward everyone's average, so one lucky guess can't top the table.</li>
 			<li>Accuracy over more teams and leagues scores higher: +1% for each different team you pick an XI for after the first (up to +10%), and +2% for each league you play after the first (up to +6%).</li>
 			<li>One table for the season across all four leagues: {COMPS.map((c) => c[1]).join(', ').replace(/, ([^,]*)$/, ' and $1')}. Each league has its own rounds.</li>
+			<li>Your name in the table is seen by everyone: rude names aren't allowed, and one that gets through is removed (your picks are kept).</li>
 		</ul>
-	</details>;
+	</div>;
 }
 
 // The league being played, kept in the address (?c=40; none for the Premier League)

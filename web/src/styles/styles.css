@@ -993,8 +993,6 @@
   .xi-names li.xi-miss { color: var(--text-muted); }
   .btm-vs { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
   .btm-board td { vertical-align: top; }
-  .btm-rules { margin: 6px 0 8px; }
-  .btm-rules summary { cursor: pointer; }
   .btm-rules ul { margin: 4px 0 0; padding-left: 18px; }
   .btm-rules li { margin: 2px 0; }
   #btm-comp { margin-bottom: 8px; }

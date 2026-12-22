@@ -51,7 +51,7 @@ sums are done in the browser (`tableIfPicks` in `web/src/lib/beatTheModel.ts`).
 
 ## Line-ups (T-117, owner's decisions 2026-11-30)
 
-The page has three tabs: **Scores**, **Line-ups** (`?game=xi`) and **Leaderboard** (`?game=table`, the one table below, by season or round). On Line-ups: predict the starting XI of as many of the round's
+The page has five tabs: **Scores**, **Line-ups** (`?game=xi`), **Leaderboard** (`?game=table`, the one table below, by season or round), **Leagues** (`?game=leagues`) and **Rules** (`?game=rules`; their own tab since 2026-12-22, owner: not inside the leaderboard). On Line-ups: predict the starting XI of as many of the round's
 teams as you like, 11 players from the club's squad, one of them a goalkeeper. An XI can be changed
 until picks close, **90 minutes before kick-off** (before the clubs name their teams), when everyone
 sees the model's XI. Each XI scores 1 point per correct starter; the table ranks players by
@@ -105,6 +105,7 @@ One table for both games, on the **Leaderboard** tab: the most accurate guesser,
   XI for, after the first, up to +10%, and +2% a league played after the first, up to +6% (T-136:
   "accuracy over a greater number of leagues and teams will get a higher score"). More picks only make the accuracy more the player's own.
 - The Model's row at the top is rated the same way, from everything it played, and takes no place.
+- **No rude names** (owner, 2026-12-21, `20261221_btm_rude_names.sql`): `btm_name_rude()` refuses a player's or private league's name holding a rude word, letter swaps (0 for o, 5 for s) undone; short words inside ordinary ones (Arsenal, Essex) count only as a whole word. Names already in use that failed were removed: the player's picks stay, and the page asks for a new name.
 - Ties split by correct starters, then right results. The round email's "Season so far" place uses
   the same ranking.
 - `btm_rounds` / `btm_seasons` carry the model's exact scores and results on each player's own
