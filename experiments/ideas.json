@@ -144,8 +144,8 @@
     "test": "Share of the predicted XI who started, last eight league rounds, against the live start model.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0106"
   },
   {
     "id": "I-014",
@@ -164,6 +164,50 @@
     "title": "Stats adjusted for the opponent's strength",
     "why": "A defender's tackles against a top side may mean more than against a weak one. Ratings adjust for league (MC-0032) but not for each opponent.",
     "test": "Next-match adjusted rating error against production, each stat scaled by the opponent's club rank, chosen on validation.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "registered",
+    "change": "MC-0107"
+  },
+  {
+    "id": "I-016",
+    "model": "match",
+    "title": "Stakes from each league's real places",
+    "why": "MC-0105 used the top and bottom three of every table as a stand-in for promotion, relegation and European places, and found a hint of a late-season gain (-0.07% on the last eight rounds) too small to prove. Real places per league and season would sharpen the feature.",
+    "test": "A18 against A18 plus stakes from a hand-checked table of places per league and season, last eight rounds and all matches; MC-0105's rule.",
+    "source": "MC-0105 (experiments/late_season_stakes)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-017",
+    "model": "lineup",
+    "title": "Rotation by recent minutes for clubs with nothing to play for",
+    "why": "MC-0106 found the live model gets fewer starters right for settled clubs (8.71 against 8.90) but an age shift did not recover it. Rest may follow minutes played lately rather than age.",
+    "test": "Share of the predicted XI who started for settled clubs in the last eight rounds, chances shifted by each player's minutes over the previous three weeks; MC-0106's rule.",
+    "source": "MC-0106 (experiments/lineup_dead_rubbers)",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-018",
+    "model": "match",
+    "title": "Home advantage that drifts over time in A18",
+    "why": "Home advantage fell sharply in 2020/21 and has moved since. MC-0021 tried a fixed edge per competition; one relearned as it goes has not been tested in A18.",
+    "test": "A18 against A18 plus a running home-advantage figure per competition (half-life chosen on validation), log loss, final period; gap_ratings' rule shape.",
+    "source": "The Corner's own list",
+    "added": "2026-12-22",
+    "status": "queued",
+    "change": null
+  },
+  {
+    "id": "I-019",
+    "model": "lineup",
+    "title": "Players back from international duty start less",
+    "why": "The first club match after an international break may see players who travelled far rested. Check the database holds national-team appearances with dates first.",
+    "test": "Share of the predicted XI who started in the first club match after each break, against the live start model.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
     "status": "queued",
