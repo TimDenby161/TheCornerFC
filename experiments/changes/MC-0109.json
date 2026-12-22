@@ -1,0 +1,30 @@
+{
+ "id": "MC-0109",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Home advantage that drifts over time, in the boosted trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "A running home edge for each competition, from the base model's margin error and the raw home goal difference, weighted towards recent matches and shrunk towards every competition's figure, added as two features to A18's boosted trees.",
+  "why": "Home advantage fell sharply in 2020/21 and has moved since, by competition. A18 sees each side's own recent home and away form but nothing about home sides across a competition lately. MC-0021 tried a running home edge inside the old model; it has not been offered to A18's trees. From the research queue (I-018).",
+  "how": "experiments/home_edge_drift/DESIGN.md: half-life chosen on 2021/22 by how well the figure predicts the base model's margin error, trees as A18's chosen.json, development window 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once, against A18 on identical matches.",
+  "hypothesis": "A18 with a running home edge per competition has lower result log loss than A18 on matches it has not been trained on.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/home_edge_drift/DESIGN.md"
+  },
+  "success_criteria": "experiments/home_edge_drift/run.py: baseline reproduces A18 within 0.0002; final log loss better with its 99% interval below zero, development better, final Brier better, better in 2024/25 and 2025/26, no goal market worse by more than 0.0005, 60% of competitions with 300+ matches no worse. A pass is a lead for a prospective test, not a release.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/home_edge_drift",
+   "model_version": null
+  }
+ },
+ "events": []
+}
