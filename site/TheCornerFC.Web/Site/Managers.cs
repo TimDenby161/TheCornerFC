@@ -15,7 +15,8 @@ public sealed record ManagersDoc(
     [property: JsonPropertyName("kits")] Dictionary<string, string?[]>? Kits = null)
 {
     // A team's kit, [shirt, number], for its chip (KitsDoc.For)
-    public string[]? Kit(int team) => KitsDoc.For(Kits, team);
+    // a club's kit from team_colors, else a national team's colours by its name (NationKits)
+    public string[]? Kit(int team, string? name = null) => KitsDoc.For(Kits, team) ?? NationKits.For(name);
 
     // one job: To null while he is still there; Level, Lift and Score null when we can't rate it
     public sealed record Spell(int Team, string? Club, string From, string? To, int? Matches, double? Level, double? Lift, double? Score);
@@ -132,12 +133,13 @@ public static class Managers
     public static string TeamHref(SiteDoc site, int team, bool nation, string name) =>
         nation ? Menu.PageHref("nation", site.NationPages?.GetValueOrDefault(team.ToString()) ?? name) : Menu.PageHref("club", team.ToString());
 
-    // What follows his team's name: the league, "national team", or when he left
+    // The hover on his badge: his team and its league or "National team"; on an out-of-work
+    // manager's name, when he left. Nothing is written beside the name: the badge says the club.
     public static string Meta(ManagersDoc.Manager m, SiteDoc site) => m.Status switch
     {
-        "national" => "National team",
-        "free" => m.Last is { } last ? $"N/A · Since {ShortMonth(last)}" : "N/A",
-        _ => m.League is { } lg ? site.LeagueShort(lg) : "",
+        "national" => $"{TeamName(m, site)} · National team",
+        "free" => m.Last is { } last ? $"Out of work since {ShortMonth(last)}" : "Out of work",
+        _ => m.League is { } lg ? $"{TeamName(m, site)} · {site.LeagueName(lg)}" : TeamName(m, site),
     };
 
     static string SpellDates(ManagersDoc.Spell s) =>

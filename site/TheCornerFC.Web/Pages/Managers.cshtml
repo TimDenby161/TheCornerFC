@@ -41,7 +41,7 @@
                 @foreach (var s in career.Rows)
                 {
                     <tr>
-                        <td>@Markup.Crest(s.Team, s.Club, kit: Model.Doc.Kit(s.Team))</td>
+                        <td>@Markup.Crest(s.Team, s.Club, kit: Model.Doc.Kit(s.Team, s.Club))</td>
                         <td>@s.Club</td>
                         <td>@s.Dates</td>
                         <td class="num">@s.Matches</td>
@@ -84,18 +84,10 @@
                 {
                     <tr title="@m.Tip">
                         <td>@m.Place</td>
-                        <td>@if (m.Status != "free") { @Markup.Crest(m.Team, m.Club, href: m.TeamHref, kit: Model.Doc.Kit(m.Team)) }</td>
+                        <td>@if (m.Status != "free") { @Markup.Crest(m.Team, m.Club, href: m.TeamHref, title: m.Meta, kit: Model.Doc.Kit(m.Team, m.Club)) }</td>
                         <td><div class="club-cell">
-                            <a class="team-link" href="@Model.Address(manager: m.Coach)">@m.Name</a>
+                            <a class="team-link" href="@Model.Address(manager: m.Coach)" title="@(m.Status == "free" ? m.Meta : null)">@m.Name</a>
                             @if (m.NationFlag is not null) { <img class="flag" src="https://flagcdn.com/w40/@(m.NationFlag).png" alt="@m.Nation" title="@m.Nation" loading="lazy" /> }
-                            @if (m.Status == "free")
-                            {
-                                <span class="club-meta">@m.Meta</span>
-                            }
-                            else
-                            {
-                                <span class="club-meta"><a class="nat-link" href="@m.TeamHref">@m.Club</a>@(m.Meta != "" ? $" · {m.Meta}" : "")</span>
-                            }
                         </div></td>
                         <td class="num">@if (m.Rating is { } rt) { <span class="rel-chip rel-@m.RatingTier">@rt</span> } else { <text>–</text> }</td>
                         <td class="num" title="@m.GainTip">@Markup.Move(m.Gain)</td>

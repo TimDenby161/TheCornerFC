@@ -204,11 +204,13 @@ public class ListPageTests
         Assert.True(html.IndexOf("J. Klopp") < html.IndexOf("M. Arteta") && html.IndexOf("M. Arteta") < html.IndexOf("P. Guardiola")
             && html.IndexOf("P. Guardiola") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
             && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman"));
-        Assert.Contains("<a class=\"nat-link\" href=\"/nation/Germany\">Germany</a> · National team</span>", html);
-        Assert.Contains("<span class=\"club-meta\">N/A · Since May 2025</span>", html);
+        Assert.Contains("href=\"/nation/Germany\" title=\"Germany · National team\"", html);
+        Assert.Contains("data-kit=\"ffffff,111111\" href=\"/nation/Germany\"", html);          // in Germany's colours
+        Assert.Contains("href=\"?m=6\" title=\"Out of work since May 2025\">P. Guardiola</a>", html);   // on his name, not beside it
         Assert.DoesNotContain("href=\"/club/50\"", html);
         Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a>", html);
-        Assert.Contains("<span class=\"club-meta\"><a class=\"nat-link\" href=\"/club/42\">Arsenal</a> · Premier League</span>", html);
+        Assert.DoesNotContain("club-meta", html);                                              // the badge says the club
+        Assert.Contains("href=\"/club/42\" title=\"Arsenal · Premier League\"", html);
         Assert.Matches("<td class=\"num\"> *<span class=\"rel-chip rel-\\d\">1140</span>", html);
         Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
