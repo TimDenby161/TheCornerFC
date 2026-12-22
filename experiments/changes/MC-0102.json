@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, players under 900 window minutes (51,784 rows): eb_half (chosen on validation) against production",
+   "metric": "mse",
+   "delta": -0.0005513670441738006,
+   "n": 51784,
+   "baseline": 0.33505633935992535,
+   "after": 0.33450497231575155,
+   "interval": [
+    -0.0008404582150444316,
+    -0.00026581034802386196
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.16% better on 51,784 rows, 95% interval -0.000840458 to -0.00026581 (clear of zero).",
+   "source": "experiments/stat_shrinkage/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.16% better, interval clear of zero)."
+  }
+ ]
 }
