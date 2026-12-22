@@ -1,0 +1,30 @@
+{
+ "id": "MC-0107",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Player stats adjusted for the opponent's strength",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Each match's achieved counts (goals, assists, shots on target, key passes, tackles, interceptions, blocks, duels won, dribbles won, saves) multiplied, and conceded counts (goals conceded, times dribbled past) divided, by exp(k z), clamped 0.5 to 2, where z is the opponent's club rank before kickoff against the mean of the team's opponents in the year before, per 100 rank points. k of 0.10, 0.25 or 0.50, chosen on validation.",
+  "why": "Ability counts a player's figures the same whoever they came against. It is adjusted for league (MC-0032) and defending for possession (MC-0063), not for the opponent in each match. From the research queue (I-015).",
+  "how": "experiments/opponent_adjusted_stats/DESIGN.md: the production replay of player_club_strength on club_level_speed's read-only extract, stats changed before the replay reads them; next-match adjusted rating, ridge trained 2022-01 to 2023-06, penalty and arm chosen on 2023-07 to 2024-06, scored once on 2024-07 onwards, same rows in every arm.",
+  "hypothesis": "Ability from opponent-adjusted stats predicts a player's next-match adjusted rating better than production's.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/opponent_adjusted_stats/DESIGN.md"
+  },
+  "success_criteria": "experiments/opponent_adjusted_stats/run.py: the arm chosen on validation has test MSE on all rows at least 0.5% below production's, with the 95% week-clustered interval of the difference wholly below zero. A pass is evidence only; a release is the owner's decision.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/opponent_adjusted_stats",
+   "model_version": null
+  }
+ },
+ "events": []
+}
