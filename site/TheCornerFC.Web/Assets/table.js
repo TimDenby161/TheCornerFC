@@ -202,6 +202,8 @@
 	// box being typed in, where it is scrolled to) stays as it is.
 	const section = document.querySelector('section[data-swap]');
 	let asked = 0;
+	// (a list's own start, run when it is drawn: Clubs sets it)
+	let listDrawn = () => {};
 	async function swapTo(url, { target = '#table-wrap', history: how = 'replace' } = {}) {
 		const mine = ++asked;
 		try {
@@ -231,6 +233,7 @@
 			paintShortlist();
 			wrap.fitAgain?.();
 			moreRows(wrap);
+			listDrawn();
 		} catch {
 			location.assign(url);
 		}
@@ -353,10 +356,13 @@
 		location.href = `/match/${card.dataset.fixture}`;
 	});
 
-	// ---- Clubs: the OVR / ATT / DEF switch changes the table in place, without loading the page
-	// again. The list carries every view's order, places and ratings (#clubs-views, ClubsModel.
-	// ViewsData, redrawn with the list by the live search) and the other views' headings: a click
-	// reorders the rows and redraws their place and rating cells. Without this the buttons are links.
+	// ---- Clubs: laying out every club at once takes the browser over a second, so the page opens
+	// with the first 100 in the table and the rest as text (#clubs-rest), built and drawn STEP at a time
+	// as the list's bottom scrolls near. The OVR / ATT / DEF switch changes the table in place,
+	// without loading the page again: the list carries every view's order, places and ratings
+	// (#clubs-views, ClubsModel.ViewsData, redrawn with the list by the live search) and the other
+	// views' headings, and a click redraws the first rows in the new order, their place and rating
+	// cells drawn here. Without this the buttons are links.
 	const viewSwitch = document.getElementById('clubs-view');
 	if (viewSwitch) {
 		const VIEWS = ['ovr', 'att', 'def'], MEASURE = { ovr: 'Current Strength', att: 'Attack', def: 'Defence' };
@@ -367,18 +373,39 @@
 		};
 		const move = (v) => (v == null ? '' : v > 0 ? `<span class="form-up">+${v}</span>` : v < 0 ? `<span class="form-down">${v}</span>` : '0');
 		const chip = (v, tier) => `<span class="rel-chip rel-${tier}">${v}</span>`;
-		// read once each time the list is drawn: its rows in the order the server drew them
+		// Read once each time the list is drawn: its rows in the order the server drew them, the ones
+		// still to show (`order` from `next`) and whether their cells must be redrawn (`filled`)
 		function list() {
 			const el = document.getElementById('clubs-views');
 			if (!el) return null;
 			if (!el.state) {
-				const wrap = el.closest('#table-wrap'), table = wrap.querySelector('table.clubs');
+				const wrap = el.closest('#table-wrap'), table = wrap.querySelector('table.clubs'), rest = wrap.querySelector('#clubs-rest');
 				const heads = {};
 				for (const t of wrap.querySelectorAll('template[data-view-head]')) heads[t.dataset.viewHead] = t.content.firstElementChild;
 				heads[el.dataset.view] = table.tHead.rows[0];
-				el.state = { ...JSON.parse(el.textContent), view: el.dataset.view, heads, wrap, table, trs: [...table.tBodies[0].rows] };
+				const drawn = [...table.tBodies[0].rows], html = rest ? rest.textContent.split(/(?=<tr )/).filter((x) => x.trim()) : [];
+				const trs = [...drawn, ...new Array(html.length)];
+				const d = el.state = { ...JSON.parse(el.textContent), view: el.dataset.view, heads, wrap, table, trs, html,
+					order: trs.map((_, i) => i), filled: false, next: drawn.length, first: drawn.length };
+				watch(d);
+				if (d.next < trs.length) d.seen.observe(table.tBodies[0].lastElementChild);
 			}
 			return el.state;
+		}
+		// the rows still text built, all in one go
+		function build(d, rows) {
+			const missing = rows.filter((i) => !d.trs[i]);
+			if (!missing.length) return;
+			const t = document.createElement('template');
+			t.innerHTML = missing.map((i) => d.html[i - d.first]).join('');
+			const made = t.content.children;
+			missing.forEach((i, k) => { d.trs[i] = made[k]; });
+		}
+		function watch(d) {
+			const box = d.table.closest('.table-scroll');
+			d.seen?.disconnect();
+			d.seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) more(d, STEP); },
+				{ root: getComputedStyle(box).maxHeight === 'none' ? null : box, rootMargin: '0px 0px 600px 0px' });
 		}
 		// A row's place and rating cells for a view, `n` its position in the list
 		function fill(d, view, i, n) {
@@ -395,12 +422,12 @@
 				: `<td class="num">${v != null ? chip(v, tier) : '<span class="u-muted">–</span>'}</td><td class="num">${chip(r[11], r[12])}</td>`);
 			return tr;
 		}
-		// Drawing all 954 rows again takes the browser half a second, so a switch draws the first
-		// FIRST and the rest STEP at a time as the list's bottom scrolls near
+		// (FIRST as ClubsModel.First)
 		const FIRST = 100, STEP = 150;
 		function more(d, count) {
-			const order = d.o[d.view], body = d.table.tBodies[0], end = Math.min(d.next + count, order.length), rows = document.createDocumentFragment();
-			for (let n = d.next; n < end; n++) rows.append(fill(d, d.view, order[n], n));
+			const order = d.order, body = d.table.tBodies[0], end = Math.min(d.next + count, order.length), rows = document.createDocumentFragment();
+			build(d, order.slice(d.next, end));
+			for (let n = d.next; n < end; n++) rows.append(d.filled ? fill(d, d.view, order[n], n) : d.trs[order[n]]);
 			body.append(rows);
 			d.next = end;
 			d.seen.disconnect();
@@ -412,14 +439,10 @@
 			if (!d || d.trs.length !== d.r.length) return false;
 			if (d.view !== view) {
 				d.table.tHead.replaceChildren(d.heads[view]);
-				d.view = view;
-				d.next = 0;
-				const box = d.table.closest('.table-scroll');
-				d.seen?.disconnect();
-				d.seen = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) more(d, STEP); },
-					{ root: getComputedStyle(box).maxHeight === 'none' ? null : box, rootMargin: '0px 0px 600px 0px' });
+				Object.assign(d, { view, order: d.o[view], filled: true, next: 0 });
+				watch(d);
 				d.table.tBodies[0].replaceChildren();
-				box.scrollTop = 0;
+				d.table.closest('.table-scroll').scrollTop = 0;
 				more(d, FIRST);
 			}
 			for (const a of viewSwitch.querySelectorAll('a[href]')) a.setAttribute('aria-pressed', String(viewOf(new URL(a.href).searchParams) === view));
@@ -438,13 +461,24 @@
 		viewSwitch.addEventListener('click', (e) => {
 			const a = e.target.closest('a[href]');
 			if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-			const url = new URL(a.href);
-			if (!show(viewOf(url.searchParams))) return;
+			const view = viewOf(new URL(a.href).searchParams);
+			if (!show(view)) return;
 			e.preventDefault();
-			history.pushState({ clubsView: true }, '', url);
+			history.pushState({ clubsView: true }, '', addressFor(view));
+			relink();
 		});
 		// Back and forward: the same list in another view changes in place; anything else loads
 		const rest = (q) => [...q].filter(([k, v]) => v && k !== 'view').map(([k, v]) => `${k}=${v}`).sort().join('&');
+		// A view's address from the address as it is now (a live search changes it), as the
+		// server draws the links: another view's sort dropped
+		const addressFor = (view) => {
+			const q = new URLSearchParams(location.search);
+			q.delete('sort');
+			if (view === 'ovr') q.delete('view'); else q.set('view', view);
+			return address(q);
+		};
+		const relink = () => { for (const a of viewSwitch.querySelectorAll('a[href]')) a.setAttribute('href', addressFor(viewOf(new URL(a.href).searchParams))); };
+		listDrawn = () => { list(); relink(); };
 		addEventListener('popstate', () => {
 			const q = new URLSearchParams(location.search), form = document.querySelector('form[role="search"][action="/clubs"]');
 			const drawn = form ? new URLSearchParams(new FormData(form)) : null;
@@ -456,4 +490,5 @@
 	document.querySelectorAll('[data-fit-table]').forEach(fitTable);
 	document.querySelectorAll('[data-filter-menu]').forEach(filterMenu);
 	document.querySelectorAll('#table-wrap').forEach(moreRows);
+	listDrawn();
 })();

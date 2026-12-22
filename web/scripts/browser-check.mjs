@@ -156,6 +156,12 @@ await until(`location.pathname === '/club/42/matches'`);
 check('a link shared from the old site opens the same page here', (await run('location.pathname')) === '/club/42/matches' && (await run('location.hash')) === '', await run('location.href'));
 await open('/clubs');
 check('Clubs opens sorted by Current, as on the old site', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Current' && (await run('location.search')) === '', await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`));
+// it opens with the first 100 clubs drawn, the rest arriving as the list scrolls
+const clubTotal = `JSON.parse(document.getElementById('clubs-views').textContent).r.length`;
+check('Clubs opens with its first 100 drawn', await run(`document.querySelectorAll('table.clubs tbody tr').length === Math.min(100, ${clubTotal})`), await run(`document.querySelectorAll('table.clubs tbody tr').length + ' of ' + ${clubTotal}`));
+await run(`(() => { const b = document.querySelector('.table-scroll'); b.scrollTop = b.scrollHeight; window.scrollTo(0, document.body.scrollHeight); })()`);
+check('... and the rest as it scrolls, in order', await until(`document.querySelectorAll('table.clubs tbody tr').length >= Math.min(250, ${clubTotal}) && [...document.querySelectorAll('table.clubs tbody tr')].every((tr, i) => tr.cells[0].textContent.trim() === String(i + 1))`, 3000));
+await run(`(() => { const b = document.querySelector('.table-scroll'); b.scrollTop = 0; window.scrollTo(0, 0); })()`);
 // the OVR / ATT / DEF switch ranks the clubs by attack or defence, and back, in place: the page
 // isn't loaded again (a mark left on it stays), the first 100 drawn and the rest on scroll
 await run(`window.clubsMark = 1; [...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'ATT')?.click()`);

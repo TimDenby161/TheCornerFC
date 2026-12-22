@@ -10,6 +10,9 @@ namespace TheCornerFC.Web.Pages;
 // ranks them instead by the attack or defence rating (`view`), World and In lg then counting on it.
 public sealed class ClubsModel(Database db) : PageModel
 {
+    // the rows drawn in the table as the page opens; the rest wait as text, built and drawn as the list
+    // scrolls (table.js): laying out every club at once took the browser over a second
+    public const int First = 100;
     public static readonly string[] Sorts = ["lt", "trend", "current", "form"];
     public static readonly (string Key, string Label, string Field, string Name)[] Views =
         [("ovr", "OVR", "current", "Overall"), ("att", "ATT", "attack", "Attack"), ("def", "DEF", "defence", "Defence")];

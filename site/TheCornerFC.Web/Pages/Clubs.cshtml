@@ -49,6 +49,37 @@
             }
         </tr>
     }
+    // A club's row, `i` its place in the list
+    void Row(ClubsModel.Row r, int i)
+    {
+        <tr data-href="@Menu.PageHref("club", r.Team.ToString())">
+            <td>@i</td>
+            <td>@Markup.Crest(r.Team, r.Name, kit: Model.Kits.Kit(r.Team))</td>
+            <td>
+                <div class="club-cell">
+                    <a class="team-link" href="@Menu.PageHref("club", r.Team.ToString())" data-short="@r.Short">@r.Name</a>
+                    @if (showMeta && r.Country != "")
+                    {
+                        <span class="club-meta">@Markup.LeagueFlag(r.Country, r.League, r.LeagueName)</span>
+                    }
+                </div>
+            </td>
+            <td class="num col-spare">@Js.Num(r.Place.World)</td>
+            <td class="num col-dom u-muted" title="@(r.Place.Dom is { } dom ? $"{Markup.Ordinal(dom)} of {r.Place.DomOf} in the {r.LeagueName} by {measure}" : null)">@r.Place.Dom</td>
+            @if (side)
+            {
+                <td class="num">@if (r.Side is { } sv){<span class="rel-chip rel-@r.SideTier">@sv</span>}else{<span class="u-muted">–</span>}</td>
+                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
+            }
+            else
+            {
+                <td class="num"><span class="rel-chip rel-@r.LtTier">@r.Lt</span></td>
+                <td class="num col-gap">@Markup.Move(r.Trend)</td>
+                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
+                <td class="num col-recent">@Markup.Move(r.Form)</td>
+            }
+        </tr>
+    }
 }
 <section class="panel" data-tab="table" data-active="true">
     <div id="table-side">
@@ -82,42 +113,14 @@
             <div class="table-scroll">
                 <table class="leaderboard clubs">
                     <thead>@{ Head(Model.View); }</thead>
-                    <tbody>
-                        @{ var i = 0; }
-                        @foreach (var r in Model.Rows)
-                        {
-                            i++;
-                            <tr data-href="@Menu.PageHref("club", r.Team.ToString())">
-                                <td>@i</td>
-                                <td>@Markup.Crest(r.Team, r.Name, kit: Model.Kits.Kit(r.Team))</td>
-                                <td>
-                                    <div class="club-cell">
-                                        <a class="team-link" href="@Menu.PageHref("club", r.Team.ToString())" data-short="@r.Short">@r.Name</a>
-                                        @if (showMeta && r.Country != "")
-                                        {
-                                            <span class="club-meta">@Markup.LeagueFlag(r.Country, r.League, r.LeagueName)</span>
-                                        }
-                                    </div>
-                                </td>
-                                <td class="num col-spare">@Js.Num(r.Place.World)</td>
-                                <td class="num col-dom u-muted" title="@(r.Place.Dom is { } dom ? $"{Markup.Ordinal(dom)} of {r.Place.DomOf} in the {r.LeagueName} by {measure}" : null)">@r.Place.Dom</td>
-                                @if (side)
-                                {
-                                    <td class="num">@if (r.Side is { } sv){<span class="rel-chip rel-@r.SideTier">@sv</span>}else{<span class="u-muted">–</span>}</td>
-                                    <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
-                                }
-                                else
-                                {
-                                    <td class="num"><span class="rel-chip rel-@r.LtTier">@r.Lt</span></td>
-                                    <td class="num col-gap">@Markup.Move(r.Trend)</td>
-                                    <td class="num"><span class="rel-chip rel-@r.CurrentTier">@r.Current</span></td>
-                                    <td class="num col-recent">@Markup.Move(r.Form)</td>
-                                }
-                            </tr>
-                        }
-                    </tbody>
+                    <tbody>@for (var i = 0; i < Math.Min(ClubsModel.First, Model.Rows.Count); i++) { Row(Model.Rows[i], i + 1); }</tbody>
                 </table>
             </div>
+            @if (Model.Rows.Count > ClubsModel.First)
+            {
+                // (as text, not markup: the browser builds no part of them until table.js asks)
+                <script type="text/html" id="clubs-rest">@for (var i = ClubsModel.First; i < Model.Rows.Count; i++) { Row(Model.Rows[i], i + 1); }</script>
+            }
             @foreach (var v in ClubsModel.Views.Where(v => v.Key != Model.View))
             {
                 <template data-view-head="@v.Key">@{ Head(v.Key); }</template>
