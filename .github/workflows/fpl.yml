@@ -102,6 +102,15 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m thecornerfc fpl results
 
+      # The predicted XIs again for the Premier League's next 8 days, from the capture just made:
+      # a player FPL has newly flagged out leaves the XI as he leaves the fantasy % (T-147). No
+      # API call; only a team whose exclusions changed is re-picked. Not critical.
+      - name: Re-pick XIs on FPL news
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m thecornerfc repick --fpl
+
       # The owner's team for My FPL team (owner's decision, 2026-09-30; README). Stored in the
       # database for the owner only, not in .export (2026-10-02, audit L3). Not critical. Before the export, which copies
       # its FPL ownership into the points document (Fantasy points' Own column, owner's decision 2026-12-13).

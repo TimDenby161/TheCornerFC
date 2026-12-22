@@ -126,6 +126,15 @@ jobs:
           python -m thecornerfc fpl capture
           python -m thecornerfc fpl results
 
+      # The predicted XIs again for the Premier League's next 8 days, from the capture just made:
+      # a player FPL has newly flagged out leaves the XI as he leaves the fantasy % (T-147). No
+      # API call; only a team whose exclusions changed is re-picked. Not critical.
+      - name: Re-pick XIs on FPL news
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m thecornerfc repick --fpl
+
       # Publication only happens after a fully successful critical pipeline run.
       # If nightly fails, the workflow stays red and the site goes on showing the last export's rows.
       - name: Export website data

@@ -67,6 +67,7 @@ def main(argv=None):
     sub.add_parser("matchday", help="Pre-kickoff odds and injuries, re-projections, recent results")
     repick = sub.add_parser("repick", help="Re-pick every upcoming predicted XI whose exclusions changed (no API, no player history)")
     repick.add_argument("--every", action="store_true", help="Re-pick every upcoming XI, changed or not (after a change to the rule)")
+    repick.add_argument("--fpl", action="store_true", help="Premier League fixtures of the next 8 days only (after an FPL capture)")
     suppress = sub.add_parser("suppress", help="Remove a person on request and keep them out (guide/retention.md)")
     who = suppress.add_mutually_exclusive_group(required=True)
     who.add_argument("--player", type=int, help="API-Football player id")
@@ -235,9 +236,13 @@ def _execute(args):
             # absence that has changed shows without the whole nightly (player_ratings.repick_lineups)
             # --every: the next 8 days only, a few minutes' work (the whole season's fixtures ran past
             # the match-day job's 25 minutes on 2026-12-15); the nightly re-picks the rest
+            # --fpl: after each FPL capture (nightly and FPL update workflows), so a ban or injury
+            # FPL has just flagged leaves the XI at once, as it leaves the fantasy %; the nightly's
+            # own pick ran before that capture (T-147, Colwill and João Gomes 2026-12-22)
             ids = [r[0] for r in conn.execute(
                 "select fixture_id from fixtures where status_short in ('NS', 'TBD') and kickoff > now()"
-                + (" and kickoff < now() + interval '8 days'" if args.every else ""))]
+                + (" and kickoff < now() + interval '8 days'" if args.every or args.fpl else "")
+                + (f" and league_id = {player_ratings.FPL_LEAGUE}" if args.fpl else ""))]
             print(f"Predicted XIs re-picked: {player_ratings.repick_lineups(conn, ids, args.every)} teams")
             return 0
         if args.command == "predict":
