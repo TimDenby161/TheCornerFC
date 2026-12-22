@@ -1,0 +1,30 @@
+{
+ "id": "MC-0103",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "A goalkeeper change as a feature in the boosted trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "Six features added to A18's boosted trees, each side's: whether the keeper who started the club's last recorded match is not its usual keeper (most starts in its last 10), the gap in match rating between the usual and the expected keeper, and the expected keeper's experience. Only what is known days before kickoff; the keeper who actually started is a ceiling reported for context.",
+  "why": "A first-choice keeper missing may matter more than most absences, and A18 sees the count of missing players but not who keeps goal. MC-0006 chose no goalkeeper weight for the base model's linear line-up term; trees can find an interaction a linear term cannot. The prior is weak. From the research queue (I-014).",
+  "how": "experiments/keeper_change_a18/DESIGN.md: keeper starts and match ratings from the player appearances, nothing tuned, trees as A18's chosen.json, development window 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once, against A18 on identical matches.",
+  "hypothesis": "A18 with goalkeeper-change features has lower result log loss than A18 on matches it has not been trained on.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/keeper_change_a18/DESIGN.md"
+  },
+  "success_criteria": "experiments/keeper_change_a18/run.py: baseline reproduces A18 within 0.0002; final log loss better with its 99% interval below zero, development better, final Brier better, better in 2024/25 and 2025/26, no goal market worse by more than 0.0005, 60% of competitions with 300+ matches no worse. A pass is a lead for a prospective test, not a release.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/keeper_change_a18",
+   "model_version": null
+  }
+ },
+ "events": []
+}
