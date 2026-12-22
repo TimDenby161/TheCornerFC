@@ -19,13 +19,18 @@ const columns = [['LB', 'LWB', 'CB', 'RB', 'RWB'], ['CM'], ['LW', 'LM', 'AM', 'R
 const shown = (role?: string) => role === 'DM' ? 'CM' : role;
 
 // How many of each pitch position a formation starts. With a back three, the wide players of the
-// next line are wing-backs, as the club's own LWB and RWB are listed.
+// next line are wing-backs; in a line of three behind a lone striker (4-2-3-1) they are wingers,
+// as clubs list them.
 export function needs(formation: string): Record<string, number> {
 	const lines = linesOf(formation) ?? linesOf(DEFAULT_FORMATION)!;
 	const out: Record<string, number> = {};
+	const behindStriker = lines.length > 3 && lines.at(-1) === 1 && lines.at(-2) === 3;
+	const firstOfThree = 1 + lines.slice(0, -2).reduce((a, b) => a + b, 0);
 	slotsOf(formation).forEach((slot, i) => {
 		const backThree = lines[0] === 3 && lines.length > 2 && i > 3 && i <= 3 + lines[1];
-		const role = backThree && slot.role === 'LM' ? 'LWB' : backThree && slot.role === 'RM' ? 'RWB' : shown(slot.role)!;
+		const wingers = behindStriker && i >= firstOfThree && i < firstOfThree + 3;
+		const role = backThree && slot.role === 'LM' ? 'LWB' : backThree && slot.role === 'RM' ? 'RWB'
+			: wingers && slot.role === 'LM' ? 'LW' : wingers && slot.role === 'RM' ? 'RW' : shown(slot.role)!;
 		out[role] = (out[role] ?? 0) + 1;
 	});
 	return out;
