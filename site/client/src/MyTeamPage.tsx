@@ -26,13 +26,17 @@ function readPins(t: TeamDoc): Record<string, number> {
 	try { return JSON.parse(localStorage.getItem(pinKey(t)) || '{}') || {}; } catch { return {}; }
 }
 
+const VIEW_KEY = 'mt-owner-view';
+
 export function MyTeamPage({ email }: { email: string | null }) {
 	const owner = useOwner(email);
 	const t = owner.team, d = owner.fpl;
-	// the owner can also plan any other team by its ID, and come back to their own
-	const [other, setOther] = useState(false);
+	// the owner sees their own team (by the ID kept in this browser) first, with one tap across to
+	// TheCorner FC's team; the last choice is kept in this browser
+	const [other, setOtherState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) !== 'corner'; } catch { return true; } });
+	const setOther = (v: boolean) => { setOtherState(v); try { localStorage.setItem(VIEW_KEY, v ? 'mine' : 'corner'); } catch { /* kept for this visit */ } };
 	const note = (text: string) => <div className="stats-card"><div className="stats-note">{text}</div></div>;
-	const otherButton = <div className="stats-note"><button type="button" className="show-all" id="mt-other-team" onClick={() => setOther(true)}>Plan a different team ID</button></div>;
+	const otherButton = <div className="stats-note"><button type="button" className="show-all" id="mt-other-team" onClick={() => setOther(true)}>My team</button></div>;
 	return <div id="myteam-body">
 		{!email ? <SignUp />
 			: owner.status === 'idle' || owner.status === 'busy' ? note('Loading…')
@@ -57,7 +61,7 @@ function SignUp() {
 
 // Any other signed-in visitor: their team by the ID they type (kept in this browser, shared with
 // Fantasy points' My team), planned from the points every signed-in account gets. onBack: the
-// owner's way back to their own team.
+// owner's switch across to TheCorner FC's team.
 function Visitor({ email, onBack }: { email: string; onBack?: () => void }) {
 	const o = usePoints(email), d = o.fpl;
 	const [entry, setEntry] = useState<number | null>(() => { try { return entryOf(localStorage.getItem(FPL_ENTRY_KEY) ?? ''); } catch { return null; } });
@@ -76,7 +80,7 @@ function Visitor({ email, onBack }: { email: string; onBack?: () => void }) {
 	};
 	useEffect(() => { if (entry) void load(entry); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 	const t = useMemo(() => (team && d ? ourTeam(d, team) : null), [team, d]);
-	const back = onBack ? <div className="stats-note"><button type="button" className="show-all" id="mt-own-team" onClick={onBack}>Back to my team</button></div> : null;
+	const back = onBack ? <div className="stats-note"><button type="button" className="show-all" id="mt-own-team" onClick={onBack}>TheCorner FC's team</button></div> : null;
 	const save = (e: FormEvent) => {
 		e.preventDefault();
 		const id = entryOf(typed);
