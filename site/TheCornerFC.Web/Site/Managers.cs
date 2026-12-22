@@ -72,11 +72,12 @@ public static class Managers
             .OrderByDescending(x => x.Item3).ThenBy(x => x.Item2, StringComparer.Ordinal).ToList();
 
     // Career +/-: how far he moved each club he has run, less its league's own move, added up
-    // over every spell with one, however short (null when there is none)
+    // over every spell with one, however short (null when there is none). Each spell is rounded
+    // first, as its hover line shows it, so the total is the sum of the lines.
     public static double? Gain(ManagersDoc.Manager m)
     {
         var lifts = m.Spells.Select(s => s.Lift).OfType<double>().ToList();
-        return lifts.Count > 0 ? lifts.Sum() : null;
+        return lifts.Count > 0 ? lifts.Sum(l => (double)Js.RoundInt(l)) : null;
     }
 
     public sealed record Strength(double Start, double Now)
