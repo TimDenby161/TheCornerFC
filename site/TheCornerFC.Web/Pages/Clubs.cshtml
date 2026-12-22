@@ -14,9 +14,41 @@
     var showMeta = Model.Search != "" || Model.Wide;
     var side = Model.View != "ovr";
     var measure = side ? Model.Shown.Name : "Current Strength";
-    var sideTip = Model.View == "att"
+    string SideTip(string view) => view == "att"
         ? "Attack: how many goals the club is rated to score, on the Elo scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest."
         : "Defence: how few goals the club is rated to concede, on the Elo scale (higher concedes fewer). Attack and Defence average to Current Strength; 200 points of the other side's attack over this defence is about one more goal against. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.";
+    // The table's heading for a view: the page's own, and in a template each the switch shows
+    // without loading the page again (table.js)
+    void Head(string view)
+    {
+        var shown = ClubsModel.Views.First(v => v.Key == view);
+        var by = view == "ovr" ? "Current Strength" : shown.Name;
+        <tr>
+            <th data-tip="Position in this list, in the current sort order.">#</th>
+            <th data-tip="Club badge. Click a club to open its page."><span class="th-club">Club</span></th>
+            <th data-tip="Club name, with its country and league. Click a club to open its page.">Club</th>
+            <th class="num col-spare" data-tip="World rank: place among every ranked club by @by, whatever this list is filtered or sorted by.">World</th>
+            <th class="num col-dom" data-tip="In league: place by @by among the clubs in its league this season. TheCornerFC's ranking, not the league table (that's on the competition's page).">In lg</th>
+            @if (view != "ovr")
+            {
+                <th class="num active" aria-sort="descending" data-tip="@SideTip(view)">@shown.Name</th>
+                <th class="num" data-tip="@columns[2].Tip">Current</th>
+            }
+            else
+            {
+                foreach (var col in columns)
+                {
+                    // (another view's sort is dropped on the switch: Current Strength)
+                    var on = (view == Model.View ? Model.Sort : "current") == col.Key;
+                    var q = Model.Choices("sort", "view");
+                    if (col.Key != "current") q["sort"] = col.Key;
+                    <th class="num sortable @col.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" data-tip="@col.Tip Click to sort.">
+                        <a href="@Model.Address(q)">@if (col.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@col.Label}</a>
+                    </th>
+                }
+            }
+        </tr>
+    }
 }
 <section class="panel" data-tab="table" data-active="true">
     <div id="table-side">
@@ -49,32 +81,7 @@
         {
             <div class="table-scroll">
                 <table class="leaderboard clubs">
-                    <thead>
-                        <tr>
-                            <th data-tip="Position in this list, in the current sort order.">#</th>
-                            <th data-tip="Club badge. Click a club to open its page."><span class="th-club">Club</span></th>
-                            <th data-tip="Club name, with its country and league. Click a club to open its page.">Club</th>
-                            <th class="num col-spare" data-tip="World rank: place among every ranked club by @measure, whatever this list is filtered or sorted by.">World</th>
-                            <th class="num col-dom" data-tip="In league: place by @measure among the clubs in its league this season. TheCornerFC's ranking, not the league table (that's on the competition's page).">In lg</th>
-                            @if (side)
-                            {
-                                <th class="num active" aria-sort="descending" data-tip="@sideTip">@Model.Shown.Name</th>
-                                <th class="num" data-tip="@columns[2].Tip">Current</th>
-                            }
-                            else
-                            {
-                                foreach (var col in columns)
-                                {
-                                    var on = Model.Sort == col.Key;
-                                    var q = Model.Choices("sort");
-                                    if (col.Key != "current") q["sort"] = col.Key;
-                                    <th class="num sortable @col.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" data-tip="@col.Tip Click to sort.">
-                                        <a href="@Model.Address(q)">@if (col.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@col.Label}</a>
-                                    </th>
-                                }
-                            }
-                        </tr>
-                    </thead>
+                    <thead>@{ Head(Model.View); }</thead>
                     <tbody>
                         @{ var i = 0; }
                         @foreach (var r in Model.Rows)
@@ -111,6 +118,11 @@
                     </tbody>
                 </table>
             </div>
+            @foreach (var v in ClubsModel.Views.Where(v => v.Key != Model.View))
+            {
+                <template data-view-head="@v.Key">@{ Head(v.Key); }</template>
+            }
+            <script type="application/json" id="clubs-views" data-view="@Model.View">@Html.Raw(Model.ViewsJson)</script>
         }
         else
         {

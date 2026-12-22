@@ -156,7 +156,15 @@ await until(`location.pathname === '/club/42/matches'`);
 check('a link shared from the old site opens the same page here', (await run('location.pathname')) === '/club/42/matches' && (await run('location.hash')) === '', await run('location.href'));
 await open('/clubs');
 check('Clubs opens sorted by Current, as on the old site', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Current' && (await run('location.search')) === '', await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`));
-// the OVR / ATT / DEF switch ranks the clubs by attack or defence, and back
+// the OVR / ATT / DEF switch ranks the clubs by attack or defence, and back, in place: the page
+// isn't loaded again (a mark left on it stays), the first 100 drawn and the rest on scroll
+await run(`window.clubsMark = 1; [...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'ATT')?.click()`);
+await until(`location.search === '?view=att' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Attack'`);
+check('Clubs: ATT ranks by attack without loading the page again', (await run('window.clubsMark')) === 1 && (await run(`document.querySelectorAll('table.clubs tbody tr').length === Math.min(100, JSON.parse(document.getElementById('clubs-views').textContent).r.length)`)), await run(`document.querySelectorAll('table.clubs tbody tr').length`));
+await run(`(() => { const b = document.querySelector('.table-scroll'); b.scrollTop = b.scrollHeight; window.scrollTo(0, document.body.scrollHeight); })()`);
+check('... and the rest of the list arrives as it scrolls', await until(`document.querySelectorAll('table.clubs tbody tr').length >= Math.min(250, JSON.parse(document.getElementById('clubs-views').textContent).r.length)`, 3000));
+await run('history.back()');
+check('... and Back goes to the overall table, still in place', await until(`location.search === '' && window.clubsMark === 1 && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Current'`, 3000));
 await run(`[...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'DEF')?.click()`);
 await until(`location.search === '?view=def' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Defence'`);
 check('Clubs: DEF ranks by defence, the switch showing it', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Defence' && (await run(`document.querySelector('#clubs-view a[aria-pressed="true"]')?.textContent`)) === 'DEF', await run('location.search'));

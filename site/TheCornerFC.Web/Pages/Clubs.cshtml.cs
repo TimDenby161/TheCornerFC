@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TheCornerFC.Web.Data;
 using TheCornerFC.Web.Site;
@@ -77,6 +78,35 @@ public sealed class ClubsModel(Database db) : PageModel
                 r.Value(Shown.Field) is { } v && sideTier is not null ? Js.RoundInt(v) : null,
                 r.Value(Shown.Field) is { } w && sideTier is not null ? sideTier(w) : 0);
         }).ToList();
+        ViewsJson = rows.Count > 0 ? ViewsData(site, all, rows) : "";
+    }
+
+    // Every view's order, places and ratings for the rows drawn, so the switch can change the table
+    // in the browser without loading the page again (table.js). `o`: for each view the rows, as
+    // indexes into the drawn order, highest first as that view sorts them; `r`: for each drawn row
+    // [league, clubs in it, world and league place by current, by attack, by defence, baseline,
+    // its tier, gap, current, its tier, last 6, attack, its tier, defence, its tier].
+    public string ViewsJson { get; private set; } = "";
+
+    static string ViewsData(SiteDoc site, List<Club> all, List<Club> rows)
+    {
+        var order = new Dictionary<int, int>();
+        for (var i = 0; i < all.Count; i++) order.TryAdd(all[i].Team, i);
+        var places = Views.Select(v => Clubs.Places(all, v.Field)).ToArray();
+        Func<double, int> lt = Clubs.Tiers(all, "lt"), current = Clubs.Tiers(all, "current"),
+            attack = Clubs.Tiers(all, "attack"), defence = Clubs.Tiers(all, "defence");
+        int? Round(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        var o = Views.ToDictionary(v => v.Key, v => Enumerable.Range(0, rows.Count)
+            // (ties in the order the server lists them, as ClubTable.Rows sorts)
+            .OrderByDescending(i => rows[i].Value(v.Field) ?? -1e9).ThenBy(i => order.GetValueOrDefault(rows[i].Team)).ToArray());
+        var r = rows.Select(c => new object?[]
+        {
+            site.LeagueShort(c.League), places[0][c.Team].DomOf,
+            places[0][c.Team].World, places[0][c.Team].Dom, places[1][c.Team].World, places[1][c.Team].Dom, places[2][c.Team].World, places[2][c.Team].Dom,
+            Js.RoundInt(c.Lt), lt(c.Lt), c.Trend, Js.RoundInt(c.Current), current(c.Current), Round(c.Form),
+            Round(c.Attack), c.Attack is { } a ? attack(a) : 0, Round(c.Defence), c.Defence is { } d ? defence(d) : 0,
+        }).ToList();
+        return JsonSerializer.Serialize(new { o, r });
     }
 
     // The page's choices as they go in the address, a default left out; `without` drops some

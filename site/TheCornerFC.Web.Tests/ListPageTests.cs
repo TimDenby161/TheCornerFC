@@ -119,8 +119,14 @@ public class ListPageTests
         Assert.Contains("aria-pressed=\"true\" title=\"Rank by defence\">DEF</a>", html);
         Assert.Contains("href=\"/clubs\" aria-pressed=\"false\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);   // (the sort is dropped too)
         Assert.Contains("<span class=\"rel-chip rel-2\">1116</span>", html);
-        Assert.DoesNotContain("Baseline</span>", html);
+        var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
+        Assert.DoesNotContain("Baseline</span>", head);
         Assert.Contains("1st of 2 in the Premier League by Defence", html);
+        // the switch changes the table in the browser: the other views' headings, and every view's data
+        Assert.Matches("<template data-view-head=\"ovr\">\\s*<tr>", html);
+        Assert.Matches("<template data-view-head=\"att\">\\s*<tr>", html);
+        Assert.DoesNotContain("<template data-view-head=\"def\">", html);
+        Assert.Contains("<script type=\"application/json\" id=\"clubs-views\" data-view=\"def\">{\"o\":{\"ovr\":[", html);
     }
 
     [Fact]
