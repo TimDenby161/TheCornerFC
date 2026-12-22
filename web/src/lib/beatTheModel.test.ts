@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, COMPS, compName, compOf, compRounds, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { favourite, remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, COMPS, compName, compOf, compRounds, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -281,5 +281,14 @@ describe('the leagues in the game', () => {
 		expect(compName(40)).toBe('Championship');
 		expect(compRounds(39)).toBe(38);
 		expect(compRounds(42)).toBe(46);
+	});
+});
+
+describe('favourite', () => {
+	it('names the side the model favours, or the draw when that is likeliest', () => {
+		expect(favourite([42, 26, 32])).toEqual({ side: 'home', pct: 42 });
+		expect(favourite([18, 22, 60])).toEqual({ side: 'away', pct: 60 });
+		expect(favourite([30, 40, 30])).toEqual({ side: 'draw', pct: 40 });
+		expect(favourite(null)).toBeNull();
 	});
 });

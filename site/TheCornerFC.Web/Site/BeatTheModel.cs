@@ -93,6 +93,14 @@ public static class BeatTheModel
         return best.List is null ? null : (best.Round, best.List);
     }
 
+    // The model's chances for a match to try, as whole percentages [home, draw, away] (owner
+    // 2026-12-22: a visitor sees what they're up against before signing up). The same figures the
+    // public Matches page shows; never the model's most likely score, which a player sees only once
+    // their own pick is saved
+    public static int[]? Chances(Match m) =>
+        m is { PHome: { } h, PDraw: { } d, PAway: { } a } && h + d + a > 0
+            ? [(int)Math.Round(h * 100), (int)Math.Round(d * 100), (int)Math.Round(a * 100)] : null;
+
     public static void Map(WebApplication app)
     {
         // The round's fixtures for a visitor who isn't signed in (T-120): shared by every one of them
@@ -113,7 +121,7 @@ public static class BeatTheModel
                 return Json(new
                 {
                     ok = true, round,
-                    matches = ms.Select(m => new { id = m.Id, kickoff = m.Kickoff, home = m.Home, away = m.Away, status = m.Status }),
+                    matches = ms.Select(m => new { id = m.Id, kickoff = m.Kickoff, home = m.Home, away = m.Away, status = m.Status, chances = Chances(m) }),
                     teams,
                 });
             }

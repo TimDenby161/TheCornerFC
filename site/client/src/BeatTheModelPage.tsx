@@ -6,8 +6,8 @@
 // saved (T-123), a league joined or made, or the table opened (T-129). The round card to share (T-130,
 // RoundCard.tsx). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
-import { useCallback, useEffect, useState } from 'react';
-import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, xiNames, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, AUTOSAVE_KEY, favourite, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, xiNames, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -67,7 +67,7 @@ export function BeatTheModelPage({ email, offer = false, pay = false, record = n
 		</div>
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
 			{game !== 'leagues' && game !== 'rules' && <CompSwitch comp={comp} setComp={setComp} />}
-			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer pay={pay} record={record} />}
+			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer pay={pay} record={record} justPicked={picked} />}
 			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} comp={comp} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} comp={comp} key={`board-${round.season}-${comp}-${n}`} />}
@@ -120,16 +120,29 @@ function PickedTable({ round, n, comp }: { round: BtmRound; n: number | null; co
 // elevens for the round are the subscribers'. With payments on, the button starts the free trial
 // (the Subscribe view, which makes an account first for a signed-out visitor); the record, when
 // there is one, says how often the elevens are right
-function LineupsOffer({ pay, record }: { pay: boolean; record: XiRecord | null }) {
+function LineupsOffer({ pay, record, justPicked = false }: { pay: boolean; record: XiRecord | null; justPicked?: boolean }) {
+	// once a pick is saved on this visit, the offer is the confirmation's next step (owner 2026-12-22)
 	return <div className="stats-card" id="btm-lineups-offer">
-		<div className="stats-label">Pick with the team sheets in front of you</div>
-		<div className="stats-note">The model has already predicted every starting eleven for this round. Subscribers see them now, hours before the clubs announce them.
+		<div className="stats-label">{justPicked ? 'Picks saved. Want to know who actually starts?' : 'Pick with the team sheets in front of you'}</div>
+		<div className="stats-note">{justPicked
+			? <>Our predicted XIs for these games are ready now, hours before the clubs announce them.</>
+			: <>The model has already predicted every starting eleven for this round. Subscribers see them now, hours before the clubs announce them.</>}
 			{record && <> Over the last 30 days it named <b>{record.average} of 11</b> Premier League starters correctly on average, across {record.lineups} line-ups.</>}</div>
 		<div className="mt-lock">
-			<a role="button" className="mt-btn" href="/account?view=subscribe">{pay ? '7 days free for new subscribers' : 'What subscribers get'}</a>
+			<a role="button" className="mt-btn" href={withSource('/account?view=subscribe')}>{pay ? (justPicked ? 'Our predicted XIs for these games: 7 days free' : '7 days free for new subscribers') : 'What subscribers get'}</a>
 			<a href="/predicted-lineups">See this round's line-ups</a>
 		</div>
 	</div>;
+}
+
+// A link that keeps where the visitor came from (?ref= a creator, ?src= a post or advert), so the
+// trial it leads to is counted to them; the address unchanged when there is neither
+function withSource(href: string): string {
+	try {
+		const here = new URLSearchParams(location.search);
+		const keep = ['ref', 'src'].filter((k) => here.get(k)).map((k) => `${k}=${encodeURIComponent(here.get(k)!)}`);
+		return keep.length ? `${href}${href.includes('?') ? '&' : '?'}${keep.join('&')}` : href;
+	} catch { return href; }
 }
 
 // ---- Trying it before signing up (T-120) ----
@@ -167,6 +180,7 @@ function Preview() {
 	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
 	return <div className="stats-card" id="btm-try">
 		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round}: have a go` : 'This round'}</div>
+		<div className="stats-note">Predict every Premier League score and try to beat our model. No account needed to start: type your scores below.</div>
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
 			: <div className="btm-list">
@@ -188,19 +202,39 @@ function Preview() {
 							</div>
 							<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
 						</div>
+						<ModelChances chances={m.chances} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />
 					</div>;
 				}) : <div className="stats-note">No Premier League match to pick just now: create a free account and we'll have the next round ready.</div>}
 			</div>}
 		{/* the way on stays in view once a score is typed (T-132), and opens the sign-up page itself,
 		    which comes back here with the scores (then=play) */}
 		<div className={`mt-lock${n ? ' btm-sticky' : ''}`} id="btm-join">
-			<a role="button" className="mt-btn owner-signin" data-page="" href="/account?view=signup&then=play">{n ? `Save my ${n} ${n === 1 ? 'pick' : 'picks'}: create a free account` : 'Create a free account to play'}</a>
-			<div className="stats-note">Free, no card. Already have an account? <a data-page="" href="/account?view=signin&then=play">Sign in</a></div>
+			<a role="button" className="mt-btn owner-signin" data-page="" href="/account?view=signup&then=play" onClick={markAutosave}>{n ? `Save my ${n} ${n === 1 ? 'pick' : 'picks'} & see how I rank` : 'Create a free account to play'}</a>
+			<div className="stats-note">{n ? 'A free account, no card: your picks are saved the moment you sign in.' : 'Free, no card.'} Already have an account? <a data-page="" href="/account?view=signin&then=play" onClick={markAutosave}>Sign in</a></div>
 		</div>
 	</div>;
 }
 
-// Signed in with scores kept from before: offered as picks (each final once saved, as usual)
+// The model's chances for a match, as the Matches page shows them: who it favours, in bold
+function ModelChances({ chances, home, away }: { chances?: [number, number, number] | null; home: string; away: string }) {
+	const fav = favourite(chances);
+	if (!chances || !fav) return null;
+	const [h, d, a] = chances;
+	const part = (side: 'home' | 'draw' | 'away', label: string, pct: number) =>
+		fav.side === side ? <b>{label} {pct}%</b> : <span>{label} {pct}%</span>;
+	return <div className="btm-chances" aria-label={`The model's chances: ${home} ${h}%, draw ${d}%, ${away} ${a}%`}>
+		<span className="btm-chances-who">Model</span>{part('home', home, h)}<span aria-hidden="true">·</span>{part('draw', 'Draw', d)}<span aria-hidden="true">·</span>{part('away', away, a)}
+	</div>;
+}
+
+// Pressing "Save my picks" (or Sign in) from the try-it list: the picks are saved once signed in
+function markAutosave() { try { localStorage.setItem(AUTOSAVE_KEY, '1'); } catch { /* private mode: the Save button still shows */ } }
+function takeAutosave(): boolean {
+	try { const on = localStorage.getItem(AUTOSAVE_KEY) === '1'; localStorage.removeItem(AUTOSAVE_KEY); return on; } catch { return false; }
+}
+
+// Signed in with scores kept from before: offered as picks (each final once saved, as usual). When
+// the visitor pressed "Save my picks" to sign up, or the sign-up carried them, they're saved at once
 function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void }) {
 	const [draft, setDraft] = useState<Draft>(readDraft);
 	// the scores the sign-up carried (T-132), for when the emailed link opened in another browser:
@@ -226,7 +260,6 @@ function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void
 		const keep = Object.fromEntries(Object.entries(draft).filter(([k]) => !stale.includes(k)));
 		writeDraft(keep); setDraft(keep);
 	}, [draft, ms]);
-	if (!todo.length) return null;
 	const save = async () => {
 		setBusy(true); setMsg('');
 		const left: Draft = {};
@@ -239,6 +272,16 @@ function DraftSave({ round, put }: { round: BtmRound; put: (m: BtmMatch) => void
 		if (!Object.keys(left).length) letGo();
 	};
 	const drop = () => { writeDraft({}); setDraft({}); letGo(); };
+	// saved straight away when they asked for it before signing in (once a visit)
+	const auto = useRef<boolean | null>(null), fired = useRef(false);
+	if (auto.current === null) auto.current = takeAutosave();
+	useEffect(() => {
+		if (fired.current || !todo.length || busy || !(auto.current || carried)) return;
+		fired.current = true;
+		void save();
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [todo.length, carried]);
+	if (!todo.length) return null;
 	return <div className="stats-card" id="btm-draft">
 		<div className="stats-label">Your picks from before you signed in</div>
 		<div className="stats-note">{todo.map(({ m, pick }) => `${round.teams?.[String(m.home)] || m.home} ${pick[0]}–${pick[1]} ${round.teams?.[String(m.away)] || m.away}`).join(' · ')}</div>

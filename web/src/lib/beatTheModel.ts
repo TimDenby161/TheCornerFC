@@ -211,11 +211,25 @@ export const compOf = (v: string | null): number => {
 // offers to save them as picks (each one final once saved, as usual).
 export type BtmPreview = {
 	ok: boolean; error?: string; round?: number | null;
-	matches?: { id: number; kickoff: string; home: number; away: number; status: string | null }[];
+	// chances: the model's win chances as whole percentages [home, draw, away], as the Matches page
+	// shows them (never its most likely score, which a player sees only once their pick is saved)
+	matches?: { id: number; kickoff: string; home: number; away: number; status: string | null; chances?: [number, number, number] | null }[];
 	teams?: Record<string, string>;
 };
 export type Draft = Record<string, [number, number]>;
 export const DRAFT_KEY = 'btm-draft';
+// Set when a signed-out visitor presses "Save my picks": once they're signed in, the scores they
+// typed are saved as picks straight away instead of waiting for a second press
+export const AUTOSAVE_KEY = 'btm-autosave';
+
+// The model's side of a match to try: who it favours and by how much, or a draw as its likeliest
+export function favourite(chances: [number, number, number] | null | undefined): { side: 'home' | 'draw' | 'away'; pct: number } | null {
+	if (!chances || chances.length !== 3) return null;
+	const [h, d, a] = chances;
+	if (h >= a && h >= d) return { side: 'home', pct: h };
+	if (a > h && a >= d) return { side: 'away', pct: a };
+	return { side: 'draw', pct: d };
+}
 
 // What the browser kept, read back: anything that isn't a fixture id with two scores of 0 to 20 is
 // dropped, so a damaged or old value never reaches the server

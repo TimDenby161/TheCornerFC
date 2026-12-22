@@ -5,7 +5,8 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Tests;
 
 // Trying Beat the Model before signing up (T-120): the round's fixtures for a signed-out visitor,
-// from the public match list, with nothing of the model's and nothing about any account
+// from the public match list, with the model's win chances (as the Matches page shows them) but
+// never its most likely score, and nothing about any account
 public class PreviewTests
 {
     static Match M(int id, string kickoff, string round, string status = "NS", int league = 39) =>
@@ -36,6 +37,13 @@ public class PreviewTests
     }
 
     [Fact]
+    public void Chances_are_whole_percentages_or_nothing()
+    {
+        Assert.Equal([42, 26, 32], BeatTheModel.Chances(M(1, "2026-12-26T12:30:00Z", "Regular Season - 17") with { PHome = 0.42, PDraw = 0.26, PAway = 0.32 }));
+        Assert.Null(BeatTheModel.Chances(M(1, "2026-12-26T12:30:00Z", "Regular Season - 17")));
+    }
+
+    [Fact]
     public void The_days_asked_for_are_the_same_all_day_so_visitors_share_one_answer()
     {
         var a = BeatTheModel.PreviewDays(DateTimeOffset.Parse("2026-12-04T00:00:01Z"));
@@ -44,15 +52,15 @@ public class PreviewTests
     }
 
     [Fact]
-    public async Task A_signed_out_visitor_gets_the_fixtures_and_nothing_more()
+    public async Task A_signed_out_visitor_gets_the_fixtures_and_the_models_chances_but_not_its_score()
     {
         var day = DateTimeOffset.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
         var rows = string.Join(",", Enumerable.Range(0, 6).Select(i =>
-            $$"""[{{100 + i}},"{{day}}T15:00:00+00:00",39,"Regular Season - 14",40,50,"NS",null,null,0.61]"""));
+            $$"""[{{100 + i}},"{{day}}T15:00:00+00:00",39,"Regular Season - 14",40,50,"NS",null,null,0.613,0.254,0.133,"2-1"]"""));
         using var site = new SiteFactory("production", r => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "") switch
         {
             "site_matches" => StubHandler.Json("""{"matches":[""" + rows + """],"reasons":{}}"""),
-            "site_doc" => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Liverpool","50":"Manchester City"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home"]}"""),
+            "site_doc" => StubHandler.Json("""{"generated_at":"","competitions":{},"teams":{"40":"Liverpool","50":"Manchester City"},"match_fields":["id","kickoff","league","round","home","away","status","hg","ag","p_home","p_draw","p_away","likely"]}"""),
             _ => StubHandler.Json("null"),
         });
         var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com"), HandleCookies = false });
@@ -63,7 +71,10 @@ public class PreviewTests
         Assert.Equal(14, json.GetProperty("round").GetInt32());
         Assert.Equal(6, json.GetProperty("matches").GetArrayLength());
         Assert.Equal("Liverpool", json.GetProperty("teams").GetProperty("40").GetString());
-        Assert.DoesNotContain("0.61", text);   // no model figures
+        var chances = json.GetProperty("matches")[0].GetProperty("chances");
+        Assert.Equal([61, 25, 13], chances.EnumerateArray().Select(x => x.GetInt32()).ToArray());   // the public win chances
+        Assert.DoesNotContain("2-1", text);     // never the model's most likely score
+        Assert.DoesNotContain("0.613", text);   // whole percentages only
         Assert.Single(site.Handler.Sent, x => x.RequestUri!.AbsolutePath.EndsWith("site_matches"));
         Assert.DoesNotContain(site.Handler.Sent, x => x.RequestUri!.AbsolutePath.Contains("btm_"));
     }
