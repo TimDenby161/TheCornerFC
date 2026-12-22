@@ -1,0 +1,30 @@
+{
+ "id": "MC-0110",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Predicted line-ups expect clubs with nothing to play for to rest their most-used players",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "On the last eight league rounds, for a club that can no longer reach the top three or be caught by the bottom three (MC-0105's table proxy), the start chances of players with many minutes in the previous 21 days are lowered by a shift chosen on validation.",
+  "why": "Research queue I-017: MC-0106 found production gets fewer starters right for settled clubs late in the season (8.71 against 8.90), but an age shift did not recover it; rest may follow recent minutes instead.",
+  "how": "experiments/lineup_rest_by_minutes/DESIGN.md: MC-0106's extract, settled flags and start-model replay imported unchanged; seven load-shift arms chosen on 2022-07 to 2024-06; the chosen arm read once on 2024-07 to 2026-12-22 against production on identical team-matches.",
+  "hypothesis": "Predicted elevens for settled clubs late in the season hold more of the real starters when recently overworked players' chances are lowered.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/lineup_rest_by_minutes/DESIGN.md"
+  },
+  "success_criteria": "experiments/lineup_rest_by_minutes/run.py: on test target team-matches, the chosen arm ahead of production by at least 0.05 correct starters a team-match with the 95% week-clustered interval wholly above zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_rest_by_minutes",
+   "model_version": null
+  }
+ },
+ "events": []
+}
