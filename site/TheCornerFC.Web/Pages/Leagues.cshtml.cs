@@ -5,12 +5,12 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages;
 
 // Every league with rated clubs, laid out like the Clubs ranking: strongest first by the average
-// Baseline Strength of its clubs (the number on each league's page), or by another column
+// Current Strength of its clubs to start, or by another column
 // (web/src/routes/(app)/leagues).
 public sealed class LeaguesModel(Database db) : PageModel
 {
     static readonly string[] Sorts = ["clubs", "lt", "trend", "current"];
-    public string Sort { get; private set; } = "lt";
+    public string Sort { get; private set; } = "current";
     public List<Row> Rows { get; private set; } = [];
 
     public sealed record Row(int Lid, string Name, string CountryKey, string Country, bool HasFlag, int Clubs, int Lt, int LtTier, int Trend, int Current, int CurrentTier);
@@ -22,12 +22,12 @@ public sealed class LeaguesModel(Database db) : PageModel
         await Task.WhenAll(siteTask, docTask);
         var all = Clubs.From(docTask.Result);
         var asked = Request.Query["sort"].ToString();
-        Sort = Sorts.Contains(asked) ? asked : "lt";
+        Sort = Sorts.Contains(asked) ? asked : "current";
         var ltTier = Clubs.Tiers(all, "lt");
         var currentTier = Clubs.Tiers(all, "current");
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Leagues", "leagues");
-        double Key(Leagues.Average c) => Sort switch { "clubs" => c.Clubs, "trend" => c.Trend, "current" => c.Current, _ => c.Lt };
+        double Key(Leagues.Average c) => Sort switch { "clubs" => c.Clubs, "trend" => c.Trend, "lt" => c.Lt, _ => c.Current };
         Rows = Leagues.Averages(siteTask.Result, all).OrderByDescending(Key).ThenByDescending(c => c.Lt).Select(c =>
         {
             var country = ClubTable.CountryDisplay(c.Country);

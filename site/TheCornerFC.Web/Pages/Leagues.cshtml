@@ -24,7 +24,7 @@
                     {
                         var on = Model.Sort == c.Key;
                         <th class="num sortable @c.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" title="@c.Tip Click to sort.">
-                            <a href="@(c.Key == "lt" ? "/leagues" : $"?sort={c.Key}")">@if (c.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@c.Label}</a></th>
+                            <a href="@(c.Key == "current" ? "/leagues" : $"?sort={c.Key}")">@if (c.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@c.Label}</a></th>
                     }
                 </tr></thead>
                 <tbody>
