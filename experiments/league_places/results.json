@@ -1,0 +1,615 @@
+{
+ "generated_at": "2026-12-22T10:24:33.132850+00:00",
+ "code_sha256": "5a1b0b7b08febc95c134f8648407bcb7bb9910fb6ecdd4b3dc047ce60a186d3f",
+ "input_sha256": "8e494ac5c57c2ea4e95298c9c57504cc1a20c6a856865eb0f7dbf05d555e1762",
+ "research_frame_sha256": "ed76f1fdf14ad629238b9564ce3bc4b32a974297d097fdbfe23009e5df466b14",
+ "places_sha256": "64020c385aef101a35904e3cd1022638a7c5c03e724339ad0135230d3056dbe6",
+ "late_season_stakes_sha256": "14f5abe18e56fefc7d8bb21037da766d9a4575e73e68db04ede9d9832f255521",
+ "inputs_extracted_at": "2026-12-22T07:59:04.267268+00:00",
+ "frame_sha256": "dd5a3e1e2973f0574234e8d120b1a9c99187bb1b999a11eaca250fd698671fba",
+ "features_sha256": "3d850304212cd88146df88b3497e8d491e8c9bb507bdc4af1e90354904bb6ab6",
+ "architectures_sha256": "6d971182346bcace45b0d3504daf35fac089e26f60bef5da54255c192b9342da",
+ "gap_ratings_sha256": "09ad98490e398e1249c196b21d273a94d8cd76b51fb59125b942d49ccf41d6d9",
+ "chosen_sha256": "7b6a4b0fc51b78c3cbddc4aa620b417fb88e278170b65b29236dfe9dbd259502",
+ "level": 0.95,
+ "settings": {
+  "zone": 3,
+  "min_teams": 10,
+  "late": 8
+ },
+ "coverage": {
+  "regular_season_matches": 88227,
+  "with_stakes": 83959,
+  "last_eight": 18847,
+  "last_eight_a_side_settled": 3823,
+  "zones": {
+   "real_top": 85167,
+   "proxy_top": 2486,
+   "real_bottom": 69977,
+   "no_relegation": 16470,
+   "proxy_bottom": 1206
+  }
+ },
+ "development": {
+  "n": 38922,
+  "log_loss": [
+   -6.243129541554909e-05,
+   -0.00021134398202657552,
+   8.614978108154951e-05
+  ],
+  "last_eight": {
+   "n": 6434,
+   "log_loss": [
+    -0.0004685757369898358,
+    -0.0011355305768817534,
+    0.00024690227998501766
+   ]
+  }
+ },
+ "reproduction": {
+  "a18_vs_production": -0.002799511317265498,
+  "registered": -0.0027992457882088906,
+  "valid": true
+ },
+ "final": {
+  "baseline": {
+   "n": 44383,
+   "log_loss": 0.9907866846400651,
+   "brier": 0.5909680767570545,
+   "rps": 0.2054953441689726,
+   "accuracy": 0.5176080931888336,
+   "calibration_error": 0.010947107172122073,
+   "sharpness_power": 1.09
+  },
+  "candidate": {
+   "n": 44383,
+   "log_loss": 0.9907862242097486,
+   "brier": 0.5909758650269921,
+   "rps": 0.20550031715698291,
+   "accuracy": 0.5176756866367753,
+   "calibration_error": 0.011344662253864905,
+   "sharpness_power": 1.1
+  },
+  "level": 0.95,
+  "log_loss": [
+   -4.6043031650085067e-07,
+   -0.00015054660515735255,
+   0.00014354002453972187
+  ],
+  "brier": [
+   7.788269937540003e-06,
+   -9.518023549736761e-05,
+   0.00010809243409897902
+  ],
+  "rps": [
+   4.972988010241353e-06,
+   -4.095607372225074e-05,
+   4.9008579403842724e-05
+  ],
+  "by_season": {
+   "2024/25": {
+    "n": 19662,
+    "log_loss": 4.047060682385604e-05
+   },
+   "2025/26": {
+    "n": 19515,
+    "log_loss": -6.725814807597356e-05
+   },
+   "2026/27": {
+    "n": 5206,
+    "log_loss": 9.534660191984416e-05
+   }
+  },
+  "by_competition": {
+   "2": {
+    "name": "UEFA Champions League",
+    "country": "World",
+    "type": "Cup",
+    "n": 639,
+    "log_loss": 0.00020409864203506655
+   },
+   "3": {
+    "name": "UEFA Europa League",
+    "country": "World",
+    "type": "Cup",
+    "n": 603,
+    "log_loss": -0.0004325781817303882
+   },
+   "39": {
+    "name": "Premier League",
+    "country": "England",
+    "type": "League",
+    "n": 819,
+    "log_loss": -0.00035780864375222285
+   },
+   "40": {
+    "name": "Championship",
+    "country": "England",
+    "type": "League",
+    "n": 1219,
+    "log_loss": -0.0005652109372232492
+   },
+   "41": {
+    "name": "League One",
+    "country": "England",
+    "type": "League",
+    "n": 1215,
+    "log_loss": -5.20860073848304e-05
+   },
+   "42": {
+    "name": "League Two",
+    "country": "England",
+    "type": "League",
+    "n": 1227,
+    "log_loss": -2.510878076547684e-05
+   },
+   "43": {
+    "name": "National League",
+    "country": "England",
+    "type": "League",
+    "n": 1262,
+    "log_loss": 3.195460824951654e-05
+   },
+   "45": {
+    "name": "FA Cup",
+    "country": "England",
+    "type": "Cup",
+    "n": 1901,
+    "log_loss": 0.0007285723758894338
+   },
+   "47": {
+    "name": "FA Trophy",
+    "country": "England",
+    "type": "Cup",
+    "n": 690,
+    "log_loss": 0.0006294221642085049
+   },
+   "50": {
+    "name": "National League - North",
+    "country": "England",
+    "type": "League",
+    "n": 1241,
+    "log_loss": 0.0004421818754076159
+   },
+   "51": {
+    "name": "National League - South",
+    "country": "England",
+    "type": "League",
+    "n": 1235,
+    "log_loss": 0.0001194239337448283
+   },
+   "61": {
+    "name": "Ligue 1",
+    "country": "France",
+    "type": "League",
+    "n": 668,
+    "log_loss": -4.215480326497853e-05
+   },
+   "62": {
+    "name": "Ligue 2",
+    "country": "France",
+    "type": "League",
+    "n": 689,
+    "log_loss": -0.0007081677748683055
+   },
+   "71": {
+    "name": "Serie A",
+    "country": "Brazil",
+    "type": "League",
+    "n": 932,
+    "log_loss": -0.0009120939486242541
+   },
+   "78": {
+    "name": "Bundesliga",
+    "country": "Germany",
+    "type": "League",
+    "n": 660,
+    "log_loss": 0.0008765564392814438
+   },
+   "79": {
+    "name": "2. Bundesliga",
+    "country": "Germany",
+    "type": "League",
+    "n": 678,
+    "log_loss": 0.0004223766597622354
+   },
+   "88": {
+    "name": "Eredivisie",
+    "country": "Netherlands",
+    "type": "League",
+    "n": 697,
+    "log_loss": -0.0008801710135111373
+   },
+   "94": {
+    "name": "Primeira Liga",
+    "country": "Portugal",
+    "type": "League",
+    "n": 686,
+    "log_loss": 0.0001665377739971243
+   },
+   "103": {
+    "name": "Eliteserien",
+    "country": "Norway",
+    "type": "League",
+    "n": 559,
+    "log_loss": -0.0015953696778910956
+   },
+   "106": {
+    "name": "Ekstraklasa",
+    "country": "Poland",
+    "type": "League",
+    "n": 698,
+    "log_loss": -4.083076831215281e-05
+   },
+   "113": {
+    "name": "Allsvenskan",
+    "country": "Sweden",
+    "type": "League",
+    "n": 568,
+    "log_loss": -0.0005850748443262742
+   },
+   "119": {
+    "name": "Superliga",
+    "country": "Denmark",
+    "type": "League",
+    "n": 444,
+    "log_loss": 8.226303732838353e-05
+   },
+   "128": {
+    "name": "Liga Profesional Argentina",
+    "country": "Argentina",
+    "type": "League",
+    "n": 1238,
+    "log_loss": -0.00011591671506467057
+   },
+   "135": {
+    "name": "Serie A",
+    "country": "Italy",
+    "type": "League",
+    "n": 818,
+    "log_loss": -0.0007785983799339858
+   },
+   "136": {
+    "name": "Serie B",
+    "country": "Italy",
+    "type": "League",
+    "n": 839,
+    "log_loss": 8.040006768547844e-05
+   },
+   "140": {
+    "name": "La Liga",
+    "country": "Spain",
+    "type": "League",
+    "n": 837,
+    "log_loss": -0.0004725489710455269
+   },
+   "141": {
+    "name": "Segunda Divisi\u00f3n",
+    "country": "Spain",
+    "type": "League",
+    "n": 1030,
+    "log_loss": 0.0005212424151954384
+   },
+   "144": {
+    "name": "Jupiler Pro League",
+    "country": "Belgium",
+    "type": "League",
+    "n": 706,
+    "log_loss": 0.00064995347862682
+   },
+   "172": {
+    "name": "First League",
+    "country": "Bulgaria",
+    "type": "League",
+    "n": 661,
+    "log_loss": 0.0012280843673618737
+   },
+   "179": {
+    "name": "Premiership",
+    "country": "Scotland",
+    "type": "League",
+    "n": 516,
+    "log_loss": -7.926607464719738e-05
+   },
+   "180": {
+    "name": "Championship",
+    "country": "Scotland",
+    "type": "League",
+    "n": 418,
+    "log_loss": -0.0003061887904233536
+   },
+   "188": {
+    "name": "A-League",
+    "country": "Australia",
+    "type": "League",
+    "n": 337,
+    "log_loss": 0.0005447245008460307
+   },
+   "197": {
+    "name": "Super League 1",
+    "country": "Greece",
+    "type": "League",
+    "n": 513,
+    "log_loss": 0.0016021513069591463
+   },
+   "203": {
+    "name": "S\u00fcper Lig",
+    "country": "Turkey",
+    "type": "League",
+    "n": 710,
+    "log_loss": 0.00011114468108314238
+   },
+   "207": {
+    "name": "Super League",
+    "country": "Switzerland",
+    "type": "League",
+    "n": 519,
+    "log_loss": 0.000625125575256223
+   },
+   "210": {
+    "name": "HNL",
+    "country": "Croatia",
+    "type": "League",
+    "n": 404,
+    "log_loss": -1.8408676479240484e-05
+   },
+   "218": {
+    "name": "Bundesliga",
+    "country": "Austria",
+    "type": "League",
+    "n": 438,
+    "log_loss": 3.2748029047034755e-05
+   },
+   "233": {
+    "name": "Premier League",
+    "country": "Egypt",
+    "type": "League",
+    "n": 668,
+    "log_loss": 0.0014862385290581902
+   },
+   "235": {
+    "name": "Premier League",
+    "country": "Russia",
+    "type": "League",
+    "n": 568,
+    "log_loss": -0.00029639551679204186
+   },
+   "244": {
+    "name": "Veikkausliiga",
+    "country": "Finland",
+    "type": "League",
+    "n": 421,
+    "log_loss": -0.0003133427165364812
+   },
+   "253": {
+    "name": "Major League Soccer",
+    "country": "USA",
+    "type": "League",
+    "n": 1172,
+    "log_loss": -0.00047188361704096876
+   },
+   "262": {
+    "name": "Liga MX",
+    "country": "Mexico",
+    "type": "League",
+    "n": 770,
+    "log_loss": 0.00021694666578649143
+   },
+   "271": {
+    "name": "NB I",
+    "country": "Hungary",
+    "type": "League",
+    "n": 449,
+    "log_loss": -0.0005921889618638533
+   },
+   "283": {
+    "name": "Liga I",
+    "country": "Romania",
+    "type": "League",
+    "n": 722,
+    "log_loss": 0.0001173599829500036
+   },
+   "286": {
+    "name": "Super Liga",
+    "country": "Serbia",
+    "type": "League",
+    "n": 670,
+    "log_loss": -0.00030240190449225865
+   },
+   "307": {
+    "name": "Pro League",
+    "country": "Saudi-Arabia",
+    "type": "League",
+    "n": 683,
+    "log_loss": -0.00021569038594205548
+   },
+   "310": {
+    "name": "Superliga",
+    "country": "Albania",
+    "type": "League",
+    "n": 403,
+    "log_loss": -0.00028477277141720044
+   },
+   "315": {
+    "name": "Premijer Liga",
+    "country": "Bosnia",
+    "type": "League",
+    "n": 423,
+    "log_loss": 0.00084319163678971
+   },
+   "318": {
+    "name": "1. Division",
+    "country": "Cyprus",
+    "type": "League",
+    "n": 514,
+    "log_loss": -0.0006978702149323956
+   },
+   "327": {
+    "name": "Erovnuli Liga",
+    "country": "Georgia",
+    "type": "League",
+    "n": 415,
+    "log_loss": -0.0013980530817450853
+   },
+   "332": {
+    "name": "Super Liga",
+    "country": "Slovakia",
+    "type": "League",
+    "n": 446,
+    "log_loss": -0.0006376013415057129
+   },
+   "333": {
+    "name": "Premier League",
+    "country": "Ukraine",
+    "type": "League",
+    "n": 545,
+    "log_loss": 9.762057385624325e-05
+   },
+   "342": {
+    "name": "Premier League",
+    "country": "Armenia",
+    "type": "League",
+    "n": 348,
+    "log_loss": 0.0003284050271890554
+   },
+   "345": {
+    "name": "Czech Liga",
+    "country": "Czech-Republic",
+    "type": "League",
+    "n": 635,
+    "log_loss": -0.00012786002185252975
+   },
+   "362": {
+    "name": "A Lyga",
+    "country": "Lithuania",
+    "type": "League",
+    "n": 405,
+    "log_loss": -2.5535970397135543e-05
+   },
+   "365": {
+    "name": "Virsliga",
+    "country": "Latvia",
+    "type": "League",
+    "n": 420,
+    "log_loss": 0.0007398321594395107
+   },
+   "373": {
+    "name": "1. SNL",
+    "country": "Slovenia",
+    "type": "League",
+    "n": 399,
+    "log_loss": -0.00043905786986184566
+   },
+   "383": {
+    "name": "Ligat Ha'al",
+    "country": "Israel",
+    "type": "League",
+    "n": 520,
+    "log_loss": 0.000207334680660499
+   },
+   "389": {
+    "name": "Premier League",
+    "country": "Kazakhstan",
+    "type": "League",
+    "n": 475,
+    "log_loss": 0.0007236629851464962
+   },
+   "419": {
+    "name": "Premyer Liqa",
+    "country": "Azerbaijan",
+    "type": "League",
+    "n": 418,
+    "log_loss": -0.000432132542950809
+   },
+   "758": {
+    "name": "Premier Division",
+    "country": "Gibraltar",
+    "type": "League",
+    "n": 300,
+    "log_loss": 0.00019552791746264592
+   },
+   "848": {
+    "name": "UEFA Europa Conference League",
+    "country": "World",
+    "type": "Cup",
+    "n": 991,
+    "log_loss": -0.0008365838507080316
+   }
+  },
+  "competitions_no_worse": [
+   33,
+   62
+  ],
+  "leagues": {
+   "n": 38538,
+   "log_loss": -2.4435953394668885e-05
+  },
+  "cups": {
+   "n": 5845,
+   "log_loss": 0.00015761804844935707
+  },
+  "goal_markets": {
+   "over15": -0.00018551139669098493,
+   "over25": -0.00017329583920322467,
+   "over35": -0.00015226982245886145,
+   "over45": -0.00010671730125771939,
+   "btts": -0.0001149891749061549
+  }
+ },
+ "segments": {
+  "last_eight_rounds": {
+   "n": 6454,
+   "log_loss": [
+    -0.00048681741939970167,
+    -0.0010582617010483466,
+    5.880897391961902e-05
+   ]
+  },
+  "last_eight_a_side_settled": {
+   "n": 1341,
+   "log_loss": [
+    -0.00020513544514725625,
+    -0.0017733918539085242,
+    0.001296763965333333
+   ]
+  },
+  "league_regular_season_other": {
+   "n": 25036,
+   "log_loss": [
+    5.7063084311094583e-05,
+    -9.847350685598778e-05,
+    0.0002107374166802901
+   ]
+  },
+  "everything_else": {
+   "n": 12893,
+   "log_loss": [
+    0.00013130016033939754,
+    -5.709418762538743e-05,
+    0.0003158390436691934
+   ]
+  }
+ },
+ "checks": {
+  "baseline_reproduces_a18": true,
+  "final_95_interval_below_zero": false,
+  "development_better": true,
+  "last_eight_rounds_better": true
+ },
+ "summary": {
+  "metric": "log_loss",
+  "evaluation": "backtest",
+  "unseen": "partly",
+  "label": "A18 + late-season stakes from each league's real places against A18, final 2024-07-01 to 2026-10-11, identical matches finished in 90 minutes; trees as A18",
+  "n": 44383,
+  "baseline": 0.9907866846400651,
+  "after": 0.9907862242097486,
+  "delta": -4.604303165400836e-07,
+  "interval": [
+   -0.00015054660515735255,
+   0.00014354002453972187
+  ],
+  "passes": false
+ },
+ "seconds": 113.4373779296875
+}
