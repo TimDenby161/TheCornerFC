@@ -102,7 +102,7 @@
                 <ul class="plx-last-list">
                     @foreach (var lm in last.Matches)
                     {
-                        <li><a href="/match/@lm.Fixture/lineups"><span class="plx-last-club">@lm.Home.Name</span>@Score(lm.Home.Correct)<i>v</i>@Score(lm.Away.Correct)<span class="plx-last-club plx-last-away">@lm.Away.Name</span></a></li>
+                        <li><a href="/match/@lm.Fixture"><span class="plx-last-club">@lm.Home.Name</span>@Score(lm.Home.Correct)<i>v</i>@Score(lm.Away.Correct)<span class="plx-last-club plx-last-away">@lm.Away.Name</span></a></li>
                     }
                 </ul>
             </details>
@@ -161,7 +161,7 @@
                         }
                         else if (m.Started)
                         {
-                            <p class="plx-none">Kicked off: <a href="/match/@m.Id/lineups">see the team sheets against the prediction</a>.</p>
+                            <p class="plx-none">Kicked off: <a href="/match/@m.Id">see the team sheets against the prediction</a>.</p>
                         }
                         else if (Model.Subscriber)
                         {
