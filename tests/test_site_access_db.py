@@ -58,6 +58,12 @@ ANON_FUNCTIONS = {
     "public.btm_challenge_peek(p_code text)",
     # the site news's one-click unsubscribe (T-127: the token is the key)
     "public.email_site_news_stop(p_token uuid)",
+    # the deadline-day email list and ?src= landings (20261222_xi_email_and_sources.sql): signed out,
+    # each answers the same whoever asks, and the token is the key
+    "public.xi_list_join(p_email text, p_src text)",
+    "public.xi_list_confirm(p_token uuid)",
+    "public.xi_list_stop(p_token uuid)",
+    "public.src_landing(p_src text)",
 }
 SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.admin_doc(p_name text)",
@@ -102,6 +108,8 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     # checkout reads it back; each acts on the caller's own row only
     "public.my_referral()",
     "public.referral_claim(p_ref text)",
+    # a new account takes the ?src= it arrived with (20261222_xi_email_and_sources.sql)
+    "public.source_claim(p_src text)",
 }
 
 # The visitors: (role, account). Accounts are made in setUpClass.
@@ -434,6 +442,47 @@ class SiteAccess(unittest.TestCase):
             self.conn.execute("SET LOCAL ROLE authenticated")
             self.assertIs(self.conn.execute("SELECT public.referral_claim('anna')").fetchone()[0], False)
             self.assertIsNone(self.conn.execute("SELECT public.my_referral()").fetchone()[0])
+
+    # --- the deadline-day email list and ?src= (20261222_xi_email_and_sources.sql) ---
+
+    def test_the_email_list_needs_a_confirmation_and_stops_with_its_token(self):
+        self.assertEqual(self.ask("signed_out", "SELECT public.xi_list_join('Fan@Example.test', 'X-Post')"), {"ok": True})
+        self.assertEqual(self.ask("signed_out", "SELECT public.xi_list_join('not an address', NULL)"), {"ok": False})
+        with self.conn.transaction(force_rollback=True):
+            self.conn.execute("SELECT public.xi_list_join('fan@example.test', 'x-post')")
+            self.conn.execute("SELECT public.xi_list_join('fan@example.test', 'ig-bio')")    # no second row, no new src
+            rows = self.conn.execute("SELECT email, src, token, confirmed_at FROM public.xi_email_list").fetchall()
+            self.assertEqual([(r[0], r[1], r[3]) for r in rows], [("fan@example.test", "x-post", None)])
+            token = rows[0][2]
+            # not until its confirmation is sent
+            self.assertIs(self.conn.execute("SELECT public.xi_list_confirm(%s)", [token]).fetchone()[0], False)
+            self.conn.execute("UPDATE public.xi_email_list SET confirm_sent_at = now()")
+            self.assertIs(self.conn.execute("SELECT public.xi_list_confirm(%s)", [token]).fetchone()[0], True)
+            self.assertIs(self.conn.execute("SELECT public.xi_list_confirm(gen_random_uuid())").fetchone()[0], False)
+            self.conn.execute("SELECT public.xi_list_stop(%s)", [token])
+            self.assertIsNotNone(self.conn.execute("SELECT unsubscribed_at FROM public.xi_email_list").fetchone()[0])
+            self.assertIs(self.conn.execute("SELECT public.xi_list_confirm(%s)", [token]).fetchone()[0], False)
+            # joining again the same day starts nothing
+            self.conn.execute("SELECT public.xi_list_join('fan@example.test', NULL)")
+            self.assertIsNotNone(self.conn.execute("SELECT unsubscribed_at FROM public.xi_email_list").fetchone()[0])
+
+    def test_src_landings_are_counted_and_an_account_keeps_its_src(self):
+        with self.conn.transaction(force_rollback=True):
+            for src in ("x-post", "X-Post", "ig-bio", "no way!"):
+                self.conn.execute("SELECT public.src_landing(%s)", [src])
+            self.assertEqual(self.conn.execute("SELECT src, visits FROM public.site_src_visits ORDER BY src").fetchall(),
+                             [("ig-bio", 1), ("x-post", 2)])
+            a = str(uuid.uuid4())
+            self.conn.execute("INSERT INTO auth.users (id, email, raw_user_meta_data) VALUES "
+                              "(%s, 'src@example.test', '{\"src\": \"IG-Reel\"}'), "
+                              "(gen_random_uuid(), 'bad@example.test', '{\"src\": \"no way\"}')", [a])
+            self.assertEqual(self.conn.execute("SELECT user_id::text, src FROM public.account_sources").fetchall(), [(a, "ig-reel")])
+        with self.conn.transaction(force_rollback=True):
+            self.conn.execute("SELECT set_config('request.jwt.claims', %s, true)",
+                              [json.dumps({"role": "authenticated", "sub": self.ids["free_account"]})])
+            self.conn.execute("SET LOCAL ROLE authenticated")
+            self.assertIs(self.conn.execute("SELECT public.source_claim('x-reply')").fetchone()[0], True)
+            self.assertIs(self.conn.execute("SELECT public.source_claim('ig-bio')").fetchone()[0], False)
 
     def test_the_report_counts_sign_ups_trials_and_payments_after_the_trial(self):
         a, b, c = (str(uuid.uuid4()) for _ in range(3))
