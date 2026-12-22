@@ -100,10 +100,10 @@ def fake_conn(recipients=None, last=(2026, 38, LAST), ready="public.email_news_s
             result.fetchone.return_value = (ready,)
         elif "site.matches" in sql:
             result.fetchone.return_value = last
-        elif "email_sends where sent_at >= %(start)s" in sql:
+        elif "email_sends where sent_at >= %(start)s" in sql and "xi_" not in sql:
             result.fetchone.return_value = (month,)
         elif "where sent_at >=" in sql:
-            result.fetchone.return_value = (today if "email_sends" in sql and "results" not in sql and "news" not in sql else 0,)
+            result.fetchone.return_value = (today if "email_sends" in sql and "results" not in sql and "news" not in sql and "xi_" not in sql else 0,)
         result.fetchall.return_value = ((recipients or [])[: params["limit"]] if isinstance(params, dict) and "limit" in params else [])
         return result
     conn.execute.side_effect = execute

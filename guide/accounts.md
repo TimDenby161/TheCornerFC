@@ -194,6 +194,26 @@ The wording agreed to, kept here so the consent can be shown (change it only wit
 - **Unsubscribing.** Its own token, `&k=news` on `/email/unsubscribe` and `/email/stop`
   (`email_site_news_stop`), and the Account page switch.
 
+## The deadline-day email list (2026-12-22)
+
+Two free predicted XIs about 24 hours before each FPL deadline, for anyone who leaves an address
+in the box on the home page, Predicted line-ups or Beat the Model (`Pages/Shared/_XiEmailBox.cshtml`),
+with or without an account (`db/migrations/20261222_xi_email_and_sources.sql`).
+
+- **Joining.** The box posts to `/email/xi/join` (`Site/XiEmail.cs`), which calls `xi_list_join`
+  with the visitor's `?src=` (`Site/SourceTag.cs`). It answers the same whatever happened, has a
+  hidden field robots fill, and stops taking addresses past 30 an hour or 200 a day.
+- **Double opt-in (PECR/GDPR).** `python -m thecornerfc xi-email` sends one confirmation email
+  (at most 20 a day, in the daily report's workflow and, with `--confirm-only`, after each FPL
+  job, so it arrives within about six hours). Its link opens `/email/xi?t=...`, a page whose button
+  calls `xi_list_confirm`. An address not confirmed within 14 days is deleted.
+- **The XIs.** The same command, in the daily report, when the next round's first kick-off less 90
+  minutes (FPL's deadline) is 13 to 37 hours away: the two matches whose predicted elevens rate
+  highest together (`fixture_team_ratings`), the rest listed as locked, and a 7-day free trial link
+  (`?src=email`). Logged in `xi_email_sends`, which counts in the emails' 80 a day.
+- **Unsubscribing.** `&k=xi` on `/email/unsubscribe` and `/email/stop` (`xi_list_stop`). The row is
+  kept, unsubscribed, so the address isn't emailed again; delete it in the SQL editor on request.
+
 ## How the emails look
 
 Every email the jobs send to players is HTML in one design (drawn in Canva 2026-12-07), with the

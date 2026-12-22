@@ -4,15 +4,18 @@
     // The unsubscribe link of the round email, the results and news emails, and the site news
     // (Site/RoundEmail.cs): one button, so opening the link alone changes nothing; the button posts
     // to /email/stop
-    ViewData["Title"] = (Model.ForResults ? "Results and news emails" : Model.ForNews ? "Site news" : "Round email") + " · The Corner FC";
+    ViewData["Title"] = (Model.ForResults ? "Results and news emails" : Model.ForNews ? "Site news" : Model.ForXi ? "Deadline-day XIs" : "Round email") + " · The Corner FC";
     var done = Model.ForResults ? "Unsubscribed: you won't get your results or news of your leagues and challenges by email again."
         : Model.ForNews ? "Unsubscribed: you won't get the site news again. You can switch it back on from your Account page."
+        : Model.ForXi ? "Unsubscribed: you won't get the deadline-day predicted XIs again."
         : "Unsubscribed: you won't get the round email again. You can switch it back on from your Account page.";
     var ask = Model.ForResults ? "Stop the emails about your own games: your results after each Premier League round you play, and news of your leagues and challenges?"
         : Model.ForNews ? "Stop the site news: new features and tips from TheCorner FC?"
+        : Model.ForXi ? "Stop the email with free predicted XIs before each FPL deadline?"
         : "Stop the email we send before each Premier League round?";
     var incomplete = Model.ForResults ? "Please use the link in your latest results or news email."
         : Model.ForNews ? "You can switch the site news off from your Account page."
+        : Model.ForXi ? "Please use the link in your latest deadline-day email."
         : "You can switch the round email off from your Account page.";
 }
 <section class="panel" data-tab="email" data-active="true">

@@ -125,6 +125,15 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m thecornerfc export
 
+      # The deadline-day email list's confirmations (thecornerfc/pipeline/xi_email.py), so a new
+      # address isn't left waiting until the morning: at most 20 a day, within the emails' 80. Not critical.
+      - name: Confirm deadline-day sign-ups
+        continue-on-error: true
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc xi-email --confirm-only
+
       - name: Save query cache
         if: always()
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4

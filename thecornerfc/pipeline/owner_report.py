@@ -179,6 +179,50 @@ query ($account: String!, $site: String!, $weekStart: Time!, $prevStart: Time!, 
 }
 """
 
+# Page views by browser, yesterday, the last 7 days and the 7 before, and the week's most viewed
+# pages: headless browsers (our own checks and screenshot routines, and bots that run the page's
+# script) are counted by Web Analytics like people, so they are taken out of the figures above. A
+# request of its own: if Cloudflare refuses it, only this is lost and the figures stay as they were.
+BROWSERS_QUERY = """
+query ($account: String!, $site: String!, $start: Time!, $weekStart: Time!, $prevStart: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: {accountTag: $account}) {
+      day: rumPageloadEventsAdaptiveGroups(limit: 25, orderBy: [count_DESC], filter: {AND: [
+        {datetime_geq: $start}, {datetime_lt: $end}, {siteTag: $site}]}) { count sum { visits } dimensions { userAgentBrowser } }
+      week: rumPageloadEventsAdaptiveGroups(limit: 25, orderBy: [count_DESC], filter: {AND: [
+        {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site}]}) { count sum { visits } dimensions { userAgentBrowser } }
+      prev: rumPageloadEventsAdaptiveGroups(limit: 25, orderBy: [count_DESC], filter: {AND: [
+        {datetime_geq: $prevStart}, {datetime_lt: $weekStart}, {siteTag: $site}]}) { count sum { visits } dimensions { userAgentBrowser } }
+      paths: rumPageloadEventsAdaptiveGroups(limit: 5, orderBy: [count_DESC], filter: {AND: [
+        {datetime_geq: $weekStart}, {datetime_lt: $end}, {siteTag: $site}]}) { count sum { visits } dimensions { requestPath } }
+    }
+  }
+}
+"""
+NOT_PEOPLE = ("headless", "bot", "crawler", "spider", "lighthouse", "puppeteer", "playwright", "phantom", "selenium")
+
+# Where people came from (?src= on the owner's links, Site/SourceTag.cs), the last 7 days: the
+# accounts made (the owner's left out), the deadline-day list's sign-ups and the free trials started
+# by those accounts, each by the src the browser arrived with; none is "direct". Read only when
+# db/migrations/20261222_xi_email_and_sources.sql is applied.
+SOURCE_VISITS_SQL = """
+SELECT s.src, sum(s.visits)::bigint FROM public.site_src_visits s
+WHERE s.day >= %(week_start)s::date AND s.day < %(end)s::date GROUP BY 1
+"""
+SOURCE_ACCOUNTS_SQL = f"""
+SELECT coalesce(a.src, 'direct'), count(*),
+       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.subscriptions b WHERE b.user_id = u.id
+                                      AND b.status IN ('trialing', 'active', 'past_due')))
+FROM auth.users u LEFT JOIN public.account_sources a ON a.user_id = u.id
+WHERE u.created_at >= %(week_start)s AND u.created_at < %(end)s AND NOT ({OWNER})
+GROUP BY 1
+"""
+SOURCE_LIST_SQL = """
+SELECT coalesce(l.src, 'direct'), count(*), count(l.confirmed_at) FROM public.xi_email_list l
+WHERE l.created_at >= %(week_start)s AND l.created_at < %(end)s GROUP BY 1
+"""
+SOURCES = ("x-ad-bd", "x-post", "x-reply", "ig-bio", "ig-reel", "email")
+
 VISITS_QUERY = """
 query ($account: String!, $site: String!, $start: Time!, $end: Time!) {
   viewer {
@@ -219,6 +263,99 @@ def database_figures(conn, start, end):
             "paid": paid, "monthly": monthly, "yearly": yearly, "cancelling": cancelling,
             "paid_changed": changed, "trials": trials, "trials_changed": trials_changed, "week_accounts": week, "prev_accounts": prev,
             "funnel": tuple(funnel), "play": tuple(play), "planner": tuple(planner)}
+
+
+def source_figures(conn, end):
+    """{src: [visits, accounts, list sign-ups, of them confirmed, trials]} for the last 7 days to `end`, or
+    None before the migration is applied. Read-only."""
+    params = {"end": end, "week_start": end - timedelta(days=7)}
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        (ready,) = conn.execute("SELECT to_regclass('public.account_sources') IS NOT NULL").fetchone()
+        if not ready:
+            return None
+        out = defaultdict(lambda: [0, 0, 0, 0, 0])
+        for src, n in conn.execute(SOURCE_VISITS_SQL, params).fetchall():
+            out[src][0] += n
+        for src, n, trials in conn.execute(SOURCE_ACCOUNTS_SQL, params).fetchall():
+            out[src][1] += n
+            out[src][4] += trials
+        for src, n, confirmed in conn.execute(SOURCE_LIST_SQL, params).fetchall():
+            out[src][2] += n
+            out[src][3] += confirmed
+    return dict(out)
+
+
+def browser_views(start, end, *, token, account, site, post=requests.post):
+    """Page views and visits by headless browsers and bots, {"day": (views, visits), "week": ...,
+    "prev": ...}, the week's browsers [(name, views)] and most viewed pages [(path, views)]; None
+    when Cloudflare can't be read or refuses the query."""
+    if not (token and account and site):
+        return None
+    iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    variables = {"account": account, "site": site, "start": iso(start), "end": iso(end),
+                 "weekStart": iso(end - timedelta(days=7)), "prevStart": iso(end - timedelta(days=14))}
+    try:
+        response = post(CLOUDFLARE_GRAPHQL, json={"query": BROWSERS_QUERY, "variables": variables},
+                        headers={"Authorization": f"Bearer {token}"}, timeout=30)
+        response.raise_for_status()
+        body = response.json()
+        if body.get("errors"):
+            return None
+        a = body["data"]["viewer"]["accounts"][0]
+        robot = lambda r: any(w in (r["dimensions"].get("userAgentBrowser") or "").lower() for w in NOT_PEOPLE)
+        out = {k: (sum(r["count"] for r in a[k] if robot(r)), sum(r["sum"]["visits"] for r in a[k] if robot(r)))
+               for k in ("day", "week", "prev")}
+        out["browsers"] = [(r["dimensions"].get("userAgentBrowser") or "unknown", r["count"]) for r in a["week"][:6]]
+        out["paths"] = [(r["dimensions"].get("requestPath") or "/", r["count"]) for r in a["paths"]]
+    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+        return None
+    return out
+
+
+def without_robots(web, week, bots):
+    """The visits and page views with headless browsers' and bots' taken out (as far as they're known)."""
+    if not bots:
+        return web, week
+    if web is not None:
+        web = {**web, "visits": max(0, web["visits"] - bots["day"][1]), "page_views": max(0, web["page_views"] - bots["day"][0])}
+    if week is not None:
+        week = {**week, "visits": max(0, week["visits"] - bots["week"][1]), "page_views": max(0, week["page_views"] - bots["week"][0]),
+                "prev_visits": max(0, week["prev_visits"] - bots["prev"][1]),
+                "prev_page_views": max(0, week["prev_page_views"] - bots["prev"][0])}
+    return web, week
+
+
+def _robot_lines(bots):
+    if not bots:
+        return []
+    views, _ = bots["week"]
+    lines = [f"Headless browsers and bots (our own checks, screenshot routines, crawlers): {views:,} page views"
+             f" in the last 7 days, yesterday {bots['day'][0]:,}, all left out of the figures above"]
+    if bots["browsers"]:
+        lines.append("Page views by browser (last 7 days): " + ", ".join(f"{b} {n:,}" for b, n in bots["browsers"]))
+    if bots["paths"]:
+        lines.append("Most viewed pages (last 7 days): " + ", ".join(f"{p} {n:,}" for p, n in bots["paths"]))
+    return lines
+
+
+def _source_lines(sources, week):
+    """Where people came from: a row per src, the owner's link labels first and direct last."""
+    if sources is None:
+        return []
+    tagged = sum(v[0] for k, v in sources.items() if k != "direct")
+    rows = {k: list(v) for k, v in sources.items()}
+    if week is not None:
+        rows.setdefault("direct", [0, 0, 0, 0, 0])[0] = max(0, week["visits"] - tagged)
+    names = [*SOURCES, *sorted(k for k in rows if k not in SOURCES and k != "direct"), "direct"]
+    lines = ["Where people came from (last 7 days)",
+             "src: visits / new accounts / email sign-ups (confirmed) / free trials"]
+    for name in names:
+        v, accounts, listed, confirmed, trials = rows.get(name, [0, 0, 0, 0, 0])
+        lines.append(f"{name}: {v:,} / {accounts:,} / {listed:,} ({confirmed:,}) / {trials:,}")
+    lines.append("Visits by src count a browser's first tagged landing; direct is every other visit"
+                 + (" (Cloudflare's week, less the tagged)." if week is not None else " (unknown: Cloudflare couldn't be read)."))
+    return lines
 
 
 def owner_ids(conn):
@@ -401,7 +538,9 @@ def _plural(n, word):
     return f"{n:,} {word}{'' if n == 1 else 's'}"
 
 
-def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None, planner=None):
+def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None, planner=None,
+            sources=None, bots=None):
+    web, week = without_robots(web, week, bots)
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
     subject = (f"TheCorner FC, {day.day} {day:%b}: {visits_short}, "
@@ -427,12 +566,14 @@ def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, m
         "",
         *_week_lines(figures, week),
         "",
+        *(_robot_lines(bots) + [""] if bots else []),
+        *(_source_lines(sources, week) + [""] if sources is not None else []),
         *_way_in_lines(figures, pages, carts, stripe),
         "",
         *(_planner_lines(figures, planner) + [""] if "planner" in figures or planner is not None else []),
         *(model_lines(models) + [""] if models is not None else []),
-        "Visits and page views are Cloudflare Web Analytics' figures (sampled). Your own visits",
-        "count too. Your own accounts are left out of the account and subscriber figures.",
+        "Visits and page views are Cloudflare Web Analytics' figures (sampled), headless browsers'",
+        "and bots' left out when Cloudflare says which they are. Your own visits count too. Your own accounts are left out of the account and subscriber figures.",
     ]
     return subject, "\n".join(lines) + "\n"
 
@@ -733,7 +874,7 @@ def compose_html(text, models, images=None):
             skipping = bool(line)        # the models' part ends at its blank line
             if not skipping:
                 body.append('<div style="height:8px"></div>')
-        elif line in ("The way in", "The last 7 days, against the 7 before"):
+        elif line in ("The way in", "The last 7 days, against the 7 before", "Where people came from (last 7 days)"):
             body.append(f'<h3 style="margin:18px 0 6px">{htmllib.escape(line)}</h3>')
         elif not line:
             body.append('<div style="height:8px"></div>')
@@ -769,6 +910,11 @@ def run(dry_run=False):
         figures = database_figures(conn, start, end)
         owners = owner_ids(conn)
         try:
+            sources = source_figures(conn, end)
+        except Exception:   # this table is lost, not the email
+            conn.rollback()
+            sources = None
+        try:
             models = model_figures(conn)
         except Exception:   # the models' part is lost, not the email (the logs are public: no detail)
             models = {"scores": None, "lineups": None, "fantasy": None}
@@ -786,10 +932,13 @@ def run(dry_run=False):
     planner = planner_views(end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
                             account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
                             site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
+    bots = browser_views(start, end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
+                         account=(os.getenv("CLOUDFLARE_ACCOUNT_ID") or "").strip(),
+                         site=(os.getenv("CLOUDFLARE_SITE_TAG") or "").strip())
     stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
     carts = checkouts(start, end, key=stripe_key, owners=owners)
     subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models,
-                            planner=planner)
+                            planner=planner, sources=sources, bots=bots)
     images = []
     html = compose_html(text, models, images)
     if dry_run:

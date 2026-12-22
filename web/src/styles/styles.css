@@ -2938,3 +2938,13 @@ table.leaderboard.clubs.managers .th-club { display: none; }
         padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--border); }
     .cp-editor .cp-actions .cp-primary { grid-column: 1 / -1; }
 }
+
+/* The deadline-day email box (Pages/Shared/_XiEmailBox.cshtml) */
+.xi-email { margin: 20px 0; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface-1); }
+.xi-email-head { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+.xi-email-sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
+.xi-email-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+.xi-email-row .table-search { margin: 0; flex: 1; min-width: 0; font-size: 16px; min-height: 44px; }
+.xi-email-row .mt-btn { min-height: 44px; white-space: nowrap; }
+.xi-email-small { font-size: 11px; color: var(--text-muted); margin-top: 8px; line-height: 1.4; }
+@media (max-width: 480px) { .xi-email-row { flex-direction: column; } }

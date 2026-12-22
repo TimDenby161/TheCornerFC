@@ -12,6 +12,7 @@ public sealed class EmailUnsubscribeModel : PageModel
     public RoundEmail.Kind Kind { get; private set; }
     public bool ForResults => Kind == RoundEmail.Kind.Results;
     public bool ForNews => Kind == RoundEmail.Kind.News;
+    public bool ForXi => Kind == RoundEmail.Kind.Xi;
     public string Name => RoundEmail.Name(Kind);
 
     public void OnGet()

@@ -99,6 +99,16 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
         run: python -m thecornerfc round-email
 
+      # The deadline-day email list (thecornerfc/pipeline/xi_email.py): confirmations, then two free
+      # predicted XIs about 24 hours before each FPL deadline; shares the 80 a day, each logged in
+      # public.xi_email_sends
+      - name: Email the deadline-day list
+        if: ${{ !cancelled() }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_REPORT_KEY }}
+        run: python -m thecornerfc xi-email
+
       # Then the results email, once a round is all played, to the players who didn't ask for the
       # round email (thecornerfc/pipeline/results_email.py: shares the round email's 80 a day, each
       # logged in public.email_results_sends)

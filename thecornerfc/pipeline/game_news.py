@@ -65,13 +65,14 @@ select (select count(*) from public.email_sends where sent_at >= %(start)s)
 
 def month_sent(conn, start):
     """Emails the jobs sent to players since start (the month's first day): the round, results,
-    season, news and site-news emails, which share MONTH_CAP."""
+    season, news, site-news and deadline-day list emails, which share MONTH_CAP."""
     (n,) = conn.execute(MONTH_SENT, {"start": start}).fetchone()
-    (ready,) = conn.execute("select to_regclass('public.email_site_news_sends')").fetchone()
-    if ready:
-        (m,) = conn.execute("select count(*) from public.email_site_news_sends where sent_at >= %(start)s",
-                            {"start": start}).fetchone()
-        n += m
+    for table in ("email_site_news_sends", "xi_email_sends"):
+        (ready,) = conn.execute(f"select to_regclass('public.{table}')").fetchone()
+        if ready:
+            (m,) = conn.execute(f"select count(*) from public.{table} where sent_at >= %(start)s",
+                                {"start": start}).fetchone()
+            n += m
     return n
 
 

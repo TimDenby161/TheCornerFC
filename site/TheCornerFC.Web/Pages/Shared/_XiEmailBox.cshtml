@@ -1,0 +1,13 @@
+@* The deadline-day email list's box (Site/XiEmail.cs), on the home page, Predicted line-ups and Beat
+   the Model. The same for every visitor, so the pages stay cached; the answer is its own page. *@
+<form class="xi-email" id="xi-email" method="post" action="@TheCornerFC.Web.Site.XiEmail.JoinPath">
+    <div class="xi-email-head">Email me the predicted XIs 24 h before the deadline</div>
+    <div class="xi-email-sub">Two free predicted line-ups for the round's biggest games, in your inbox the day before each FPL deadline. Free, no account needed.</div>
+    <div class="xi-email-row">
+        <label class="sr-only" for="xi-email-address">Your email address</label>
+        <input class="table-search" id="xi-email-address" type="email" name="email" autocomplete="email" inputmode="email" maxlength="254" placeholder="you@example.com" required>
+        <button type="submit" class="mt-btn">Email me</button>
+    </div>
+    <div class="sr-only" aria-hidden="true"><label for="xi-email-website">Leave this empty</label><input id="xi-email-website" type="text" name="website" tabindex="-1" autocomplete="off"></div>
+    <div class="xi-email-small">We'll send one email to confirm first. Every email has an unsubscribe link. We keep only your address, to send these. <a href="/privacy">Privacy</a></div>
+</form>

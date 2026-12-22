@@ -141,10 +141,10 @@ def fake_conn(events=None, ready="public.email_news_sends", today=0, month=0):
         result = MagicMock()
         if "to_regclass" in sql:
             result.fetchone.return_value = (ready,)
-        elif "email_sends where sent_at >= %(start)s" in sql:
+        elif "email_sends where sent_at >= %(start)s" in sql and "xi_" not in sql:
             result.fetchone.return_value = (month,)
         elif "where sent_at >=" in sql:
-            result.fetchone.return_value = (today if "email_sends" in sql and "results" not in sql and "news" not in sql else 0,)
+            result.fetchone.return_value = (today if "email_sends" in sql and "results" not in sql and "news" not in sql and "xi_" not in sql else 0,)
         result.fetchall.return_value = events or []
         return result
     conn.execute.side_effect = execute

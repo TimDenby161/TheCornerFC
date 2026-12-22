@@ -28,24 +28,27 @@ public static class RoundEmail
     // (k=results): the results email (T-123, thecornerfc/pipeline/results_email.py), the news of
     // their leagues and challenges (T-124, game_news.py) and the season email (T-126), which share a
     // token and an off switch; or the site news (k=news, T-127, site_news.py), with its own
-    public enum Kind { Round, Results, News }
+    public enum Kind { Round, Results, News, Xi }
     public static Kind KindOf(HttpContext c) => c.Request.Query["k"].ToString() switch
     {
         "results" => Kind.Results,
         "news" => Kind.News,
+        "xi" => Kind.Xi,     // the deadline-day email list (Site/XiEmail.cs)
         _ => Kind.Round,
     };
     public static string Name(Kind k) => k switch
     {
         Kind.Results => "results and news emails",
         Kind.News => "site news",
+        Kind.Xi => "deadline-day predicted XIs",
         _ => "round email",
     };
-    public static string Query(Kind k) => k switch { Kind.Results => "&k=results", Kind.News => "&k=news", _ => "" };
+    public static string Query(Kind k) => k switch { Kind.Results => "&k=results", Kind.News => "&k=news", Kind.Xi => "&k=xi", _ => "" };
     static string StopFunction(Kind k) => k switch
     {
         Kind.Results => "email_results_stop",
         Kind.News => "email_site_news_stop",
+        Kind.Xi => "xi_list_stop",
         _ => "email_unsubscribe",
     };
 

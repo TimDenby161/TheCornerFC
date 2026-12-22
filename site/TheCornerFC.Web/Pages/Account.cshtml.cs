@@ -173,7 +173,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         // Model from its "Save my picks": an address with no "?" of its own, since the email's template
         // adds its token after one)
         var a = await auth.SignUp(email, Text("password"), Captcha, $"{Origin}{(Then ? "/subscribe" : Play ? Game : "/")}", Text("weekly") == "yes", Text("news") == "yes",
-            SignupDraft.Parse(Text("draft")), CreatorRef.Kept(Request));
+            SignupDraft.Parse(Text("draft")), CreatorRef.Kept(Request), SourceTag.Kept(Request));
         if (!a.Ok) return await Fail(AuthClient.ErrorText(a), "signup", email);
         // the same answer whether or not the email has an account, so the box can't be used to find out
         if (a.Session is { } s) { Sessions.Keep(HttpContext, s); return await Done("signin"); }

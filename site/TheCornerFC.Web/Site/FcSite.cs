@@ -83,8 +83,8 @@ public static class FcSite
     // SignupDraft.cs), and the creator's link it came from, which the database records as the account
     // is made (CreatorRef.cs)
     public static Task<AuthAnswer> SignUp(this AuthClient auth, string email, string password, string? captcha, string redirectTo,
-        bool weeklyEmail, bool newsEmail = false, Dictionary<string, int[]>? draft = null, string? creator = null) =>
-        auth.SignUp(email, password, captcha, redirectTo, new { weekly_email = weeklyEmail, news_email = newsEmail, btm_draft = draft, @ref = creator });
+        bool weeklyEmail, bool newsEmail = false, Dictionary<string, int[]>? draft = null, string? creator = null, string? src = null) =>
+        auth.SignUp(email, password, captcha, redirectTo, new { weekly_email = weeklyEmail, news_email = newsEmail, btm_draft = draft, @ref = creator, src });
 
     // The scores carried by the sign-up let go once they've been offered back and used, so they
     // aren't kept with the account
@@ -133,6 +133,8 @@ public static class FcSite
             context.Items[Visitor.Key] = visitor;
             // a creator's link (?ref=), kept for a sign-up, and claimed by a new account (Site/CreatorRef.cs)
             await CreatorRef.Note(context, visitor);
+            // a post's or advert's link (?src=), the same way (Site/SourceTag.cs)
+            await SourceTag.Note(context, visitor);
             // the fantasy points copy, fetched in the background after a restart (Site/FantasyPoints.cs):
             // on a page a browser opens, not on the asks its scripts make
             if (visitor.Token is { } token && HttpMethods.IsGet(context.Request.Method)

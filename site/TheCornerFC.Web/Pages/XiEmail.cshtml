@@ -1,0 +1,44 @@
+@page "/email/xi"
+@model XiEmailModel
+@{
+    // The deadline-day email list (Site/XiEmail.cs): what the box's sign-up did, and the confirmation
+    // link's page, with one button so opening the link alone confirms nothing
+    ViewData["Title"] = "Deadline-day predicted XIs · The Corner FC";
+}
+<section class="panel" data-tab="email" data-active="true">
+    <div class="stats-card" id="xi-email-page">
+        <div class="stats-label">Deadline-day predicted XIs</div>
+        @if (Model.Sent)
+        {
+            <div class="stats-note">Check your inbox: we'll email you a link to confirm, usually within a few hours. Nothing else is sent until you press it.</div>
+        }
+        else if (Model.Done)
+        {
+            <div class="stats-note">You're on the list. About 24 hours before each FPL deadline we'll email you two free predicted XIs. Every email has an unsubscribe link.</div>
+            <a class="mt-btn" href="/predicted-lineups">See this round's predicted line-ups</a>
+        }
+        else if (Model.Token is { } t)
+        {
+            @if (Model.Failed)
+            {
+                <div class="stats-note mt-warn" role="alert">That didn't go through. Please try again.</div>
+            }
+            <div class="stats-note">Confirm you'd like two free predicted XIs by email about 24 hours before each FPL deadline?</div>
+            <form method="post" action="@TheCornerFC.Web.Site.XiEmail.ConfirmPath?t=@t">
+                <button type="submit" class="mt-btn" id="xi-confirm-button">Yes, email me</button>
+            </form>
+        }
+        else if (Model.Bad)
+        {
+            <div class="stats-note mt-warn" role="alert">That doesn't look like an email address. Please go back and try again.</div>
+        }
+        else if (Model.Failed)
+        {
+            <div class="stats-note mt-warn" role="alert">That didn't go through. Please go back and try again.</div>
+        }
+        else
+        {
+            <div class="stats-note">This link has expired or was already used. You can sign up again from the box on the <a href="/predicted-lineups">Predicted line-ups</a> page.</div>
+        }
+    </div>
+</section>

@@ -166,6 +166,7 @@ FplSquadClient.Map(app);
 WhoStarts.Map(app);
 BeatTheModel.Map(app);
 RoundEmail.Map(app);
+XiEmail.Map(app);
 // Stripe's webhook: off until the server has payments' secrets
 StripeWebhook.Map(app);
 
