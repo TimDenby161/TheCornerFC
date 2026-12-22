@@ -74,12 +74,14 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			const end = p.deal?.expiry?.slice(0, 7);
 			const planned = active && change?.move === (loan ? 'Buy' : 'Renew') ? change.expiry : undefined;
 			const due = loan ? offset === 1 : end && end >= (year - 1) + '-07' && end < year + '-07';
-			if (due && change?.move !== 'Sell' && change?.move !== 'Release')
+			// A contract already extended (or a loan made permanent) is no longer expiring.
+			if (due && !planned && change?.move !== 'Sell' && change?.move !== 'Release')
 				departures.push({ player: { ...p }, loan, end: loan ? undefined : dateLabel(end), planned: dateLabel(planned) });
 			if (loan && !planned) return;
 			if (planned && (loan || (end && end < year + '-07'))) p.retained = loan ? 'Buy' : 'Renew';
 			if (loan || out) { delete p.loan; delete p.term; }
-			if (loan) p.deal = { wage: change.wage ?? undefined };
+			// Signed permanently: the wage he had, until one is entered.
+			if (loan) p.deal = { wage: change.wage ?? p.deal?.wage };
 		}
 		if (!p.loan && change?.expiry && active)
 			p.deal = { ...p.deal, expiry: change.expiry, ends: dateLabel(change.expiry) };
@@ -100,7 +102,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		place({ id: added.id, name: added.name, age: added.age, flag: profile?.flag, position: change.position ?? added.position ?? undefined,
 			ability: profile?.rating, estimate: profile?.estimate, order: profile?.order, locked: profile?.locked,
 			cover: profile?.cover, future: profile?.future ?? undefined, target: true, from: added.from,
-			deal: { wage: change.wage ?? undefined } });
+			deal: { wage: change.wage ?? profile?.contract?.wage ?? undefined } });
 	}
 	for (const list of [...Object.values(lines), selling, away, unknown]) rankPlayers(list);
 	return { lines, away, selling, unknown, departures };

@@ -2812,3 +2812,12 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 .sp-line h3 .sp-need { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
 .sp-line h3 .sp-need[data-short] { background: #fa635e; }
 @container (max-width: 600px) { .sp-tools .sp-formation { font-size: 0; gap: 0; } }
+.sp-season { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
+.sp-season b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.sp-season [data-over] b { color: #e5413c; }
+.sp-season small { font-size: 11px; }
+.sp-wrap { position: relative; min-width: 0; }
+.sp-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
+    background: #0d2d23; color: #fff; font: 700 13px/18px system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px #0006; }
+.sp-x:hover, .sp-x:focus-visible { background: #e5413c; outline: none; }
+@container (max-width: 600px) { .sp-season { font-size: 11px; gap: 2px 10px; padding-top: 4px; } }

@@ -76,7 +76,9 @@ it('keeps new deals in the projected squad only and undoes them independently', 
 	const renewed = retain(original, own, 2027, 2029);
 	const signed = retain(renewed, loan, 2027, 2029);
 	expect(view(2026, signed)).toEqual(view(2026, original));
-	expect(view(2027, signed).departures.map(d => d.planned)).toEqual(['Jun 2029', 'Jun 2029']);
+	// Extended and signed players leave the expiring list; the × on their card undoes them.
+	expect(view(2027, signed).departures).toEqual([]);
+	expect(view(2027, renewed).departures.map(d => d.player.id)).toEqual([3]);
 	for (const year of [2027, 2028]) {
 		const players = Object.values(view(year, signed).lines).flat();
 		expect(players.find(p => p.id === 1)).toMatchObject({ position: 'RB', retained: 'Renew', deal: { expiry: '2029-06' } });

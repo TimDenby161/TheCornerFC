@@ -5,8 +5,9 @@ import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
+import { LOAN_SHARE, registration, rulesFor, wageBill } from './squadRules.ts';
 
-type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null };
+type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null };
 
 function contractSummary(p: Member) {
 	const term = p.loan ? 'Parent contract' : 'Contract ends';
@@ -45,6 +46,8 @@ function score(p: Member) {
 	return (p.ability?.toFixed(1) ?? '—');
 }
 
+const money = (n: number) => n >= 1e6 ? '£' + +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'm' : n >= 1000 ? '£' + Math.round(n / 1000) + 'k' : '£' + n;
+
 const wage = (p: Member) => p.deal?.wage == null ? '£—'
 	: p.deal.wage >= 1000 ? '£' + +(p.deal.wage / 1000).toFixed(1) + 'k' : '£' + p.deal.wage;
 
@@ -78,7 +81,7 @@ function Details({ p }: { p: Member }) {
 	</>;
 }
 
-export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual }: Props) {
+export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league }: Props) {
 	const [formation, setFormationState] = useState(() => {
 		const kept = storedFormation(club);
 		return linesOf(kept) ? kept! : linesOf(usual) ? usual! : DEFAULT_FORMATION;
@@ -107,6 +110,10 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	}
 	for (const list of Object.values(positions)) rankPlayers(list);
 	const ranked = rankPlayers(Object.values(lines).flat());
+	const rules = rulesFor(league);
+	const onBooks = Object.values(lines).flat();
+	const reg = registration(onBooks, rules);
+	const bill = wageBill(onBooks.map(p => ({ wage: p.deal?.wage, loan: p.loan })));
 	const listed = (p: Member) => selling.some(row => row.id === p.id);
 	const addDialog = useRef<HTMLDialogElement>(null);
 	const dealsDialog = useRef<HTMLDialogElement>(null);
@@ -179,7 +186,8 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		// A loan in runs to the end of this season, whatever the parent contract says.
 		const loanIn = p.loan && !isAway(p);
 		const state = loanIn ? 'soon' : !expires ? 'unknown' : expires.slice(0, 7) <= seasonEnd + '-06' ? 'soon' : 'later';
-		return <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
+		const removable = !!(p.target || p.retained) && !isAway(p);
+		const button = <button type="button" key={p.id} className="sp-card" data-term={state} data-cover={secondary || undefined}
 			title={[p.name, p.position, ...(p.cover ?? []), starts(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} min, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(' · ')}
 			aria-label={[p.name, p.position, 'Age ' + (p.age ?? 'unknown'), ...(p.cover ?? []), starts(p), 'Ability ' + score(p), p.estimate, contractSummary(p), stats && `This season ${stats.minutes} minutes, ${stats.goals} goals, ${stats.assists} assists`].filter(Boolean).join(', ')}
 			draggable={!isAway(p)} onDragStart={e => {
@@ -196,6 +204,11 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			<em>{p.locked ? <svg aria-label="Locked" width="12" height="13" viewBox="0 0 12 13" fill="currentColor"><path d="M2 5V4a4 4 0 0 1 8 0v1h1v8H1V5zm2 0h4V4a2 2 0 0 0-4 0z"/></svg> : score(p)}</em>
 			<small className="sp-stats">{wage(p)}/wk{stats && <> · {stats.minutes}′ · {stats.goals}G&nbsp;{stats.assists}A</>}</small>
 		</button>;
+		if (!removable) return button;
+		const what = p.retained === 'Renew' ? 'Undo extension' : 'Remove signing';
+		return <div className="sp-wrap" key={p.id}>{button}
+			<button type="button" className="sp-x" aria-label={what + ' · ' + p.name} title={what} onClick={() => move(p)}>×</button>
+		</div>;
 	}
 	function column(keys: string[]) {
 		return <div className="sp-column" key={keys.join()}>{keys.map(role => {
@@ -236,6 +249,14 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				setAdding(true);
 				addDialog.current?.showModal();
 			}}>+ Add player</button>
+		</div>
+		<div className="sp-season" aria-label={'Squad for ' + seasonLabel(year)}>
+			{rules.listMax != null && <span data-over={reg.listOver || undefined}
+				title={`Players 21 or over${rules.loansCount ? ', and loanees of any age,' : ''} on the ${rules.name} squad list. Under-21s are judged by age. ${rules.loansNote}`}>
+				Squad list <b>{reg.listed}/{rules.listMax}</b></span>}
+			<span data-over={reg.loansOver || undefined} title={rules.loansNote}>Loans <b>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</b></span>
+			<span title={`Weekly wages of the squad on the pitch. Loanees at ${LOAN_SHARE * 100}% of their wage; ${bill.guessed} of ${bill.total} wages guessed (loan shares and unknown wages at the squad median). Extended contracts keep their last wage.`}>
+				Wage bill <b>~{money(bill.weekly)}/wk</b> · {money(bill.yearly)} a year{bill.guessed > 0 && <small> · {bill.guessed} guessed</small>}</span>
 		</div>
 		<div className="sp-key">
 			<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
