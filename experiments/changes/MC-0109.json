@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18 + a running home edge per competition against A18, final 2024-07-01 to 2026-10-11, identical matches; half-life chosen on 2021/22, trees as A18; verdict: no gain shown",
+   "metric": "log_loss",
+   "delta": 5.9652552145128546e-05,
+   "n": 44383,
+   "baseline": 0.9907866846400651,
+   "after": 0.9908463371922103,
+   "interval": [
+    -4.993225177468186e-05,
+    0.000177564161179497
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% worse on 44,383 rows, 95% interval -4.99323e-05 to +0.000177564 (across zero).",
+   "source": "experiments/home_edge_drift/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% worse, interval across zero)."
+  }
+ ]
 }
