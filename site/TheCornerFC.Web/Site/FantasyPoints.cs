@@ -20,6 +20,28 @@ public sealed class FantasyPointsCache
 
     public Copy? Kept => kept;
 
+    // After a restart the copy is empty, and the first visitor to Fantasy points (or Who starts)
+    // would wait while it is fetched. So the first signed-in visit to any page fetches it in the
+    // background, with that visitor's own token, the same two asks the page itself would make
+    // (owner's decision 2026-12-22). Once kept, this does nothing; a failed fetch lets the next visit try.
+    int priming;
+    public void Prime(Database db, string token)
+    {
+        if (kept is not null || Interlocked.CompareExchange(ref priming, 1, 0) != 0) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
+                if (check.TryGetProperty("ok", out var ok) && ok.ValueKind == JsonValueKind.True)
+                    await For(check.TryGetProperty("updated_at", out var u) ? u.ToString() : "",
+                        () => db.SiteAskText("fantasy_points_doc", new { }, token));
+            }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { }
+            finally { Volatile.Write(ref priming, 0); }
+        });
+    }
+
     // The document for this stamp: the one kept, or asked for (by one request at a time)
     public async Task<Copy> For(string stamp, Func<Task<string>> fetch)
     {

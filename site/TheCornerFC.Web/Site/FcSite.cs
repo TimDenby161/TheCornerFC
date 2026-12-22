@@ -130,6 +130,9 @@ public static class FcSite
             // FC's visitor: their time zone, and their account where the session has an email
             var visitor = Visitor.For(context, TheCorner.Core.Visitor.Of(context).Session);
             context.Items[Visitor.Key] = visitor;
+            // the fantasy points copy, fetched in the background after a restart (Site/FantasyPoints.cs)
+            if (visitor.Token is { } token)
+                context.RequestServices.GetService<FantasyPointsCache>()?.Prime(context.RequestServices.GetRequiredService<TheCornerFC.Web.Data.Database>(), token);
             // nothing in the Admin area is kept, whoever asks; and it is the administrator's only,
             // checked here before any of it runs (Site/Admin.cs)
             if (Admin.IsAdminPath(context.Request.Path.Value ?? ""))
