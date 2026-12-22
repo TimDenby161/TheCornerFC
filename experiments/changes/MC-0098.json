@@ -1,0 +1,30 @@
+{
+ "id": "MC-0098",
+ "registration": {
+  "recorded": "2026-12-22",
+  "retrospective": false,
+  "date": "2026-12-22",
+  "title": "Pi-ratings as an extra feature in the boosted trees",
+  "component": "Match projection",
+  "model": "match",
+  "kind": "experiment",
+  "what": "Constantinou and Fenton's pi-ratings (a home and an away rating per side in goal-difference units, with dampened updates) added as three features to A18's boosted trees: the home side's home rating, the away side's away rating and their predicted goal difference.",
+  "why": "Pi-ratings were among the strongest features in the 2017 Soccer Prediction Challenge, whose best entries were boosted trees on rating features, A18's shape. A18 has no rating that keeps home and away strength apart and dampens big margins. The club rank already uses xG, so the gain may be small. From the research queue (I-005).",
+  "how": "experiments/pi_ratings/DESIGN.md: learning rates chosen on 2021/22 by how well the ratings predict goal difference, trees as A18's chosen.json, development window 2022-07 to 2024-06, final 2024-07 to 2026-10-11 scored once, against A18 on identical matches.",
+  "hypothesis": "A18 with pi-rating features has lower result log loss than A18 on matches it has not been trained on.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/pi_ratings/DESIGN.md"
+  },
+  "success_criteria": "experiments/pi_ratings/run.py: baseline reproduces A18 within 0.0002; final log loss better with its 99% interval below zero, development better, final Brier better, better in 2024/25 and 2025/26, no goal market worse by more than 0.0005, 60% of competitions with 300+ matches no worse. A pass is a lead for a prospective test, not a release.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/pi_ratings",
+   "model_version": null
+  }
+ },
+ "events": []
+}
