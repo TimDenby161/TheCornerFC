@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Ability with each match's stats scaled by the opponent's strength against the team's usual opposition (opp_k10, chosen on validation) against production, next-match adjusted rating, all test rows from 2024-07-01",
+   "metric": "mse",
+   "delta": 7.494134564084431e-05,
+   "n": 277744,
+   "baseline": 0.35945095917427833,
+   "after": 0.3595259005199192,
+   "interval": [
+    3.683201798191926e-05,
+    0.00011194552533328447
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.02% worse on 277,744 rows, 95% interval +3.6832e-05 to +0.000111946 (clear of zero).",
+   "source": "experiments/opponent_adjusted_stats/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-22",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.02% worse, interval clear of zero)."
+  }
+ ]
 }
