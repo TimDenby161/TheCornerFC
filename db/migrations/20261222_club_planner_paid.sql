@@ -1,4 +1,4 @@
--- Repeatable. Club Planner: saving a plan is for subscribers (owner, 2026-12-22). Viewing the
+-- Repeatable. Applied to staging and production 2026-12-22. Club Planner: saving a plan is for subscribers (owner, 2026-12-22). Viewing the
 -- squad, its contracts and wages stays free; a plan already saved can still be read back.
 BEGIN;
 

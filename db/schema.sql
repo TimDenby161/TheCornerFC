@@ -9040,7 +9040,7 @@ BEGIN
     IF me IS NULL OR coalesce((auth.jwt()->>'is_anonymous')::boolean, false) THEN
         RAISE EXCEPTION 'Sign in first';
     END IF;
-    -- Planning is for subscribers (owner, 2026-12-22): the squad view stays free
+    -- Planning is for subscribers (owner, 2026-12-22; applied 2026-12-22): the squad view stays free
     IF NOT site.entitled() THEN
         RAISE EXCEPTION 'Subscribers only';
     END IF;
