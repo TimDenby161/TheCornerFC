@@ -76,7 +76,8 @@
     "source": "Fantasy points models review",
     "added": "2026-12-21",
     "status": "queued",
-    "change": null
+    "change": null,
+    "note": "Needs the owner's fantasy data, which the read-only login cannot read: needs a session with the owner."
   },
   {
     "id": "I-008",
@@ -97,8 +98,8 @@
     "test": "A18 against A18 plus rest-day features on identical matches, final period, log loss; gap_ratings' rule shape.",
     "source": "Scoppa 2015, Journal of Sports Economics (fatigue and team performance)",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0097"
   },
   {
     "id": "I-010",
@@ -108,8 +109,8 @@
     "test": "A18 against A18 plus a stakes flag from the table before each match (last eight rounds of league seasons), log loss on those matches and on all.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0105"
   },
   {
     "id": "I-011",
@@ -119,8 +120,8 @@
     "test": "Next-match adjusted rating error against production, players under 900 minutes and all rows; the players' 0.5% bar.",
     "source": "Efron and Morris 1975 (empirical Bayes shrinkage)",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0102"
   },
   {
     "id": "I-012",
@@ -153,8 +154,8 @@
     "test": "A18 against A18 plus the starting keeper's rank gap to the club's usual keeper, log loss, final period.",
     "source": "The Corner's own list",
     "added": "2026-12-22",
-    "status": "queued",
-    "change": null
+    "status": "registered",
+    "change": "MC-0103"
   },
   {
     "id": "I-015",
