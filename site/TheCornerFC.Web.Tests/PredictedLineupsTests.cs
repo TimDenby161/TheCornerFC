@@ -84,7 +84,7 @@ public class PredictedLineupsTests
     // played: how many of the round's six matches have finished (yesterday), their elevens that
     // started and the ones predicted before the team sheet in the answer
     // inPlay: how many after those have kicked off and aren't finished
-    static SiteFactory Make(bool subscriber, int played = 0, int inPlay = 0)
+    static SiteFactory Make(bool subscriber, int played = 0, int inPlay = 0, int? free = null)
     {
         var day = DateTimeOffset.UtcNow.AddDays(2).ToString("yyyy-MM-dd");
         var past = DateTimeOffset.UtcNow.AddDays(-1).ToString("yyyy-MM-dd");
@@ -101,6 +101,7 @@ public class PredictedLineupsTests
             "site_players" => StubHandler.Json("""{"total":3,"rows":[[7,"Bukayo Saka","RW",70.0,40,{"W":71.6}],[11,"Pedro Neto","AM",77.0,50,{"AM":77.4}],[9,"Cole Palmer","AM",91.0,50,{"AM":92.6}]]}"""),
             "site_doc" when r.RequestUri!.Query.Contains("p_key=rankings") => StubHandler.Json("""{"fields":["team"],"rankings":[]}"""),
             "my_subscription" => StubHandler.Json($$"""{"paywall":true,"signed_in":true,"subscriber":{{(subscriber ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}"""),
+            "site_free_xi" when free is not null => StubHandler.Json($$"""{"fixture":{{free}}}"""),
             "site_lineups" when played > 0 => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]},"actual":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[11,"Pedro Neto","AM",80.4]]},"prematch":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
             "site_lineups" => StubHandler.Json("""{"id":100,"locked":false,"xi":{"40":[[7,"Bukayo Saka","RW",88.1]],"50":[[9,"Cole Palmer","AM",90.2]]}}"""),
             _ => StubHandler.Json("null"),
@@ -108,10 +109,10 @@ public class PredictedLineupsTests
     }
     static string Cookie() =>
         $"{Sessions.Cookie}={Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Session("access-1", "refresh-1", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "fan@example.com")))}";
-    static async Task<(HttpResponseMessage R, string Page)> Get(SiteFactory site, bool signedIn)
+    static async Task<(HttpResponseMessage R, string Page)> Get(SiteFactory site, bool signedIn, string query = "")
     {
         var client = site.CreateClient(new() { BaseAddress = new Uri("https://staging.thecornerfc.com"), HandleCookies = false });
-        var m = new HttpRequestMessage(HttpMethod.Get, "/predicted-lineups");
+        var m = new HttpRequestMessage(HttpMethod.Get, "/predicted-lineups" + query);
         if (signedIn) m.Headers.Add("Cookie", Cookie());
         var r = await client.SendAsync(m);
         return (r, await r.Content.ReadAsStringAsync());
@@ -125,11 +126,53 @@ public class PredictedLineupsTests
         Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
         Assert.Contains("Premier League round 15", page);
         Assert.Contains("Arsenal <i>v</i> Chelsea", page);
-        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.Contains("Unlock every XI: 7 days free", page);
         Assert.Contains(TheCornerFC.Web.Pages.AccountModel.TrialButton, page);
         Assert.DoesNotContain("Bukayo Saka", page);
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups" && x.Headers.Authorization?.Parameter == "access-1");
         Assert.Equal("public, max-age=60", r.Headers.CacheControl!.ToString());
+    }
+
+    // One match a round is free to everyone (owner, 2026-12-22): the one site_free_xi names, its
+    // elevens from the shared answer, tagged; the rest stay locked with the trial
+    [Fact]
+    public async Task Signed_out_the_rounds_free_match_is_shown_in_full_and_the_rest_stay_locked()
+    {
+        using var site = Make(subscriber: false, free: 102);
+        var (r, page) = await Get(site, signedIn: false, "?ref=anna&utm_source=x&junk=1");
+        Assert.Contains("Free this round", page);
+        Assert.Contains("Bukayo Saka", page);
+        Assert.Contains("Cole Palmer", page);
+        Assert.Contains("Unlock every XI: 7 days free", page);
+        // one question for the free match only, shared, with no sign-in
+        var asked = Assert.Single(site.Handler.Sent, x => Fn(x) == "site_lineups");
+        Assert.NotEqual("access-1", asked.Headers.Authorization?.Parameter);
+        Assert.Contains("102", asked.RequestUri!.Query + site.Handler.Bodies.GetValueOrDefault(asked));
+        // the subscribe link keeps where the visitor came from, nothing else
+        Assert.Contains("href=\"/account?view=subscribe&amp;ref=anna&amp;utm_source=x\"", page);
+        Assert.DoesNotContain("junk", page);
+        // (a ?ref= visit sets the creator cookie, so this answer isn't shared: CreatorRef)
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_free_match_not_in_the_round_unlocks_nothing()
+    {
+        using var site = Make(subscriber: false, free: 999);
+        var (_, page) = await Get(site, signedIn: false);
+        Assert.DoesNotContain("Free this round", page);
+        Assert.DoesNotContain("Bukayo Saka", page);
+        Assert.Null(PredictedLineups.FreeOf(new(5), [], Now));
+        Assert.Null(PredictedLineups.FreeOf(null, [], Now));
+    }
+
+    [Fact]
+    public void The_lock_line_gives_the_last_rounds_real_score()
+    {
+        var last = new PredictedLineups.LastRound(15, 28, 33, "85%", []);
+        Assert.Equal("We got 28 of 33 starters right last round. Unlock every XI: 7 days free", PredictedLineups.Unlock(last));
+        Assert.Equal("Unlock every XI: 7 days free", PredictedLineups.Unlock(null));
+        Assert.Equal("Unlock every XI: 7 days free", PredictedLineups.Unlock(last with { Correct = 0, Of = 0 }));
     }
 
     [Fact]
@@ -137,7 +180,7 @@ public class PredictedLineupsTests
     {
         using var site = Make(subscriber: false);
         var (r, page) = await Get(site, signedIn: true);
-        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.Contains("Unlock every XI: 7 days free", page);
         Assert.DoesNotContain("Bukayo Saka", page);
         Assert.Contains("no-store", r.Headers.CacheControl!.ToString());
     }
@@ -149,7 +192,7 @@ public class PredictedLineupsTests
         var (r, page) = await Get(site, signedIn: true);
         Assert.Contains("Bukayo Saka", page);
         Assert.Contains("Cole Palmer", page);
-        Assert.DoesNotContain("Both predicted elevens are for subscribers.", page);
+        Assert.DoesNotContain("Unlock every XI", page);
         Assert.DoesNotContain("For subscribers", page);
         Assert.DoesNotContain("plx-record", page);
         Assert.DoesNotContain("every-player", page);
@@ -186,7 +229,7 @@ public class PredictedLineupsTests
         // the shared answer, one for the match played, none asked with a sign-in; the matches to come stay locked
         Assert.Single(site.Handler.Sent, x => Fn(x) == "site_lineups");
         Assert.DoesNotContain(site.Handler.Sent, x => Fn(x) == "site_lineups" && x.Headers.Authorization?.Parameter == "access-1");
-        Assert.Contains("Both predicted elevens are for subscribers.", page);
+        Assert.Contains("Unlock every XI: 7 days free", page);
         Assert.Equal("public, max-age=60", r.Headers.CacheControl!.ToString());
     }
 

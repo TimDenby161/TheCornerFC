@@ -31,6 +31,7 @@ ANON_FUNCTIONS = {
     "public.site_league(p_id integer)",
     "public.site_lineup_history(p_days integer, p_leagues integer[], p_limit integer)",
     "public.site_lineups(p_fixture integer)",
+    "public.site_free_xi()",
     "public.site_match_days(p_tz text)",
     "public.site_match_detail(p_fixture integer)",
     "public.site_matches(p_from timestamp with time zone, p_to timestamp with time zone, p_leagues integer[], "
@@ -175,6 +176,12 @@ UPDATE site.settings SET value = 'true' WHERE key = 'paywall';
 class CreatorRefsMigration(unittest.TestCase):
     def test_creator_refs_in_schema(self):
         migration = ROOT / "db/migrations/20261222_creator_refs.sql"
+        self.assertIn(migration.read_text(), (ROOT / "db/schema.sql").read_text())
+
+
+class FreeLineupMigration(unittest.TestCase):
+    def test_free_lineup_each_round_in_schema(self):
+        migration = ROOT / "db/migrations/20261222_free_lineup_each_round.sql"
         self.assertIn(migration.read_text(), (ROOT / "db/schema.sql").read_text())
 
 
@@ -331,6 +338,26 @@ class SiteAccess(unittest.TestCase):
                     self.assertEqual(next_xi["players"], [[1, "One", "ST", 90.0]])
                 else:
                     self.assertEqual((next_xi["players"], next_xi["locked"]), (None, True))
+
+    def test_one_coming_match_a_round_is_free_to_everyone(self):
+        # without a predicted XI for both clubs no match is free (201 has only the home side's)
+        self.assertIsNone(self.ask("signed_out", "SELECT public.site_free_xi()::text")["fixture"])
+        with self.conn.transaction(force_rollback=True):
+            self.conn.execute("INSERT INTO public.predicted_lineups (fixture_id, team_id, player_id, position, player_rank) "
+                              "VALUES (201, 20, 3, 'GK', 70)")
+            for visitor in NOT_ENTITLED + ENTITLED:
+                with self.subTest(visitor=visitor):
+                    self.assertEqual(self.ask(visitor, "SELECT public.site_free_xi()::text")["fixture"], 201)
+                    coming = self.ask(visitor, "SELECT public.site_lineups(201)::text")
+                    self.assertFalse(coming["locked"])
+                    self.assertEqual(sorted(coming["xi"]), ["10", "20"])
+                    # the ranks in a played match's line-ups stay the entitled's
+                    played = self.ask(visitor, "SELECT public.site_lineups(202)::text")
+                    self.assertEqual(played["actual"], {"10": [[2, "Two", "ST", 80.0 if visitor in ENTITLED else None]]})
+            # the free match's own check is not callable from outside
+            for visitor in ["signed_out", "free_account"]:
+                with self.subTest(visitor=visitor), self.assertRaises(self.psycopg.errors.InsufficientPrivilege):
+                    self.ask(visitor, "SELECT site.free_lineup_fixture()")
 
     def test_each_visitor_is_told_whether_they_subscribe(self):
         for visitor in NOT_ENTITLED + ENTITLED:

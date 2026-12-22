@@ -16,6 +16,9 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
     public Home.XiSlide? Example { get; private set; }
     public bool Subscriber { get; private set; }
     public bool SignedIn { get; private set; }
+    // the round's one free predicted XI (PredictedLineups.FreeXi), shown to everyone
+    public int? FreeId { get; private set; }
+    public string Subscribe { get; private set; } = "/account?view=subscribe";
     public bool Pay => Payments.From(settings, env) is not null;
     public AccountModel.PriceWords Prices => AccountModel.PricesAt(clock.GetUtcNow());
 
@@ -30,6 +33,7 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
         var visitor = Visitor.Of(HttpContext);
         SignedIn = visitor.SignedIn;
         ViewData["TabHead"] = TabHead.For("Predicted line-ups", "predictedlineups");
+        Subscribe = PredictedLineups.SubscribeLink(Request.Query);
         var now = clock.GetUtcNow();
         var (from, to) = PredictedLineups.Days(now);
         // (the same kept answers as Beat the Model's round, Home's line-up slide and the Line-up record)
@@ -67,6 +71,16 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                     .ToList()
                 : [];
             foreach (var (id, a) in await Task.WhenAll(played.Concat(asked))) answers[id] = a;
+            // everyone else: the round's free match, its elevens the same for all (a shared answer
+            // signed out, the visitor's own sign-in signed in). Until the migration is applied the
+            // question fails and every match stays locked.
+            if (!Subscriber
+                && PredictedLineups.FreeOf(await Quiet(db.AskAs<PredictedLineups.FreeXi>(visitor.Token, "site_free_xi", new { }, TimeSpan.FromMinutes(10))), ms, now) is { } free
+                && await Quiet(db.AskAs<PredictedLineups.Answer>(visitor.Token, "site_lineups", new { p_fixture = free }, TimeSpan.FromMinutes(10))) is { Locked: not true, Xi.Count: > 0 } fa)
+            {
+                answers[free] = fa;
+                FreeId = free;
+            }
             // the squads of the clubs whose elevens are shown, for each player's Ability in his
             // position: one question, asked with the subscriber's own sign-in
             Dictionary<int, Player>? players = null;

@@ -27,6 +27,35 @@ public static class PredictedLineups
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
     public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
 
+    // One predicted XI a Premier League round is free for everyone, signed out too (owner,
+    // 2026-12-22): the round's biggest match, chosen by the database (site.free_lineup_fixture,
+    // migration 20261222_free_lineup_each_round.sql): of the next round's matches not yet kicked
+    // off with a predicted XI for both clubs, the one whose two elevens have the highest average
+    // player rank added together; ties go to the earlier kick-off. site_free_xi names it, and
+    // site_lineups answers it unlocked to anyone.
+    public sealed record FreeXi(int? Fixture);
+
+    // The free match of the round shown, or null: none named, or not in this round, or kicked off
+    public static int? FreeOf(FreeXi? free, IEnumerable<Match> round, DateTimeOffset now) =>
+        free?.Fixture is { } id && round.FirstOrDefault(m => m.Id == id) is { } m
+            && !(DateTimeOffset.TryParse(m.Kickoff, out var k) && k <= now) ? id : null;
+
+    // The line under a locked match: the last round's real score, and the trial
+    static readonly string[] Carried = ["ref", "src", "utm_source", "utm_medium", "utm_campaign", "utm_content"];
+    public static string Unlock(LastRound? last) =>
+        (last is { Of: > 0 } l ? $"We got {l.Correct} of {l.Of} starters right last round. " : "")
+        + $"Unlock every XI: {Payments.TrialDays} days free";
+
+    // The subscribe link, keeping where the visitor came from (a creator's ?ref=, an ad's src or
+    // utm tags) so the trial is credited to it
+    public static string SubscribeLink(IEnumerable<KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues>> query)
+    {
+        var kept = query.Where(q => Carried.Contains(q.Key) && q.Value.ToString() is { Length: > 0 and <= 64 })
+            .OrderBy(q => Array.IndexOf(Carried, q.Key))
+            .Select(q => $"&{q.Key}={Uri.EscapeDataString(q.Value.ToString())}");
+        return "/account?view=subscribe" + string.Concat(kept);
+    }
+
     // The days asked for the round: a week back, so a round begun on the Saturday keeps its
     // Saturday matches once Sunday's have kicked off (Beat the Model's window starts yesterday), and
     // four weeks ahead. Finished rounds in it are passed over (BeatTheModel.PreviewRound)

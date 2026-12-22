@@ -5,7 +5,7 @@
     ViewData["Title"] = "Predicted line-ups · The Corner FC";
     ViewData["Description"] = "The eleven the model expects every Premier League club to start this round, before the team sheets, with its record at naming starters.";
     var visitor = Visitor.Of(HttpContext);
-    var trial = $"Free for {TheCornerFC.Web.Site.Payments.TrialDays} days, then {Model.Prices.Monthly} or {Model.Prices.Yearly}.";
+    var trial = $"Free for {TheCornerFC.Web.Site.Payments.TrialDays} days, no card needed, then {Model.Prices.Monthly} or {Model.Prices.Yearly}.";
 }
 @functions {
     // Each predicted eleven on the smaller pitch, a row for each line. The server draws each
@@ -118,10 +118,10 @@
                 <p class="home-sub-lede">All 20 Premier League elevens for every round, plus the projected score, the key reasons and every player ranked for every match.</p>
                 @if (Model.Pay)
                 {
-                    <p class="home-sub-note">@trial New subscribers only. Cancel before the trial ends and you pay nothing. @AccountModel.Promise</p>
+                    <p class="home-sub-note">@trial New subscribers only. No card needed to start, so there's nothing to cancel. @AccountModel.Promise</p>
                 }
                 <div class="home-actions">
-                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a>
+                    <a class="mt-btn home-go" href="@Model.Subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a>
                 </div>
             </div>
             @if (Model.Example is { } x)
@@ -163,13 +163,17 @@
                         {
                             <p class="plx-none">Kicked off: <a href="/match/@m.Id">see the team sheets against the prediction</a>.</p>
                         }
-                        else if (Model.Subscriber)
+                        else if (Model.Subscriber || (m.Id == Model.FreeId && m.Home.Xi is not null && m.Away.Xi is not null))
                         {
+                            @if (!Model.Subscriber)
+                            {
+                                <p class="plx-free"><span class="plx-free-tag">Free this round</span> The round's biggest match, both elevens in full.</p>
+                            }
                             <div class="plx-sides">@{ var er = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Eleven(m.Home, er); await Eleven(m.Away, er); }</div>
                         }
                         else
                         {
-                            <p class="plx-locked"><span aria-hidden="true">🔒</span> Both predicted elevens are for subscribers. <a href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a></p>
+                            <p class="plx-locked"><span aria-hidden="true">🔒</span> @if (Model.Pay){<a href="@Model.Subscribe">@TheCornerFC.Web.Site.PredictedLineups.Unlock(Model.Last)</a>}else{<text>Both predicted elevens are for subscribers. </text><a href="@Model.Subscribe">What subscribers get</a>}</p>
                         }
                     </li>
                 }

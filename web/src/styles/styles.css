@@ -1644,6 +1644,8 @@
   .plx-head i { font-style: normal; font-weight: 400; color: var(--text-muted); }
   .plx-when { font-size: 12px; font-weight: 400; color: var(--text-muted); }
   .plx-locked, .plx-none { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); }
+  .plx-free { margin: 6px 0 0; font-size: 13px; color: var(--text-secondary); }
+  .plx-free-tag { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--good-text); background: var(--chip-bg); border: 1px solid var(--good-text); }
   .plx-sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin-top: 8px; }
   /* the two elevens stay side by side at every width (owner 2026-12-14); a narrow pitch tightens its boxes */
   .plx-side { container-type: inline-size; min-width: 0; display: flex; flex-direction: column; }
