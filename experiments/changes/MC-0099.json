@@ -26,5 +26,30 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-22",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "A18's result chances raised to the power 1.095 (chosen on 2022-07 to 2024-06) against A18, final 2024-07-01 to 2026-10-11, matches finished in 90 minutes, same rows",
+   "metric": "log_loss",
+   "delta": -0.0006885017730867693,
+   "n": 44383,
+   "baseline": 0.9904110035300162,
+   "after": 0.9897225017569294,
+   "interval": [
+    -0.001049488669633085,
+    -0.00031416761613550396
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 0.07% better on 44,383 rows, 95% interval -0.00104949 to -0.000314168 (clear of zero).",
+   "source": "experiments/sharper_ends/results.json",
+   "period": [
+    "2024-07-01",
+    "2026-10-11"
+   ],
+   "vs_market": null
+  }
+ ]
 }
