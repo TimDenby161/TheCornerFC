@@ -160,20 +160,20 @@ try {
 	// to the Transfer planner by the menu (no reload: the data is kept)
 	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'Transfer planner').click()`);
 	check('My team: plans', await until(`!!document.querySelector('.mt-plan tbody tr')`, 20000), await text('.mt-title'));
-	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks > button:first-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW8')`));
+	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks [aria-label="Previous gameweek"]').disabled && document.querySelector('.mt-week-back').hidden && document.querySelector('.mt-summary').textContent.includes('GW8')`));
 	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
 	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip > div:first-child')].map((d) => d.textContent).join(' | ')`));
 	check('squad table', (await run(`document.querySelectorAll('.mt-squad tbody tr').length`)) === 15);
 	await shot('myteam');
 	const firstPitch = await text('.mt-preview .mt-pitch');
-	await click('.mt-weeks > button:last-child');
+	await click('.mt-weeks [aria-label="Next gameweek"]');
 	check('next week updates pitch and transfers without a lock', await until(`document.querySelector('.mt-summary').textContent.includes('GW9') && document.querySelector('.mt-preview + .stats-card').textContent.includes('GW9 transfers') && !document.querySelector('#mt-lock')`) && firstPitch !== await text('.mt-preview .mt-pitch'));
-	await click('.mt-week-grid button:last-child');
-	check('last planned week', await until(`document.querySelector('.mt-weeks > button:last-child').disabled && document.querySelector('.mt-summary').textContent.includes('GW17')`));
-	await click('.mt-weeks > button:first-child');
+	for (let i = 0; i < 20 && !(await run(`document.querySelector('.mt-weeks [aria-label="Next gameweek"]').disabled`)); i++) await click('.mt-weeks [aria-label="Next gameweek"]');
+	check('last planned week', await until(`document.querySelector('.mt-weeks [aria-label="Next gameweek"]').disabled && document.querySelector('.mt-summary').textContent.includes('GW17')`));
+	await click('.mt-weeks [aria-label="Previous gameweek"]');
 	check('previous gameweek', await until(`document.querySelector('.mt-summary').textContent.includes('GW16')`));
-	await click('.mt-week-grid button:first-child');
-	check('return to first week', await until(`!!document.querySelector('#mt-lock')`) && firstPitch === await text('.mt-preview .mt-pitch'));
+	await click('.mt-week-back');
+	check('back to the first week', await until(`!!document.querySelector('#mt-lock') && document.querySelector('.mt-week-back').hidden`) && firstPitch === await text('.mt-preview .mt-pitch'));
 	await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
 	await run(`document.querySelector('.mt-preview').scrollIntoView()`);

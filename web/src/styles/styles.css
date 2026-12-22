@@ -107,7 +107,7 @@
     .why-toggle, .lineup-toggle, .modal-header, .coach-name, .mt-title b) { font-stretch: 76%; }
   /* ... and the figures a page leads with */
   :where(.stats-value, .kpi-value, .team-stat-value, .kf-value, .final-box, .pl-hero-rank .val, .pos-chip-rank, .pp-rank, .fm-name,
-    .home-nums dt, .home-call-key b, .home-top li::before, .tip-pick .odds, .mt-stats b) { font-stretch: 68%; }
+    .home-nums dt, .home-call-key b, .home-top li::before, .tip-pick .odds) { font-stretch: 68%; }
   body {
     height: 100%;
     overflow: hidden;
@@ -1089,12 +1089,10 @@
   .mt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
   .mt-title b { font-size: 18px; }
   .mt-title span { color: var(--text-secondary); font-size: 13px; }
-  .mt-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-  .mt-stats > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-  .mt-stats b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .mt-head .mt-title { align-items: center; }
+  .mt-ft { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--text-secondary); font-size: 13px; }
   .mt-select { font: inherit; font-size: 16px; font-weight: 700; height: 30px; width: 60px; color: var(--text-primary);
     border: 1px solid var(--border); background: var(--surface-1); padding: 0 6px; }
-  @media (max-width: 520px) { .mt-stats { grid-template-columns: 1fr 1fr; } }
   .mt-move { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
     padding: 8px 0; border-bottom: 1px solid var(--gridline); font-size: 14px; }
   .mt-move small { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
@@ -2786,12 +2784,10 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-deal button { flex: none; max-width: 45%; font-size: 13px; font-weight: 600; }
 .sp-deals > button { background: var(--text-primary); color: var(--surface-1); }
 
-.mt-weeks .mt-week-grid { flex: 10; min-width: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(45px, 1fr)); gap: 4px; }
-.mt-weeks button[aria-label] { flex: 0 0 38px; align-self: stretch; }
-@media (max-width: 600px) {
-    .mt-weeks .mt-week-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    .mt-weeks button[aria-label] { flex-basis: 30px; }
-}
+.mt-weeks button[aria-label] { flex: 0 0 44px; align-self: stretch; }
+.mt-weeks .mt-week-now { flex: 1; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
+.mt-weeks .mt-week-back { flex: 0 0 auto; padding: 0 12px; font-size: 13px; }
+.mt-weeks .mt-week-back[hidden] { display: block; visibility: hidden; }
 #fantasy-record { max-width: 920px; margin-inline: auto; }
 #fantasy-record .fr-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 #fantasy-record .fr-tools input { flex: 1 1 150px; min-width: 0; }

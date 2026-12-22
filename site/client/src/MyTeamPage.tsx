@@ -164,16 +164,11 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 
 	return <>
 		<div className="stats-card mt-head">
-			<div className="mt-title"><b>{t.name}</b>{' '}
-				<span>GW{t.next_event} deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" />{passed ? ' · passed: the page catches up after the deadline' : ''}</span></div>
-			<div className="mt-stats">
-				<div><span className="stats-label">Bank</span><b>{money(t.bank)}</b></div>
-				<div><label className="stats-label" htmlFor="mt-ft" title="Worked out from your season so far. If the game shows a different number, change it here.">Free transfers</label>
+			<div className="mt-title"><b>GW{t.next_event}</b>{' '}
+				<span>Deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" />{passed ? ' · passed: the page catches up after the deadline' : ''}</span>
+				<label className="mt-ft" htmlFor="mt-ft" title="Worked out from your season so far. If the game shows a different number, change it here.">Free transfers{' '}
 					<select id="mt-ft" className="mt-select" value={ftNow} onChange={(e) => { const n = +e.currentTarget.value; setFtPicked(n === ftFpl ? null : n); }}>
-						{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>
-				<div><span className="stats-label">Points</span><b>{t.overall_points ?? '–'}</b></div>
-				<div><span className="stats-label">Overall rank</span><b>{t.overall_rank ? t.overall_rank.toLocaleString('en-GB') : '–'}</b></div>
-			</div>
+						{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label></div>
 		</div>
 		{r === null ? <div className="stats-card"><div className="stats-note">Planning…</div></div>
 			: !r ? <div className="stats-card"><div className="stats-note">Couldn't plan: the predictions don't cover the next gameweek yet.</div></div>
@@ -236,8 +231,9 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			<div className="stats-card mt-preview">
 				<div className="mt-weeks" role="group" aria-label="Choose gameweek">
 					<button type="button" aria-label="Previous gameweek" disabled={!k} onClick={() => step(-1)}>‹</button>
-					<div className="mt-week-grid">{weeks.map((w) => <button type="button" key={w.gw} aria-pressed={w === week} onClick={() => selectGW(w.gw)}>GW{w.gw}</button>)}</div>
+					<b className="mt-week-now">GW{week.gw}</b>
 					<button type="button" aria-label="Next gameweek" disabled={k === H - 1} onClick={() => step(1)}>›</button>
+					<button type="button" className="mt-week-back" hidden={!k} onClick={() => selectGW(weeks[0].gw)}>Back to GW{weeks[0].gw}</button>
 				</div>
 				<div className="mt-summary" aria-live="polite">
 					<b>GW{week.gw} · {lu.points.toFixed(1)} xPts</b>
