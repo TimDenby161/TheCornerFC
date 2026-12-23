@@ -198,7 +198,8 @@ The wording agreed to, kept here so the consent can be shown (change it only wit
 
 Two free predicted XIs about 24 hours before each FPL deadline, for anyone who leaves an address
 in the box on the home page, Predicted line-ups or Beat the Model (`Pages/Shared/_XiEmailBox.cshtml`),
-with or without an account (`db/migrations/20261222_xi_email_and_sources.sql`).
+with or without an account (`db/migrations/20261222_xi_email_and_sources.sql`). Its × puts the box away
+on every page for good on that device (`fc.xiEmailHidden`, `theme.js`).
 
 - **Joining.** The box posts to `/email/xi/join` (`Site/XiEmail.cs`), which calls `xi_list_join`
   with the visitor's `?src=` (`Site/SourceTag.cs`). It answers the same whatever happened, has a

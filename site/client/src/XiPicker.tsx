@@ -1,11 +1,11 @@
 // The Beat the Model line-up picker (T-135): a formation (the club's usual one first), a pitch of
-// places and the squad beside it (under it on a phone). A player is dragged from the squad onto a
+// places and the squad under it (a list per place on a phone). A player is dragged from the squad onto a
 // place, from place to place (the two swap), or off the pitch back to the squad; or tapped, then a
 // place tapped. A finger has to rest on a player for a moment before he moves, so the squad still
 // scrolls. Locked in as 11 ids in the formation's order with the formation (xiPicker.ts).
 import { useEffect, useRef, useState } from 'react';
 import { GROUPS, squadNames, xiNames, type SquadPlayer, type XiPlayer } from '../../../web/src/lib/beatTheModel.ts';
-import { DEFAULT_FORMATION, drop, formationsFor, lift, linesOf, placedProblem, placeSaved, reshape, shortName, slotsOf, type Group, type Placed } from '../../../web/src/lib/xiPicker.ts';
+import { DEFAULT_FORMATION, drop, formationsFor, lift, linesOf, placedProblem, placeSaved, reshape, shortName, slotsOf, type Group, type Placed, type Slot } from '../../../web/src/lib/xiPicker.ts';
 
 const UNREACHABLE = "Couldn't reach the database just now.";
 async function ask<T>(path: string, body?: unknown): Promise<T | { ok: false; error: string }> {
@@ -24,6 +24,8 @@ function Markings() {
 		<circle cx="34" cy="44" r="7" /><rect x="17" y="3" width="34" height="12" /><rect x="26" y="3" width="16" height="5" />
 		<rect x="17" y="73" width="34" height="12" /><rect x="26" y="80" width="16" height="5" /></svg>;
 }
+// how many stand in a place's line, as a class: two pitches side by side on a phone size places by it
+const inLine = (slots: Slot[], s: Slot) => `xl-${slots.filter((o) => o.y === s.y).length}`;
 // the club's colours on the pitch: set on the element (the page's rules allow this, not inline styles)
 function useKit(kit: string[] | null | undefined) {
 	const ref = useRef<HTMLDivElement>(null);
@@ -90,9 +92,13 @@ export function XiPicker({ fixture, teamId, name, saved, savedFormation, onSaved
 	const touchRef = useRef<TouchHandlers | null>(null);
 	useTouchDrag(drag, touchRef);
 
-	const savedKey = saved.join(',');
+	// what is saved, as the picker writes it: Lock in has nothing to do while the pitch still shows it
+	const [kept, setKept] = useState<string | null>(null);
+	const written = (p: Placed, shape: string) => `${shape}:${p.join(',')}`;
+	// read once, as the picker opens: it stays open after a save, with what is on the pitch
+	const first = useRef({ saved, savedFormation });
 	useEffect(() => {
-		const saved = savedKey ? savedKey.split(',').map(Number) : [];
+		const { saved, savedFormation } = first.current;
 		void ask<Squad>(`/btm/xi/squad?team=${teamId}`).then((r) => {
 			if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
 			const s = r as Squad;
@@ -100,14 +106,15 @@ export function XiPicker({ fixture, teamId, name, saved, savedFormation, onSaved
 			const shape = linesOf(savedFormation) ? savedFormation! : linesOf(s.formation) ? s.formation! : DEFAULT_FORMATION;
 			const group = (id: number): Group => players.find((p) => p[0] === id)?.[2] ?? 'M';
 			setSquad(players); setUsual(s.formation ?? null); setKit(s.kit ?? null); setFormation(shape);
-			if (saved.length === 11) setPlaced(placeSaved(saved, savedFormation, group, shape));
+			if (saved.length === 11) { const p = placeSaved(saved, savedFormation, group, shape); setPlaced(p); setKept(written(p, shape)); }
 		});
-	}, [teamId, savedKey, savedFormation]);
+	}, [teamId]);
 
 	if (!squad) return <div className="xi-picker"><div className="stats-note">{msg || 'Loading the squad…'}</div></div>;
 	if (!squad.length) return <div className="xi-picker"><div className="stats-note">No squad listed for {name} yet.</div></div>;
 
 	const slots = slotsOf(formation);
+	const locked = kept === written(placed, formation);
 	const nameOf = (id: number) => squad.find((p) => p[0] === id)?.[1] ?? '';
 	const groupOf = (id: number): Group => squad.find((p) => p[0] === id)?.[2] ?? 'M';
 	const count = placed.filter((x) => x !== null).length;
@@ -232,6 +239,7 @@ export function XiPicker({ fixture, teamId, name, saved, savedFormation, onSaved
 		setBusy(false);
 		if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
 		const ok = r as { pick: XiPlayer[]; formation?: string | null };
+		setKept(written(placed, formation));
 		onSaved(xiNames(ok.pick) || [], ok.formation ?? formation);
 	};
 
@@ -253,7 +261,7 @@ export function XiPicker({ fixture, teamId, name, saved, savedFormation, onSaved
 				<Markings />
 				{slots.map((s, i) => {
 					const id = placed[i];
-					const cls = `xi-slot sx-${s.x} sy-${s.y}${id !== null ? ' full' : ''}${over === i ? ' over' : ''}${sel?.kind === 'slot' && sel.i === i ? ' sel' : ''}${id !== null && id === dragging ? ' lifted' : ''}${s.group === 'G' ? ' gk' : ''}`;
+					const cls = `xi-slot ${inLine(slots, s)} sx-${s.x} sy-${s.y}${id !== null ? ' full' : ''}${over === i ? ' over' : ''}${sel?.kind === 'slot' && sel.i === i ? ' sel' : ''}${id !== null && id === dragging ? ' lifted' : ''}${s.group === 'G' ? ' gk' : ''}`;
 					return <button type="button" key={`${formation}-${i}`} data-slot={i} className={cls}
 						aria-label={id !== null ? `${s.role}: ${nameOf(id)}` : `${s.role}: empty`}
 						onPointerDown={press(id, i)} onClick={() => tapSlot(i)} onContextMenu={noMenu}>
@@ -279,8 +287,8 @@ export function XiPicker({ fixture, teamId, name, saved, savedFormation, onSaved
 			</div>
 		</div>
 		<div className="xi-save">
-			<span className="stats-note" aria-live="polite">{problem && count === 11 ? problem : count === 11 ? 'Ready to lock in' : problem}</span>
-			<button type="button" className="mt-btn btm-save" disabled={busy || !!problem} onClick={() => void save()}>Lock in XI</button>
+			<span className="stats-note" aria-live="polite">{problem || (locked ? 'Locked in' : 'Ready to lock in')}</span>
+			<button type="button" className="mt-btn btm-save" disabled={busy || !!problem || locked} onClick={() => void save()}>{locked ? 'Locked in ✓' : 'Lock in XI'}</button>
 		</div>
 		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 		{dragging !== null && <div ref={ghost} className="xi-ghost" aria-hidden="true">{shortName(nameOf(dragging))}</div>}
@@ -347,7 +355,7 @@ export function XiBoard({ xi, formation, started, label }: { xi: XiPlayer[]; for
 			<Markings />
 			{slots.map((s, i) => {
 				const [id, nm] = xi[i];
-				return <span key={id} className={`xi-slot full sx-${s.x} sy-${s.y}${started ? (hit.has(id) ? ' hit' : ' miss') : ''}`}>
+				return <span key={id} className={`xi-slot full ${inLine(slots, s)} sx-${s.x} sy-${s.y}${started ? (hit.has(id) ? ' hit' : ' miss') : ''}`}>
 					<span className="xi-slot-name">{shortName(nm)}</span>
 					<span className="xi-slot-role">{started ? (hit.has(id) ? '✓ started' : 'did not start') : s.role}</span>
 				</span>;

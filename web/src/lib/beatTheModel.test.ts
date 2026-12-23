@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { favourite, remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, COMPS, compName, compOf, compRounds, xiProblem, xiRoundScore, xiState, xiVerdict, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
+import { favourite, remindAsk, remindMoment, REMIND_TEXT, shareScore, shareText, shareVerdict, xPostUrl, challengeText, challengeUrl, draftOf, draftToSave, inviteCode, inviteText, inviteUrl, leagueNameOk, goals, matchState, nameOk, pointsFor, pointsText, roundScore, scoreHeadline, boardRanks, frac, toggle, varietyBonus, COMPS, compName, compOf, compRounds, xiProblem, xiRoundScore, xiState, xiVerdict, withXi, xisPicked, squadNames, tableIfPicks, xiRoundNames, type StandRow, type BoardRow, type BotRow, type Ranked, type BtmMatch, type SquadPlayer, type XiMatch } from './beatTheModel.ts';
 
 const at = Date.parse('2026-11-28T15:00:00Z');
 const match = (o: Partial<BtmMatch>): BtmMatch => ({
@@ -100,6 +100,20 @@ describe('line-ups', () => {
 		const side = (mine: number | null, model: number | null) => ({ pick: null, model: null, started: null, mine, model_points: model });
 		expect(xiRoundScore([xm({ sides: { 40: side(8, 7), 50: side(null, 9) } }), xm({ sides: { 40: side(6, 8) } })]))
 			.toEqual({ you: 14, model: 15, xis: 2 });
+	});
+});
+
+describe('both line-ups of a match', () => {
+	const m = (id: number): XiMatch => ({ id, kickoff: '2026-12-26T15:00:00Z', close: '2026-12-26T13:30:00Z', home: 66, away: 63, status: 'NS' });
+	it("puts a saved XI in its own team and leaves the other team's alone", () => {
+		const one = withXi({ ok: true, matches: [m(1), m(2)] }, 1, 66, [[7, 'A']], '4-3-3');
+		expect(xisPicked(one.matches![0])).toBe(1);
+		expect(xisPicked(one.matches![1])).toBe(0);
+		const both = withXi(one, 1, 63, [[8, 'B']], '4-4-2');
+		expect(both.matches![0].sides!['66']).toMatchObject({ pick: [[7, 'A']], formation: '4-3-3' });
+		expect(both.matches![0].sides!['63']).toMatchObject({ pick: [[8, 'B']], formation: '4-4-2' });
+		expect(xisPicked(both.matches![0])).toBe(2);
+		expect(xisPicked(undefined)).toBe(0);
 	});
 });
 

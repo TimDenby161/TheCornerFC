@@ -109,6 +109,15 @@ export function xiRoundNames(r: XiRound): XiRound {
 		.map(([t, s]) => [t, { ...s, pick: xiNames(s.pick), model: xiNames(s.model) }])) })) };
 }
 
+// The round with a team's XI just saved put into it, its other team and every other match as they were
+export function withXi(r: XiRound, match: number, team: number, pick: XiPlayer[], formation: string | null): XiRound {
+	return { ...r, matches: (r.matches || []).map((m) => m.id !== match ? m : { ...m, sides: { ...(m.sides || {}),
+		[team]: { ...(m.sides?.[team] || { model: null, started: null, mine: null, model_points: null }), pick, formation } } }) };
+}
+// How many of a match's two teams the player has picked an XI for
+export const xisPicked = (m: XiMatch | undefined): number =>
+	m ? [m.home, m.away].filter((t) => m.sides?.[t]?.pick?.length).length : 0;
+
 // open: picks can be made or changed; closed: picks closed, not finished; done: finished; off: called off
 export type XiState = 'open' | 'closed' | 'done' | 'off';
 export function xiState(m: XiMatch, now: number): XiState {

@@ -903,17 +903,18 @@
   /* Beat the Model line-ups (T-117): each match's two teams, a squad picker, your XI beside the model's */
   #btm-game { margin: 4px 0 8px; }
   /* each match a block: its two teams side by side on a wide screen, one above the other on a
-     phone; a team being picked takes the whole width (T-135) */
+     phone; being picked, side by side on both, each with its own pitch (owner, 2026-12-23) */
   #btm-xi { container-type: inline-size; }
   .xi-match { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
-  .xi-match > .btm-when { text-align: left; font-size: 12px; }
+  .xi-match-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .xi-match-head > .btm-when { text-align: left; font-size: 12px; }
+  .xi-teams { display: grid; gap: 8px; min-width: 0; }
   .xi-team { display: grid; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--border); background: var(--surface-1); }
   .xi-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
   .xi-head .btm-side { flex: 1 1 auto; }
   .xi-open { min-height: 44px; }
   @container (min-width: 640px) {
-    .xi-match { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 14px; }
-    .xi-match > .btm-when, .xi-team.open { grid-column: 1 / -1; }
+    .xi-teams { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   }
   /* the picker: formation and count, then the pitch beside the squad (under it on a phone) */
   .xi-picker { display: grid; gap: 12px; padding: 6px 0 2px; }
@@ -966,10 +967,41 @@
     .xi-tip-phone { display: block; }
     .pitch.xi-pick-pitch { max-width: min(400px, calc((100dvh - 230px) * 68 / 88)); }
   }
+  /* both teams at once: each squad under its own pitch; on a phone two narrow pitches, as tall as fits,
+     each place as wide as its line allows */
+  .xi-teams.open { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .xi-teams.open .xi-board { grid-template-columns: minmax(0, 1fr); }
+  .xi-teams.open .xi-bench { max-height: 300px; overflow-y: auto; }
+  .btm-xis { grid-column: 1 / -1; min-width: 0; }
+  .btm-xis[hidden] { display: none; }
+  .btm-do-xi { min-height: 44px; }
+  .btm-face .btm-do-xi { align-self: center; }
+  .btm-face-form .btm-do-xi { width: 100%; }
+  .btm-xis-head { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+  @container (max-width: 639px) {
+    .xi-teams.open { gap: 6px; }
+    .xi-teams.open .xi-team { gap: 4px; padding: 6px 4px; }
+    .xi-teams.open .xi-picker { gap: 6px; padding: 0; align-content: start; min-height: calc(clamp(270px, 100dvh - 400px, 400px) + 124px); }   /* its room kept while the squad loads */
+    .xi-teams.open .xi-tip-phone, .xi-teams.open .xi-shape .stats-label { display: none; }
+    .xi-teams.open .xi-bar { gap: 4px; flex-wrap: nowrap; }
+    .xi-teams.open .xi-shape { flex: 1 1 auto; min-width: 0; }
+    .xi-teams.open .xi-select { width: 100%; min-width: 0; padding: 0 4px; font-size: 16px; font-stretch: 76%; }
+    .xi-teams.open .xi-count { display: none; }
+    .xi-teams.open .xi-bar .filter-chip { min-height: 44px; padding: 4px 8px; }
+    .xi-teams.open .pitch.xi-pick-pitch { max-width: none; aspect-ratio: auto; height: clamp(270px, calc(100dvh - 400px), 400px); }
+    .xi-teams.open .xi-slot { min-width: 0; max-width: none; width: 30%; min-height: 38px; padding: 2px 1px; }
+    .xi-teams.open .xi-slot.xl-4 { width: 24%; } .xi-teams.open .xi-slot.xl-5 { width: 18.5%; } .xi-teams.open .xi-slot.xl-6 { width: 16%; }
+    .xi-teams.open .xi-slot-name { max-width: 100%; font-size: 10px; font-stretch: 76%; }
+    .xi-teams.open .xi-slot-role { font-size: 8px; letter-spacing: 0; }
+    .xi-teams.open .xi-save { padding: 4px 0 0; justify-content: center; text-align: center; gap: 4px; }
+    .xi-teams.open .xi-save .stats-note { margin: 0; }
+    .xi-teams.open .xi-save .btm-save { width: 100%; margin: 0; padding: 0 6px; }
+  }
   .xi-sheet-back { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,0.4); }
   .xi-sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1001; max-height: 72dvh; overflow-y: auto; overscroll-behavior: contain;
     padding: 0 14px 16px; background: var(--surface-1); border-top: 2px solid var(--text-primary); box-shadow: 0 -8px 24px rgba(0,0,0,0.25);
     animation: xi-sheet-up .16s ease-out; }
+  .xi-sheet { scroll-padding-top: 72px; }
   .xi-sheet:focus { outline: none; }
   @keyframes xi-sheet-up { from { transform: translateY(24px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .xi-sheet { animation: none; } }
@@ -2975,7 +3007,10 @@ table.leaderboard.clubs.managers-career :is(thead, tbody) :is(th, td):nth-child(
 }
 
 /* The deadline-day email box (Pages/Shared/_XiEmailBox.cshtml) */
-.xi-email { margin: 20px 0; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface-1); }
+.xi-email { position: relative; margin: 20px 0; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface-1); }
+html[data-no-xi-email] .xi-email { display: none; }
+.xi-email-close { top: 0; right: 0; width: 44px; height: 44px; }
+.xi-email-head, .xi-email-sub { padding-right: 32px; }
 .xi-email-head { font-size: 15px; font-weight: 700; color: var(--text-primary); }
 .xi-email-sub { font-size: 13px; color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
 .xi-email-row { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
@@ -3371,6 +3406,9 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     body.app-page #btm-body > #btm-lineups-offer .mt-lock > a:not(.mt-btn) { font-size: 12px; color: var(--blue-text); }
     body.app-page :is(#btm-game, #btm-comp) .filter-chip { min-height: 34px; padding: 4px 10px; }
     body.app-page #btm-name.stats-note { margin: 0; }
+    /* a match's line-ups being done: the two pitches have the screen, with the way back over them */
+    body.app-page #btm-body:has(.btm-xis-head) :is(#btm-name, #btm-game, #btm-comp, #btm-round > .fpl-filters) { display: none; }
+    body.app-page #btm-round .xi-teams.open .pitch.xi-pick-pitch { height: clamp(270px, calc(100dvh - 285px), 460px); }
     body.app-page #btm-name .filter-chip { min-height: 30px; padding: 2px 8px; }
 }
 @media (max-width: 640px) and (max-height: 700px) {

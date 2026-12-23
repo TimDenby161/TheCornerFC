@@ -5,6 +5,9 @@ import { test as base, expect } from '@playwright/test';
 
 const id = process.env.STAGING_ACCESS_CLIENT_ID, secret = process.env.STAGING_ACCESS_CLIENT_SECRET;
 
+// for a test that fetches a page itself to stand something in: the same token
+export const access = id && secret ? { 'CF-Access-Client-Id': id, 'CF-Access-Client-Secret': secret } : {};
+
 export const test = base.extend({
 	context: async ({ context, baseURL }, use) => {
 		if (id && secret) {

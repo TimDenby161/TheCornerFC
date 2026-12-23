@@ -7,7 +7,7 @@
 // RoundCard.tsx). Everything is asked of the server as
 // the visitor (Site/BeatTheModel.cs, Site/RoundEmail.cs), which asks the database with their own token.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, AUTOSAVE_KEY, favourite, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, xiNames, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
+import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, AUTOSAVE_KEY, favourite, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, withXi, xisPicked, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
 import { Crest } from './Crest.tsx';
@@ -71,7 +71,7 @@ export function BeatTheModelPage({ email, offer = false, pay = false, record = n
 		<div role="tabpanel" aria-labelledby={`btm-tab-${game}`}>
 			{game !== 'leagues' && game !== 'rules' && <CompSwitch comp={comp} setComp={setComp} />}
 			{offer && (game === 'scores' || game === 'xi') && (picked || (round.matches || []).some((m) => m.pick)) && <LineupsOffer pay={pay} record={record} justPicked={picked} />}
-			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
+			{game === 'scores' && <><Round round={round} n={n} comp={comp} step={step} put={put} onXi={() => setPicked(true)} /><PickedTable round={round} n={n} comp={comp} /><Card round={round} n={n} /><Challenge round={round} n={n} toLeagues={() => pick('leagues')} /></>}
 			{game === 'xi' && <XiRoundCard asked={asked} comp={comp} step={(by) => step(by)} onPicked={() => setPicked(true)} />}
 			{game === 'table' && <Leaderboard n={n} comp={comp} key={`board-${round.season}-${comp}-${n}`} />}
 			{game === 'leagues' && <Leagues n={n} comp={comp} focus={focus} onMade={() => setJoined(true)} />}
@@ -692,8 +692,13 @@ function Name({ name, onSaved }: { name: string | null; onSaved: (name: string) 
 	</div>;
 }
 
-function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | null; comp: number; step: (by: number) => void; put: (m: BtmMatch) => void }) {
+function Round({ round, n, comp, step, put, onXi }: { round: BtmRound; n: number | null; comp: number; step: (by: number) => void; put: (m: BtmMatch) => void; onXi: () => void }) {
 	const narrow = useNarrow();
+	// a match's line-ups, done from here too (owner, 2026-12-23): asked for once the first is opened
+	const { shown: xis, set: setXis } = useOpenXis();
+	const { round: xiRound, saved: xiSaved } = useXiRound(Object.keys(xis).length > 0, n, comp, onXi);
+	const xiOf = (id: number) => xiRound?.matches?.find((x) => x.id === id);
+	const under = (m: BtmMatch) => m.id in xis && <ScoreXis key={`xis-${m.id}`} id={m.id} round={xiRound} team={team} open={xis[m.id]} saved={xiSaved} />;
 	const ms = round.matches || [];
 	const score = roundScore(ms);
 	const team = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
@@ -709,6 +714,7 @@ function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | nul
 		for (let k = 1; k <= list.length; k++) { const j = (from + k) % list.length; if (matchState(list[j], Date.now()) === 'open') return j; }
 		return from;
 	};
+	const doing = ms.find((m) => xis[m.id]);
 	const turn = (by: number) => { setAt(null); setTyped({}); step(by); };
 	if (deck) return <div className="stats-card" id="btm-round">
 		<div className="fpl-filters">
@@ -718,7 +724,13 @@ function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | nul
 				<button type="button" className="filter-chip" aria-label="Previous round" disabled={n <= 1} onClick={() => turn(-1)}>◀</button>
 				<button type="button" className="filter-chip" aria-label="Next round" disabled={n >= compRounds(comp)} onClick={() => turn(1)}>▶</button></span>}
 		</div>
-		<Deck index={shown} setIndex={setAt} label={n ? `Round ${n} matches` : 'Matches'}
+		{/* the line-ups take the match's place on a phone, with the way back to its score */}
+		{doing && <div className="btm-xis-head">
+			<button type="button" className="filter-chip" onClick={() => { setAt(shown); setXis(doing.id, false); }}>← Scores</button>
+			<b>{CLUB_SHORT[doing.home] || team(doing.home)} v {CLUB_SHORT[doing.away] || team(doing.away)}</b>
+		</div>}
+		{ms.map(under)}
+		{!doing && <><Deck index={shown} setIndex={setAt} label={n ? `Round ${n} matches` : 'Matches'}
 			chips={ms.map((m) => {
 				const st = matchState(m, now);
 				const t = typed[m.id];
@@ -728,9 +740,10 @@ function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | nul
 			})}>
 			<MatchRow key={ms[shown].id} m={ms[shown]} home={team(ms[shown].home)} away={team(ms[shown].away)} card
 				value={typed[ms[shown].id]} setValue={(v) => setTyped((x) => ({ ...x, [ms[shown].id]: v }))}
-				put={(m) => { put(m); setAt(nextOpen(shown, ms.map((y) => (y.id === m.id ? m : y)))); }} />
+				put={(m) => { put(m); setAt(nextOpen(shown, ms.map((y) => (y.id === m.id ? m : y)))); }}
+				xiText={xiButton(false, xiOf(ms[shown].id))} onXi={() => { setAt(shown); setXis(ms[shown].id, true); }} />
 		</Deck>
-		<div className="stats-note btm-face-note">A pick is final once saved, and you'll see the model's score straight away. Picks close at kick-off.</div>
+		<div className="stats-note btm-face-note">A pick is final once saved, and you'll see the model's score straight away. Picks close at kick-off.</div></>}
 	</div>;
 	return <div className="stats-card" id="btm-round">
 		<div className="fpl-filters">
@@ -744,14 +757,16 @@ function Round({ round, n, comp, step, put }: { round: BtmRound; n: number | nul
 			<div className="stats-note">You <b>{score.you}</b> · The Model <b>{score.model}</b>, from {score.marked} finished {score.marked === 1 ? 'match' : 'matches'}</div></div>}
 		<div className="stats-note">A pick is final once saved, and you'll see the model's score straight away. Picks close at kick-off.</div>
 		<div className="btm-list">
-			{ms.length ? ms.map((m) => <MatchRow key={m.id} m={m} home={team(m.home)} away={team(m.away)} put={put} />)
+			{ms.length ? ms.map((m) => <MatchRow key={m.id} m={m} home={team(m.home)} away={team(m.away)} put={put}
+				xiText={xiButton(!!xis[m.id], xiOf(m.id))} xiOpen={!!xis[m.id]} onXi={() => setXis(m.id, !xis[m.id])}>{under(m)}</MatchRow>)
 				: <div className="stats-note">No {compName(comp)} matches listed for this round yet.</div>}
 		</div>
 	</div>;
 }
 
-function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: BtmMatch; home: string; away: string; put: (m: BtmMatch) => void;
-	card?: boolean; value?: [string, string]; setValue?: (v: [string, string]) => void }) {
+function MatchRow({ m, home, away, put, card = false, value, setValue, xiText, xiOpen = false, onXi, children }: { m: BtmMatch; home: string; away: string; put: (m: BtmMatch) => void;
+	card?: boolean; value?: [string, string]; setValue?: (v: [string, string]) => void;
+	xiText: string; xiOpen?: boolean; onXi: () => void; children?: ReactNode }) {
 	const state = matchState(m, Date.now());
 	// the boxes' text: the card's is kept by the round (value, setValue), the list's here
 	const [own, setOwn] = useState<[string, string]>(['', '']);
@@ -760,7 +775,7 @@ function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: Bt
 	const setH = (v: string) => set([v, a]);
 	const setA = (v: string) => set([h, v]);
 	const [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
-	const save = async () => {
+	const save = async (thenXi = false) => {
 		const hg = goals(h), ag = goals(a);
 		if (hg === null || ag === null) { setMsg('Enter both scores, 0 to 20.'); return; }
 		setBusy(true);
@@ -769,7 +784,9 @@ function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: Bt
 		if (!r.ok) { setMsg(r.error || UNREACHABLE); return; }
 		setMsg('');
 		put({ ...m, pick: [hg, ag], model: (r as { model?: string | null }).model ?? null });
+		if (thenXi) onXi();
 	};
+	const before = state === 'open' || state === 'picked';
 	// on a phone the short name ("Nott'm Forest", "Man Utd") is shown, so both clubs fit beside the score
 	const side = (id: number, name: string, cls: string) =>
 		<div className={`btm-side ${cls}`}><Crest id={id} name={name} href={pageHref('club', id)} />
@@ -796,8 +813,10 @@ function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: Bt
 					<Stepper value={a} label={`${away} goals`} set={(v) => stepTo(1, v)} />
 				</div>
 				<button type="submit" className="mt-btn btm-lock" disabled={busy || !ready}>{ready ? `Lock in ${h}–${a}` : 'Set your score'}</button>
+				{ready && <button type="button" className="filter-chip btm-do-xi" disabled={busy} onClick={() => void save(true)}>Lock in and do the line-ups</button>}
 			</form>}
 			{lines}
+			{before && !(state === 'open' && ready) && <button type="button" className="filter-chip btm-do-xi" onClick={onXi}>{xiText}</button>}
 			{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 		</div>;
 	}
@@ -816,35 +835,55 @@ function MatchRow({ m, home, away, put, card = false, value, setValue }: { m: Bt
 			</form>}
 			<div className="btm-when">{when}</div>
 			{lines}
+			{before && <button type="button" className="filter-chip btm-do-xi" aria-expanded={xiOpen} aria-label={`${home} v ${away}: ${xiText}`} onClick={onXi}>{xiText}</button>}
 			{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 		</div>
+		{children}
 	</div>;
 }
 
 
 // ---- Line-ups (T-117) ----
 
-function XiRoundCard({ asked, comp, step, onPicked }: { asked: number | null; comp: number; step: (by: number) => void; onPicked: () => void }) {
+// The round's line-ups, for the Line-ups tab and under a match on Scores: asked for once wanted, and
+// kept up to date with each XI saved
+function useXiRound(want: boolean, asked: number | null, comp: number, onPicked: () => void) {
 	const [round, setRound] = useState<XiRound | null>(null);
-	const [open, setOpen] = useState<string | null>(null);   // "fixture-team" being picked
 	useEffect(() => {
+		if (!want) return;
 		let gone = false;
 		setRound(null);
 		void ask<XiRound>(`/btm/xi/round?c=${comp}${asked ? `&r=${asked}` : ''}`).then((r) => { if (!gone) setRound(xiRoundNames(r)); });
 		return () => { gone = true; };
-	}, [asked, comp]);
+	}, [want, asked, comp]);
+	const saved = (match: number, team: number, pick: XiPlayer[], formation: string | null) => {
+		onPicked();
+		setRound((x) => x && withXi(x, match, team, pick, formation));
+	};
+	return { round, saved };
+}
+type XiSaved = (match: number, team: number, pick: XiPlayer[], formation: string | null) => void;
+
+// Which matches' line-ups are open, by match: once opened they stay drawn, only hidden, so an XI
+// half picked isn't lost by putting it away
+function useOpenXis() {
+	const [shown, setShown] = useState<Record<number, boolean>>({});
+	return { shown, set: (id: number, on: boolean) => setShown((x) => ({ ...x, [id]: on })) };
+}
+const xiButton = (open: boolean, m: XiMatch | undefined) => {
+	const n = xisPicked(m);
+	return open ? 'Hide line-ups' : n ? `Line-ups: ${n} of 2 picked` : 'Do the line-ups';
+};
+
+function XiRoundCard({ asked, comp, step, onPicked }: { asked: number | null; comp: number; step: (by: number) => void; onPicked: () => void }) {
+	const { round, saved } = useXiRound(true, asked, comp, onPicked);
+	const { shown, set } = useOpenXis();
 	if (!round) return <div className="stats-card" id="btm-xi"><div className="stats-label">Line-ups</div><div className="stats-note">Loading…</div></div>;
 	if (!round.ok) return <div className="stats-card" id="btm-xi"><div className="stats-label">Line-ups</div>
 		<div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div></div>;
 	const n = round.round ?? null;
 	const ms = round.matches || [];
 	const team = (id: number) => round.teams?.[String(id)] || `Team ${id}`;
-	const saved = (m: XiMatch, teamId: number, pick: XiPlayer[], formation: string | null) => {
-		setOpen(null);
-		onPicked();
-		setRound((x) => x && { ...x, matches: (x.matches || []).map((y) => y.id !== m.id ? y
-			: { ...y, sides: { ...(y.sides || {}), [teamId]: { ...(y.sides?.[teamId] || { model: null, started: null, mine: null, model_points: null }), pick, formation } } }) });
-	};
 	const score = xiRoundScore(ms);
 	return <div className="stats-card" id="btm-xi">
 		<div className="fpl-filters">
@@ -858,16 +897,45 @@ function XiRoundCard({ asked, comp, step, onPicked }: { asked: number | null; co
 			<div className="stats-note">Correct starters: you <b>{score.you}</b> · The Model <b>{score.model}</b>, over {score.xis} {score.xis === 1 ? 'XI' : 'XIs'}</div></div>}
 		<div className="stats-note">Pick the starting XI of any team you like: a point for each correct starter, against the model's XI. You can change an XI until 90 minutes before kick-off, when the model's is shown.</div>
 		<div className="btm-list">
-			{ms.length ? ms.map((m) => <div className="xi-match" key={m.id} data-fixture={m.id}>
-				<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
-				{[m.home, m.away].map((t) => <XiTeam key={t} m={m} teamId={t} name={team(t)} open={open === `${m.id}-${t}`}
-					onOpen={() => setOpen(open === `${m.id}-${t}` ? null : `${m.id}-${t}`)} onSaved={(p, f) => saved(m, t, p, f)} />)}
-			</div>) : <div className="stats-note">No {compName(comp)} matches listed for this round yet.</div>}
+			{ms.length ? ms.map((m) => {
+				const can = xiState(m, Date.now()) === 'open', open = can && !!shown[m.id];
+				return <div className="xi-match" key={m.id} data-fixture={m.id}>
+					<div className="xi-match-head">
+						<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
+						{can && <button type="button" className="filter-chip xi-open" aria-expanded={open} aria-label={`${team(m.home)} v ${team(m.away)}: ${xiButton(open, m)}`} onClick={(e) => {
+							set(m.id, !open);
+							// a phone: the match to the top, so both pitches are on the screen
+							const box = e.currentTarget.closest('.xi-match');
+							if (!open && matchMedia(NARROW).matches) requestAnimationFrame(() => box?.scrollIntoView({ block: 'start' }));
+						}}>{xiButton(open, m)}</button>}
+					</div>
+					<XiTeams m={m} team={team} drawn={can && m.id in shown} open={open} saved={saved} />
+				</div>;
+			}) : <div className="stats-note">No {compName(comp)} matches listed for this round yet.</div>}
 		</div>
 	</div>;
 }
 
-function XiTeam({ m, teamId, name, open, onOpen, onSaved }: { m: XiMatch; teamId: number; name: string; open: boolean; onOpen: () => void; onSaved: (p: XiPlayer[], formation: string | null) => void }) {
+// A match's two teams, side by side; while picking, a pitch for each, both on the screen at once
+// (owner, 2026-12-23), on a phone too
+function XiTeams({ m, team, drawn, open, saved }: { m: XiMatch; team: (id: number) => string; drawn: boolean; open: boolean; saved: XiSaved }) {
+	return <div className={`xi-teams${open ? ' open' : ''}`}>
+		{[m.home, m.away].map((t) => <XiTeam key={t} m={m} teamId={t} name={team(t)} drawn={drawn} open={open} onSaved={(p, f) => saved(m.id, t, p, f)} />)}
+	</div>;
+}
+
+// The same two pitches under a match on Scores
+function ScoreXis({ id, round, team, open, saved }: { id: number; round: XiRound | null; team: (id: number) => string; open: boolean; saved: XiSaved }) {
+	const m = round?.matches?.find((x) => x.id === id);
+	return <div className="btm-xis" data-xis={id} hidden={!open}>
+		{!round ? <div className="stats-note">Loading the line-ups…</div>
+			: !round.ok ? <div className="stats-note mt-warn" role="alert">{round.error || UNREACHABLE}</div>
+			: !m ? <div className="stats-note">No line-ups to pick for this match yet.</div>
+			: <XiTeams m={m} team={team} drawn={xiState(m, Date.now()) === 'open'} open={xiState(m, Date.now()) === 'open'} saved={saved} />}
+	</div>;
+}
+
+function XiTeam({ m, teamId, name, drawn, open, onSaved }: { m: XiMatch; teamId: number; name: string; drawn: boolean; open: boolean; onSaved: (p: XiPlayer[], formation: string | null) => void }) {
 	const side: XiSide = m.sides?.[teamId] || { pick: null, model: null, started: null, mine: null, model_points: null };
 	const state = xiState(m, Date.now());
 	const started = new Set(side.started || []);
@@ -877,16 +945,15 @@ function XiTeam({ m, teamId, name, open, onOpen, onSaved }: { m: XiMatch; teamId
 			{nm}{side.started && <span className="sr-only">{started.has(id) ? ' (started)' : ' (did not start)'}</span>}</li>)}</ol>
 			: <div className="stats-note">{cls === 'xi-mine' ? 'No XI picked' : 'Shown 90 minutes before kick-off'}</div>}
 	</div>;
-	return <div className={`xi-team${open ? " open" : ""}`} data-team={teamId}>
+	return <div className="xi-team" data-team={teamId}>
 		<div className="xi-head">
 			<div className="btm-side"><Crest id={teamId} name={name} href={pageHref('club', teamId)} />
 				<span title={name}><span className="nm-full">{name}</span><span className="nm-short">{CLUB_SHORT[teamId] || name}</span></span></div>
-			{state === 'open' && <button type="button" className="filter-chip xi-open" aria-expanded={open} onClick={onOpen}>{side.pick ? 'Change XI' : 'Pick XI'}</button>}
-			{state === 'open' && side.pick && <span className="btm-pts p1">Picked</span>}
+			{state === 'open' && !open && side.pick && <span className="btm-pts p1">Picked</span>}
 			{state === 'done' && side.mine != null && side.model_points != null && <span className="btm-line"><b>{xiVerdict(side.mine, side.model_points)}</b></span>}
 			{state === 'off' && <span className="btm-when">Postponed</span>}
 		</div>
-		{open && state === 'open' && <XiPicker fixture={m.id} teamId={teamId} name={name} saved={(side.pick || []).map((p) => p[0])} savedFormation={side.formation ?? null} onSaved={onSaved} />}
+		{drawn && state === 'open' && <div hidden={!open}><XiPicker fixture={m.id} teamId={teamId} name={name} saved={(side.pick || []).map((p) => p[0])} savedFormation={side.formation ?? null} onSaved={onSaved} /></div>}
 		{state !== 'open' && (side.pick || side.model) && <div className="xi-cols">
 			{side.pick && side.formation ? <XiBoard xi={side.pick} formation={side.formation} started={side.started} label="Your XI" /> : list('Your XI', side.pick, 'xi-mine')}
 			{list("The model's XI", side.model, 'xi-model')}</div>}

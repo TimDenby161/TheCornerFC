@@ -8,3 +8,7 @@ try {
 try {
   if (Number(localStorage.getItem("fc.bannerHiddenUntil")) > Date.now()) document.documentElement.dataset.noBanner = "1";
 } catch { /* storage blocked: the banner shows */ }
+// The predicted XIs email box, put away for good by its ×
+try {
+  if (localStorage.getItem("fc.xiEmailHidden") === "1") document.documentElement.dataset.noXiEmail = "1";
+} catch { /* storage blocked: the box shows */ }

@@ -37,6 +37,12 @@
 		try { localStorage.setItem('fc.bannerHiddenUntil', String(Date.now() + 12 * 3600e3)); } catch { /* hidden for this page only */ }
 	}));
 
+	// The predicted XIs email box's ×: put away on every page, for good on this device (theme.js)
+	document.querySelectorAll('[data-xi-email-close]').forEach((b) => b.addEventListener('click', () => {
+		document.documentElement.dataset.noXiEmail = '1';
+		try { localStorage.setItem('fc.xiEmailHidden', '1'); } catch { /* hidden for this page only */ }
+	}));
+
 	// The time zone cookie: the browser's own zone, or "off" for a visitor who chose UK time (then
 	// only the choice is kept). The server writes days and times in it.
 	const keepZone = (value) => {
