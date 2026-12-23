@@ -525,10 +525,17 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .cpl-say .say-line b { font-size: clamp(52px, 15.5vw, 112px); }
 .cpl-stars { list-style: none; padding: 12px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 640px; }
 .cpl-stars li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 6px; min-width: 0; padding: 8px; background: var(--chip-bg); }
-.cpl-do { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--good-text); }
+.cpl-do { white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--good-text); }
 .cpl-stars .club-logo { width: 22px; height: 22px; }
 .cpl-who { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
-.cpl-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cpl-who > span:last-child { min-width: 0; font-stretch: 76%; line-height: 1.15; overflow-wrap: anywhere; }   /* the whole name, on two lines if it must */
+@media (max-width: 360px) {
+  .cpl-stars { gap: 6px; }
+  .cpl-stars li { padding: 8px 5px; column-gap: 2px; }
+  .cpl-stars .club-logo { width: 18px; height: 18px; }
+  .cpl-stars .rel-chip { min-width: 0; padding: 1px 5px; }
+  .cpl-who { gap: 4px; font-size: 13px; }
+}
 .cpl-pick { margin: 14px 0 0; }
 @media (max-width: 480px) { .panel > .cpl-say:first-child { margin-top: -10px; } }   /* against the bar, no strip of page over it */
 
