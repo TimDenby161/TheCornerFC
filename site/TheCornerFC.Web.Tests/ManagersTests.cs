@@ -66,6 +66,22 @@ public class ManagersTests
         Assert.NotNull(rows["Bih"].NationFlag);
     }
 
+    [Theory]
+    [InlineData("abd1f5", "f7f7f7", "abd1f5", "111111")]    // too alike: black initials
+    [InlineData("ffffff", "ffffff", "ffffff", "111111")]
+    [InlineData("e41e2c", "ffffff", "e41e2c", "ffffff")]    // reads: left alone
+    [InlineData("ff0000", "ffffff", null, "ffffff")]        // a near miss keeps its white on a deeper red
+    [InlineData("ffffff", "ff0000", "ffffff", null)]
+    [InlineData("4596d9", "ffffff", null, "ffffff")]
+    [InlineData("777777", "777777", null, null)]
+    public void A_chips_initials_always_read_on_its_shirt(string shirt, string number, string? shirtNow, string? numberNow)
+    {
+        var pair = KitsDoc.Readable(shirt, number);
+        Assert.True(KitsDoc.Contrast(pair[0], pair[1]) >= 4.5);
+        if (shirtNow is not null) Assert.Equal(shirtNow, pair[0]);
+        if (numberNow is not null) Assert.Equal(numberNow, pair[1]);
+    }
+
     [Fact]
     public void A_club_chip_takes_its_kit_colours_and_a_readable_number_where_none_is_given()
     {

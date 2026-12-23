@@ -106,7 +106,7 @@ public class ListPageTests
     {
         var (status, body) = await Get("/kits");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal("""{"157":"dc052d,ffffff","42":"ef0107,ffffff"}""", body);
+        Assert.Equal("""{"157":"dc052d,ffffff","42":"ea0006,ffffff"}""", body);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class ListPageTests
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<span class=\"pl-meta\">1 league · 1 cup · 2 clubs</span>", html);
         Assert.Contains("2 clubs · top rated Arsenal", html);
-        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\" href=\"/club/42\"", html);     // its clubs' chips in their kit colours
+        Assert.Contains(" kit\" data-kit=\"ea0006,ffffff\" href=\"/club/42\"", html);     // its clubs' chips in their kit colours
         Assert.Equal(HttpStatusCode.NotFound, (await Get("/country/Narnia")).Item1);
     }
 

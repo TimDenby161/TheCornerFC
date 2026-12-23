@@ -40,7 +40,7 @@ public class MatchPageTests
         Assert.Contains("<h1 class=\"app-title\">Arsenal v Chelsea</h1>", body);
         Assert.Contains("the model&#x27;s win, draw and loss chances", body);
         Assert.Contains("data-fixture=\"1001\"", body);
-        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\" href=\"/club/42\"", body);        // Arsenal's chip in its kit
+        Assert.Contains(" kit\" data-kit=\"ea0006,ffffff\" href=\"/club/42\"", body);        // Arsenal's chip in its kit
         Assert.Contains("data-open=\"1\"", body);
         Assert.Contains("<a href=\"/league/39\">Premier League</a>", body);
         Assert.Contains("Predicted line-ups", body);

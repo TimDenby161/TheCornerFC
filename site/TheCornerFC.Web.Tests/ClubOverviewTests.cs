@@ -75,7 +75,7 @@ public class ClubOverviewTests
             });
             return await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/club/42/planner");
         }
-        Assert.Contains(" kit\" data-kit=\"ef0107,ffffff\"", await Hero("null"));                        // its own file's colours
+        Assert.Contains(" kit\" data-kit=\"ea0006,ffffff\"", await Hero("null"));                        // its own file's colours
         Assert.Contains(" kit\" data-kit=\"fdb913,231f20\"", await Hero("""{"kits":{"42":["fdb913","231f20"]}}"""));
     }
 

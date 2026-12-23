@@ -6,7 +6,7 @@ namespace TheCornerFC.Web.Site;
 public static class NationKits
 {
     public static string[]? For(string? name) =>
-        name is not null && Kits.TryGetValue(name, out var k) ? [k.Shirt, k.Number] : null;
+        name is not null && Kits.TryGetValue(name, out var k) ? Data.KitsDoc.Readable(k.Shirt, k.Number) : null;
 
     static readonly Dictionary<string, (string Shirt, string Number)> Kits = new(StringComparer.OrdinalIgnoreCase)
     {

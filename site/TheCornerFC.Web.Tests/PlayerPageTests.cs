@@ -62,7 +62,7 @@ public class PlayerPageTests
         Assert.Contains("of 600 in Premier League", html);
         Assert.Contains("<span class=\"pos-chip-pos\">FB</span><span class=\"pos-chip-rank\">93</span>", html);
         Assert.Contains("Only 459 minutes so far", html);
-        Assert.Contains(" kit\" data-kit=\"6cabdd,ffffff\" href=\"/club/50\"", html);      // his club's chip in its kit
+        Assert.Contains(" kit\" data-kit=\"6cabdd,111111\" href=\"/club/50\"", html);      // his club's chip in its kit
     }
 
     [Fact]
