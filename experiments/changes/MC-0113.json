@@ -1,0 +1,30 @@
+{
+ "id": "MC-0113",
+ "registration": {
+  "recorded": "2026-12-23",
+  "retrospective": false,
+  "date": "2026-12-23",
+  "title": "Fantasy points use the line-up model's chance of starting as well",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "experiment",
+  "what": "Each player's chance of starting in the fantasy model is blended, on the logit scale, with the line-up model's chance; the weight is chosen on validation.",
+  "why": "Playing time holds most of the points error a better model could remove, and the two models read different signs of who starts.",
+  "how": "experiments/fantasy_lineup_start/DESIGN.md: fantasy v1.2's form fitted on 2021-07 to 2023-06, line-up weights as in production; weight chosen on 2023/24; test 2024-07 to 2026-09 read once.",
+  "hypothesis": "The blend predicts minutes better than the fantasy model alone, by squared error, with points no worse.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "experiments/fantasy_lineup_start/run.py: on test, the squared error of expected minutes lower with its 95% round-clustered interval wholly below zero, and the squared error of expected points no worse.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/fantasy_lineup_start",
+   "model_version": null
+  }
+ },
+ "events": []
+}
