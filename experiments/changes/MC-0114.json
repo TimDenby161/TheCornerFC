@@ -1,0 +1,30 @@
+{
+ "id": "MC-0114",
+ "registration": {
+  "recorded": "2026-12-23",
+  "retrospective": false,
+  "date": "2026-12-23",
+  "title": "Fantasy playing time with the line-up model, on live gameweeks",
+  "component": "Fantasy points",
+  "model": "fantasy",
+  "kind": "experiment",
+  "what": "MC-0113's blend (weight 0.75) worked out from the fantasy v1.7 and line-up forecasts already stored before each gameweek's deadline, and scored on rounds from 26 December 2026.",
+  "why": "MC-0113 passed on past league matches, which cannot test team news or the line-up model's view of cups and Europe.",
+  "how": "P22, experiments/prospective/PROTOCOLS.md; evaluator fantasy_p22.py. Nothing new is stored and the site does not change.",
+  "hypothesis": "The blend predicts minutes better than fantasy v1.7 on live rounds, with points no worse.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "P22: at 8 Premier League rounds, blend minus v1.7 squared error of expected minutes with its 95% round-bootstrap interval below zero, and squared error of points no worse.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/prospective",
+   "model_version": null
+  }
+ },
+ "events": []
+}

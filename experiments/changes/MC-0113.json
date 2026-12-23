@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-23",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Squared error of expected minutes, Premier League player-matches 2024-07 to 2026-09: line-up model's chance of starting blended in at 0.75 (chosen on 2023/24) against the fantasy model alone, identical player-matches",
+   "metric": "mse",
+   "delta": -21.567110599406348,
+   "n": 41167,
+   "baseline": 627.9122367774235,
+   "after": 606.345126178017,
+   "interval": [
+    -25.427407280060926,
+    -18.045365972970423
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: minutes squared error 3.4% better, interval clear of zero; points squared error 0.6% better. Average miss in points 1.245 to 1.233 over everyone, but 2.069 to 2.080 (slightly worse) for players who played an hour. League matches only; late team news not tested.",
+   "source": "experiments/fantasy_lineup_start/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
