@@ -133,7 +133,7 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   secret word through `social_doc`), never with a price. The third (owner's decision 2026-12-13):
   Who starts (`/fantasy/starts`; on Predicted line-ups' pitches since
   2026-12-14, `/who-starts` redirects there): each player's chance of starting and of playing
-  an hour, expected minutes and points from `fpl_predictions`, for signed-in accounts (every
+  an hour, expected minutes, goals, assists (owner, 2026-12-23) and points from `fpl_predictions`, for signed-in accounts (every
   figure for subscribers, the top three for free accounts, the list kept whole), asked for by the
   browser, never written into a page, without prices or FPL's name. The fourth (owner's decision 2026-12-13):
   My team on the FPL and Fantasy points pages: any signed-in visitor gives their FPL team ID (kept

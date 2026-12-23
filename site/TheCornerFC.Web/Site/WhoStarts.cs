@@ -6,7 +6,7 @@ namespace TheCornerFC.Web.Site;
 // Who starts (owner 2026-12-13: FC becomes a fantasy team helper; one page with Predicted line-ups
 // since 2026-12-14, under its pitches): every Premier League
 // player's chance of starting and of playing 60 minutes or more in the next round, with expected
-// minutes and points, from the fantasy model (fpl_predictions, the owner's decision). Never written
+// minutes, goals, assists and points, from the fantasy model (fpl_predictions, the owner's decision). Never written
 // into a page: the visitor's browser
 // asks /fantasy/starts. Signed out: nothing. Signed in: every player in order, figures for the top
 // FreeRows only. Subscribers (or no paywall): every figure. No prices, FPL statuses or FPL positions go out here (those stay free on
@@ -19,7 +19,8 @@ public static class WhoStarts
 
     public sealed record Row(string Name, string Team, string Short, string Opponent, bool Home, string Position,
                              double? Start, double? Sixty, int? Minutes, double? Points, string? News,
-                             int? Pid = null, int? TeamId = null);
+                             int? Pid = null, int? TeamId = null,
+                             double? Goals = null, double? Assists = null);
     public sealed record Answer(bool Ok, int? Round, string? Kickoff, bool Entitled, int Total, List<Row> Rows);
 
     // The rows for the first round in the document, best expected points first; a player with two
@@ -49,7 +50,8 @@ public static class WhoStarts
                                  TeamName(teams, opp, 0), c[cf["home"]].ValueKind == JsonValueKind.True,
                                  Str(p, f, "position") ?? "", Num(c, cf, "p_start"), Num(c, cf, "p60"),
                                  Int(c, cf, "minutes"), Num(c, cf, "xp"), News(p, f),
-                                 Int(p, f, "player"), int.TryParse(team, out var tid) ? tid : null));
+                                 Int(p, f, "player"), int.TryParse(team, out var tid) ? tid : null,
+                                 Num(c, cf, "goals"), Num(c, cf, "assists")));
             }
         }
         rows.Sort((a, b) => (b.Points ?? 0).CompareTo(a.Points ?? 0));
@@ -59,7 +61,7 @@ public static class WhoStarts
     // A free account's list: every player in the subscriber's order (the paywall rule: never reorder
     // or drop a locked list), the figures kept for the first FreeRows only
     public static List<Row> Locked(List<Row> rows) =>
-        rows.Select((r, i) => i < FreeRows ? r : r with { Start = null, Sixty = null, Minutes = null, Points = null, News = null }).ToList();
+        rows.Select((r, i) => i < FreeRows ? r : r with { Start = null, Sixty = null, Minutes = null, Points = null, News = null, Goals = null, Assists = null }).ToList();
 
     static Dictionary<string, int> Index(JsonElement doc, string key) =>
         doc.TryGetProperty(key, out var names)

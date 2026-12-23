@@ -10,7 +10,7 @@
 @functions {
     // Each predicted eleven on the smaller pitch, a row for each line. The server draws each
     // player's Ability and name (the line-up is the model's own); the browser asks /fantasy/starts and adds each player's
-    // chance of starting (XiStarts.tsx). Fantasy figures are never
+    // chance of starting, or his expected goals or assists (XiStarts.tsx). Fantasy figures are never
     // written here.
     async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side, int rows)
     {
@@ -91,6 +91,13 @@
         <div class="stats-card plx-intro">
             <p class="plx-record"><b>@r.Average of 11</b> Premier League starters named correctly on average over the last @TheCornerFC.Web.Site.PredictedLineups.RecordDays days, across @r.LineUps line-ups, with 9 or more right in @r.NineOrMore. Every prediction is saved before kick-off: <a href="/lineups?c=39">see the line-up record</a>.</p>
         </div>
+    }
+
+    @* What the figure under each name is: his chance of starting, his goals or his assists (owner
+       2026-12-23). Beside the last round's score, and stays in view down the matches (XiFigure.tsx) *@
+    @if (Model.Subscriber && Model.Matches.Any(m => !m.Started && (m.Home.Xi is not null || m.Away.Xi is not null)))
+    {
+        <div class="plx-figure" data-island="xi-figure"><script type="application/json">{}</script></div>
     }
 
     @if (Model.Last is { } last)

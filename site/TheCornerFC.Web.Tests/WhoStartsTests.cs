@@ -27,6 +27,7 @@ public class WhoStartsTests
         var h = rows[0];
         Assert.Equal(("Manchester City", "MCI", "Hull City", true), (h.Team, h.Short, h.Opponent, h.Home));
         Assert.Equal((0.93, 0.88, 77, 6.53), (h.Start, h.Sixty, h.Minutes, h.Points));
+        Assert.Equal((0.8, 0.1), (h.Goals, h.Assists));
         Assert.Equal("DOUBTFUL", rows[2].News);
         Assert.Equal((1, 50), (h.Pid, h.TeamId));      // to match the predicted elevens' players and clubs
     }
@@ -41,10 +42,10 @@ public class WhoStartsTests
     [Fact]
     public void A_free_account_keeps_every_player_in_order_with_figures_for_the_top_three()
     {
-        var rows = Enumerable.Range(1, 5).Select(i => new WhoStarts.Row($"P{i}", "T", "T", "O", true, "M", 0.9, 0.8, 80, 6 - i, "x")).ToList();
+        var rows = Enumerable.Range(1, 5).Select(i => new WhoStarts.Row($"P{i}", "T", "T", "O", true, "M", 0.9, 0.8, 80, 6 - i, "x", Goals: 0.3, Assists: 0.2)).ToList();
         var locked = WhoStarts.Locked(rows);
         Assert.Equal(rows.Select(r => r.Name), locked.Select(r => r.Name));
         Assert.All(locked.Take(WhoStarts.FreeRows), r => Assert.NotNull(r.Start));
-        Assert.All(locked.Skip(WhoStarts.FreeRows), r => Assert.True(r is { Start: null, Sixty: null, Minutes: null, Points: null, News: null }));
+        Assert.All(locked.Skip(WhoStarts.FreeRows), r => Assert.True(r is { Start: null, Sixty: null, Minutes: null, Points: null, News: null, Goals: null, Assists: null }));
     }
 }
