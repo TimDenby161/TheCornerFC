@@ -52,6 +52,37 @@ export function useFrozenColumns() {
 	}, []);
 }
 
+// A choice on a fantasy page (its tab, filters, gameweek) kept for this tab's visit, so a player's
+// page's Back link (site.js) returns to the page as it was left
+export function useKept<T>(key: string, initial: T): [T, (v: T | ((x: T) => T)) => void] {
+	const [v, setV] = useState<T>(() => {
+		try { const s = sessionStorage.getItem(`fc.kept:${key}`); return s === null ? initial : JSON.parse(s) as T; } catch { return initial; }
+	});
+	useEffect(() => { try { sessionStorage.setItem(`fc.kept:${key}`, JSON.stringify(v)); } catch { /* kept until the page closes */ } }, [key, v]);
+	return [v, setV];
+}
+
+// Where the page and its tables were scrolled to (the site scrolls #main, not the window; an app
+// page's tables scroll themselves), noted on leaving and put back once the page has drawn (ready)
+const scrollBoxes = () => [document.getElementById('main'), ...document.querySelectorAll<HTMLElement>('.fx-pane[data-on] .fpl-scroll')];
+export function useKeptScroll(key: string, ready: boolean) {
+	const done = useRef(false);
+	useEffect(() => {
+		const save = () => { try { sessionStorage.setItem(`fc.scroll:${key}`, JSON.stringify(scrollBoxes().map((b) => b?.scrollTop ?? 0))); } catch { /* not kept */ } };
+		addEventListener('pagehide', save);
+		return () => removeEventListener('pagehide', save);
+	}, [key]);
+	useEffect(() => {
+		if (!ready || done.current) return;
+		done.current = true;
+		let tops: number[] = [];
+		try { tops = JSON.parse(sessionStorage.getItem(`fc.scroll:${key}`) || '[]') as number[]; } catch { return; }
+		requestAnimationFrame(() => {
+			scrollBoxes().forEach((b, i) => { if (b && tops[i]) b.scrollTop = tops[i]; });
+		});
+	}, [key, ready]);
+}
+
 // "Sat 10 Oct", in the browser's own zone, as the Svelte pages write a gameweek's day
 export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 

@@ -10,7 +10,10 @@ The live site is the C# app in `site/` (since 2026-10-20). `web/` was the Svelte
 (retired 2026-11-05); it stays as the source of the stylesheets, icons, text pages, `tabInfo.json`, `names.json` and the
 logic in `web/src/lib` that the React parts import, so a change there changes the C# site too.
 
-- No back buttons on any page. Navigation is the menu and the browser.
+- No back buttons, with one exception (owner, 2026-12-23): a player's and a club's page show
+  "← <page>" when reached from another page here (`[data-back]`, `Assets/site.js`). Pages that link
+  to them keep their choices for the visit (`useKept` in `FantasyParts.tsx`) so Back lands where
+  the visitor was.
 - Logic goes in tested `Site/*.cs` (or `web/src/lib/*.ts` when a React part needs it); database
   reads go through `Data/Database.cs`; Razor pages stay thin.
 - React only where it earns it (the sign-in box, filters with sliders, the match card's panels,

@@ -87,6 +87,38 @@
 		}
 	}).observe(document.body, { childList: true, subtree: true });
 
+	// Every page notes its own name for this tab's visit, so a page reached from it can say "← EFL Fantasy"
+	const pageName = (document.title.split(' · ')[0] || '').trim();
+	try { if (pageName) sessionStorage.setItem(`fc.name:${location.pathname}${location.search}`, pageName); } catch { /* no name kept */ }
+
+	// A player's or club's page: a Back link to the page on this site that led here (the EFL Fantasy
+	// list, a league table), kept while moving between the page's own tabs. Straight after the click
+	// it steps back in the browser's history, so the page before comes back as it was left.
+	const back = document.querySelector('[data-back]');
+	if (back) {
+		const here = back.dataset.back, key = `fc.back:${here}`;
+		const inside = (u) => u.pathname === here || u.pathname.startsWith(`${here}/`);
+		let from = '', direct = false;
+		try {
+			const r = document.referrer ? new URL(document.referrer) : null;
+			if (r && r.origin === location.origin && !inside(r)) { from = r.pathname + r.search; direct = true; sessionStorage.setItem(key, from); }
+			else if (r && r.origin === location.origin) from = sessionStorage.getItem(key) || '';
+			else sessionStorage.removeItem(key);
+		} catch { /* storage blocked: only straight after the click */ }
+		if (from && from !== location.pathname + location.search) {
+			let name = '';
+			try { name = sessionStorage.getItem(`fc.name:${from}`) || ''; } catch { /* plain Back */ }
+			if (name) back.textContent = `← ${name}`;
+			back.href = from;
+			back.hidden = false;
+			back.addEventListener('click', (e) => {
+				if (!direct || history.length < 2 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+				e.preventDefault();
+				history.back();
+			});
+		}
+	}
+
 	// A link shared from the old site (thecornerfc.com/#/club/42/matches) names its page after a #,
 	// which the server never sees: go to the same address here.
 	const old = /^#\/(clubs|players|leagues|nations|matches|stats|lineups|fpl|my-fpl-team|efl-fantasy|(?:club|player|league|country|nation)\/[^?#]+)(\?[^#]*)?$/.exec(location.hash);

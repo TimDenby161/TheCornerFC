@@ -7,7 +7,7 @@ import { codeOf, EFL_CLUB_PARTS, EFL_LEAGUE_SHORT, EFL_PARTS, EFL_SHOWN, eflClub
 	oppCode, partLines, predRows, signed, statusTag, teamOf, versus, type ClubCell, type EflView, type FantasyPlayer, type Gameweek, type PredDoc } from '../../../web/src/lib/fantasy.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { Crest } from './Crest.tsx';
-import { day, FantasyWho, OwnerGate, Pane, Scroll, Segments, useFrozenColumns } from './FantasyParts.tsx';
+import { day, FantasyWho, OwnerGate, Pane, Scroll, Segments, useFrozenColumns, useKept, useKeptScroll } from './FantasyParts.tsx';
 import { askKnown, useOwner, type Owner } from './owner.ts';
 
 const range = (g: Gameweek) => `${day(g.start + 'T12:00:00')} – ${day(g.end + 'T12:00:00')}`;
@@ -31,11 +31,13 @@ function Efl({ owner, d }: { owner: Owner; d: PredDoc }) {
 	const gws = d.gameweeks;
 	const next = useMemo(() => eflNext(gws, Date.now()), [gws]);
 	// gw: the gameweek on show, once the pager has moved it off the next one to start
-	const [v, setV] = useState<Omit<EflView, 'gw'>>({ pos: 'all', league: 'all', club: 'all', q: '', sort: 'xp', mode: 'gw' });
-	const [gwPicked, setGwPicked] = useState<number | null>(null);
-	const [all, setAll] = useState(false), [clubsAll, setClubsAll] = useState(false), [open, setOpen] = useState<number | null>(null);
+	// every choice is kept for this tab's visit, so Back from a player's page lands where you were
+	const [v, setV] = useKept<Omit<EflView, 'gw'>>('efl.view', { pos: 'all', league: 'all', club: 'all', q: '', sort: 'xp', mode: 'gw' });
+	const [gwPicked, setGwPicked] = useKept<number | null>('efl.gw', null);
+	const [all, setAll] = useKept('efl.all', false), [clubsAll, setClubsAll] = useKept('efl.clubsAll', false), [open, setOpen] = useState<number | null>(null);
 	// a phone shows one part at a time (the segments); a wider screen all of them
-	const [tab, setTab] = useState<'team' | 'players' | 'clubs' | 'about'>('team');
+	const [tab, setTab] = useKept<'team' | 'players' | 'clubs' | 'about'>('efl.tab', 'team');
+	useKeptScroll('efl', true);
 	const change = (c: Partial<EflView>) => { setV((x) => ({ ...x, ...c })); setAll(false); };
 	const gw = Math.max(0, Math.min(gwPicked ?? next, gws.length - 1));
 	const view = useMemo<EflView>(() => ({ ...v, gw }), [v, gw]);

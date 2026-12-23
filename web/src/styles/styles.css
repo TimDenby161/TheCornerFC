@@ -1216,6 +1216,10 @@
   table.leaderboard.players td.col-posrank .rel-chip { font-weight: 900; font-size: 12px; min-width: 34px; }
   .dim-text { color: var(--text-muted); font-style: italic; }
   /* Player page: header with his rank, sub-tabs, next match, stats, match log */
+  /* Back to the page on this site that led here (site.js shows it) */
+  .back-link { display: inline-flex; align-items: center; min-height: 32px; margin: -4px 0 4px; padding: 0 10px 0 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .back-link:hover, .back-link:focus-visible { color: var(--text-primary); text-decoration: underline; }
+  .back-link[hidden] { display: none; }
   .pl-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 12px; }
   .pl-hero h2 { margin: 0; font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; }
   .pl-hero-club { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; font-weight: 600; min-width: 0; }

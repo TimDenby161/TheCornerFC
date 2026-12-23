@@ -177,6 +177,17 @@ check('Clubs: DEF ranks by defence, the switch showing it', (await run(`document
 await run(`[...document.querySelectorAll('#clubs-view a')].find(a => a.textContent === 'OVR')?.click()`);
 await until(`location.search === '' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Current'`);
 check('Clubs: OVR goes back to the full table', (await run(`document.querySelectorAll('table.clubs thead th').length`)) === 9, await run('location.search'));
+// a club opened from Clubs shows "← Clubs", kept across its tabs, and it steps back to the list
+await run(`document.querySelector('table.clubs tbody .team-link')?.click()`);
+await until(`/^\\/club\\/\\d+$/.test(location.pathname) && !!document.querySelector('[data-back]')`);
+check('a club opened from Clubs shows a way back to it', await until(`(() => { const b = document.querySelector('[data-back]'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs' && /Clubs/.test(b.textContent); })()`, 3000), await run(`document.querySelector('[data-back]')?.outerHTML`));
+await run(`[...document.querySelectorAll('nav.page-tabs a')].find(a => /matches$/.test(a.getAttribute('href') || ''))?.click()`);
+await until(`/\\/matches$/.test(location.pathname)`);
+check('... still there on the club\'s other tabs', await until(`(() => { const b = document.querySelector('[data-back]'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs'; })()`, 3000));
+await run(`document.querySelector('[data-back]')?.click()`);
+check('... and it goes back to Clubs', await until(`location.pathname === '/clubs'`, 5000), await run('location.pathname'));
+await open('/club/42');
+check('a club opened straight from its address shows no back link', (await run(`document.querySelector('[data-back]')?.hidden`)) === true);
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
