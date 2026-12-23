@@ -5,6 +5,7 @@ in the ranks or predictions reads it. guide/player-qualities.md has the evidence
 Not in the feed, so never shown or guessed: pace, distance run, crosses, where a shot was taken
 from, and errors leading to goals.
 """
+import logging
 from bisect import bisect_left, bisect_right
 from collections import Counter, defaultdict
 from datetime import timedelta
@@ -13,6 +14,9 @@ from math import sqrt
 from .. import config
 from ..models.player_ratings import FINISHING_K, GOALS_PER_SHOT_ON, STATS, WINDOW_APPS, WINDOW_DAYS, XG_SCALE
 from ..models.positions import GROUPS
+
+# the export's one log, whichever module writes to it
+log = logging.getLogger("thecornerfc.publish.export")
 
 MIN_MINUTES = 900
 MIN_PEERS = 20
@@ -185,4 +189,5 @@ def player_traits(positions, apps, fixtures, now):
                 if c and abs(c[2]) >= (1 if q == "service" else CHANGE_T) and (q != "service" or "d_threat" in marks):
                     marks["d_" + q] = round(10 * c[2])
         out[player] = marks
+    log.info("Player qualities for %d of %d listed players", len(out), len(positions))
     return out
