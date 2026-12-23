@@ -5,6 +5,9 @@
     ViewData["Description"] = "National teams ranked by strength, from every men's international since 1872.";
 }
 <section class="panel" data-tab="nations" data-active="true">
+    <div id="nation-side">
+        <div class="side-stick">@await Html.PartialAsync("_FilterMenu", (Model.Menu, "nation-filters", "/nations", Model.Keep, "c"))</div>
+    </div>
     <div id="nations-body" data-column-tips data-fit-table="">
         @{
             const string scale = "100 points is about one goal a game on a neutral ground.";
@@ -18,10 +21,6 @@
                 ("change", "", "1 yr: how well it's playing at the minute, the change in Current Strength over the last 12 months. Green: up; red: down.", "1 yr"),
             ];
         }
-        <div class="filter-row u-mb10">
-            <a role="button" class="filter-chip" href="@Model.Address(c: "all")" aria-pressed="@(Model.Confed == "all" ? "true" : "false")">World</a>
-            @foreach (var c in NationsDoc.Confeds){<a role="button" class="filter-chip" href="@Model.Address(c: c)" aria-pressed="@(Model.Confed == c ? "true" : "false")">@c</a>}
-        </div>
         <div class="table-scroll"><table class="leaderboard clubs">
             <thead><tr>
                 <th data-tip="Position in this list, in the current sort order.">#</th>

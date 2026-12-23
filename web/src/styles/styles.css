@@ -2286,10 +2286,10 @@
   .age-slider input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--series-blue); outline-offset: 2px; }
   /* Wide screens: the panel becomes a column down the left of the page; the header drops the name row on this tab to fit a full league on one screen */
   @media (min-width: 1160px) {
-    section:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="bets"]) { position: relative; }
-    body:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="bets"]) main { padding-left: 250px; }
-    #table-side, #manager-side, #match-side, #stats-side, #lineup-side, #bet-side { position: absolute; top: 0; bottom: 0; right: calc(100% + 24px); width: 210px; }
-    :is(#table-side, #manager-side, #match-side, #stats-side, #lineup-side, #bet-side) .side-stick { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-right: 4px; }
+    section:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) { position: relative; }
+    body:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) main { padding-left: 250px; }
+    #table-side, #manager-side, #match-side, #stats-side, #lineup-side, #league-side, #nation-side, #bet-side { position: absolute; top: 0; bottom: 0; right: calc(100% + 24px); width: 210px; }
+    :is(#table-side, #manager-side, #match-side, #stats-side, #lineup-side, #league-side, #nation-side, #bet-side) .side-stick { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-right: 4px; }
     /* the league menu already sticks in the side column; only the date bar pins to the top */
     .match-bar { display: contents; }
     [data-tab="matches"] .secondary-filters { position: sticky; top: 0; z-index: 5; background: var(--page-plane);

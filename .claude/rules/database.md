@@ -15,7 +15,8 @@ paths:
   security). A function the site calls has fixed SQL and a pinned `search_path`.
 - **Fantasy game data is owner-only**: anything derived from FPL or Fantasy EFL goes only where
   the owner's sign-in can read it (`fpl_owner_data`). One exception (2026-11-23): the
-  `fpl_predictions` document for any signed-in, non-anonymous account (`fantasy_points_doc`).
+  `fpl_predictions` document (`fantasy_points_doc`), for signed-in accounts then and for everyone
+  since the owner's decision of 2026-12-23.
   A second (2026-12-10): fantasy top tens without prices in `social_docs`, for the posts, read
   through `social_doc(secret word)`.
 - **No added cost** (`guide/costs.md`): say what a change adds in storage, Disk IO and egress

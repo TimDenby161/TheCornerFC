@@ -15,6 +15,10 @@ public sealed partial class NationsModel(Database db) : PageModel
     public string Confed { get; private set; } = "all";
     public NationsDoc Doc { get; private set; } = null!;
     public List<Row> Rows { get; private set; } = [];
+    public FilterMenuModel Menu { get; private set; } = null!;
+    public Dictionary<string, string> Keep => Sort == Sorts[0] ? [] : new() { ["sort"] = Sort };
+    // each confederation by its part of the world, as the other lists' menus name them
+    static readonly Dictionary<string, string> Parts = new() { ["UEFA"] = "Europe", ["CONMEBOL"] = "South America", ["CONCACAF"] = "North America", ["CAF"] = "Africa", ["AFC"] = "Asia", ["OFC"] = "Oceania" };
 
     public sealed record Row(string Name, string? Page, string? Flag, string? Confed, int Current, int Tier, int? Change, string Tip,
         int? Attack, int AttackTier, int? Defence, int DefenceTier, int? Style);
@@ -30,6 +34,8 @@ public sealed partial class NationsModel(Database db) : PageModel
         Sort = Sorts.Contains(asked) ? asked : Sorts[0];
         var c = Request.Query["c"].ToString();
         Confed = NationsDoc.Confeds.Contains(c) ? c : "all";
+        Menu = ClubTable.FlatMenu(Confed, [("all", "World", "Every nation", d.Nations.Count()),
+            .. NationsDoc.Confeds.Select(k => (k, Parts[k], $"{Parts[k]} ({k})", d.Nations.Count(n => n.Confed == k)))]);
         var worldRank = d.Nations.OrderByDescending(n => n.Current).Select((n, i) => (n.Name, i + 1)).ToDictionary(x => x.Name, x => x.Item2);
         // the colours compare each figure with every nation's
         List<double> Every(Func<NationsDoc.Nation, double?> f) => d.Nations.Select(f).OfType<double>().ToList();

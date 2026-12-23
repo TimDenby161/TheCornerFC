@@ -8,6 +8,8 @@ namespace TheCornerFC.Web.Pages;
 public sealed class ClubPlannerModel(Database db) : PageModel
 {
     public int[] Saved { get; private set; } = [];
+    // the highest-ranked players, as Home lists them (the same kept answer): what a plan could sign
+    public List<Home.PlayerRow>? Stars { get; private set; }
 
     public int? Preferred { get; private set; }
     public string? Account { get; private set; }
@@ -15,7 +17,7 @@ public sealed class ClubPlannerModel(Database db) : PageModel
     public async Task<IActionResult> OnGetAsync(bool change = false)
     {
         var visitor = Visitor.Of(HttpContext);
-        if (visitor.Token is not { } token) return Page();
+        if (visitor.Token is not { } token) { await Load(); return Page(); }
         Response.Headers.CacheControl = "private, no-store";
         Account = visitor.UserId;
         Preferred = await db.PlannerClub(token, HttpContext.RequestAborted);
@@ -26,7 +28,10 @@ public sealed class ClubPlannerModel(Database db) : PageModel
             var club = Preferred is int id && clubs.Contains(id) ? id : Saved.FirstOrDefault(clubs.Contains);
             if (club > 0) return Redirect($"/club/{club}/planner");
         }
+        await Load();
         return Page();
+
+        async Task Load() => Stars = (await Home.Players(db, await db.KeptDoc<SiteDoc>("site")))?.Take(3).ToList();
     }
 
     public async Task<IActionResult> OnGetTargetsAsync(string? ids)

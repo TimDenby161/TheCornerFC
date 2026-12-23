@@ -27,6 +27,7 @@ public static class Home
         try { return await t; }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { return null; }
     }
+    public static Task<LiveDoc?> LineupDoc(Database db) => Quiet(db.KeptDoc<LiveDoc>("lineups", TimeSpan.FromMinutes(5)));
     static List<Club> Strongest(List<Club> all) => all.OrderByDescending(x => x.Current).ToList();
 
     public sealed record ClubRow(int Team, string Name, string Comp, int Current, int? Form);

@@ -58,17 +58,16 @@ async function loadOwner(signedIn: boolean) {
 	remember(true);
 }
 
-// The Fantasy points page's data (T-104): the same predictions, for any signed-in account, from
+// The Fantasy points page's data (T-104): the same predictions, for anyone since 2026-12-23, from
 // /fantasy/points. Fills `fpl` and `points`, never `status`: it says nothing about being the owner.
 let pointsAsked = false;
-export function usePoints(email: string | null): Owner {
-	useEffect(() => { void loadPoints(!!email); }, [email]);
+export function usePoints(): Owner {
+	useEffect(() => { void loadPoints(); }, []);
 	return useSyncExternalStore(watch, () => owner);
 }
-async function loadPoints(signedIn: boolean) {
+async function loadPoints() {
 	if (pointsAsked) return;
 	pointsAsked = true;
-	if (!signedIn) { set({ points: 'no' }); return; }
 	set({ points: 'busy' });
 	let d: { ok: boolean; error?: string; doc?: PredDoc | null };
 	try {
@@ -84,7 +83,7 @@ async function loadPoints(signedIn: boolean) {
 // An unlocked match can reuse the same document as its fantasy page.
 export function useMatchForecast(source?: 'fpl' | 'efl') {
 	useEffect(() => {
-		if (source === 'fpl') void loadPoints(true);
+		if (source === 'fpl') void loadPoints();
 		if (source === 'efl') void loadOwner(true);
 	}, [source]);
 	const data = useSyncExternalStore(watch, () => owner);

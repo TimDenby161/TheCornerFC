@@ -149,7 +149,9 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   (`/fantasy/team`, `Site/FplTeam.cs`: squad, selling prices, bank, free transfers, chips), the browser
   plans it against `fantasy_points_doc`; never written into a page, without FPL's name. Its Past transfers (`/fantasy/transfers`, `Site/FplHistory.cs`, owner's request
   2026-12-23) scores them on FPL's points the same way, and TheCorner FC's own team is refused to anyone but the owner. The lock
-  ("I've made these transfers") stays the owner's.
+  ("I've made these transfers") stays the owner's. The seventh (owner's decision 2026-12-23): Fantasy points and the
+  Transfer planner, with My team, are open to signed-out visitors too, on the same terms: asked for by
+  the browser through `Site/FantasyDoor.cs`, never written into a page, without FPL's name, and TheCorner FC's own team refused.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.
 - **A signed-in visitor's requests** go through `AskAs(token, ...)` with their own token, never

@@ -255,7 +255,8 @@
 		}
 		const view = document.getElementById('shortlist');
 		view.hidden = false;
-		view.textContent = '★ My shortlist · ' + saved.size;
+		view.textContent = '★ ' + saved.size;
+		view.setAttribute('aria-label', 'My shortlist: ' + saved.size);
 		view.title = 'Show all players starred in this browser';
 	}
 	if (tools) {
@@ -274,7 +275,7 @@
 		addEventListener('storage', (e) => { if (e.key === storageKey || !e.key) readSaved(); });
 		section.addEventListener('click', (e) => {
 			const star = e.target.closest('[data-save]');
-			const link = e.target.closest('#scout-summary a');
+			const link = e.target.closest('#scout-summary a, #scout-picks a');
 			if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
 				e.preventDefault();
 				swapTo(link.href, { history: 'push' });

@@ -152,6 +152,12 @@ public class ListPageTests
         var (status, html) = await Get("/leagues");
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.True(html.IndexOf(">Bundesliga</a>", StringComparison.Ordinal) < html.IndexOf(">Premier League</a>", StringComparison.Ordinal));
+        // the same menu as the other lists, by continent; an unknown one is every league
+        Assert.Contains("id=\"league-filters\"", html);
+        Assert.Contains(">Premier League</a>", (await Get("/leagues?c=Europe")).Item2);
+        Assert.Contains("name=\"sort\" value=\"lt\"", (await Get("/leagues?c=Europe&sort=lt")).Item2);
+        Assert.Contains(">Premier League</a>", (await Get("/leagues?c=Nowhere")).Item2);
+        Assert.DoesNotContain(">Premier League</a>", (await Get("/leagues?c=Africa")).Item2);
     }
 
     [Fact]

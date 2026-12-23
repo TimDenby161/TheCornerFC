@@ -1,7 +1,7 @@
 @page "/transfer-planner"
 @using System.Text.Json
 @{
-    // The transfer planner (MyTeamPage.tsx), free for any signed-in account (owner's decision 2026-12-13).
+    // The transfer planner (MyTeamPage.tsx), free for anyone, signed in or not (owner's decisions 2026-12-13 and 2026-12-23).
     // Its data is never written here: the browser asks for the team (/fantasy/team, or the owner's own
     // through /fantasy/data) and the points (/fantasy/points). Drawn here is only what anyone sees first.
     ViewData["Title"] = "Transfer planner · The Corner FC";
@@ -12,18 +12,9 @@
 <section class="panel" data-tab="myteam" data-active="true">
     <div data-island="myteam"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = visitor.Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
         <div id="myteam-body"><div class="stats-card">
-            @if (visitor.SignedIn)
-            {
-                <div class="stats-note">Loading…</div>
-            }
-            else
-            {
-                <div class="stats-label">Transfer planner</div>
-                <p class="fpl-text">Type your fantasy team ID and get the best transfers for up to ten gameweeks ahead, your line-up and captain,
-                    and the week to play each chip, from our expected points for every Premier League player.</p>
-                <div class="mt-lock"><a role="button" class="mt-btn owner-signin" href="/account?view=signin">Sign up free</a></div>
-                <div class="stats-note">Free with an account. Already have one? The same button signs you in.</div>
-            }
+            <h1 class="mt-hook">Who to buy. <em>Who to sell.</em></h1>
+            <p class="mt-hook-sub">Your best transfers, captain and chips, up to 10 gameweeks ahead.</p>
+            <div class="stats-note">Loading…</div>
         </div></div>
     </div>
 </section>

@@ -130,8 +130,8 @@ public class PlayTests
         {
             var html = await (await Client(site).SendAsync(Ask(HttpMethod.Get, path, signedIn: false))).Content.ReadAsStringAsync();
             Assert.Contains($"data-island=\"{island}\"", html);
-            Assert.Contains("href=\"/account?view=signin\"", html);
-            if (island == "fantasy-points") Assert.Contains("Free with an account", html);
+            if (island == "btm") Assert.Contains("href=\"/account?view=signin\"", html);
+            Assert.DoesNotContain("Secret Player", html);
             var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, path));
             Assert.True(signedIn.Headers.CacheControl is { Private: true, NoStore: true });
             Assert.Contains("Loading…", await signedIn.Content.ReadAsStringAsync());
@@ -188,11 +188,43 @@ public class PlayTests
         at = "2026-11-24T01:00:00+00:00";
         Assert.Contains(at, await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/fantasy/points"))).Content.ReadAsStringAsync());
         Assert.Equal(2, site.Handler.Sent.Count(x => Fn(x) == "fantasy_points_doc"));
-        // signed out: refused, and the database isn't asked
-        var outside = await Client(site).SendAsync(Ask(HttpMethod.Get, "/fantasy/points", signedIn: false));
-        Assert.Equal(HttpStatusCode.Unauthorized, outside.StatusCode);
-        Assert.DoesNotContain("Secret", await outside.Content.ReadAsStringAsync());
-        Assert.Equal(3, site.Handler.Sent.Count(x => Fn(x) == "fantasy_points_stamp"));
+        // signed out (owner, 2026-12-23): the same copy, the stamp asked once between them with no sign-in
+        for (var i = 0; i < 3; i++)
+        {
+            var outside = await Client(site).SendAsync(Ask(HttpMethod.Get, "/fantasy/points", signedIn: false));
+            Assert.True(outside.Headers.CacheControl is { Private: true, NoStore: true });
+            Assert.Contains("Secret Player", await outside.Content.ReadAsStringAsync());
+        }
+        Assert.Single(site.Handler.Sent, x => Fn(x) == "fantasy_points_stamp" && x.Headers.Authorization is null);
+        Assert.Equal(2, site.Handler.Sent.Count(x => Fn(x) == "fantasy_points_doc"));
+    }
+
+    // Until the migration that opens them is applied the database turns a signed-out visitor away:
+    // told to sign in, whether it says so or won't run the function, and FPL is never asked
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_signed_out_visitor_the_database_refuses_is_told_to_sign_in(bool forbidden)
+    {
+        using var site = new SiteFactory("production", _ => forbidden ? new HttpResponseMessage(HttpStatusCode.Unauthorized) { Content = new StringContent("{}") }
+            : StubHandler.Json("""{"ok":false,"error":"Sign in to see this"}"""));
+        foreach (var path in new[] { "/fantasy/points", "/fantasy/team?entry=5", "/fantasy/squad?entry=5", "/fantasy/transfers?entry=5" })
+        {
+            var r = await Client(site).SendAsync(Ask(HttpMethod.Get, path, signedIn: false));
+            Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+            Assert.Contains("Sign in to see this", await r.Content.ReadAsStringAsync());
+        }
+    }
+
+    [Fact]
+    public void Signed_out_lookups_are_limited_by_visitor_and_all_together()
+    {
+        var fpl = new FplSquadClient(new HttpClient());
+        var now = DateTimeOffset.Parse("2026-12-23T12:00:00Z");
+        Assert.Equal(FplSquadClient.Allowed, Enumerable.Range(0, 30).Count(_ => fpl.MayAsk("one", now, signedOut: true)));
+        Assert.Equal(FplSquadClient.AllowedSignedOut - FplSquadClient.Allowed, Enumerable.Range(0, 500).Count(i => fpl.MayAsk($"v{i}", now, signedOut: true)));
+        Assert.True(fpl.MayAsk("signed in", now));                                   // an account isn't held back by them
+        Assert.True(fpl.MayAsk("one", now + FplSquadClient.Window, signedOut: true));
     }
 
     // After a restart the first signed-in page a browser opens fetches the points in the background,

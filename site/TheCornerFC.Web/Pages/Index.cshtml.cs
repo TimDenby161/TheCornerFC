@@ -17,6 +17,7 @@ public sealed class IndexModel(Database db, TimeProvider clock, IConfiguration s
     public List<Home.PlayerRow>? Players { get; private set; }
     public Home.Calls? Calls { get; private set; }
     public Home.StatsSlide? Stats { get; private set; }
+    public PredictedLineups.RecordLine? Record { get; private set; }
     public List<Home.LeagueRow> Leagues { get; private set; } = [];
     public List<Home.NationRow>? Nations { get; private set; }
     public bool SignedIn { get; private set; }
@@ -46,10 +47,13 @@ public sealed class IndexModel(Database db, TimeProvider clock, IConfiguration s
         var topTask = Home.TopFixtures(db, site, all);
         var statsTask = Home.Stats(db);
         var nationsTask = Home.Nations(db);
+        // (the kept answer Predicted line-ups, the Line-up record and the example line-up read too)
+        var recordTask = Home.LineupDoc(db);
         // (what the menu's box asks of a signed-in visitor on every page: asked once, here first)
         var subTask = Subscription.Of(db, HttpContext);
-        await Task.WhenAll(playersTask, topTask, statsTask, nationsTask, subTask);
+        await Task.WhenAll(playersTask, topTask, statsTask, nationsTask, recordTask, subTask);
         (Players, Stats, Nations) = (playersTask.Result, statsTask.Result, nationsTask.Result);
+        Record = PredictedLineups.Record(recordTask.Result, now);
         Calls = Home.MatchCalls(site, topTask.Result, visitor.Zone.Tz, now);
         Offer = topTask.Result.Paywall && subTask.Result?.Subscriber != true;
         if (Offer) Sample = Home.SampleOf(site, topTask.Result);

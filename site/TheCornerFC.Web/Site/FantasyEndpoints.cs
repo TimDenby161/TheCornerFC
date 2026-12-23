@@ -50,12 +50,11 @@ public static class FantasyEndpoints
         app.MapPost("/fantasy/known", async (HttpContext c, Database db) =>
         {
             c.Response.Headers.CacheControl = NoStore;
-            if (Visitor.Of(c).Token is not { } token) return Results.Text("Sign in first", statusCode: 401);
             var ids = Field(await Body(c.Request), "ids") is { ValueKind: JsonValueKind.Array } list
                 ? list.EnumerateArray().Select(Whole).OfType<long>().Take(1000).ToArray() : [];
             if (ids.Length == 0) return Json(new { ids = Array.Empty<long>() });
             var siteTask = db.KeptDoc<SiteDoc>("site");
-            var answerTask = db.SiteAsk<PlayersAnswer>("site_players", new { p_ids = ids, p_limit = ids.Length }, token);
+            var answerTask = db.AskAs<PlayersAnswer>(Visitor.Of(c).Token, "site_players", new { p_ids = ids, p_limit = ids.Length });
             await Task.WhenAll(siteTask, answerTask);
             var at = Array.IndexOf(siteTask.Result.PlayerFields ?? [], "id");
             return Json(new { ids = answerTask.Result.Rows.Select(r => r[at]) });

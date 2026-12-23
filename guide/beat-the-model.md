@@ -1,8 +1,7 @@
-# Beat the Model and Fantasy points (free with an account)
+# Beat the Model (free with an account) and Fantasy points
 
-Two pages give a free account something to do (owner's decisions of 2026-11-23). Both are in the
-menu's **Play** group, are shells that the browser fills as the signed-in visitor, and answer a
-signed-out visitor with what they are and a way to sign in.
+Both pages are shells that the browser fills. Playing Beat the Model needs a free account; Fantasy
+points did too (owner's decisions of 2026-11-23) until it was opened to everyone on 2026-12-23.
 
 ## Beat the Model (`/beat-the-model`)
 
@@ -218,9 +217,14 @@ document the export writes (`fpl_owner_docs`); the rest of that table stays owne
 
 - **Asked for by the browser, never written into a page** (`site/client/src/FantasyPointsPage.tsx`).
 - **One copy on the server.** `/fantasy/points` (`site/TheCornerFC.Web/Site/FantasyPoints.cs`)
-  checks each visitor with `fantasy_points_stamp()` (about 100 bytes, with their own token) and
+  checks each visitor with `fantasy_points_stamp()` (about 100 bytes: with their own token when
+  signed in, one answer kept a minute for everyone signed out; `Site/FantasyDoor.cs`) and
   keeps the document (about 1 MB), gzipped once, until the stamp says the nightly export has
   changed it; then `fantasy_points_doc()` is asked once. Database egress stays under 0.1 GB a
   month whatever the number of visitors.
-- **Who may read it** is decided by the database: any signed-in account that isn't an anonymous
-  sign-in (`db/migrations/20261123_fantasy_points_public.sql`).
+- **Who may read it** is decided by the database: everyone, signed in or not (owner's decision
+  2026-12-23, `db/migrations/20261223_fantasy_points_signed_out.sql`; signed-in accounts only
+  before it). Where that migration isn't applied yet, a signed-out visitor is asked to sign in.
+- **Team lookups** (`/fantasy/squad`, `/fantasy/team`, `/fantasy/transfers`, for My team and the
+  Transfer planner) are open the same way: 10 each visitor in ten minutes, and 120 for all
+  signed-out visitors together, so the site isn't a free way into FPL.

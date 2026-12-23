@@ -1,15 +1,29 @@
 @page "/club-planner"
 @using System.Text.Json
+@using TheCornerFC.Web.Site
 @model TheCornerFC.Web.Pages.ClubPlannerModel
 @inject Database Db
 @{
     ViewData["Title"] = "Club Planner · The Corner FC";
+    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
     var site = await Db.KeptDoc<SiteDoc>("site");
     var clubs = Clubs.From(await Db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current)
         .Select(c => new { id = c.Team, name = site.TeamName(c.Team), league = site.CompLabel(c.League), leagueId = c.League });
 }
 <section class="panel" data-tab="clubplanner" data-active="true">
-    <h2>Choose a club</h2>
+    <div class="say cpl-say">
+        <p class="say-line"><b>Run your club.</b> <span>Sell, sign, loan. See your eleven for the next five seasons.</span></p>
+        @if (Model.Stars is { Count: > 0 } stars)
+        {
+            <ul class="cpl-stars">
+                @foreach (var s in stars)
+                {
+                    <li><span class="cpl-do">+ Sign</span><span class="rel-chip rel-@ClubPage.RankTier(s.Rank)">@Js.RoundInt(s.Rank)</span><span class="cpl-who">@if (s.Team is { } t && s.TeamName is not null){@Markup.Crest(t, s.TeamName, kit: kits.Kit(t))}<span>@ClubPage.ShortName(s.Name)</span></span></li>
+                }
+            </ul>
+        }
+    </div>
+    <h2 class="cpl-pick">Pick your club</h2>
     <div data-island="club-picker"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { clubs, saved = Model.Saved, account = Model.Account, preferred = Model.Preferred }, Database.Json).Replace("<", "\\u003c"))</script>
         <a href="/clubs">Open a club and choose Club Planner</a>
     </div>

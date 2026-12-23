@@ -50,9 +50,10 @@ public class FantasyTests
         Assert.Contains("Shown to the site owner only", record);
         Assert.Contains("data-island=\"fantasyrecord\"", record);
         Assert.DoesNotContain("Secret Player", record);
-        // the planner is free with an account: signed out, the way in, and the page may be found
+        // the planner is open to everyone: signed out, what it does, and the page may be found
         var planner = await (await Client(site).SendAsync(Ask(HttpMethod.Get, "/transfer-planner", signedIn: false))).Content.ReadAsStringAsync();
-        Assert.Contains("class=\"mt-btn owner-signin\" href=\"/account?view=signin\">Sign up free", planner);
+        Assert.Contains("Who to buy.", planner);
+        Assert.DoesNotContain("Secret Player", planner);
         Assert.DoesNotContain("Shown to the site owner only", planner);
         Assert.DoesNotContain("<meta name=\"robots\" content=\"noindex\"", planner);
         var signedIn = await Client(site).SendAsync(Ask(HttpMethod.Get, "/transfer-planner"));

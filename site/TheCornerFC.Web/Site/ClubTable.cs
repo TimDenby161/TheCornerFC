@@ -40,6 +40,14 @@ public static partial class ClubTable
             .OrderBy(c => Rank(c.Name)).ThenBy(c => c.Name, Js.Compare).ToList();
     }
 
+    // A menu of one level (Leagues by continent, Nations by confederation), drawn as every other list's
+    public static FilterMenuModel FlatMenu(string filter, IEnumerable<(string Value, string Label, string Title, int Count)> choices)
+    {
+        var list = choices.ToList();
+        var at = list.FirstOrDefault(c => c.Value == filter);
+        return new(list.Select(c => new MenuNode(new(c.Value, c.Label, c.Label, c.Title, c.Count, c.Value == filter, false, false))).ToList(), at.Label ?? list[0].Label, at.Count);
+    }
+
     // ---- The menu's choice, as it is written in the address: "all", a league's id ("39"),
     // "c:England", "r:Scandinavia", "e:all" / "e:2" (European cups), "k:all" / "k:45" (domestic cups)
     public static bool IsCupFilter(string f) => f.StartsWith("e:") || f.StartsWith("k:");

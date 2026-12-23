@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, AUTOSAVE_KEY, favourite, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, withXi, xisPicked, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
-import { Crest } from './Crest.tsx';
+import { Crest, KitFlood } from './Crest.tsx';
 import { LocalTime } from './LocalTime.tsx';
 import { RoundCard } from './RoundCard.tsx';
 import { XiBoard, XiPicker } from './XiPicker.tsx';
@@ -193,7 +193,8 @@ function Preview() {
 	const shown = deck ? Math.min(at ?? Math.max(0, open.findIndex((m) => !done[String(m.id)])), open.length - 1) : 0;
 	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
 	return <div className="stats-card" id="btm-try">
-		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round}: have a go` : 'This round'}</div>
+		<h1 className="btm-versus"><span>You</span> <i>v</i> <em>The Model</em></h1>
+		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round} · call every score` : 'This round'}</div>
 		<div className="stats-note">Predict every Premier League score and try to beat our model. No account needed to start: type your scores below.</div>
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
@@ -213,7 +214,7 @@ function Preview() {
 							<span className="btm-dash">–</span>
 							<Stepper value={a} label={`${team(m.away)} goals`} set={(v) => stepTo(m.id, 1, v)} />
 						</div>
-						<ModelChances chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} />
+						<ModelSays chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} />
 						<div className="stats-note btm-face-note">{done[String(m.id)] ? 'Kept on this phone until you create your free account.' : 'Tap + and − to set your score.'}</div>
 					</div>;
 				})()}
@@ -251,6 +252,16 @@ function Preview() {
 }
 
 // The model's chances for a match, as the Matches page shows them: who it favours, in bold
+// The same on the match being picked, large: what there is to beat
+function ModelSays({ chances, home, away }: { chances?: [number, number, number] | null; home: string; away: string }) {
+	const fav = favourite(chances);
+	if (!chances || !fav) return null;
+	const [h, d, a] = chances;
+	return <div className="btm-says" role="img" aria-label={`The model's chances: ${home} ${h}%, draw ${d}%, ${away} ${a}%`}>
+		<div className="btm-says-line"><span>The model says</span><b>{fav.side === 'home' ? `${home} ${h}%` : fav.side === 'away' ? `${away} ${a}%` : `Draw ${d}%`}</b></div>
+		<div className="prob-bar"><span className={`prob-home sw-${h}`} /><span className={`prob-draw sw-${d}`} /><span className={`prob-away sw-${a}`} /></div>
+	</div>;
+}
 function ModelChances({ chances, home, away }: { chances?: [number, number, number] | null; home: string; away: string }) {
 	const fav = favourite(chances);
 	if (!chances || !fav) return null;
@@ -1101,7 +1112,7 @@ function Deck({ chips, index, setIndex, label, children }: { chips: Chip[]; inde
 }
 
 function FaceTeams({ home, away, homeName, awayName, score = null }: { home: number; away: number; homeName: string; awayName: string; score?: string | null }) {
-	const side = (id: number, name: string) => <div className="btm-face-side">
+	const side = (id: number, name: string) => <div className="btm-face-side"><KitFlood id={id} />
 		<Crest id={id} name={name} href={pageHref('club', id)} size="club-logo-lg" /><span>{name}</span></div>;
 	return <div className="btm-face-teams">{side(home, homeName)}<b className="btm-face-mid">{score ?? 'v'}</b>{side(away, awayName)}</div>;
 }

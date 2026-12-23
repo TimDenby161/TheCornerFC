@@ -7,6 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 GAME = ROOT / "db/migrations/20261123_beat_the_model.sql"
 POINTS = ROOT / "db/migrations/20261123_fantasy_points_public.sql"
+OPEN = ROOT / "db/migrations/20261223_fantasy_points_signed_out.sql"
 TABLES = ("btm_players", "btm_picks", "btm_model", "btm_rounds", "btm_seasons")
 PLAYER_FUNCTIONS = ("btm_round(integer)", "btm_pick(integer, integer, integer)", "btm_set_name(text)",
                     "btm_table(integer)")
@@ -17,6 +18,7 @@ class MigrationsTest(unittest.TestCase):
         schema = (ROOT / "db/schema.sql").read_text()
         self.assertIn(GAME.read_text(), schema)
         self.assertIn(POINTS.read_text(), schema)
+        self.assertIn(OPEN.read_text(), schema)
 
     def test_every_game_table_has_row_level_security_and_is_shut(self):
         sql = GAME.read_text()
@@ -33,7 +35,7 @@ class MigrationsTest(unittest.TestCase):
         self.assertIn("REVOKE ALL ON FUNCTION public.btm_score() FROM PUBLIC;", sql)
 
     def test_every_function_pins_its_search_path(self):
-        for path in (GAME, POINTS):
+        for path in (GAME, POINTS, OPEN):
             sql = path.read_text()
             functions = re.findall(r"CREATE OR REPLACE FUNCTION (public\.\w+)\(", sql)
             self.assertTrue(functions)
@@ -46,6 +48,13 @@ class MigrationsTest(unittest.TestCase):
         self.assertNotIn("fpl_team", sql.replace("fpl_team_owners", ""))
         self.assertNotIn("efl_predictions", sql.split("BEGIN;", 1)[1])
         self.assertEqual(set(re.findall(r"d\.name = '(\w+)'", sql)), {"fpl_predictions"})
+
+    def test_signed_out_visitors_get_the_predictions_and_nothing_else(self):
+        """Owner's decision 2026-12-23: the points and the planner without an account."""
+        body = OPEN.read_text().split("BEGIN;", 1)[1]
+        self.assertEqual(set(re.findall(r"d\.name = '(\w+)'", body)), {"fpl_predictions"})
+        self.assertEqual(set(re.findall(r"FUNCTION public\.(\w+)", body)), {"fantasy_points_stamp", "fantasy_points_doc"})
+        self.assertNotRegex(body, r"GRANT[^;]*\bON (TABLE )?public\.")
 
 
 

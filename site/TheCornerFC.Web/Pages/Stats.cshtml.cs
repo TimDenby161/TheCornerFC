@@ -22,6 +22,7 @@ public sealed class StatsModel(Database db) : PageModel
     public string Range { get; private set; } = "30d";
     public FilterMenuModel Menu { get; private set; } = null!;
     public View? S { get; private set; }
+    public SayModel? Lead { get; private set; }
     // accuracy month by month, reliability and the model against the bookmakers by competition, from
     // the same "stats" document (moved from the Model Change Tracker, owner's request 2026-12-21)
     public Research.Accuracy? Accuracy { get; private set; }
@@ -58,7 +59,7 @@ public sealed class StatsModel(Database db) : PageModel
         var s = all is null ? null : picked is not null
             ? StatsFigures.Merge(picked.Select(id => all.GetValueOrDefault(id.ToString())).Where(x => x is not null).Select(x => x!).ToList())
             : all.GetValueOrDefault("all");
-        if (s is not null) S = ViewOf(s);
+        if (s is not null) (S, Lead) = (ViewOf(s), Say.StatsOf(s));
         Accuracy = Research.AccuracyOf(doc, site, Filter);
     }
 
@@ -76,8 +77,7 @@ public sealed class StatsModel(Database db) : PageModel
         }
         return new(
             [
-                ("Matches", Js.Num(s.N), s.Live == s.N ? "All recorded before kickoff" : s.Live == 0 ? "Reconstructed from pre-match data" : $"{Js.Num(s.Live)} recorded before kickoff, rest reconstructed"),
-                ("Right result", Pct(s.Correct ?? 0), $"Picking the home team every time: {Pct(s.HomeRate ?? 0)}"),
+                // (the matches and the right results are in the figure over these: Say.StatsOf)
                 ("Exact score", Pct(s.Exact ?? 0), "Most likely scoreline was spot on"),
                 ("Goal error", Js.ToFixed(s.GoalError ?? 0, 2), "Average goals off per team"),
                 ("Log loss", Js.ToFixed(s.LogLoss ?? 0, 3), "Lower is better. Guessing ≈ 1.07"),

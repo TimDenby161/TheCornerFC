@@ -6,6 +6,9 @@ test('scouting filters combine and a shortlist survives reloads', async ({ page,
 	await stars.first().click();
 	await stars.nth(1).click();
 	await expect(page.locator('#shortlist')).toContainText('2');
+	// (the quick choices are in Filters, a panel of its own below the wide layout)
+	const filters = page.locator('#more-filters');
+	if (await filters.isVisible()) await filters.click();
 	await page.getByRole('link', { name: 'Under 21', exact: true }).click();
 	await expect(page).toHaveURL(/age=-20/);
 	await page.getByRole('link', { name: '900+ mins' }).click();

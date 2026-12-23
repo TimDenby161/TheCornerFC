@@ -1,7 +1,7 @@
 // A visitor with no account: every page opens, the lists fill, and the paid parts stay locked.
 import { test, expect, fitsTheWidth } from './visitor.js';
 
-for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/managers', '/matches', '/stats', '/record', '/lineups', '/methodology', '/terms', '/privacy', '/beat-the-model', '/fantasy-points', '/predicted-lineups']) {
+for (const path of ['/', '/clubs', '/players', '/leagues', '/nations', '/managers', '/matches', '/stats', '/record', '/lineups', '/methodology', '/terms', '/privacy', '/beat-the-model', '/fantasy-points', '/transfer-planner', '/club-planner', '/predicted-lineups']) {
 	test(`${path} opens and fits the width`, async ({ page, faults }) => {
 		const response = await page.goto(path);
 		expect(response.status()).toBe(200);
@@ -43,6 +43,26 @@ test('the home page sends a visitor to Predicted line-ups, and to the ratings', 
 	await page.locator('.home-slide .home-go[href="/clubs"]').first().click();
 	await expect(page).toHaveURL(/\/clubs/);
 	await expect(page.locator('table.clubs tbody tr').first()).toBeVisible();
+});
+
+// The first screen of a phone says what the site does, whole, with the way in on it (owner, 2026-12-23)
+test('on a phone the home page says what the site does on its first screen', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'the wide layout has it all on one screen');
+	await page.goto('/');
+	await expect(page.locator('.home-asks li')).toHaveCount(4);
+	await expect(page.locator('.home-lead .home-go')).toBeInViewport({ ratio: 1 });
+});
+
+// Leagues and Nations are narrowed from the same menu as the other lists (owner, 2026-12-23)
+test('leagues and nations are filtered by part of the world', async ({ page, faults }) => {
+	for (const [path, menu, value] of [['/leagues', '#league-filters', 'Europe'], ['/nations', '#nation-filters', 'CONMEBOL']]) {
+		await page.goto(path);
+		const trigger = page.locator(`${menu} .menu-trigger`);
+		if (await trigger.isVisible()) await trigger.click();
+		await page.locator(`${menu} button[value="${value}"]`).click();
+		await expect(page).toHaveURL(new RegExp(`c=${value}`));
+		await expect(page.locator('table tbody tr').first()).toBeVisible();
+	}
 });
 
 test('the clubs list fills and a club opens', async ({ page, faults }) => {

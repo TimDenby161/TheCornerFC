@@ -6,12 +6,12 @@ using TheCornerFC.Web.Data;
 namespace TheCornerFC.Web.Site;
 
 // The Fantasy points page's data (/fantasy-points, T-104): every Premier League player's expected
-// points by gameweek, for any signed-in account (owner's decision 2026-11-23). It is never written
+// points by gameweek, for anyone, signed in or not (owner's decisions 2026-11-23 and 2026-12-23). It is never written
 // into a page: the visitor's browser asks /fantasy/points. Each ask checks the visitor with the
-// database (fantasy_points_stamp, about 100 bytes, with their own token); the document itself
+// database (FantasyDoor.Open: fantasy_points_stamp, about 100 bytes); the document itself
 // (about 1 MB) is the same for everyone, so the server keeps one copy, gzipped once, and asks for
 // it again only when the stamp says the nightly export has changed it
-// (db/migrations/20261123_fantasy_points_public.sql).
+// (db/migrations/20261223_fantasy_points_signed_out.sql).
 public sealed class FantasyPointsCache
 {
     public sealed record Copy(string Stamp, byte[] Plain, byte[] Gzipped);
@@ -77,17 +77,12 @@ public sealed class FantasyPointsCache
     {
         app.MapGet("/fantasy/points", async (HttpContext c, Database db, FantasyPointsCache cache) =>
         {
-            c.Response.Headers.CacheControl = "private, no-store";
+            var (stamp, no) = await FantasyDoor.Open(c, db);
             c.Response.Headers.Vary = "Accept-Encoding";
-            if (Visitor.Of(c).Token is not { } token)
-                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            if (no is not null) return no;
             try
             {
-                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
-                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-                    return Results.Json(new { ok = false, error = check.TryGetProperty("error", out var why) ? why.GetString() : "Sign in to see this" }, Database.Json);
-                var stamp = check.TryGetProperty("updated_at", out var u) ? u.ToString() : "";
-                var copy = await cache.For(stamp, () => db.SiteAskText("fantasy_points_doc", new { }, token));
+                var copy = await cache.For(stamp, () => db.SiteAskText("fantasy_points_doc", new { }, Visitor.Of(c).Token));
                 if (c.Request.Headers.AcceptEncoding.ToString().Contains("gzip", StringComparison.OrdinalIgnoreCase))
                 {
                     c.Response.Headers.ContentEncoding = "gzip";

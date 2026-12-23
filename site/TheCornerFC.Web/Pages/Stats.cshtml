@@ -20,6 +20,7 @@
         }
         else
         {
+            @if (Model.Lead is { } lead){@await Html.PartialAsync("_Say", lead)}
             <div class="stats-grid">
                 @foreach (var (label, value, note) in s.Cards)
                 {

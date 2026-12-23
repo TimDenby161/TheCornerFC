@@ -5,7 +5,7 @@ using TheCornerFC.Web.Data;
 
 namespace TheCornerFC.Web.Site;
 
-// My team on the FPL and Fantasy points pages (owner's decision 2026-12-13): any signed-in visitor
+// My team on the FPL and Fantasy points pages (owner's decision 2026-12-13): any visitor
 // types their FPL team ID once (kept in their own browser) and the table shows their 15 players.
 // The site asks FPL's public API for that team, the one place the website itself talks to FPL:
 // the team (for its latest gameweek), that gameweek's picks, and the transfers already made for
@@ -26,13 +26,21 @@ public sealed class FplSquadClient(HttpClient http)
     public const int Allowed = 10;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
     readonly ConcurrentDictionary<string, (DateTimeOffset Start, int Count)> asked = new();
-    public bool MayAsk(string visitor, DateTimeOffset now)
+    // Signed-out visitors (since 2026-12-23) are counted by address, and all of them together too, so
+    // changing address doesn't get round it
+    public const int AllowedSignedOut = 120;
+    public bool MayAsk(string visitor, DateTimeOffset now, bool signedOut = false)
     {
         if (asked.Count >= MaxKept) asked.Clear();
-        var (start, count) = asked.TryGetValue(visitor, out var a) && now - a.Start < Window ? a : (now, 0);
-        if (count >= Allowed) return false;
-        asked[visitor] = (start, count + 1);
-        return true;
+        return Count(visitor, Allowed) && (!signedOut || Count("signed out", AllowedSignedOut));
+
+        bool Count(string who, int most)
+        {
+            var (start, count) = asked.TryGetValue(who, out var a) && now - a.Start < Window ? a : (now, 0);
+            if (count >= most) return false;
+            asked[who] = (start, count + 1);
+            return true;
+        }
     }
     public sealed class NoSuchTeam : Exception;
 
@@ -180,26 +188,12 @@ public sealed class FplSquadClient(HttpClient http)
     {
         app.MapGet("/fantasy/squad", async (HttpContext c, Database db, FplSquadClient fpl, TimeProvider clock) =>
         {
-            c.Response.Headers.CacheControl = "private, no-store";
-            if (Visitor.Of(c).Token is not { } token)
-                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            var (_, no) = await FantasyDoor.Open(c, db);
+            if (no is not null) return no;
             if (!int.TryParse(c.Request.Query["entry"], out var entry) || entry < 1 || entry > MaxEntry)
                 return Results.Json(new { ok = false, error = "That isn't a team ID: it's a number, up to 8 digits." }, Database.Json);
-            try
-            {
-                // signed in for real (the database checks the token), so the site isn't a free way into FPL
-                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
-                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-                    return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json);
-            }
-            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
-            {
-                return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
-            }
             if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
-            // the visitor, by a hash of their token: the token itself isn't kept
-            var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
-            if (!fpl.MayAsk(who, clock.GetUtcNow()))
+            if (!fpl.MayAsk(FantasyDoor.Who(c), clock.GetUtcNow(), signedOut: Visitor.Of(c).Token is null))
                 return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
             try
             {
@@ -214,28 +208,16 @@ public sealed class FplSquadClient(HttpClient http)
             }
         });
 
-        // The transfer planner's team (My FPL team) for any signed-in visitor, by the team ID they typed.
+        // The transfer planner's team (My FPL team) for any visitor, by the team ID they typed.
         // Same checks and the same allowance of lookups as /fantasy/squad.
         app.MapGet("/fantasy/team", async (HttpContext c, Database db, FplSquadClient fpl, TimeProvider clock) =>
         {
-            c.Response.Headers.CacheControl = "private, no-store";
-            if (Visitor.Of(c).Token is not { } token)
-                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            var (_, no) = await FantasyDoor.Open(c, db);
+            if (no is not null) return no;
             if (!int.TryParse(c.Request.Query["entry"], out var entry) || entry < 1 || entry > MaxEntry)
                 return Results.Json(new { ok = false, error = "That isn't a team ID: it's a number, up to 8 digits." }, Database.Json);
-            try
-            {
-                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
-                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-                    return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json);
-            }
-            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
-            {
-                return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
-            }
             if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
-            var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
-            if (!fpl.MayAsk(who, clock.GetUtcNow()))
+            if (!fpl.MayAsk(FantasyDoor.Who(c), clock.GetUtcNow(), signedOut: Visitor.Of(c).Token is null))
                 return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
             try
             {
@@ -255,24 +237,12 @@ public sealed class FplSquadClient(HttpClient http)
         // How that team's past transfers turned out (FplHistory.cs): the same checks and allowance
         app.MapGet("/fantasy/transfers", async (HttpContext c, Database db, FplSquadClient fpl, TimeProvider clock) =>
         {
-            c.Response.Headers.CacheControl = "private, no-store";
-            if (Visitor.Of(c).Token is not { } token)
-                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            var (_, no) = await FantasyDoor.Open(c, db);
+            if (no is not null) return no;
             if (!int.TryParse(c.Request.Query["entry"], out var entry) || entry < 1 || entry > MaxEntry)
                 return Results.Json(new { ok = false, error = "That isn't a team ID: it's a number, up to 8 digits." }, Database.Json);
-            try
-            {
-                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
-                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
-                    return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json);
-            }
-            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
-            {
-                return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
-            }
             if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
-            var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
-            if (!fpl.MayAsk(who, clock.GetUtcNow()))
+            if (!fpl.MayAsk(FantasyDoor.Who(c), clock.GetUtcNow(), signedOut: Visitor.Of(c).Token is null))
                 return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
             try
             {

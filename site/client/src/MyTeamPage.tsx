@@ -7,7 +7,7 @@
 // (ownPlan.ts) until the deadline shows them. The tabs' contents are in PlannerParts.tsx.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { shortName } from '../../../web/src/lib/club.ts';
-import { CHIP_NAMES, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, ownedLabel, type Chip, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
+import { CHIP_NAMES, codeOf, predRows, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, ownedLabel, type Chip, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Move, Plan, PlanPlayer, Prep } from '../../../web/src/lib/fplPlanner.js';
 import { Pane, Segments, Sheet, usePhone } from './FantasyParts.tsx';
@@ -43,10 +43,10 @@ export function MyTeamPage({ email }: { email: string | null }) {
 	const corner = { name: t?.name ?? null, entry: t?.entry ?? null };
 	const onView = (v: 'mine' | 'corner') => setOther(v === 'mine');
 	return <div id="myteam-body">
-		{!email ? <SignUp />
+		{!email ? <Visitor />
 			: owner.status === 'idle' || owner.status === 'busy' ? note('Loading…')
-			: owner.status !== 'ok' ? <Visitor email={email} />
-			: other ? <Visitor email={email} onName={setMine} corner={corner} onView={onView} />
+			: owner.status !== 'ok' ? <Visitor />
+			: other ? <Visitor onName={setMine} corner={corner} onView={onView} />
 			: <><TeamBar mine={mine} corner={corner.name} view="corner" onView={onView} entry={null} />
 				{!t ? note('The team appears after the next FPL update.')
 					: !d ? note('No predictions for the coming gameweeks yet.')
@@ -54,7 +54,7 @@ export function MyTeamPage({ email }: { email: string | null }) {
 	</div>;
 }
 
-// What a signed-out visitor sees: what the planner does, and a free account to get it
+// Where the points can't be had without an account (the database decides): what the planner does, and a free account to get it
 function SignUp() {
 	return <div className="stats-card">
 		<div className="stats-label">Transfer planner</div>
@@ -65,11 +65,11 @@ function SignUp() {
 	</div>;
 }
 
-// Any other signed-in visitor: their team by the ID they type (kept in this browser, shared with
+// Any other visitor, signed in or not (owner's decision 2026-12-23): their team by the ID they type (kept in this browser, shared with
 // Fantasy points' My team), planned from the points every signed-in account gets. onView: the
 // owner's switch across to TheCorner FC's team (corner).
-function Visitor({ email, onName, corner, onView }: { email: string; onName?: (name: string) => void; corner?: { name: string | null; entry: number | null }; onView?: (v: 'mine' | 'corner') => void }) {
-	const o = usePoints(email), d = o.fpl;
+function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; corner?: { name: string | null; entry: number | null }; onView?: (v: 'mine' | 'corner') => void }) {
+	const o = usePoints(), d = o.fpl;
 	const [entry, setEntry] = useState<number | null>(savedEntry);
 	const [team, setTeam] = useState<TeamDoc | null>(null);
 	const [typed, setTyped] = useState(''), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false);
@@ -95,10 +95,13 @@ function Visitor({ email, onName, corner, onView }: { email: string; onName?: (n
 	};
 	const top = onView ? bar() : null;
 	if (o.points === 'idle' || o.points === 'busy' || (busy && !team)) return <>{top}<div className="stats-card"><div className="stats-note">Loading…</div></div></>;
+	if (o.points === 'no' && o.error === 'Sign in to see this') return <SignUp />;
 	if (o.points === 'no') return <div className="stats-card"><div className="stats-note mt-warn" role="alert">{o.error || "Couldn't load the predictions just now."}</div></div>;
 	if (!d) return <div className="stats-card"><div className="stats-note">No predictions for the coming gameweeks yet.</div></div>;
 	if (!t) return <>{top}<div className="stats-card">
-		<div className="stats-label">Transfer planner</div>
+		<h1 className="mt-hook">Who to buy. <em>Who to sell.</em></h1>
+		<p className="mt-hook-sub">Your best transfers, captain and chips, up to 10 gameweeks ahead.</p>
+		<TopPicks d={d} />
 		<form className="fpl-team-id" id="mt-team-id" onSubmit={save}>
 			<label htmlFor="mt-entry">Your fantasy team ID</label>
 			<div className="fpl-team-id-row">
@@ -113,6 +116,17 @@ function Visitor({ email, onName, corner, onView }: { email: string; onName?: (n
 		{bar(() => { setTyped(String(entry ?? '')); setMsg(''); setTeam(null); })}
 		<Team key={t.entry} owner={o} t={t} d={d} canLock={false} />
 	</>;
+}
+
+// The coming gameweek's three highest expected scores: what the plan is made of, before a team is typed
+function TopPicks({ d }: { d: PredDoc }) {
+	const gw = d.gameweeks[0];
+	const top = useMemo(() => predRows(d).map((p) => ({ p, xp: p.cells.filter((c) => c.gw === 0).reduce((s, c) => s + c.xp, 0) }))
+		.sort((a, b) => b.xp - a.xp).slice(0, 3), [d]);
+	if (!gw || !top.length) return null;
+	return <div className="mt-top" id="mt-top"><div className="stats-label">Most points expected, GW{gw.id}</div>
+		<ol>{top.map(({ p, xp }) => <li key={p.player}><Shirt d={d} team={p.team} code={codeOf(d, p.team)} />
+			<span>{shortName(p.name)}</span><b>{xp.toFixed(1)}</b></li>)}</ol></div>;
 }
 
 type Tab = 'team' | 'moves' | 'plan' | 'chips' | 'squad';

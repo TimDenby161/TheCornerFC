@@ -41,3 +41,8 @@ export function Crest({ id, name, href, size = 'club-logo' }: { id: number; name
 		? <a className={cls} style={style} href={href} title={name} aria-label={name}>{text}</a>
 		: <span className={cls} style={style} title={name} aria-hidden="true">{text}</span>;
 }
+
+// A side of a match in its club's shirt colour, behind the chip and the name (Beat the Model)
+export function KitFlood({ id }: { id: number }) {
+	return <i className="kit-flood" style={useKit(id)} aria-hidden="true" />;
+}

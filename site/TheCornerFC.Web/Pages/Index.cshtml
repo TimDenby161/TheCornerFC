@@ -37,18 +37,59 @@
     }
 }
 <section class="panel" data-tab="home" data-active="true">
-    @* The lead (owner, 2026-12-13: FC becomes a fantasy team helper): who starts, before the
-       deadline. Its figures are never written here (fantasy data stays out of server-drawn pages):
-       it links to Predicted line-ups, whose figures the browser fills. *@
-    <section class="home-sub home-lead" aria-labelledby="home-lead-title">
-        <div class="home-sub-copy">
-            <p class="home-sub-eye">For fantasy managers</p>
-            <h2 class="home-sub-title" id="home-lead-title">Know who starts. <em>Before the deadline.</em></h2>
+    @* The first screen says what the site does, in five seconds (owner, 2026-12-23): the four questions
+       it answers, each with a true figure and a way in. Fantasy figures are never written here (they
+       stay out of server-drawn pages): that line is words only. *@
+    <section class="home-lead" aria-labelledby="home-lead-title">
+        <div class="home-lead-say">
+            <h1 class="home-lead-title" id="home-lead-title">Football, <em>predicted.</em></h1>
             <div class="home-actions">
                 <a class="mt-btn home-go" href="/predicted-lineups">See who starts</a>
                 @if (Model.Offer && Model.Pay){<a class="home-ghost" href="/account?view=subscribe">@AccountModel.TrialButton</a>}
             </div>
-            @if (!Model.SignedIn){<p class="home-sub-small">Free with an account: the top three starters, every player's fantasy points and Beat the Model.</p>}
+        </div>
+        <ul class="home-asks">
+            <li><a href="/predicted-lineups"><span class="home-ask">Who starts</span>
+                @if (Model.Record is { } rec){<span class="home-answer"><b>@rec.Average of 11</b> starters named right, before the team sheet</span>}
+                else{<span class="home-answer"><b>Every eleven</b> before the team sheet</span>}</a></li>
+            @if (Model.Calls?.List is [{ } call, ..])
+            {
+                var home = call.H >= call.A;
+                <li><a href="/matches?d=@Model.Calls.Day"><span class="home-ask">Who wins</span>
+                    <span class="home-answer"><b>@(home ? call.H : call.A)%</b> @(home ? call.HomeName : call.AwayName) to beat @(home ? call.AwayName : call.HomeName)</span></a></li>
+            }
+            else
+            {
+                <li><a href="/matches"><span class="home-ask">Who wins</span><span class="home-answer"><b>Every match</b> win, draw and loss chances</span></a></li>
+            }
+            <li><a href="/transfer-planner"><span class="home-ask">Who to buy</span><span class="home-answer"><b>Fantasy picks</b> points for every player, 10 rounds ahead</span></a></li>
+            <li><a href="/clubs"><span class="home-ask">Who's best</span><span class="home-answer"><b>@Js.Num(Model.ClubCount) clubs</b> and their players, on one scale</span></a></li>
+        </ul>
+    </section>
+    @* What a free account gives (T-105): the Transfer planner (free for signed-in accounts, owner
+       2026-12-13; on the front page, owner 2026-12-20), Beat the Model and Fantasy points. Each links
+       to its own page, which has the way in, so a visitor who signs up there lands where they can play. *@
+    <section class="home-play" aria-labelledby="home-play-title">
+        <div class="home-play-head">
+            <p class="home-sub-eye">Free to use</p>
+            <h2 class="home-play-title" id="home-play-title">Play along, <em>free.</em></h2>
+        </div>
+        <div class="home-play-items">
+            <a class="home-play-item" href="/transfer-planner">
+                <span class="home-play-name">Transfer planner</span>
+                <span class="home-play-text">Type your fantasy team ID: who to sell, who to buy and when, up to 10 rounds ahead.</span>
+                <span class="mt-btn home-go">Plan your transfers</span>
+            </a>
+            <a class="home-play-item" href="/beat-the-model">
+                <span class="home-play-name">Beat the Model</span>
+                <span class="home-play-text">Call every Premier League score. 3 points for the exact score, 1 for the result. Can you do better than our model?</span>
+                <span class="mt-btn home-go">@(Model.SignedIn ? "Make your picks" : "Play free")</span>
+            </a>
+            <a class="home-play-item" href="/fantasy-points">
+                <span class="home-play-name">Fantasy points</span>
+                <span class="home-play-text">Every Premier League player's expected points for the next 10 rounds. Find your captain and the best value.</span>
+                <span class="mt-btn home-go">See the points</span>
+            </a>
         </div>
     </section>
     <div class="home-hero" role="region" aria-roledescription="carousel" aria-label="What's on the site">
@@ -130,32 +171,6 @@
              the subscription is on the first slide beside its button; on every screen it has its own band below -->
         @if (!Model.SignedIn){<a class="mt-btn home-go home-join" href="/beat-the-model">Play free</a>}
     </div>
-    @* What a free account gives (T-105): the Transfer planner (free for signed-in accounts, owner
-       2026-12-13; on the front page, owner 2026-12-20), Beat the Model and Fantasy points. Each links
-       to its own page, which has the way in, so a visitor who signs up there lands where they can play. *@
-    <section class="home-play" aria-labelledby="home-play-title">
-        <div class="home-play-head">
-            <p class="home-sub-eye">Free with an account</p>
-            <h2 class="home-play-title" id="home-play-title">Play along, <em>free.</em></h2>
-        </div>
-        <div class="home-play-items">
-            <a class="home-play-item" href="/transfer-planner">
-                <span class="home-play-name">Transfer planner</span>
-                <span class="home-play-text">Type your fantasy team ID and plan your transfers for the next few rounds, with expected points, prices, free transfers and chips. Who to sell, who to buy and when.</span>
-                <span class="mt-btn home-go">Plan your transfers</span>
-            </a>
-            <a class="home-play-item" href="/beat-the-model">
-                <span class="home-play-name">Beat the Model</span>
-                <span class="home-play-text">Predict the score of every Premier League match before kick-off. 3 points for the exact score, 1 for the result. See how you stack up against our model, and everyone else.</span>
-                <span class="mt-btn home-go">@(Model.SignedIn ? "Make your picks" : "Play free")</span>
-            </a>
-            <a class="home-play-item" href="/fantasy-points">
-                <span class="home-play-name">Fantasy points</span>
-                <span class="home-play-text">Every Premier League player's expected fantasy points for the next 10 rounds, with price, position and injury news. Find the best value and your captain.</span>
-                <span class="mt-btn home-go">See the points</span>
-            </a>
-        </div>
-    </section>
     @* The subscription, for anyone who doesn't have one: what it adds, shown on a match now played
        (nothing of a match to come), what it costs and the way to it. The one boxed part of the page. *@
     @if (Model.Offer)

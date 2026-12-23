@@ -12,6 +12,16 @@ public sealed class LeaguesModel(Database db) : PageModel
     static readonly string[] Sorts = ["clubs", "lt", "trend", "current"];
     public string Sort { get; private set; } = "current";
     public List<Row> Rows { get; private set; } = [];
+    public string Filter { get; private set; } = "all";   // or a continent, as the menu has it
+    public FilterMenuModel Menu { get; private set; } = null!;
+    public Dictionary<string, string> Keep => Sort == "current" ? [] : new() { ["sort"] = Sort };
+    public string Address(string sort)
+    {
+        var q = new Dictionary<string, string>();
+        if (Filter != "all") q["c"] = Filter;
+        if (sort != "current") q["sort"] = sort;
+        return q.Count > 0 ? "?" + Markup.Query(q) : Request.Path.Value!;
+    }
 
     public sealed record Row(int Lid, string Name, string CountryKey, string Country, bool HasFlag, int Clubs, int Lt, int LtTier, int Trend, int Current, int CurrentTier);
 
@@ -28,7 +38,13 @@ public sealed class LeaguesModel(Database db) : PageModel
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Leagues", "leagues");
         double Key(Leagues.Average c) => Sort switch { "clubs" => c.Clubs, "trend" => c.Trend, "lt" => c.Lt, _ => c.Current };
-        Rows = Leagues.Averages(siteTask.Result, all).OrderByDescending(Key).ThenByDescending(c => c.Lt).Select(c =>
+        var every = Leagues.Averages(siteTask.Result, all);
+        static string Continent(Leagues.Average c) => Names.ContinentOf(ClubTable.CountryDisplay(c.Country));
+        var c0 = Request.Query["c"].ToString();
+        Filter = Names.Continents.Contains(c0) ? c0 : "all";
+        Menu = ClubTable.FlatMenu(Filter, [("all", "All", "Every league", every.Count),
+            .. Names.Continents.Select(k => (k, k, $"Leagues in {k}", every.Count(c => Continent(c) == k))).Where(x => x.Item4 > 0 || x.Item1 == Filter)]);
+        Rows = every.Where(c => Filter == "all" || Continent(c) == Filter).OrderByDescending(Key).ThenByDescending(c => c.Lt).Select(c =>
         {
             var country = ClubTable.CountryDisplay(c.Country);
             return new Row(c.Lid, c.Name, c.Country, country, Names.FlagCodes.ContainsKey(country), c.Clubs,

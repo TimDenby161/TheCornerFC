@@ -64,6 +64,9 @@ ANON_FUNCTIONS = {
     "public.xi_list_confirm(p_token uuid)",
     "public.xi_list_stop(p_token uuid)",
     "public.src_landing(p_src text)",
+    # the fantasy points, open to everyone (20261223_fantasy_points_signed_out.sql)
+    "public.fantasy_points_doc()",
+    "public.fantasy_points_stamp()",
 }
 SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.admin_doc(p_name text)",
@@ -102,8 +105,6 @@ SIGNED_IN_FUNCTIONS = (ANON_FUNCTIONS - {"public.social_doc(p_key text)"}) | {
     "public.email_site_news_set(p_on boolean)",
     "public.email_prefs_get()",
     "public.email_prefs_set(p_weekly boolean)",
-    "public.fantasy_points_doc()",
-    "public.fantasy_points_stamp()",
     # creator links (20261222_creator_refs.sql): a new account takes its creator's name, and the
     # checkout reads it back; each acts on the caller's own row only
     "public.my_referral()",

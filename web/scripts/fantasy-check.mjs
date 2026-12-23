@@ -270,13 +270,14 @@ try {
 	await click('#efl-body .fpl-pts'); await sleep(200);
 	check('parts', (await run(`document.querySelectorAll('#efl-body .fpl-part').length`)) > 1, await text('#efl-body .fpl-parts'));
 
-	// signed out: the gate
+	// signed out: the points and the planner, open to everyone (owner 2026-12-23)
 	await send('Network.clearBrowserCookies');
+	await run(`localStorage.clear()`);
 	await send('Page.navigate', { url: base + '/fantasy-points' }); await sleep(1500);
-	check('signed out: only the way in', (await text('#points-body'))?.includes('Free with an account') && !!(await run(`!!document.querySelector('.owner-signin')`)) && !(await run(`!!document.querySelector('#fpl-list')`)), await text('#points-body'));
+	check('signed out: the points table', (await run(`document.querySelectorAll('#points-body #fpl-list tbody tr').length`)) >= 10);
+	await send('Page.navigate', { url: base + '/transfer-planner' }); await sleep(1500);
+	check('signed out: the planner asks for a team ID, over the best three', (await run(`document.querySelectorAll('#mt-top li').length`)) === 3 && !!(await run(`!!document.querySelector('#mt-team-id')`)), await text('#mt-top'));
 	check('signed out: no EFL Fantasy in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('EFL Fantasy'));
-	await click('.owner-signin'); await sleep(300);
-	check('Sign in opens the account box', await run(`!!document.querySelector('#account-modal')`));
 } catch (err) { out.push('FAIL threw: ' + err.message); }
 console.log(out.join('\n')); console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors');
 chrome.kill(); process.exit(0);

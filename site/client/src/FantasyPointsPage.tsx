@@ -1,5 +1,5 @@
 // The Fantasy points page (/fantasy-points, T-104): every Premier League player's expected points
-// by round, for any signed-in account (the owner's FPL page joined it 2026-12-13), with My team (the
+// by round, for anyone since 2026-12-23 (the owner's FPL page joined it 2026-12-13), with My team (the
 // visitor's own squad by their team ID) and ownership, without the game's name (owner's decisions 2026-11-23, 2026-12-13).
 import { Predictions } from './FplPage.tsx';
 import { usePhone } from './FantasyParts.tsx';
@@ -16,12 +16,12 @@ const about = <>
 </>;
 
 export function FantasyPointsPage({ email }: { email: string | null }) {
-	const owner = usePoints(email);
+	const owner = usePoints();
 	const phone = usePhone();
 	return <div id="points-body">
 		{owner.points !== 'ok'
 			? <div className="stats-card"><div className="stats-label">Expected points</div>
-				{email && (owner.points === 'idle' || owner.points === 'busy')
+				{owner.points === 'idle' || owner.points === 'busy'
 					? <div className="stats-note">Loading…</div>
 					: <>
 						<div className="stats-note">Every Premier League player's expected fantasy points for each of the next 10 rounds, with price, position and injury news. Free with an account.</div>

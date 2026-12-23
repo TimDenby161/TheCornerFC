@@ -1,0 +1,31 @@
+@model TheCornerFC.Web.Site.SayModel
+@{
+    // One large figure that says what the page is worth, on the grass (Site/Say.cs)
+    const string shirt = "M7 2 1 6l2.6 5L6 9.8V22h12V9.8l2.4 1.2L23 6l-6-4c-1.6 2.2-8.4 2.2-10 0Z";
+}
+<div class="say" id="@Model.Id">
+    <p class="say-eye">@Model.Eye</p>
+    <p class="say-line"><b>@Model.Figure</b> <span>@Model.What</span></p>
+    @if (Model.Eleven is { } n)
+    {
+        var filled = TheCornerFC.Web.Site.Say.Filled(n);
+        <svg class="say-xi" viewBox="0 0 286 24" aria-hidden="true" focusable="false">
+            @for (var i = 0; i < 11; i++)
+            {
+                <g transform="translate(@(i * 26 + 1) 0)"><path class="say-shirt" d="@shirt" />
+                    @if (filled > i)
+                    {
+                        var w = Math.Min(1, filled - i) * 24;
+                        <clipPath id="@(Model.Id)-@i"><rect width="@Js.ToFixed(w, 1)" height="24" /></clipPath><path class="say-shirt-on" clip-path="url(#@(Model.Id)-@i)" d="@shirt" />
+                    }
+                </g>
+            }
+        </svg>
+    }
+    @if (Model.Text is { } text){<p class="say-text">@text</p>}
+    @if (Model.Nums.Count > 0)
+    {
+        <dl class="say-nums">@foreach (var (num, what) in Model.Nums){<div><dt>@num</dt><dd>@what</dd></div>}</dl>
+    }
+    @if (Model.Go is { } go){<a class="say-go" href="@go.Href">@go.Label</a>}
+</div>

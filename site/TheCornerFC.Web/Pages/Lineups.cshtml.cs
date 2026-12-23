@@ -10,7 +10,7 @@ namespace TheCornerFC.Web.Pages;
 public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
 {
     public static readonly (string Key, string Label)[] Ranges = [("7", "7 days"), ("30", "30 days"), ("90", "90 days"), ("365", "12 months"), ("all", "All time")];
-    static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], Weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     static readonly MenuTitles Titles = new(
         "All competitions", c => $"All {c} line-ups", r => $"All line-ups in {r}",
         "Champions League, Europa League and Conference League line-ups", n => $"{n} line-ups", Intl: "National team line-ups");
@@ -34,7 +34,8 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
     public List<(string Label, string Value, string Note)> CardsShown { get; private set; } = [];
     public string Sample { get; private set; } = "";
     public List<Bar> Spread { get; private set; } = [];
-    public List<Bar> Trend { get; private set; } = [];
+    public string? TrendChart { get; private set; }
+    public SayModel? Lead { get; private set; }
     public List<LineView> LinesShown { get; private set; } = [];
     public List<TimingView> Timing { get; private set; } = [];
     public List<CompView> Comps { get; private set; } = [];
@@ -120,6 +121,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         Menu = ClubTable.Menu(site, countries, Filter, value => Matchday.FilterComps(value, countries, intl) is { } ids ? ids.Sum(id => counts.GetValueOrDefault(id)) : total, Titles, intl);
         if (s.N == 0) { State = !Live && !s.Any ? "waiting" : s.Any ? "none" : "empty"; return; }
         State = "ok";
+        Lead = Say.RecordOf(s, Live);
         Step = s.Step;
 
         string Team(int id) => site.Teams.GetValueOrDefault(id.ToString()) ?? teams.GetValueOrDefault(id.ToString()) ?? $"Team {id}";
@@ -135,8 +137,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         CardsShown =
         [
             ("Line-ups", Js.Num(s.N), $"From {Js.Num(s.Matches)} matches, {DateOf(s.First)} to {DateOf(s.Last)}"),
-            ("Named correctly", LineupRecord.Of11((double)s.Correct / s.N), $"{Js.Num(s.Correct)} of {Js.Num(11L * s.N)} starters ({LineupRecord.ShareText(s.Correct, 11.0 * s.N)})"),
-            ("Perfect XIs", Js.Num(s.Perfect), $"All 11 right in {LineupRecord.ShareText(s.Perfect, s.N)} of line-ups"),
+            // (the average, the perfect elevens and the rest are in the figure over these: Say.RecordOf)
             ("Right position", LineupRecord.ShareText(s.RolesRight, s.RolesKnown), "Correct starters also put where they played"),
         ];
         Sample = s.N < 200 ? $"Very early: {Js.Num(s.N)} line-ups is too few to judge the model, so these figures will move a lot."
@@ -144,14 +145,11 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         // how many of the 11 each line-up got
         Spread = Enumerable.Range(0, 11 - lo + 1).Select(i => 11 - i).Select(k => new Bar($"{k} of 11", top != 0 ? Js.RoundInt(100.0 * s.Counts[k] / top) : 0,
             $"{k} of 11 right: {s.Counts[k]} line-ups", $"{s.Counts[k]} · {LineupRecord.ShareText(s.Counts[k], s.N)}")).ToList();
-        Trend = s.Trend.Select(t =>
-        {
-            var d = DateTime.ParseExact(t.Day, "yyyy-MM-dd", CultureInfo.InvariantCulture);
-            var label = s.Step == "month" ? $"{Months[d.Month - 1]} {d.Year}"
-                : $"{(s.Step == "week" ? "w/c " : "")}{Weekdays[(int)d.DayOfWeek]} {d.Day} {Months[d.Month - 1]}{(years ? $" {d.Year.ToString()[2..]}" : "")}";
-            var avg = (double)t.Correct / t.N;
-            return new Bar(label, Js.RoundInt(100 * avg / 11), $"{label}: {LineupRecord.Of11(avg)} from {t.N} line-ups, {t.Perfect} perfect", Js.ToFixed(avg, 1), t.N.ToString());
-        }).ToList();
+        // over time is a line, oldest first (one point says nothing over time: left out)
+        string DateShort(string day) => s.Step == "month" ? $"{Months[int.Parse(day[5..7]) - 1]} {day[2..4]}" : $"{int.Parse(day[8..])} {Months[int.Parse(day[5..7]) - 1]}";
+        var points = s.Trend.OrderBy(t => t.Day, StringComparer.Ordinal)
+            .Select(t => new ChangeLines.Point(t.Day, (double)t.Correct / t.N, $"{t.N} line-ups, {t.Perfect} perfect")).ToList();
+        if (points.Count > 1) TrendChart = ChangeLines.Svg([new("Average right of 11", "live", points)], $"Starters named correctly out of 11, by {s.Step}", 1, shown: DateShort);
         LinesShown = LineupRecord.Lines.Select((name, i) =>
         {
             double starters = s.Lines.ElementAtOrDefault(2 * i), hit = s.Lines.ElementAtOrDefault(2 * i + 1);

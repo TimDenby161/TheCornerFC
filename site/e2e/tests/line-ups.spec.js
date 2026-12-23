@@ -98,7 +98,7 @@ for (const comp of [39, 40, 41, 42]) test(`Line-ups, league ${comp}: a match ope
 });
 
 test('the predicted XIs email box is put away for good by its ×', async ({ page, faults }) => {
-	await page.goto('/beat-the-model');
+	await page.goto('/predicted-lineups');
 	await expect(page.locator('#xi-email')).toBeVisible();
 	await page.locator('[data-xi-email-close]').click();
 	await expect(page.locator('#xi-email')).toBeHidden();

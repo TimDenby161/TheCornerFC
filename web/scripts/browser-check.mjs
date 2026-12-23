@@ -330,8 +330,12 @@ check('its country\'s page: leagues, cups and clubs', (await run('location.pathn
 // Nations: the ranking, a nation's page and its tabs
 await open('/nations');
 check('the national team ranking', (await run(`document.querySelectorAll('#nations-body tbody tr').length`)) > 150);
-await run(`[...document.querySelectorAll('#nations-body .filter-chip')].find((a) => a.textContent === 'CONMEBOL')?.click()`); await sleep(1500);
+await run(`document.querySelector('#nation-filters button[value="CONMEBOL"]')?.click()`); await sleep(1500);
 check('one confederation', (await run('location.search')) === '?c=CONMEBOL' && (await run(`document.querySelectorAll('#nations-body tbody tr').length`)) === 10, `${await run(`document.querySelectorAll('#nations-body tbody tr').length`)} nations`);
+// Leagues: by continent, from the same menu
+await open('/leagues');
+await run(`document.querySelector('#league-filters button[value="Europe"]')?.click()`); await sleep(1500);
+check('Leagues: one continent', (await run('location.search')) === '?c=Europe' && (await run(`document.querySelectorAll('#leagues-body tbody tr').length`)) >= 4, `${await run(`document.querySelectorAll('#leagues-body tbody tr').length`)} leagues`);
 // Managers: the ranking, one league from the menu, then sorted by career +/- with the league kept
 await open('/managers');
 const managerRows = `document.querySelectorAll('#managers-body tbody tr').length`;
@@ -354,11 +358,11 @@ check('its players under the coach, sorted by goals', (await run('location.searc
 
 // Stats and the Line-up record
 await open('/stats');
-const matches30 = await run(`document.querySelector('#stats-body .stats-value')?.textContent`);
+const matches30 = await run(`document.querySelector('#stats-say')?.textContent.trim() ?? null`);
 await run(`[...document.querySelectorAll('#stats-ranges a')].find((a) => a.textContent === '12 months')?.click()`); await sleep(1500);
-check('Stats: the range changes the figures', (await run('location.search')) === '?r=365d' && (await run(`document.querySelector('#stats-body .stats-value')?.textContent`)) !== matches30 && (await run(`document.querySelectorAll('#stats-body .calib-table').length`)) >= 2, `${matches30} -> ${await run(`document.querySelector('#stats-body .stats-value')?.textContent`)} matches`);
+check('Stats: the range changes the figures', (await run('location.search')) === '?r=365d' && /%/.test(await run(`document.querySelector('#stats-say .say-line b')?.textContent`)) && (await run(`document.querySelector('#stats-say')?.textContent.trim()`)) !== matches30 && (await run(`document.querySelectorAll('#stats-body .calib-table').length`)) >= 2, await run(`document.querySelector('#stats-say .say-line')?.textContent`));
 await run(`document.querySelector('#stats-filters button[value="c:England"]')?.click()`); await sleep(1500);
-check('Stats: a country\'s competitions together, the range kept', (await run('location.search')).includes('r=365d') && decodeURIComponent(await run('location.search')).includes('c=c:England') && (await run(`document.querySelectorAll('#stats-body .stats-card').length`)) >= 8, decodeURIComponent(await run('location.search')));
+check('Stats: a country\'s competitions together, the range kept', (await run('location.search')).includes('r=365d') && decodeURIComponent(await run('location.search')).includes('c=c:England') && (await run(`document.querySelectorAll('#stats-body .stats-card').length`)) >= 6, decodeURIComponent(await run('location.search')));
 // Every change to the model, on How the models work (The Model, /model, retired 2026-12-14, sends
 // its visitors there), or the note that the nightly run hasn't written it yet; never the Admin area
 await open('/model');
@@ -378,7 +382,7 @@ await until(`document.querySelector('#record-rows') || document.querySelector('#
 	}
 }
 await open('/lineups');
-check('the line-up record saved before kick-off', (await run(`document.querySelectorAll('#lineup-body .stats-card').length`)) >= 10 && /of 11/.test(await run(`document.querySelectorAll('#lineup-body .stats-value')[1]?.textContent`)), await run(`document.querySelectorAll('#lineup-body .stats-value')[1]?.textContent`));
+check('the line-up record saved before kick-off', (await run(`document.querySelectorAll('#lineup-body .stats-card').length`)) >= 8 && /of 11/.test(await run(`document.querySelector('#lineup-say .say-line b')?.textContent`)), await run(`document.querySelector('#lineup-say .say-line')?.textContent`));
 await run(`[...document.querySelectorAll('#lineup-source a')].find((a) => a.textContent === 'Reconstructed history')?.click()`);
 for (let i = 0; i < 30 && (await run('location.search')) !== '?src=history'; i++) await sleep(400);
 await sleep(1200);
@@ -454,12 +458,17 @@ await send('Emulation.setTimezoneOverride', { timezoneId: '' });
 
 // free with an account (T-095, T-104): signed out, each page says what it is and offers the way
 // in, its React part draws without a fault, and its sign-in button opens the account box
-for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'free account'], ['/fantasy-points', '#points-body', 'expected fantasy points']]) {
+for (const [path, body, words] of [['/beat-the-model', '#btm-body', 'free account']]) {
 	await open(path);
 	check(`${path}: says what it is and offers a sign-in`, await until(`(document.querySelector('${body}')?.textContent || '').includes('${words}') && !!document.querySelector('${body} a.owner-signin')`));
 	check(`${path}: in the menu`, await run(`!!document.querySelector('a[href="${path}"]')`));
-	if (path !== '/beat-the-model') check(`${path}: asks the database nothing while signed out`, await run(`!performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/') || e.name.includes('/fantasy/'))`));
 }
+// Fantasy points and the Transfer planner are open to everyone (owner 2026-12-23): signed out, the
+// table and the team ID box; or the way in, where the database still turns signed-out visitors away
+await open('/fantasy-points');
+check('/fantasy-points signed out: the points, or the way in', await until(`!!document.querySelector('#points-body #fpl-next') || !!document.querySelector('#points-body a.owner-signin')`), await run(`document.querySelector('#fpl-list') ? 'the points' : 'the way in'`));
+await open('/transfer-planner');
+check('/transfer-planner signed out: the team ID box, or the way in', await until(`!!document.querySelector('#mt-team-id') || !!document.querySelector('#myteam-body a.owner-signin')`), await run(`document.querySelector('#mt-team-id') ? 'the box' : 'the way in'`));
 // trying it before signing up (T-120): signed out, Beat the Model shows the round's fixtures (or says
 // there are none), asks only /btm/preview, keeps typed scores in the browser, and its button opens
 // Create an account
@@ -519,14 +528,12 @@ check('... and its button opens the Subscribe view', await until(`document.query
 await open('/');
 check('Home: the Play free band names all three, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/transfer-planner"]') && !!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
 check('Home: the fantasy lead comes before the hero, with Predicted line-ups', await until(`(() => { const b = document.querySelector('.home-lead'), h = document.querySelector('.home-hero'); return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!b.querySelector('a.home-go[href="/predicted-lineups"]'); })()`));
+// Players opens on its list: the choices that stood over it are in Filters (owner 2026-12-23)
 await open('/players');
-check('Players: the Fantasy points banner', await until(`!!document.querySelector('.play-banner a[href="/fantasy-points"]')`));
+check('Players: nothing over the list but the menu, the search and the shortlist', await until(`!document.querySelector('.play-banner') && !!document.querySelector('.scout-find #shortlist:not([hidden])') && !!document.querySelector('#more-panel #scout-picks a')`));
 await open('/matches?c=39');
 const plUpcoming = await until(`[...document.querySelectorAll('.match-card')].some((c) => c.dataset.finished !== "1")`, 4000);
 check('Matches (Premier League): the Beat the Model banner and "Predict this score" on cards to come', !plUpcoming || await until(`!!document.querySelector('.play-banner a[href="/beat-the-model"]') && !!document.querySelector('.match-card:not([data-finished="1"]) a.play-link[href="/beat-the-model"]')`), plUpcoming ? '' : 'no match to come shown');
-await open('/fantasy-points');
-await run(`document.querySelector('#points-body a.owner-signin')?.click()`);
-check('... and Create a free account opens the account box on Create an account', await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 4000));
 
 } catch (err) { out.push('STOPPED: ' + err.message.split('\n')[0]); out.push('at ' + await run('location.href') + ' · body: ' + (await run('document.body.innerText.slice(0, 300)'))); }
 console.log(out.join('\n'));

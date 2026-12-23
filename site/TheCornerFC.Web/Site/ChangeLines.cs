@@ -35,7 +35,7 @@ public static class ChangeLines
     static string F1(double v) => Js.ToFixed(v, 1);
     static string E(string s) => WebUtility.HtmlEncode(s);
 
-    public static string Svg(List<Series> series, string label, int places = 3, bool zero = false)
+    public static string Svg(List<Series> series, string label, int places = 3, bool zero = false, Func<string, string>? shown = null)
     {
         const int W = 640, H = 240, L = 58, R = 14, T = 12, B = 30;
         var xs = series.SelectMany(s => s.Points.Select(p => p.X)).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToList();
@@ -57,7 +57,7 @@ public static class ChangeLines
         // (the labels at the two ends are anchored inside the chart, so they aren't cut off)
         for (var i = 0; i < xs.Count; i++)
             if (i % every == 0)
-                svg.Append($"<text x=\"{F1(X(xs[i]))}\" y=\"{H - 8}\" text-anchor=\"{(xs.Count > 1 && i == 0 ? "start" : xs.Count > 1 && i == xs.Count - 1 ? "end" : "middle")}\">{E(xs[i])}</text>");
+                svg.Append($"<text x=\"{F1(X(xs[i]))}\" y=\"{H - 8}\" text-anchor=\"{(xs.Count > 1 && i == 0 ? "start" : xs.Count > 1 && i == xs.Count - 1 ? "end" : "middle")}\">{E(shown?.Invoke(xs[i]) ?? xs[i])}</text>");
         svg.Append("</g>");
         if (zero) svg.Append($"<line class=\"mc-zero\" x1=\"{L}\" x2=\"{W - R}\" y1=\"{F1(y(0))}\" y2=\"{F1(y(0))}\" />");
         foreach (var s in series)
@@ -66,7 +66,7 @@ public static class ChangeLines
             svg.Append($"<path class=\"mc-line {E(s.Cls)}\" d=\"{path}\" />");
             if (s.Points.Count <= 24)
                 foreach (var p in s.Points)
-                    svg.Append($"<circle class=\"mc-dot {E(s.Cls)}\" cx=\"{F1(X(p.X))}\" cy=\"{F1(y(p.Value))}\" r=\"3.5\"><title>{E(p.X)}: {Js.ToFixed(p.Value, places + 1)}{(p.Note is { } n ? $" · {E(n)}" : "")}</title></circle>");
+                    svg.Append($"<circle class=\"mc-dot {E(s.Cls)}\" cx=\"{F1(X(p.X))}\" cy=\"{F1(y(p.Value))}\" r=\"3.5\"><title>{E(shown?.Invoke(p.X) ?? p.X)}: {Js.ToFixed(p.Value, places + 1)}{(p.Note is { } n ? $" · {E(n)}" : "")}</title></circle>");
         }
         svg.Append("</svg><figcaption class=\"mc-legend\">");
         foreach (var s in series) svg.Append($"<span><i class=\"mc-key {E(s.Cls)}\" aria-hidden=\"true\"></i>{E(s.Name)}</span>");

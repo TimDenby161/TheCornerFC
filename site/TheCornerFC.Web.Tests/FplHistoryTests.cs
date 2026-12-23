@@ -48,6 +48,9 @@ public class FplHistoryTests
     {
         using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.AbsolutePath.EndsWith("am_admin") ? "false" : """{"ok":true}"""));
         var ask = new HttpRequestMessage(HttpMethod.Get, $"{path}?entry={FantasyEndpoints.FplEntry}");
+        // signed out, the same
+        var outside = await (await site.CreateClient().GetAsync($"{path}?entry={FantasyEndpoints.FplEntry}")).Content.ReadAsStringAsync();
+        Assert.Contains("own team", outside);
         ask.Headers.Add("Cookie", $"{Sessions.Cookie}={Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(new Session("access-1", "refresh-1", DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(), "user-1", "someone@example.com")))}");
         var answer = await (await site.CreateClient().SendAsync(ask)).Content.ReadAsStringAsync();
         Assert.Contains("\"ok\":false", answer);

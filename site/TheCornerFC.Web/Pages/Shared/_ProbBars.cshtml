@@ -9,12 +9,14 @@
     void Bar(int[] p, string? name, string tip)
     {
         int h = p[0], d = p[1], a = p[2];
+        // the likeliest result, which the Matches list picks out
+        string top(int v) => v == Math.Max(h, Math.Max(d, a)) ? " prob-top" : "";
         <div class="match-probs@(name is not null ? " labelled" : "")">@if (name is not null){<span class="prob-name" title="@tip">@name</span>}
             <div class="prob-bar">
-                <span class="prob-home sw-@h"></span><span class="prob-draw sw-@d"></span><span class="prob-away sw-@a"></span>
+                <span class="prob-home@(top(h)) sw-@h"></span><span class="prob-draw@(top(d)) sw-@d"></span><span class="prob-away@(top(a)) sw-@a"></span>
             </div>
             <div class="prob-labels">
-                <span class="prob-home sx-0 sw-@h">@h%</span><span class="prob-draw sx-@h sw-@d">@d%</span><span class="prob-away sx-@(h + d) sw-@a">@a%</span>
+                <span class="prob-home@(top(h)) sx-0 sw-@h">@h%</span><span class="prob-draw@(top(d)) sx-@h sw-@d">@d%</span><span class="prob-away@(top(a)) sx-@(h + d) sw-@a">@a%</span>
             </div>
         </div>
     }

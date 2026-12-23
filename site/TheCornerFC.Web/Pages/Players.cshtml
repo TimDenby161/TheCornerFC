@@ -59,10 +59,35 @@
     }
 }
 @* a choice made on the page swaps these parts for the server's new ones, in place (table.js) *@
-<section class="panel" data-tab="table" data-active="true" data-swap-forms data-swap="exclude-filter pos-filter skill-filter table-filters filters-n search-keep scout-summary">
+<section class="panel" data-tab="table" data-active="true" data-swap-forms data-swap="exclude-filter pos-filter skill-filter table-filters filters-n search-keep scout-summary scout-picks">
     <div id="table-side">
         <div class="side-stick">
             <div class="more-panel" id="more-panel">
+                <div id="scout-picks">
+                @if (Model.B.Site.FormDates is { } period)
+                {
+                    <div class="scout-line form-choices">
+                        <a href="@Model.SortHref("form")" aria-current="@(Model.Ch.Sort == "form" ? "true" : null)">Current form</a>
+                        <a href="@Model.SortHref("gain")" aria-current="@(Model.Ch.Sort == "gain" ? "true" : null)">Biggest lift</a>
+                        @{ var baseline = groups.Count > 0 ? "pos" : $"s{seasons[0]}"; }
+                        <a href="@Model.SortHref(baseline)" aria-current="@(Model.Ch.Sort == baseline ? "true" : null)">@(groups.Count > 0 ? "Position rating" : "Ability")</a>
+                    </div>
+                    <details class="form-key">
+                        <summary>Three-month form · @period</summary>
+                        <p>Form moves Ability up or down by up to six points. We compare position-specific match stats with peers of similar Ability in the same league and role. Smaller samples have less influence. Biggest lift sorts by the change from Ability.</p>
+                        <p>Players need 270 minutes across at least three league games, an appearance in the final 45 days and enough comparable data. Without a form score, they keep their Ability in the form ranking. A dash can also mean a subscriber-only rating.</p>
+                    </details>
+                }
+                <div class="scout-line scout-quick">
+                    @foreach (var (key, value, label) in new[] { ("age", "-20", "Under 21"), ("age", "-23", "Under 24"), ("mins", "900-", "900+ mins in last 20") })
+                    {
+                        var q = Model.Choices(key);
+                        var active = Model.RangeNow(key) == value;
+                        if (!active) { q[key] = value; }
+                        <a href="@Model.Address(q)" aria-current="@(active ? "true" : null)" title="@(key == "mins" ? "Minutes over the last 20 appearances" : label)">@label</a>
+                    }
+                </div>
+                </div>
                 @await Html.PartialAsync("_ExcludeChips", (Model.Ch.ExcludedList.ToList(), "/players", Model.Choices("ex"), "player"))
                 <div id="range-filter" data-island="player-ranges">@Props(new { ranges = rangeProps })
                     <div class="pos-head"><span>Ranges</span>
@@ -123,36 +148,20 @@
             </button>
         </div>
     </div>
-    @await Html.PartialAsync("_PlayBanner", PlayBannerModel.Points)
-    @if (PlayerProfile.MatchDate(Model.B.Site.LastPlayerMatch) is { } lastMatch)
+    @if (PlayerProfile.MatchDate(Model.B.Site.LastPlayerMatch) is { } lastMatch && lastMatch < DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-45))
     {
         <p class="scout-date">Latest recorded player match · @lastMatch.ToString("d MMM yyyy", Js.British)
-            @if (lastMatch < DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-45)){<strong>Data over 45 days old</strong>}</p>
+            <strong>Data over 45 days old</strong></p>
     }
-    <form class="contents" method="get" action="/players" role="search">
+    <form class="scout-find" method="get" action="/players" role="search">
         <span id="search-keep">@foreach (var (k, v) in Model.Choices("q")) { <input type="hidden" name="@k" value="@v" /> }</span>
         <input type="search" name="q" id="table-search" class="table-search" placeholder="Search players or clubs" aria-label="Search" value="@Model.Ch.Search" autocomplete="off" data-live-search="#table-wrap" />
+        <button type="button" id="shortlist" hidden></button>
     </form>
     <div class="scout-tools" id="scout-tools" data-limit="@Players.ShortlistLimit">
         <div id="scout-summary">
-            <div class="scout-line scout-count">
-                <strong role="status">@Js.Num(Model.Total) @(Model.Total == 1 ? "player" : "players")</strong>
-                <button type="button" id="shortlist" hidden></button>
-            </div>
-            @if (Model.B.Site.FormDates is { } period)
-            {
-                <div class="scout-line form-choices">
-                    <a href="@Model.SortHref("form")" aria-current="@(Model.Ch.Sort == "form" ? "true" : null)">Current form</a>
-                    <a href="@Model.SortHref("gain")" aria-current="@(Model.Ch.Sort == "gain" ? "true" : null)">Biggest lift</a>
-                    @{ var baseline = groups.Count > 0 ? "pos" : $"s{seasons[0]}"; }
-                    <a href="@Model.SortHref(baseline)" aria-current="@(Model.Ch.Sort == baseline ? "true" : null)">@(groups.Count > 0 ? "Position rating" : "Ability")</a>
-                </div>
-                <details class="form-key">
-                    <summary>Three-month form · @period</summary>
-                    <p>Form moves Ability up or down by up to six points. We compare position-specific match stats with peers of similar Ability in the same league and role. Smaller samples have less influence. Biggest lift sorts by the change from Ability.</p>
-                    <p>Players need 270 minutes across at least three league games, an appearance in the final 45 days and enough comparable data. Without a form score, they keep their Ability in the form ranking. A dash can also mean a subscriber-only rating.</p>
-                </details>
-            }
+            @{ var narrowed = Model.FiltersOn > 0 || Model.Ch.Search != "" || Model.Ch.Filter != "all" || Model.Ch.Shortlist is not null; }
+            <strong role="status" class="@(narrowed ? "scout-found" : "sr-only")">@Js.Num(Model.Total) @(Model.Total == 1 ? "player" : "players")</strong>
             <div class="scout-line scout-applied">
                 @if (Model.Ch.Shortlist is not null)
                 {
@@ -178,15 +187,6 @@
                 @if (Model.FiltersOn > 0 || Model.Ch.Search != "" || Model.Ch.Filter != "all" || Model.Ch.Sort != Model.Now)
                 {
                     <a class="scout-reset" href="@Model.Address(Model.Choices("age", "mins", "ab", "crank", "pos", "nat", "club", "ex", "q", "sort", "c"))">Clear filters</a>
-                }
-            </div>
-            <div class="scout-line scout-quick">
-                @foreach (var (key, value, label) in new[] { ("age", "-20", "Under 21"), ("age", "-23", "Under 24"), ("mins", "900-", "900+ mins in last 20") })
-                {
-                    var q = Model.Choices(key);
-                    var active = Model.RangeNow(key) == value;
-                    if (!active) { q[key] = value; }
-                    <a href="@Model.Address(q)" aria-current="@(active ? "true" : null)" title="@(key == "mins" ? "Minutes over the last 20 appearances" : label)">@label</a>
                 }
             </div>
             @if (Model.Paywall && Players.SkillOf(Model.Ch.Sort) is not null)

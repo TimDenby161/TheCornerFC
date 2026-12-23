@@ -1,7 +1,7 @@
 @page "/leagues"
 @model LeaguesModel
 @{
-    ViewData["Title"] = "Leagues · The Corner FC";
+    ViewData["Title"] = $"{(Model.Filter == "all" ? "Leagues" : $"{Model.Filter} leagues")} · The Corner FC";
     ViewData["Description"] = $"{Model.Rows.Count} leagues ranked by the average strength of their clubs, on one scale.";
     (string Key, string Label, string Tip, string Cls)[] cols =
     [
@@ -12,6 +12,9 @@
     ];
 }
 <section class="panel" data-tab="leagues" data-active="true">
+    <div id="league-side">
+        <div class="side-stick">@await Html.PartialAsync("_FilterMenu", (Model.Menu, "league-filters", "/leagues", Model.Keep, "c"))</div>
+    </div>
     <div id="leagues-body" data-fit-table="">
         @if (Model.Rows.Count > 0)
         {
@@ -24,7 +27,7 @@
                     {
                         var on = Model.Sort == c.Key;
                         <th class="num sortable @c.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" title="@c.Tip Click to sort.">
-                            <a href="@(c.Key == "current" ? "/leagues" : $"?sort={c.Key}")">@if (c.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@c.Label}</a></th>
+                            <a href="@Model.Address(c.Key)">@if (c.Key == "lt"){<span class="th-full">Baseline</span><span class="th-short">Base</span>}else{@c.Label}</a></th>
                     }
                 </tr></thead>
                 <tbody>
