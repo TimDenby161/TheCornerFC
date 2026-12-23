@@ -109,11 +109,16 @@ class WorkflowIsolationTests(unittest.TestCase):
         self.assertIn('default: "0"', text)
         self.assertIn("THECORNERFC_NO_API: ${{ inputs.call_budget == '0' && 'true' || 'false' }}", text)
         self.assertIn("API_RUN_BUDGET: ${{ inputs.call_budget }}", text)
-        # the key is given to the one step that fetches, and to no other
-        self.assertEqual(text.count("secrets.STAGING_API_FOOTBALL_KEY"), 1)
-        fetch = text.split("- name: Nightly sync into staging", 1)[1].split("\n      - name:", 1)[0]
-        self.assertIn("secrets.STAGING_API_FOOTBALL_KEY", fetch)
-        self.assertIn("if: inputs.steps == 'nightly (needs a call budget)'", fetch)
+        # the key is given to the two steps that fetch, each only when asked for by a choice that
+        # needs a call budget, and to no other
+        steps = {"Nightly sync into staging": "nightly (needs a call budget)",
+                 "Match events into staging": "match events and export (needs a call budget)"}
+        self.assertEqual(text.count("secrets.STAGING_API_FOOTBALL_KEY"), len(steps))
+        for step, choice in steps.items():
+            fetch = text.split(f"- name: {step}", 1)[1].split("\n      - name:", 1)[0]
+            self.assertIn("secrets.STAGING_API_FOOTBALL_KEY", fetch)
+            self.assertIn(f"if: inputs.steps == '{choice}'", fetch)
+        self.assertIn('*"needs a call budget"*) [ "$API_RUN_BUDGET" != "0" ] ||', text)
 
     def test_the_unit_tests_run_before_any_step_is_given_a_secret(self):
         for name, text in WORKFLOWS.items():

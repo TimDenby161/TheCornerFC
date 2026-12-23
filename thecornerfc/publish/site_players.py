@@ -25,6 +25,7 @@ from .site_files import (
     _sync_table,
     _write_json_file,
 )
+from .site_penalties import penalties
 from .site_traits import player_traits
 
 # the export's one log, whichever module writes to it
@@ -895,7 +896,10 @@ def export_player_pages(conn, out_dir=OUT_DIR, detail=None, free=None, evidence=
                 item = state['evidence'][-1]
                 injuries.setdefault(player,[fid,'Suspended' if state['state']=='suspended' else item.get('type'),_ban(item.get('reason'))])
     movement = _player_movement(conn, ids)
+    kicks = penalties(conn, apps)
     for pid, page in pages.items():
+        if pid in kicks:
+            page["penalties"] = kicks[pid]
         for m in page["matches"]:
             m[11] = _r(ranks.get((m[0], pid)), 1)
         page["injury"] = injuries.get(pid)

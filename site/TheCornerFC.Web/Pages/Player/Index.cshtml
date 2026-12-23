@@ -109,6 +109,15 @@
     }
 </div>
 
+@if (PlayerPage.Penalties(Model.Doc?.Penalties, Model.Year) is { Count: > 0 } penalties)
+{
+    <div class="club-section pl-block" id="pl-penalties">
+        <div class="modal-section">Penalties</div>
+        @foreach (var line in penalties){<p>@line</p>}
+        <p class="page-note">In the league matches we have for him, shoot-outs left out. A few kicks say little about how good he is at them.</p>
+    </div>
+}
+
 @if (Model.Skills is { } sk)
 {
     @if (Model.Profile is { } profile)

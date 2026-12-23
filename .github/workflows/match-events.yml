@@ -1,0 +1,73 @@
+name: Match events
+
+# Manual run: fetches the goals, cards and substitutions of older matches in the player-data
+# leagues that were stored before events were kept (2026-10-30), newest first. It writes
+# fixture_events and nothing else, so it needn't wait for the nightly or match-day jobs; it stops
+# at its budget or with API_DAILY_RESERVE calls left for them, and a rerun carries on.
+on:
+  workflow_dispatch:
+    inputs:
+      call_budget:
+        description: "Maximum API-Football calls for this run (20 matches a call)"
+        required: true
+        default: "1800"
+
+concurrency:
+  group: match-events
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  events:
+    # Production's secrets are for main only: said here, and by the production environment's own
+    # branch rule. The same file on any other branch runs nothing (guide/environments.md).
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read       # the data goes to the database, nothing is committed
+    environment: Production
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      API_DAILY_RESERVE: "3000"
+      API_RUN_BUDGET: ${{ inputs.call_budget }}
+      THECORNERFC_ENV: production      # the database must be production's, and say so (guide/environments.md)
+      THECORNERFC_MODE: production
+      THECORNERFC_READ_ONLY: "false"
+      THECORNERFC_NO_API: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      # Nothing is fetched or written unless the unit tests pass on the code this job is running.
+      # No secrets are given to this step, and it runs with the local-safe settings whatever the
+      # job's own are.
+      - name: Unit tests
+        env:
+          THECORNERFC_MODE: local
+          THECORNERFC_READ_ONLY: "true"
+          THECORNERFC_NO_API: "true"
+        run: python -m unittest discover -s tests
+
+      # an empty or zero budget would mean no cap at all
+      - name: The call budget is a whole number above 0
+        run: |
+          case "$API_RUN_BUDGET" in ''|*[!0-9]*|0*) echo "The call budget must be a whole number above 0"; exit 1;; esac
+
+      - name: Fetch older matches' events
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python -m thecornerfc sync match_events
+
+      - name: Report API usage
+        if: always()
+        run: python -m thecornerfc usage

@@ -77,6 +77,25 @@ public class PlayerPageTests
         Assert.Contains("rated as full-back", html);
     }
 
+    [Fact]
+    public void Penalties_are_counted_over_his_seasons_and_this_one()
+    {
+        Assert.Empty(PlayerPage.Penalties(null, 2026));
+        Assert.Equal(["Scored 5 of 7 taken, 2 of 3 this season."], PlayerPage.Penalties(new([[2026, 2, 1], [2025, 3, 1]]), 2026));
+        Assert.Equal(["Scored 3 of 4 taken, none this season."], PlayerPage.Penalties(new([[2025, 3, 1]]), 2026));
+        Assert.Equal(["Faced 9, 2 not scored (saved or missed). This season: faced 4, 1 not scored."], PlayerPage.Penalties(new(null, [[2026, 4, 1], [2025, 5, 1]]), 2026));
+    }
+
+    [Fact]
+    public async Task The_overview_shows_penalties_only_where_there_are_some()
+    {
+        Assert.DoesNotContain("pl-penalties", (await Get("/player/129033")).Item2);
+        using var site = new SiteFactory("production", r => r.RequestUri!.AbsolutePath.EndsWith("site_player_page")
+            ? StubHandler.Json(Doc.Replace("\"injury\":null", "\"injury\":null,\"penalties\":{\"taken\":[[2026,2,1]]}")) : Answer(r));
+        var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/player/129033");
+        Assert.Contains("Scored 2 of 3 taken, 2 of 3 this season.", html);
+    }
+
     // the same stand-in with each position's skill mix in the site document and his skill scores in his row
     const string SkillSite = """
         {"generated_at":"2026-10-18T01:40:00+00:00","competitions":{"39":{"name":"Premier League","country":"England","type":"League"}},

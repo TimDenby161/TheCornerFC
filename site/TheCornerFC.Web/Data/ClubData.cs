@@ -158,7 +158,11 @@ public sealed record PlayerDoc(
     JsonElement? Injury,              // [fixture, type, ban]
     Dictionary<string, string>? Teams,
     // the name people search him by ("Erling Haaland" for "E. Haaland"), where the export could tell it
-    [property: JsonPropertyName("full_name")] string? FullName = null);
+    [property: JsonPropertyName("full_name")] string? FullName = null,
+    // penalties by season, newest first (site_penalties.py): only once every match of his has its events
+    PenaltyRows? Penalties = null);
+// Taken: [season, scored, missed]; Faced, a keeper's: [season, faced, kept out]
+public sealed record PenaltyRows(int[][]? Taken = null, int[][]? Faced = null);
 
 public sealed record SeasonLine(int Season, int Team, int League, int Apps, int? Starts, int Minutes, int? Goals, int? Assists, int? Yellow, int? Red);
 public sealed record Appearance(int Fixture, string Date, int League, int Team, int Opponent, int Home, int Gf, int Ga, int Started, int Minutes,

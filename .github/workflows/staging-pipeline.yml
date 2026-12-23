@@ -15,6 +15,7 @@ on:
           - "export"
           - "models and export"
           - "FPL and export"
+          - "match events and export (needs a call budget)"
           - "nightly (needs a call budget)"
       call_budget:
         description: "Maximum API-Football attempts for this run. 0 = no API calls"
@@ -77,7 +78,7 @@ jobs:
           [ -n "$DATABASE_URL" ] || { echo "STAGING_DATABASE_URL is not set in the staging environment"; exit 1; }
           # written plainly, "0" or a number with no leading zero: "00" would read as no cap at all
           case "$API_RUN_BUDGET" in ''|*[!0-9]*|0?*) echo "The call budget must be a whole number"; exit 1;; esac
-          if [ "$STEPS" = "nightly (needs a call budget)" ] && [ "$API_RUN_BUDGET" = "0" ]; then echo "nightly needs a call budget above 0"; exit 1; fi
+          case "$STEPS" in *"needs a call budget"*) [ "$API_RUN_BUDGET" != "0" ] || { echo "This needs a call budget above 0"; exit 1; };; esac
 
       - name: Restore staging's query cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -99,6 +100,14 @@ jobs:
           API_FOOTBALL_KEY: ${{ secrets.STAGING_API_FOOTBALL_KEY }}
           DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         run: python -m thecornerfc nightly
+
+      # older matches' goals, cards and substitutions; stopping at the budget (exit 2) is expected
+      - name: Match events into staging
+        if: inputs.steps == 'match events and export (needs a call budget)'
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.STAGING_API_FOOTBALL_KEY }}
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: python -m thecornerfc sync match_events || [ $? -eq 2 ]
 
       - name: Rebuild the models
         if: inputs.steps == 'models and export'

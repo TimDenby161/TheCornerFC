@@ -40,7 +40,7 @@ model version** on the next run and breaks that model's evidence record.
 `export.py` runs the export and re-exports every name; the work is in the `site_*.py` modules.
 Import order, checked by `tests/test_publish_imports.py`: `site_files` imports no sibling;
 `site_matches` imports `site_files`; `site_record` imports `site_files` and `site_matches`;
-`site_fantasy` imports `site_files` only, `site_players` also `site_traits` (no sibling); `site_clubs` imports `site_files`
+`site_fantasy` imports `site_files` only, `site_players` also `site_penalties` and `site_traits` (no sibling); `site_clubs` imports `site_files`
 and `tables`; nothing in `publish/` imports `export`. Code outside `publish/` goes on importing
 from `export`. A test that patches a function patches it on the module whose code looks the
 name up (`site_files._stored_shape`, `site_fantasy.store_owner_doc`), not on `export`.

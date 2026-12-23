@@ -22,6 +22,23 @@ public static class PlayerPage
     public static string StatText(SeasonSum s, string k, bool per90) =>
         s[k] is not { } v ? "–" : per90 && s.Minutes is > 0 ? Js.ToFixed(v * 90.0 / s.Minutes.Value, 2) : Js.Num(v);
 
+    // ---- Penalties in league matches, in words: all his seasons, then the one under way
+    public static List<string> Penalties(PenaltyRows? p, int year)
+    {
+        var o = new List<string>();
+        if (p?.Taken is { Length: > 0 } t)
+        {
+            int scored = t.Sum(r => r[1]), taken = scored + t.Sum(r => r[2]);
+            o.Add($"Scored {scored} of {taken} taken{(t.FirstOrDefault(r => r[0] == year) is { } n ? $", {n[1]} of {n[1] + n[2]} this season" : ", none this season")}.");
+        }
+        if (p?.Faced is { Length: > 0 } f)
+        {
+            int faced = f.Sum(r => r[1]), kept = f.Sum(r => r[2]);
+            o.Add($"Faced {faced}, {kept} not scored (saved or missed){(f.FirstOrDefault(r => r[0] == year) is { } n ? $". This season: faced {n[1]}, {n[2]} not scored" : "")}.");
+        }
+        return o;
+    }
+
     // ---- Positions
     static readonly HashSet<string> NoRole = ["G", "D", "M", "F", "SUB"]; // a start without a line-up position, or off the bench
     public static readonly IReadOnlyDictionary<string, string> PosWord = new Dictionary<string, string> { ["G"] = "GK", ["D"] = "DEF", ["M"] = "MID", ["F"] = "FWD", ["SUB"] = "Sub" };

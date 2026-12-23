@@ -31,6 +31,8 @@ Finishing, lasting the match, shot stopping and goals prevented carry a warning 
 
 **Lately.** His last 8 league appearances against up to 20 before them, per 90, over his own spread from match to match. A change of 2 standard errors is mentioned as possibly chance and 3 as clear. With each player's matches shuffled, 4% of comparisons pass 2 (7% in the real order) and 0.1 to 0.2% pass 3 (0.4% in the real order). His side's shots on target while he was on are given beside a change in his own chances.
 
-**Not in the feed**, so not scored: pace, distance run, crosses, where a shot was taken from, errors leading to goals. Penalties taken are too patchy before 2026.
+**Not in the feed**, so not scored: pace, distance run, crosses, where a shot was taken from, errors leading to goals. Penalties are counts, not a quality (below).
+
+**Penalties.** `thecornerfc/publish/site_penalties.py` counts each taker's scored and missed, and each keeper's faced and not scored, from `fixture_events`, for everyone's page. The keeper is the one in goal at that minute. Shoot-outs are left out. Events have been kept since 2026-10-30; `python -m thecornerfc sync match_events` (the Match events workflow) fetches older matches. A player shows none until at least 98% of the matches in every league season he played in have their events.
 
 **Cost.** No new query or API call: it reuses the export's appearance rows. About 210 bytes a player, for about 4,800 players.

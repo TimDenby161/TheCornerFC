@@ -1231,6 +1231,30 @@ def _store_events(conn, fixture_ids, rows):
         upsert(conn, "fixture_events", rows, ["fixture_id", "seq"], touch_updated_at=False)
 
 
+def sync_match_events(api, conn, league_ids, batch_size=20):
+    """The events of finished matches whose players were fetched before events were kept
+    (/fixtures?ids=, 20 a call), newest first. Writes fixture_events only: the players' stats stay
+    as they were. Saved call by call, so a run that stops is carried on by the next."""
+    if not conn.execute("select to_regclass('public.fixture_events')").fetchone()[0]:
+        return
+    pending = [r[0] for r in conn.execute(
+        """select f.fixture_id from fixtures f
+           where f.players_fetched_at < now() - interval '1 day' and f.status_short = any(%s) and f.league_id = any(%s)
+             and exists (select 1 from fixture_players p where p.fixture_id = f.fixture_id)
+             and not exists (select 1 from fixture_events e where e.fixture_id = f.fixture_id)
+           order by f.kickoff desc""", [list(config.FINISHED_STATUSES), list(league_ids)])]
+    log.info("Matches needing events: %d (~%d API calls)", len(pending), -(-len(pending) // batch_size))
+    suppressed, held = suppression.load()["players"], 0
+    for i in range(0, len(pending), batch_size):
+        found = [f for f in api.get("fixtures", ids="-".join(map(str, pending[i:i + batch_size]))) if f.get("events")]
+        _store_events(conn, [f["fixture"]["id"] for f in found], [r for f in found for r in _event_rows(f, suppressed)])
+        conn.commit()
+        held += len(found)
+        if (i // batch_size) % 50 == 0:
+            log.info("Match events %d/%d", min(i + batch_size, len(pending)), len(pending))
+    log.info("Match events stored for %d of %d matches", held, len(pending))
+
+
 def sync_fixture_players(api, conn, league_ids, batch_size=20):
     """Per-match player minutes for finished fixtures not fetched yet (/fixtures?ids=), and the
     match events that come with them (fixture_events)."""
