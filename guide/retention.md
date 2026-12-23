@@ -16,7 +16,7 @@ To remove a player or manager who asks (privacy page, "People the site covers"):
    in production mode, `python -m thecornerfc suppress --player <id>` shows the same.)
 2. Add the id to `thecornerfc/privacy/suppressed.json` (`players` or `coaches`), push it to
    `staging` and promote it to `main`. `db.upsert` reads that list, so no later sync stores them
-   again.
+   again. For a manager, take his line out of `web/src/lib/managerNations.json` too, if he has one.
 3. Run **Remove a person** again with "apply" ticked: their rows are deleted. It refuses if the
    list on `main` doesn't name them yet. Append-only evidence tables refuse the delete and are
    listed as kept; those rows are never published by name. Production is written only by the

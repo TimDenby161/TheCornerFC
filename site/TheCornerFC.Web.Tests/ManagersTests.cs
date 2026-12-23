@@ -55,7 +55,7 @@ public class ManagersTests
     {
         var doc = System.Text.Json.JsonSerializer.Deserialize<ManagersDoc>("""
             {"fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","nation"],
-             "managers":[[1,"Eng",42,39,"2024-07-01",null,40,1,1,1,1000,990,-10,0,-10,"England"],[2,"None",43,39,"2024-07-01",null,40,1,1,1,1000,1050,50,0,50,null],
+             "managers":[[1,"Eng",42,39,"2024-07-01",null,40,1,1,1,1000,990,-10,0,-10,"England"],[999999,"None",43,39,"2024-07-01",null,40,1,1,1,1000,1050,50,0,50,null],
                          [3,"Bih",44,39,"2024-07-01",null,40,1,1,1,1000,1000,0,0,0,"Bosnia-and-Herzegovina"]],
              "min_matches":20}
             """, Database.Json)!;
@@ -64,6 +64,28 @@ public class ManagersTests
         Assert.Null(rows["None"].NationFlag);
         Assert.Equal("Bosnia and Herzegovina", rows["Bih"].Nation);
         Assert.NotNull(rows["Bih"].NationFlag);
+    }
+
+    [Fact]
+    public void A_manager_the_feed_gives_no_nationality_has_the_one_kept_here_and_the_feed_comes_first()
+    {
+        var doc = System.Text.Json.JsonSerializer.Deserialize<ManagersDoc>("""
+            {"fields":["coach","name","team","league","since","from","matches","w","d","l","start","now","change","league_change","adjusted","nation"],
+             "managers":[[5832,"Kept",42,39,"2024-07-01",null,40,1,1,1,1000,990,-10,0,-10,null],[13,"Feed",43,39,"2024-07-01",null,40,1,1,1,1000,1050,50,0,50,"Italy"]],
+             "min_matches":20}
+            """, Database.Json)!;
+        var rows = Managers.Rows(doc, new SiteDoc("", [], [], null, null), null, "rating").ToDictionary(r => r.Name);
+        Assert.Equal(("Spain", "es"), (rows["Kept"].Nation, rows["Kept"].NationFlag));
+        Assert.Equal("Italy", rows["Feed"].Nation);
+    }
+
+    [Fact]
+    public void Every_nationality_kept_here_has_a_flag()
+    {
+        using var s = typeof(Managers).Assembly.GetManifestResourceStream("managerNations.json")!;
+        var nations = System.Text.Json.JsonDocument.Parse(s).RootElement.EnumerateArray().Select(m => m.GetProperty("nation").GetString()!).ToList();
+        Assert.NotEmpty(nations);
+        Assert.All(nations, n => Assert.True(Names.FlagCodes.ContainsKey(n), n));
     }
 
     [Theory]

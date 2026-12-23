@@ -118,8 +118,21 @@ public static class Managers
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
             R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), GainTip(m, site), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
-            Meta(m, site), m.Nation is { } n ? ClubTable.CountryDisplay(n) : null, NationFlag(m.Nation), R(ClubGain(m)))).ToList();
+            Meta(m, site), Nation(m) is { } n ? ClubTable.CountryDisplay(n) : null, NationFlag(Nation(m)), R(ClubGain(m)))).ToList();
     }
+
+    sealed record KeptNation(int id, string name, string nation);
+    // The nationalities the feed leaves out, by coach id (web/src/lib/managerNations.json;
+    // scripts/manager_nations.py lists who still needs one)
+    static readonly Dictionary<int, string> KeptNations = LoadNations();
+    static Dictionary<int, string> LoadNations()
+    {
+        using var s = typeof(Managers).Assembly.GetManifestResourceStream("managerNations.json") ?? throw new InvalidOperationException("managerNations.json is not built in");
+        return System.Text.Json.JsonSerializer.Deserialize<KeptNation[]>(s)!.ToDictionary(m => m.id, m => m.nation);
+    }
+
+    // His nationality: the feed's, else the one kept here
+    static string? Nation(ManagersDoc.Manager m) => m.Nation is { Length: > 0 } n ? n : KeptNations.GetValueOrDefault(m.Coach);
 
     // His nationality's flag code (flagcdn), null where there is none
     static string? NationFlag(string? nat) => nat is { Length: > 0 }

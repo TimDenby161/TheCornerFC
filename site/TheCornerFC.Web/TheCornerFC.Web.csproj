@@ -22,6 +22,7 @@
     <EmbeddedResource Include="$(WebSource)/src/lib/tabInfo.json" LogicalName="tabInfo.json" />
     <EmbeddedResource Include="$(WebSource)/src/text/*.html" LogicalName="text/%(Filename).html" />
     <EmbeddedResource Include="$(WebSource)/src/lib/names.json" LogicalName="names.json" />
+    <EmbeddedResource Include="$(WebSource)/src/lib/managerNations.json" LogicalName="managerNations.json" />
   </ItemGroup>
   <!-- The React parts (../client): built into wwwroot/client when their sources change. Needs Node
        on the path (on this Mac it is Homebrew's). -->
