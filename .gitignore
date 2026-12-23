@@ -46,3 +46,7 @@ site/**/obj/
 site/environment.local
 site/TheCornerFC.Web/wwwroot/
 site/client/node_modules/
+
+# P22 holds figures from fantasy points: never committed (experiments/prospective/PROTOCOLS.md)
+experiments/prospective/results_P22.json
+experiments/prospective/interim_P22.json
