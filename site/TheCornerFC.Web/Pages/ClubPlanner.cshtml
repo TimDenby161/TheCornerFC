@@ -6,7 +6,7 @@
     ViewData["Title"] = "Club Planner · The Corner FC";
     var site = await Db.KeptDoc<SiteDoc>("site");
     var clubs = Clubs.From(await Db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current)
-        .Select(c => new { id = c.Team, name = site.TeamName(c.Team), league = site.CompLabel(c.League) });
+        .Select(c => new { id = c.Team, name = site.TeamName(c.Team), league = site.CompLabel(c.League), leagueId = c.League });
 }
 <section class="panel" data-tab="clubplanner" data-active="true">
     <h2>Choose a club</h2>

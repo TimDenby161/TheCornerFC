@@ -8,6 +8,12 @@ describe('phone pitch', () => {
 		expect(surname('Harry Kane')).toBe('Kane');
 		expect(surname('Casemiro')).toBe('Casemiro');
 	});
+	it('stands four strikers two by two, and three in one column', () => {
+		const at = (count: number) => layout(359, 461, [[{ role: 'GK', count: 3 }], [{ role: 'CB', count: 4 }], [{ role: 'ST', count }]]).bands[2][0];
+		expect(at(4)).toMatchObject({ cols: 2, rows: 2 });
+		expect(at(5)).toMatchObject({ cols: 2, rows: 3 });
+		expect(at(3)).toMatchObject({ cols: 1, rows: 3 });
+	});
 	it('fits a 32-man squad on an iPhone SE pitch, never wider than the screen', () => {
 		const bands = [[{ role: 'ST', count: 4 }], [{ role: 'LW', count: 4 }, { role: 'AM', count: 1 }, { role: 'RW', count: 2 }], [{ role: 'CM', count: 6 }],
 			[{ role: 'LWB', count: 1 }, { role: 'LB', count: 1 }, { role: 'CB', count: 8 }, { role: 'RB', count: 2 }], [{ role: 'GK', count: 4 }]];

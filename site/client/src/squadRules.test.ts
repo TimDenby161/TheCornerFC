@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
+import { notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
 describe('registration', () => {
-	it('counts over-21s, and EFL loanees at any age', () => {
-		const squad = [{ age: 25 }, { age: 19 }, { age: 20, loan: 'On loan from X' }, { age: 30, loan: 'On loan from Y' }];
-		expect(registration(squad, rulesFor(42))).toMatchObject({ listed: 3, loans: 2 });
+	const squad = [{ age: 25 }, { age: 19 }, { age: 20, loan: 'On loan from X' }, { age: 30, loan: 'On loan from Y' }];
+	it('counts players over 21, and in the Championship a loanee of any age', () => {
+		expect(registration(squad, rulesFor(42))).toMatchObject({ listed: 2, young: 2, loans: 2 });
+		expect(registration(squad, rulesFor(40))).toMatchObject({ listed: 3, young: 1, loans: 2 });
 		expect(registration(squad, rulesFor(39))).toMatchObject({ listed: 2, loans: 2, loansOver: false });
+	});
+	it('leaves goalkeepers off in Leagues One and Two only, a young one counted once', () => {
+		const keepers = [{ age: 30, position: 'GK' }, { age: 19, position: 'GK' }, { age: 27, position: 'CB' }, { position: 'ST' }];
+		expect(registration(keepers, rulesFor(42))).toMatchObject({ listed: 2, keepers: 2, young: 0 });
+		expect(registration(keepers, rulesFor(40))).toMatchObject({ listed: 3, keepers: 0, young: 1 });
+	});
+	it('says who is left off', () => {
+		expect(notListed({ keepers: 4, young: 1 })).toBe('4 keepers and 1 under-21 not counted');
+		expect(notListed({ keepers: 0, young: 0 })).toBe('');
 	});
 	it('flags a list over the limit', () => {
 		expect(registration(Array(23).fill({ age: 25 }), rulesFor(41)).listOver).toBe(true);

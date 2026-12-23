@@ -7,7 +7,7 @@ import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Plan, Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
-import { FEE_SHARE, LOAN_SHARE, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
+import { FEE_SHARE, LOAN_SHARE, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
 type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean };
 
@@ -63,8 +63,9 @@ function starts(p: Member) {
 	return p.starts != null && p.games ? p.starts + '/' + p.games + ' recent league starts' : undefined;
 }
 
-// The phone pitch's lines, top of the screen to the bottom (PhonePitch.tsx)
-const PHONE_BANDS = [['ST'], ['LW', 'LM', 'AM', 'RM', 'RW'], ['CM'], ['LWB', 'LB', 'CB', 'RB', 'RWB'], ['GK', 'Other']];
+// The phone pitch's lines, strikers first (PhonePitch.tsx). It is drawn with the goalkeepers at the
+// top, attacking down the screen, so a team's right side is on the screen's left.
+const PHONE_BANDS = [['ST'], ['RW', 'RM', 'AM', 'LM', 'LW'], ['CM'], ['RWB', 'RB', 'CB', 'LB', 'LWB'], ['GK', 'Other']];
 type Shown = 'ability' | 'wage' | 'contract' | 'age';
 const monthYear = (expiry?: string) => {
 	if (!expiry) return '—';
@@ -388,7 +389,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				</div>
 				<dl className="spm-facts">
 					<dt>Players</dt><dd>{onBooks.length}</dd>
-					{rules.listMax != null && <><dt>Squad list (21+{rules.loansCount ? ' and loanees' : ''})</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax}</dd></>}
+					{rules.listMax != null && <><dt>{rules.name} squad list{notListed(reg) && <small>{notListed(reg)}</small>}</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax}</dd></>}
 					<dt>Loans in</dt><dd data-over={reg.loansOver || undefined}>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</dd>
 					<dt>Wage bill</dt><dd>~{money(bill.weekly)}/wk · {money(bill.yearly)} a year{bill.guessed > 0 && ` · ${bill.guessed} guessed`}</dd>
 					{spent.signings > 0 && <><dt>Signings</dt><dd>{spent.total ? '~' + money(spent.total) : '£0'} · {spent.free}/{spent.signings} free</dd></>}
@@ -511,8 +512,8 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		</div>
 		<div className="sp-season" aria-label={'Squad for ' + seasonLabel(year)}>
 			{rules.listMax != null && <span data-over={reg.listOver || undefined}
-				title={`Players 21 or over${rules.loansCount ? ', and loanees of any age,' : ''} on the ${rules.name} squad list. Under-21s are judged by age. ${rules.loansNote}`}>
-				Squad list <b>{reg.listed}/{rules.listMax}</b></span>}
+				title={`The ${rules.name} squad list leaves out under-21s (judged by age)${rules.keepersFree ? ' and goalkeepers' : ''}${rules.loansCount ? ', but not under-21 loanees' : ''}. ${rules.loansNote}`}>
+				Squad list <b>{reg.listed}/{rules.listMax}</b>{notListed(reg) && <small> · {notListed(reg)}</small>}</span>}
 			<span data-over={reg.loansOver || undefined} title={rules.loansNote}>Loans <b>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</b></span>
 			<span title={`Weekly wages of the squad on the pitch. Loanees at ${LOAN_SHARE * 100}% of their wage; ${bill.guessed} of ${bill.total} wages guessed (loan shares and unknown wages at the squad median). Extended contracts keep their last wage.`}>
 				Wage bill <b>~{money(bill.weekly)}/wk</b> · {money(bill.yearly)} a year{bill.guessed > 0 && <small> · {bill.guessed} guessed</small>}</span>

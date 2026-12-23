@@ -23,8 +23,9 @@ export type Token = {
 	id: number; name: string; value: ReactNode; aria: string;
 	term?: 'soon' | 'later' | 'unknown'; badge?: string; depth?: boolean; cover?: boolean; fixed?: boolean;
 };
-// Strikers' line first, goalkeepers last, each line left to right as on the pitch. Drawn the other
-// way up: the goalkeepers at the top of the screen (owner, 2026-12-22), as on the fantasy pages.
+// Strikers' line first, goalkeepers last, each line left to right as on the screen. Drawn the other
+// way up: the goalkeepers at the top of the screen (owner, 2026-12-22), as on the fantasy pages, so
+// the team attacks down it and its left back is on the screen's right (owner, 2026-12-23).
 export type Band = string[];
 
 const GAP = 4;          // between tokens
@@ -33,6 +34,7 @@ const BAND_GAP = 5;     // between lines, at the least
 const PAD = 8;          // the pitch's own padding, each side
 // the smallest tokens worth having so that positions stay in one column
 const MIN_TAP = 34, MIN_NAME = 60;
+const MIN_PAIRED_W = 56, MIN_PAIRED_H = 30;
 const MIN_W = 50, MAX_W = 96, MAX_H = 46, COMFY_W = 66, COMFY_H = 38;
 
 type Placed = { role: string; cols: number; rows: number };
@@ -42,13 +44,24 @@ type Layout = { w: number; h: number; bands: Placed[][] };
 // takes another column only when the line would otherwise be too tall for the screen (owner,
 // 2026-12-22: three left wingers stand in one column, not two). Every choice of rows per line is
 // tried; the best balance of token width (names in full) and height (a good finger target) wins,
-// and on a near tie the one with fewer columns, so positions stay vertical.
+// and on a near tie the one with fewer columns, so positions stay vertical. Strikers have their line
+// to themselves: four or more stand in two columns (owner, 2026-12-23: two by two, not a line of four).
 export function layout(width: number, height: number, bands: { role: string; count: number }[][]): Layout {
+	// strikers in two columns; on a small phone, three; then whatever keeps the names readable
+	for (const cols of [2, 3]) {
+		const paired = arrange(width, height, bands, cols);
+		if (paired.w >= MIN_PAIRED_W && paired.h >= MIN_PAIRED_H) return paired;
+	}
+	return arrange(width, height, bands);
+}
+function arrange(width: number, height: number, bands: { role: string; count: number }[][], strikers?: number): Layout {
 	const inner = width - 2 * PAD, tall = height - 2 * PAD;
 	const fitsAcross = (cols: number, groups: number) => (inner - (cols - 1) * GAP - (groups - 1) * GAP) / cols;
 	// the shapes each line can take: rows tall, and each position's columns
 	const options = bands.map(groups => {
 		const most = Math.max(1, ...groups.map(g => g.count));
+		if (strikers && groups.length === 1 && groups[0].role === 'ST' && most >= 4)
+			return [[{ role: 'ST', cols: strikers, rows: Math.ceil(most / strikers) }]];
 		const seen = new Map<number, Placed[]>();
 		for (let cap = most; cap >= 1; cap--) {
 			const placed = groups.map(g => {

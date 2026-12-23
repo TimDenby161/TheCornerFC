@@ -9,7 +9,8 @@ import { usePointerDrag } from './pointerDrag.ts';
 
 // The plan on a phone (PhonePitch.tsx): the planned squad (Keep, Renew, Buy) on one pitch by
 // position, the rest in a strip of drop targets under it, one screen with no page scroll
-const PHONE_BANDS = [['ST'], ['LW', 'LM', 'AM', 'RM', 'RW'], ['DM', 'CM'], ['LWB', 'LB', 'CB', 'RB', 'RWB'], ['GK', 'Other']];
+// (drawn attacking down the screen, so a team's right side is on the screen's left)
+const PHONE_BANDS = [['ST'], ['RW', 'RM', 'AM', 'LM', 'LW'], ['DM', 'CM'], ['RWB', 'RB', 'CB', 'LB', 'LWB'], ['GK', 'Other']];
 const ALWAYS = ['GK', 'CB', 'CM', 'ST'];
 const OUT = ['Sell', 'Loan out', 'Release'] as const;
 const short = (n: number) => n >= 1e6 ? '£' + +(n / 1e6).toFixed(1) + 'm' : n >= 1000 ? '£' + +(n / 1000).toFixed(n >= 1e5 ? 0 : 1) + 'k' : '£' + n;

@@ -87,37 +87,57 @@
 		}
 	}).observe(document.body, { childList: true, subtree: true });
 
-	// Every page notes its own name for this tab's visit, so a page reached from it can say "← EFL Fantasy"
-	const pageName = (document.title.split(' · ')[0] || '').trim();
-	try { if (pageName) sessionStorage.setItem(`fc.name:${location.pathname}${location.search}`, pageName); } catch { /* no name kept */ }
-
-	// A player's or club's page: a Back link to the page on this site that led here (the EFL Fantasy
-	// list, a league table), kept while moving between the page's own tabs. Straight after the click
-	// it steps back in the browser's history, so the page before comes back as it was left.
-	const back = document.querySelector('[data-back]');
-	if (back) {
-		const here = back.dataset.back, key = `fc.back:${here}`;
-		const inside = (u) => u.pathname === here || u.pathname.startsWith(`${here}/`);
-		let from = '', direct = false;
-		try {
-			const r = document.referrer ? new URL(document.referrer) : null;
-			if (r && r.origin === location.origin && !inside(r)) { from = r.pathname + r.search; direct = true; sessionStorage.setItem(key, from); }
-			else if (r && r.origin === location.origin) from = sessionStorage.getItem(key) || '';
-			else sessionStorage.removeItem(key);
-		} catch { /* storage blocked: only straight after the click */ }
-		if (from && from !== location.pathname + location.search) {
-			let name = '';
-			try { name = sessionStorage.getItem(`fc.name:${from}`) || ''; } catch { /* plain Back */ }
-			if (name) back.textContent = `← ${name}`;
-			back.href = from;
-			back.hidden = false;
-			back.addEventListener('click', (e) => {
-				if (!direct || history.length < 2 || e.metaKey || e.ctrlKey || e.shiftKey) return;
-				e.preventDefault();
-				history.back();
-			});
+	// The Back link (the bar's arrow on a phone, over the page on a wider screen), on every page
+	// reached from another page here. The pages of this tab's visit are kept as a trail ([{ url, name }], oldest first): a link adds to it, and going back (this link
+	// or the browser's) cuts it to the page returned to, so Back never bounces between two pages. A
+	// club's, player's or competition's own tabs count as one page: Back leaves the club.
+	const backs = document.querySelectorAll('[data-back-link]');
+	const placeOf = (url) => {
+		const [path, query = ''] = url.split('?');
+		// the Club Planner's squad, contracts and plan are pages of their own
+		if (/^\/club\/\d+\/planner$/.test(path)) return path + (/(?:^|&)(edit|list)=true/.exec(query)?.[1] ?? '');
+		return /^\/(?:club|player|league|country|nation)\/[^/]+/.exec(path)?.[0] ?? path;
+	};
+	const nameOf = () => {
+		const heading = placeOf(location.pathname + location.search).replace(/^.*\/planner/, '');
+		return heading === 'edit' ? 'Edit plan' : heading === 'list' ? 'Contracts' : (document.title.split(' · ')[0] || '').trim();
+	};
+	const showBack = (arrived) => {
+		const here = location.pathname + location.search;
+		const lastAt = (url) => trail.findLastIndex((t) => placeOf(t.url) === placeOf(url));
+		let referrer = '', trail = [], returning = false;
+		try { const r = new URL(document.referrer); if (r.origin === location.origin) referrer = r.pathname + r.search; } catch { /* no page before */ }
+		try { trail = JSON.parse(sessionStorage.getItem('fc.trail') || '[]'); returning = sessionStorage.getItem('fc.returning') === here; sessionStorage.removeItem('fc.returning'); } catch { /* storage blocked: only the page before */ }
+		if (!Array.isArray(trail)) trail = [];
+		if (arrived && !referrer) trail = [];   // a typed address or another site: a new visit
+		if (arrived && referrer && !returning) {
+			// the page before as it was left (its filters may have changed its address since)
+			const from = lastAt(referrer);
+			if (from < 0) trail.push({ url: referrer, name: '' });
+			else { trail.length = from + 1; trail[from].url = referrer; }
 		}
-	}
+		const at = lastAt(here);
+		if (at >= 0 && (!arrived || returning || at === trail.length - 1)) trail.length = at;
+		trail.push({ url: here, name: nameOf() });
+		trail = trail.slice(-30);
+		try { sessionStorage.setItem('fc.trail', JSON.stringify(trail)); } catch { /* not kept */ }
+		const to = trail[trail.length - 2];
+		for (const back of backs) {
+			back.hidden = !to || location.pathname === '/';
+			if (!to) continue;
+			back.href = to.url;
+			back.querySelector('.back-name').textContent = to.name || 'Back';
+			back.setAttribute('aria-label', to.name ? `Back to ${to.name}` : 'Back');
+			// straight after the click, step back in the browser's history: that page comes back as it was left
+			back.onclick = (e) => {
+				if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+				if (referrer === to.url && history.length > 1) { e.preventDefault(); history.back(); return; }
+				try { sessionStorage.setItem('fc.returning', to.url); } catch { /* the trail grows instead */ }
+			};
+		}
+	};
+	showBack(performance.getEntriesByType('navigation')[0]?.type === 'navigate');
+	addEventListener('pageshow', (e) => { if (e.persisted) showBack(false); });
 
 	// A link shared from the old site (thecornerfc.com/#/club/42/matches) names its page after a #,
 	// which the server never sees: go to the same address here.

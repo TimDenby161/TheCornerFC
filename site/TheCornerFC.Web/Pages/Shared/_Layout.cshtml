@@ -48,6 +48,8 @@
 <header>
     <div class="app-bar">
         <button type="button" class="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="main-menu">&#9776;</button>
+        <!-- back to the page on this site that led here (site.js shows it): here on a phone, over the page on a wider screen -->
+        <a class="back-btn" data-back-link href="/" hidden><span aria-hidden="true">←</span><span class="back-name">Back</span></a>
         <a class="brand" href="/" aria-current="@(tab == "home" ? "page" : null)"><span class="brand-mark" aria-hidden="true"></span><span>The Corner FC</span></a>
         <!-- the section's name; on a club's, player's, competition's or nation's page, its own -->
         <h1 class="app-title">@(current?.Label ?? (tab == "club" && ViewData["Name"] is string name ? name : "Home"))</h1>
@@ -86,6 +88,7 @@
 </header>
 
 <main id="main" tabindex="-1">
+    <a class="back-link" data-back-link href="/" hidden><span aria-hidden="true">←</span> <span class="back-name">Back</span></a>
     @if (head is not null)
     {
         <div class="tab-head@(head.Info.Intro == "" ? " no-intro" : "")" id="tab-head">

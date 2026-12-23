@@ -1,11 +1,12 @@
 // Squad registration rules for the Club Planner, by league (API-Football ids), as each competition
-// published them for 2025/26 and 2026/27. Under-21s here are judged by age alone: the leagues go by
-// birth date (born on or after 1 January, 21 years before the season starts), which a player's age
-// can only approximate.
+// published them for 2026/27 (the EFL's: Regulations 44.9 and 55.4). Under-21s here are judged by age
+// alone: the leagues go by birth date (2026/27: born on or after 1 January 2005), so a player who
+// turns 22 between January and the season's end is counted when he shouldn't be.
 export type Rules = {
 	name: string;
 	listMax?: number;          // players 21 or over on the squad list
-	loansCount?: boolean;      // loanees go on the list whatever their age (EFL)
+	loansCount?: boolean;      // under-21 loanees go on the list too (Championship only)
+	keepersFree?: boolean;     // goalkeepers don't go on the list (Leagues One and Two)
 	loansMax?: number;         // loanees at once (Premier League: two from other English clubs)
 	loansNote: string;
 };
@@ -17,22 +18,32 @@ export const RULES: Record<number, Rules> = {
 		loansNote: 'Up to 17 of the 25 may be non-homegrown. Two loans from other English clubs at once. ' + fifa },
 	40: { name: 'Championship', listMax: 25, loansCount: true, loansMax: 5,
 		loansNote: 'Loanees must be on the list at any age. Five loanees at most in a matchday squad.' },
-	41: { name: 'League One', listMax: 22, loansCount: true, loansMax: 5,
-		loansNote: 'At least 8 of the 22 homegrown. Loanees must be on the list at any age. Five loanees at most in a matchday squad.' },
-	42: { name: 'League Two', listMax: 22, loansCount: true, loansMax: 5,
-		loansNote: 'At least 8 of the 22 homegrown. Loanees must be on the list at any age. Five loanees at most in a matchday squad.' },
+	41: { name: 'League One', listMax: 22, keepersFree: true, loansMax: 5,
+		loansNote: 'At least 8 of the 22 homegrown. Five loanees at most in a matchday squad.' },
+	42: { name: 'League Two', listMax: 22, keepersFree: true, loansMax: 5,
+		loansNote: 'At least 8 of the 22 homegrown. Five loanees at most in a matchday squad.' },
 };
+
+// "4 keepers and 5 under-21s not counted"
+export function notListed({ keepers, young }: { keepers: number; young: number }) {
+	const parts = [keepers && `${keepers} keeper${keepers === 1 ? '' : 's'}`, young && `${young} under-21${young === 1 ? '' : 's'}`].filter(Boolean);
+	return parts.length ? parts.join(' and ') + ' not counted' : '';
+}
 
 export const rulesFor = (league?: number | null): Rules =>
 	(league != null && RULES[league]) || { name: 'This league', loansMax: 6, loansNote: fifa };
 
 type Counted = { age?: number; loan?: string; position?: string };
 
-// Who fills the squad list and how many loanees, for one season's squad.
+// Who fills the squad list and how many loanees, for one season's squad; and who needn't be on it:
+// goalkeepers where the league leaves them off, then under-21s (a young goalkeeper counts once).
 export function registration(squad: Counted[], rules: Rules) {
 	const loans = squad.filter(p => p.loan).length;
-	const listed = squad.filter(p => (p.age == null || p.age > 21) || (rules.loansCount && p.loan)).length;
-	return { listed, loans, listOver: rules.listMax != null && listed > rules.listMax, loansOver: rules.loansMax != null && loans > rules.loansMax };
+	const keepers = rules.keepersFree ? squad.filter(p => p.position === 'GK').length : 0;
+	const young = squad.filter(p => !(rules.keepersFree && p.position === 'GK')
+		&& p.age != null && p.age <= 21 && !(rules.loansCount && p.loan)).length;
+	const listed = squad.length - keepers - young;
+	return { listed, keepers, young, loans, listOver: rules.listMax != null && listed > rules.listMax, loansOver: rules.loansMax != null && loans > rules.loansMax };
 }
 
 type Paid = { wage?: number; loan?: string };

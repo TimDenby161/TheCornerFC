@@ -1216,10 +1216,15 @@
   table.leaderboard.players td.col-posrank .rel-chip { font-weight: 900; font-size: 12px; min-width: 34px; }
   .dim-text { color: var(--text-muted); font-style: italic; }
   /* Player page: header with his rank, sub-tabs, next match, stats, match log */
-  /* Back to the page on this site that led here (site.js shows it) */
-  .back-link { display: inline-flex; align-items: center; min-height: 32px; margin: -4px 0 4px; padding: 0 10px 0 0; color: var(--text-secondary); font-size: 14px; font-weight: 600; text-decoration: none; }
+  /* Back to the page on this site that led here (site.js shows it): an arrow in the bar on a phone, "← Clubs" over the page on a wider screen */
+  .back-link { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 0 4px; color: var(--text-secondary); font-size: 14px; font-weight: 600; text-decoration: none; }
   .back-link:hover, .back-link:focus-visible { color: var(--text-primary); text-decoration: underline; }
-  .back-link[hidden] { display: none; }
+  .back-btn { flex: none; display: inline-grid; place-items: center; position: relative; width: 34px; height: 34px; margin: -4px 0; border-radius: var(--radius-control); background: var(--chip-bg); color: var(--text-primary); font-size: 20px; line-height: 1; font-weight: 700; text-decoration: none; }
+  .back-btn::after { content: ""; position: absolute; inset: -5px; }
+  .back-btn .back-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .back-link[hidden], .back-btn[hidden] { display: none; }
+  @media (min-width: 760px) { .back-btn { display: none; } }
+  @media (max-width: 759px) { .back-link { display: none; } }
   .pl-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-bottom: 12px; }
   .pl-hero h2 { margin: 0; font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; }
   .pl-hero-club { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 14px; font-weight: 600; min-width: 0; }
@@ -2523,6 +2528,15 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .age-slider input::-moz-range-thumb { border-radius: 50%; }
 
 /* Club Planner */
+.cp-clubs a > span { min-width: 0; overflow-wrap: anywhere; }
+.cp-pick h3 { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 0; font-size: 17px; font-stretch: 76%; }
+.cp-pick h3 span { color: var(--text-muted); font-size: 14px; font-weight: 500; }
+.cp-pick .cp-clubs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 0 16px; margin-top: 6px; }
+.cp-leagues { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cp .cp-leagues :is(button, select) { min-height: 40px; padding: 0 12px; border-radius: var(--radius-control); font-weight: 650; }
+.cp .cp-leagues select[data-on] { background: var(--text-primary); color: var(--surface-1); }
+.cp-pick > input[type=search] { width: min(100%, 420px); }
+.cp-mine { margin: 18px 0 0; font-size: 14px; color: var(--text-secondary); }
 .cp { margin: 16px 0; font-variant-numeric: tabular-nums; }
 .cp :is(button, input, select) { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 0; padding: 9px 12px; max-width: 100%; }
 .cp :is(button, summary) { cursor: pointer; font-weight: 650; }
@@ -2609,10 +2623,16 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .cp-roster + .page-note, .cp-coverage { font-size: 12px; overflow-wrap: anywhere; }
 
     /* club chooser: full-width search that stays in reach, denser rows */
-    .cp:has(> .cp-clubs) > input[type=search] { position: sticky; top: 0; z-index: 1; width: 100%; min-height: 44px; font-size: 16px; }
-    .cp:has(> .cp-clubs) > p button { display: block; min-height: 40px; margin: 8px 0; }
-    .cp-clubs { gap: 0; margin-top: 8px; }
-    .cp-clubs a { min-height: 52px; padding: 8px 4px; }
+    .cp-pick { margin-top: 8px; }
+    .cp-pick > input[type=search] { width: 100%; min-height: 44px; font-size: 16px; }
+    /* two clubs to a row, so a league's clubs fit about one screen */
+    .cp-pick .cp-clubs { grid-template-columns: 1fr 1fr; gap: 0 10px; }
+    .cp-pick .cp-clubs a { min-height: 44px; padding: 5px 2px; gap: 7px; font-size: 14px; line-height: 1.2; }
+    .cp-pick h3 { margin-top: 14px; }
+    .cp-leagues { display: grid; grid-template-columns: 1fr 1fr; }
+    .cp .cp-leagues :is(button, select) { padding: 0 8px; font-size: 14px; }
+    .cp .cp-leagues select { grid-column: 1 / -1; font-size: 16px; }
+    .cp-mine button { display: block; min-height: 40px; margin: 8px 0; }
 }
 .cp-loan { display: block; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--blue-text); }
 
@@ -3043,6 +3063,7 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 
 /* the sheets the phone pitch adds: a list (Sell, Out on loan) and the settings */
 .spm-row { display: block; width: 100%; min-height: 52px; margin: 0; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; }
+.spm-facts dt small { display: block; font-size: 12px; }
 .spm-row strong { display: block; font-size: 16px; }
 .spm-row small { display: block; font-size: 13px; color: var(--text-secondary); font-weight: 450; }
 .spm-menu label, .spm-plan label { display: grid; gap: 4px; margin: 0 0 12px; font-size: 14px; font-weight: 600; }
@@ -3050,7 +3071,7 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 .spm-buttons { display: grid; gap: 8px; margin: 4px 0 14px; }
 .spm-buttons button { margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--chip-bg); color: inherit; font-weight: 650; float: none; }
 .spm-buttons .sp-new { background: var(--text-primary); color: var(--surface-1); }
-.spm-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
+.spm-facts { display: grid; grid-template-columns: fit-content(58%) 1fr; gap: 6px 12px; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
 .spm-facts dt { color: var(--text-secondary); }
 .spm-facts dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
 .spm-facts [data-over] { color: #e5413c; }

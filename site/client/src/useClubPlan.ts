@@ -11,6 +11,13 @@ function read(key: string): Plan {
 	return {};
 }
 
+// The clubs a guest has a plan for in this browser
+export function guestPlans(): number[] {
+	try {
+		return Object.keys(localStorage).flatMap(k => /^fc\.planner\.v1\.\d+$/.test(k) && Object.keys(read(k)).length ? [Number(k.slice(14))] : []);
+	} catch { return []; }
+}
+
 // Keep guest edits on the device. Never import them into a signed-in account on a shared browser.
 export function useClubPlan(club: number, account?: string, saved?: Saved) {
 	const key = 'fc.planner.v1.' + club;

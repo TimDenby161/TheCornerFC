@@ -179,15 +179,33 @@ await until(`location.search === '' && document.querySelector('table.clubs th.ac
 check('Clubs: OVR goes back to the full table', (await run(`document.querySelectorAll('table.clubs thead th').length`)) === 9, await run('location.search'));
 // a club opened from Clubs shows "← Clubs", kept across its tabs, and it steps back to the list
 await run(`document.querySelector('table.clubs tbody .team-link')?.click()`);
-await until(`/^\\/club\\/\\d+$/.test(location.pathname) && !!document.querySelector('[data-back]')`);
-check('a club opened from Clubs shows a way back to it', await until(`(() => { const b = document.querySelector('[data-back]'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs' && /Clubs/.test(b.textContent); })()`, 3000), await run(`document.querySelector('[data-back]')?.outerHTML`));
+await until(`/^\\/club\\/\\d+$/.test(location.pathname) && !!document.querySelector('.back-link')`);
+check('a club opened from Clubs shows a way back to it', await until(`(() => { const b = document.querySelector('.back-link'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs' && /Clubs/.test(b.textContent); })()`, 3000), await run(`document.querySelector('.back-link')?.outerHTML`));
 await run(`[...document.querySelectorAll('nav.page-tabs a')].find(a => /matches$/.test(a.getAttribute('href') || ''))?.click()`);
 await until(`/\\/matches$/.test(location.pathname)`);
-check('... still there on the club\'s other tabs', await until(`(() => { const b = document.querySelector('[data-back]'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs'; })()`, 3000));
-await run(`document.querySelector('[data-back]')?.click()`);
+check('... still there on the club\'s other tabs', await until(`(() => { const b = document.querySelector('.back-link'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs'; })()`, 3000));
+await run(`document.querySelector('.back-link')?.click()`);
 check('... and it goes back to Clubs', await until(`location.pathname === '/clubs'`, 5000), await run('location.pathname'));
 await open('/club/42');
-check('a club opened straight from its address shows no back link', (await run(`document.querySelector('[data-back]')?.hidden`)) === true);
+check('a club opened straight from its address shows no back link', (await run(`document.querySelector('.back-link')?.hidden`)) === true);
+
+
+// the Club Planner's chooser: a league at a time, a changed club at the top, and Back all the way out
+await open('/club-planner');
+await run(`localStorage.setItem('fc.planner.v1.42', '{"1":{"move":"Sell"}}')`);
+await open('/club-planner');
+await until(`document.querySelectorAll('.cp-pick section').length === 2`);
+check('Club Planner: the changed club leads, then the Premier League without it', (await run(`[...document.querySelectorAll('.cp-pick section')].map(s => s.querySelector('h3').textContent + s.querySelectorAll('a').length).join('|')`)) === 'Changed 11|Premier League · not changed 1919', await run(`[...document.querySelectorAll('.cp-pick h3')].map(h => h.textContent).join('|')`));
+await run(`[...document.querySelectorAll('.cp-leagues button')].find(b => b.textContent === 'League Two')?.click()`);
+check('... and a league button shows its clubs', await until(`[...document.querySelectorAll('.cp-pick section:last-of-type a')].some(a => /Chesterfield/.test(a.textContent)) && !/Arsenal/.test(document.querySelector('.cp-pick section:last-of-type').textContent)`, 3000));
+await run(`localStorage.removeItem('fc.planner.v1.42')`);
+await run(`document.querySelector('.cp-pick a[href="/club/1345/planner"]')?.click()`);
+await until(`location.pathname === '/club/1345/planner' && document.querySelector('.back-link')?.hidden === false`);
+await run(`document.querySelector('.cp-heading > .team-link')?.click()`);
+await until(`location.pathname === '/club-planner' && document.querySelector('.back-link')?.hidden === false`);
+check('the club chooser goes back to the club it was opened from', (await run(`document.querySelector('.back-link').getAttribute('href')`)) === '/club/1345/planner', await run(`document.querySelector('.back-link').outerHTML`));
+await run(`document.querySelector('.back-link').click()`);
+check('... and from there back out, never bouncing between the two', await until(`location.pathname === '/club/1345/planner' && document.querySelector('.back-link')?.getAttribute('href') !== '/club-planner?change=true'`, 5000), await run(`document.querySelector('.back-link').outerHTML`));
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
