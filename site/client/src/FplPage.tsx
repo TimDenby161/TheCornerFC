@@ -7,9 +7,9 @@ import { stopIndex } from '../../../web/src/lib/playerFilters.ts';
 import { day, FantasyWho, Scroll, Sheet, useFrozenColumns, usePhone } from './FantasyParts.tsx';
 import { askKnown, type Owner } from './owner.ts';
 
-const METRICS = ['xp', 'goals', 'assists'] as const;
+const METRICS = ['xp', 'minutes', 'goals', 'assists'] as const;
 type Metric = typeof METRICS[number];
-const labels = { xp: 'Points', goals: 'Goals', assists: 'Assists' };
+const labels = { xp: 'Points', minutes: 'Minutes', goals: 'Goals', assists: 'Assists' };
 // Without FPL's name (owner's decision 2026-11-23). about: how the points are worked out, which a
 // phone opens in a sheet (a wider screen has it in a card under the list)
 export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode }) {
@@ -24,7 +24,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 	const one = v.mode === 'gw';
 	const [selected, setSelected] = useState<Metric>('xp');
 	const metric = one ? 'xp' : selected;
-	const decimals = metric === 'xp' ? 1 : 2;
+	const decimals = metric === 'xp' ? 1 : metric === 'minutes' ? 0 : 2;
 	const span = d ? fplSpan(d, v) : [];
 	// ownership, copied into the points document from the FPL job's team doc (owner's decision 2026-12-13)
 	// (none yet, as where the FPL job hasn't run: no column)
@@ -64,6 +64,8 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 	const sorts: [SortKey, string, string][] = one
 		? [['xp', 'Pts', ''], ['minutes', 'Mins', ''], ['goals', 'G', 'Expected goals'], ['assists', 'A', 'Expected assists']]
 		: [[metric, 'Total', `Total expected ${labels[metric].toLowerCase()}`]];
+	// over several rounds the expected minutes stand beside the total, whatever it counts
+	if (!one && metric !== 'minutes') sorts.push(['minutes', 'Mins', 'Expected minutes over these rounds']);
 	if (owned) sorts.splice(1, 0, ['owned', 'Own', '% of FPL managers who own him']);
 	const list = all ? rows : rows.slice(0, FPL_SHOWN);
 	const cols = 2 + sorts.length + (one ? 0 : span.length);
@@ -76,7 +78,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 	const gwLabel = (g: Gameweek) => (d?.source === 'fpl' ? `GW${g.id}` : `Round ${g.id}`);
 	const setMode = (mode: string) => {
 		const enteringMulti = one && mode !== 'gw';
-		const sort = enteringMulti && v.sort !== 'owned' ? selected : v.sort;
+		const sort = enteringMulti && v.sort !== 'owned' && v.sort !== 'minutes' ? selected : v.sort;
 		change({ mode, sort });
 	};
 	const step = (by: number) => change({ gw: Math.max(0, Math.min(v.gw + by, gws.length - 1)) }, true);
@@ -178,7 +180,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 				{owned && <td className="fpl-own">{ownedLabel(r.owned)}</td>}
 				{one
 					? <><td>{r.minutes}</td><td>{r.goals.toFixed(2)}</td><td>{r.assists.toFixed(2)}</td></>
-					: <>{span.map((g) => {
+					: <>{metric !== 'minutes' && <td>{Math.round(r.minutes)}</td>}{span.map((g) => {
 							const cs = r.cells.filter((c) => c.gw === g);
 							return cs.length
 								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`}>{cs.reduce((x, c) => x + c[metric], 0).toFixed(decimals)}<span>{cs.map((c) => oppCode(pd, c)).join(' ')}</span></td>
