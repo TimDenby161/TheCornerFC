@@ -2785,6 +2785,21 @@ table.leaderboard.clubs.managers :is(th, td):nth-child(6) { width: 40px; }
 table.leaderboard.clubs.managers :is(th, td):nth-child(7) { width: 112px; white-space: nowrap; }
 table.leaderboard.clubs.managers .th-club { display: none; }
 #managers-body .table-scroll:has(table.managers) { overflow-x: auto; }
+/* On a phone: the manager, his flag, Rating, Career +/- and Club +/-, side by side in the middle,
+   no sideways scroll (owner, 2026-12-23); a long name takes a second line rather than pushing them apart */
+@media (max-width: 759px) {
+  table.leaderboard.clubs.managers { min-width: 0; width: auto; margin-inline: auto; table-layout: auto; }
+  table.leaderboard.clubs.managers :is(th, td):is(:nth-child(1), :nth-child(2), :nth-child(6), :nth-child(7)) { display: none; }
+  table.leaderboard.clubs.managers :is(th, td):is(:nth-child(4), :nth-child(5), :nth-child(8)) { width: 60px; min-width: 60px; box-sizing: border-box; white-space: normal; }
+  table.leaderboard.clubs.managers .club-cell { display: flex; flex-flow: row nowrap; width: max-content; max-width: 145px; }
+  table.leaderboard.clubs.managers .club-cell > .team-link { white-space: normal; overflow-wrap: break-word; }
+  #managers-body .table-scroll:has(table.managers) { overflow-x: hidden; }
+}
+@media (max-width: 359px) { table.leaderboard.clubs.managers .club-cell { max-width: 104px; } }
+/* His career: the club and the dates share the room */
+table.leaderboard.clubs.managers-career { table-layout: auto; }
+table.leaderboard.clubs.managers-career :is(th, td):nth-child(2) { width: auto; overflow-wrap: break-word; }
+table.leaderboard.clubs.managers-career :is(thead, tbody) :is(th, td):nth-child(3) { display: table-cell; }
 .sp-tools .sp-formation { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .sp-line[data-unused] { opacity: .55; }
 .sp-line h3 .sp-need { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }

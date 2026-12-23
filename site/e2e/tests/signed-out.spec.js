@@ -22,6 +22,16 @@ test('manager names stay readable when the window narrows', async ({ page, fault
 	}
 });
 
+test('on a phone the managers list is name, rating, career and club +/-, with nothing off to the side', async ({ page, faults }) => {
+	await page.setViewportSize({ width: 375, height: 812 });
+	await page.goto('/managers');
+	const heads = page.locator('table.managers thead th');
+	await expect(heads.first()).toBeAttached();
+	expect(await heads.evaluateAll(ths => ths.filter(th => th.offsetWidth > 0).map(th => th.textContent.trim())))
+		.toEqual(['Manager', 'Rating', 'Career +/-', 'Club +/-']);
+	expect(await page.locator('table.managers').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth)).toBe(true);
+});
+
 // Home leads with who starts (owner, 2026-12-13: FC becomes a fantasy team helper), on Predicted
 // line-ups since 2026-12-14; the ratings are the first slide's button under it
 test('the home page sends a visitor to Predicted line-ups, and to the ratings', async ({ page, faults }) => {
