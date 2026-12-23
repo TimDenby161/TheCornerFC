@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { benchmark, benchAlternative, difference, learning, scores, type Advice } from './review.ts';
+import { benchmark, benchAlternative, difference, hourMiss, learning, scores, type Advice } from './review.ts';
 
 const move = { out: 1, in: 2 };
 const advice = (gw: number): Advice => ({ gw, at: '', moves: [move], hits: 0, sold: [], xi: [], bench: [] });
@@ -35,4 +35,12 @@ it('compares only final consecutive player scores on the same sample', () => {
 	expect(benchmark([prior, next])).toEqual({ n: 1, model: 1, repeat: 5 });
 	expect(benchmark([prior, { ...next, final: false }])).toBeNull();
 	expect(benchmark([prior, { ...next, gw: 3 }])).toBeNull();
+});
+
+it('scores the miss only on players who played an hour, beside one score for all of them', () => {
+	const week = { gw: 1, final: true, captured: '', rows: [[1, 'A', 'M', 4, 90, 6, 90], [2, 'B', 'M', 3, 70, 2, 60],
+		[3, 'C', 'M', 5, 70, 1, 59], [4, 'D', 'M', 5, 70, 0, 0], [5, 'E', 'M', 5, 70, null, null]] } satisfies import('../../../web/src/lib/fantasy.ts').RecordWeek;
+	expect(hourMiss(week)).toEqual({ n: 2, model: 1.5, same: 2 });
+	expect(hourMiss({ ...week, final: false })).toBeNull();
+	expect(benchmark([week, { ...week, gw: 2 }])).toEqual({ n: 2, model: 1.5, repeat: 0 });
 });

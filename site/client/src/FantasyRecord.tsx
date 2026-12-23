@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { RecordRow, RecordWeek, TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import { OwnerGate, Pane, Scroll, Segments } from './FantasyParts.tsx';
 import { useOwner } from './owner.ts';
-import { benchmark, benchAlternative, difference, historyFor, learning, scores, type Advice } from './review.ts';
+import { benchmark, benchAlternative, difference, historyFor, hourMiss, learning, scores, type Advice } from './review.ts';
 
 const signed = (n: number) => (n > 0 ? '+' : '') + n.toFixed(2);
 const error = (r: RecordRow) => r[5] == null ? null : r[5] - r[3];
@@ -59,23 +59,31 @@ function RecordView({ team, record }: { team: TeamDoc; record: NonNullable<TeamD
 
 function Summary({ weeks, selected }: { weeks: RecordWeek[]; selected: number }) {
 	const comparison = benchmark(weeks);
+	const hours = weeks.map(hourMiss).filter(h => h != null);
+	const players = hours.reduce((s, h) => s + h.n, 0);
+	const over = (k: 'model' | 'same') => (hours.reduce((s, h) => s + h[k] * h.n, 0) / players).toFixed(2);
+	const week = weeks.find(w => w.gw === selected);
 	return <>
-		{comparison ? <p><strong>Average miss across {comparison.n} matched player scores</strong><br/>
-			Model {comparison.model.toFixed(2)} pts · Repeating last week’s final score {comparison.repeat.toFixed(2)} pts. Lower is better.</p>
+		{players > 0 && <p><strong>Average miss for players who played an hour</strong><br/>
+			Model {over('model')} pts · Same score for everyone {over('same')} pts, over {players} player scores. Lower is better.</p>}
+		{comparison ? <p>Against repeating last week’s score, on the {comparison.n} with both: model {comparison.model.toFixed(2)} pts, repeating {comparison.repeat.toFixed(2)} pts.</p>
 			: <p className="stats-note">The comparison with repeating last week’s score needs two consecutive weeks of final scores.</p>}
-		<Scroll><table className="calib-table"><thead><tr><th>Week</th><th>Scored</th><th>Avg miss</th><th>Bias</th><th>Top 11 avg</th></tr></thead>
+		<Scroll><table className="calib-table"><thead><tr><th>Week</th><th>Played 60+</th><th>Avg miss</th><th>Same for all</th><th>Miss, everyone</th><th>Bias, everyone</th><th>Top 11 avg</th></tr></thead>
 		<tbody>{weeks.map(w => {
 			const rows = w.final ? w.rows.filter(r => r[5] != null) : [];
 			const n = rows.length;
+			const hour = hourMiss(w);
 			const top = [...rows].sort((a, b) => b[3] - a[3]).slice(0, 11);
 			return <tr key={w.gw} className={selected === w.gw ? 'fr-selected' : ''}>
-				<td>GW{w.gw}</td><td>{n}/{w.rows.length}</td>
+				<td>GW{w.gw}</td><td>{hour?.n ?? '—'}</td>
+				<td>{hour?.model.toFixed(2) ?? '—'}</td><td>{hour?.same.toFixed(2) ?? '—'}</td>
 				<td>{n ? (rows.reduce((s, r) => s + Math.abs(error(r)!), 0) / n).toFixed(2) : '—'}</td>
 				<td>{n ? signed(rows.reduce((s, r) => s + error(r)!, 0) / n) : '—'}</td>
 				<td>{n ? (top.reduce((s, r) => s + r[5]!, 0) / top.length).toFixed(2) : '—'}</td>
 			</tr>;
 		})}</tbody></table></Scroll>
-		<p className="stats-note">Average miss counts errors in either direction. Positive bias means players scored more than forecast. Top 11 shows actual points per player for the highest forecasts, regardless of formation.</p></>;
+		{week?.final && <p className="stats-note">GW{week.gw}: {week.rows.filter(r => r[5] != null).length} of {week.rows.length} forecasts have a final score.</p>}
+		<p className="stats-note">Average miss counts errors in either direction. Same for all gives each player that week’s average, worked out afterwards. Everyone includes players who never came on, whose noughts pull the miss down. Positive bias means players scored more than forecast. Top 11 shows actual points per player for the highest forecasts, regardless of formation.</p></>;
 }
 
 function Review({ advice: a, week, results }: { advice: Advice; week: RecordWeek; results: ReturnType<typeof scores> }) {

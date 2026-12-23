@@ -1,4 +1,4 @@
-import type { RecordWeek, TeamDoc } from '../../../web/src/lib/fantasy.ts';
+import type { RecordRow, RecordWeek, TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import type { PlanWeek, Prep, Move, Pos } from '../../../web/src/lib/fplPlanner.js';
 
 type Pick = { id: number; pos: Pos; xp: number; pen: number };
@@ -75,19 +75,35 @@ export function benchAlternative(a: Advice, sub: Pick, results: Results) {
 	return { starter, gain: points.get(sub.id)! - points.get(starter.id)! };
 }
 
-// Compare identical player-weeks only. A retrospective yardstick using corrected final scores.
+// Whoever played an hour: a fair pool, as players who never came on are mostly easy noughts.
+const HOUR = 60;
+const playedHour = (r: RecordRow) => r[5] != null && (r[6] ?? 0) >= HOUR;
+
+// One final gameweek's average miss over players who played an hour, beside giving each of them the
+// same score: that week's average, known only afterwards, so a slightly generous yardstick.
+export function hourMiss(week: RecordWeek) {
+	const rows = week.final ? week.rows.filter(playedHour) : [];
+	const n = rows.length;
+	if (!n) return null;
+	const average = rows.reduce((s, r) => s + r[5]!, 0) / n;
+	const miss = (guess: (r: RecordRow) => number) => rows.reduce((s, r) => s + Math.abs(r[5]! - guess(r)), 0) / n;
+	return { n, model: miss(r => r[3]), same: miss(() => average) };
+}
+
+// Compare identical player-weeks only, for players who played an hour. A retrospective yardstick
+// using corrected final scores.
 export function benchmark(weeks: RecordWeek[]) {
 	const points = scores(weeks);
 	let n = 0, model = 0, repeat = 0;
 	for (const w of weeks) {
 		const previous = points.get(w.gw - 1);
 		if (!w.final || !previous) continue;
-		for (const [id, , , xp, , actual] of w.rows) {
-			const last = previous.get(id);
-			if (actual == null || last == null) continue;
+		for (const r of w.rows.filter(playedHour)) {
+			const last = previous.get(r[0]);
+			if (last == null) continue;
 			n++;
-			model += Math.abs(actual - xp);
-			repeat += Math.abs(actual - last);
+			model += Math.abs(r[5]! - r[3]);
+			repeat += Math.abs(r[5]! - last);
 		}
 	}
 	return n ? { n, model: model / n, repeat: repeat / n } : null;

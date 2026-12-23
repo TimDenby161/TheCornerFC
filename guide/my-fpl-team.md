@@ -97,8 +97,11 @@ The signed-in owner opens Stats → Fantasy record. The team job attaches the la
 post-deadline gameweeks to the private team document. Each uses the last prospective snapshot
 of the published fantasy model for the observed deadline and the latest checked result for
 that gameweek. The error column is actual minus forecast. Missing results never count as zero.
+The headline average miss covers players who played an hour, beside giving every one of them the
+same score (that week's average, known only afterwards). The miss over everyone is kept in the
+table: it includes players who never came on, so it depends on how many of them are listed.
 The comparison with repeating the previous week's final score is retrospective and uses only
-player-weeks scored in both weeks.
+player-weeks scored in both weeks, for players who played an hour in the later one.
 
 The owner's default transfer plan saves its first week in this browser before the deadline.
 Reopening it updates the suggestion until a transfer is made or locked. No history is inferred
