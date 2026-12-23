@@ -56,6 +56,27 @@ signed in in that browser ([Accounts](accounts.md)).
      `INSERT INTO fpl_team_owners VALUES (3996593, 'owner@example.com') ON CONFLICT (entry_id) DO UPDATE SET email = EXCLUDED.email;`
 
 
+## Your own transfers and used chips
+
+The planner names the team on screen; the owner's switch at the top goes between their own team (by
+team ID) and TheCorner FC's, and says so if the ID typed is TheCorner FC's. The game shows a team's
+transfers and chips for the coming gameweek to nobody else until its deadline, so the visitor tells
+the planner (`site/client/src/ownPlan.ts`, kept in that browser by team and season):
+
+- **Transfers**: any week's can be added, changed or removed, from the Transfers tab or a player's
+  sheet. The week is then kept as set (`plan`'s `own`), the weeks before it stay as they were on
+  screen, and the weeks after are planned again. "I've made these transfers" marks the coming
+  week's as done, and they can still be changed. On TheCorner FC's team it calls
+  `lock_fpl_transfers` as above; on any other team it stays in the browser. A move the squad already
+  has, once the game shows it, or can no longer make is left out.
+- **Chips**: both halves of the season show, used or not. One the game doesn't show yet can be marked
+  used. For the coming week a Wildcard or Free Hit then costs no points and keeps the banked
+  transfers, a Free Hit's squad goes back afterwards, and Triple Captain and Bench Boost add their
+  points (`plan`'s `chip`).
+
+The Squad tab adds each player's expected minutes, ownership and next five gameweeks, all from the
+points document.
+
 ## Fantasy record
 
 The signed-in owner opens Stats → Fantasy record. The team job attaches the latest 12

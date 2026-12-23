@@ -58,7 +58,7 @@ ws.onmessage = (e) => {
 	if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console: ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
 	if (m.method === 'Fetch.requestPaused') {
 		const u = new URL(m.params.request.url);
-		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/points' ? points : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
+		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/points' ? points : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/team' ? { ok: true, team: { ...fpl_team, entry: +u.searchParams.get('entry'), name: 'My Own XI', record: undefined, squad: fpl_team.squad.map((s, i) => ({ ...s, fpl: squadIdx[i] + 70000 })) } } : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
 		if (m.params.request.method === 'POST') posted.push(u.pathname + ' ' + m.params.request.postData?.slice(0, 120));
 		send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
 	}
@@ -139,7 +139,7 @@ try {
 			!document.querySelector('#fpl-list .fpl-value')`));
 	}
 	await pickMetric('Points');
-	check('Next 5: points restore value', await until(`!!document.querySelector('#fpl-list td.fpl-value')`));
+	check('Next 5: back to points', await until(`!!document.querySelector('#fpl-list .fpl-pts') && document.querySelector('#fpl-list .fpl-pts').textContent !== '1.20'`));
 	await shot('fpl-multi');
 	// a phone: the Own column is there in both views, and only the table scrolls sideways, not the page
 	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);
@@ -158,11 +158,13 @@ try {
 	check('search', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) > 0 && (await run(`document.activeElement?.id !== 'nope'`)), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
 
 	// to the Transfer planner by the menu (no reload: the data is kept)
+	await run(`localStorage.setItem('mt-owner-view', 'corner')`);   // (it opens on the owner's own team unless they chose the other)
 	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'Transfer planner').click()`);
-	check('My team: plans', await until(`!!document.querySelector('.mt-plan tbody tr')`, 20000), await text('.mt-title'));
+	check('My team: plans', await until(`!!document.querySelector('.mt-plan .mt-wk')`, 20000), await text('.mt-title'));
 	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks [aria-label="Previous gameweek"]').disabled && document.querySelector('.mt-week-back').hidden && document.querySelector('.mt-summary').textContent.includes('GW8')`));
 	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
-	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip > div:first-child')].map((d) => d.textContent).join(' | ')`));
+	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip-head')].map((d) => d.textContent).join(' | ')`));
+	check('a chip already used still shows, with its next window', (await text('[data-chip=wildcard] .mt-windows'))?.includes('✓ Used GW4') && (await text('[data-chip=wildcard] .mt-windows')).includes('From GW20'), await text('[data-chip=wildcard]'));
 	check('squad table', (await run(`document.querySelectorAll('.mt-squad tbody tr').length`)) === 15);
 	await shot('myteam');
 	const firstPitch = await text('.mt-preview .mt-pitch');
@@ -180,7 +182,7 @@ try {
 	await until(`document.elementFromPoint(30, 220)?.closest('.mt-pitch') != null`);
 	check('formation fits a phone', await run(`[...document.querySelectorAll('.mt-preview .mt-row, .mt-m-bar')].every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= 375)`));
 	// one screen: all fifteen in view, nothing scrolls as a page
-	check('phone: the whole squad on one screen', await run(`(() => { const ps = [...document.querySelectorAll('.mt-m .mt-pitch .mt-player, .mt-m .mt-bench .mt-player')]; return ps.length === 15 && ps.every((e) => e.getBoundingClientRect().bottom <= innerHeight) && document.scrollingElement.scrollHeight <= innerHeight + 1; })()`));
+	check('phone: the whole squad on one screen', await run(`(() => { const ps = [...document.querySelectorAll('[data-pane=team] .mt-player')]; return ps.length === 15 && ps.every((e) => e.getBoundingClientRect().bottom <= innerHeight) && document.scrollingElement.scrollHeight <= innerHeight + 1; })()`));
 	if (shots) writeFileSync(`${shots}/planner-phone.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
 	for (const [from, to, gw] of [[285, 90, 9], [90, 285, 8]]) {
 		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 240 }] });
@@ -198,7 +200,8 @@ try {
 	if (target) { const [x, y] = await at(`[data-drop="${target}"]`); for (let i = 1; i <= 6; i++) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (6 - i) * 20 }] }); await sleep(100); }
 	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	check('phone: drag a bench player onto a starter to swap', !!target && lit > 0 && await until(`!!document.querySelector('.mt-m .mt-pitch [data-drop="${benchId}"]') && !!document.querySelector('.mt-own')`), `${lit} places lit, onto ${target}`);
-	check('phone: the swap is kept in this browser', await run(`Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:')) && document.querySelector('.mt-own').textContent.includes('Saved on this device')`));
+	check('phone: the swap is kept in this browser', await run(`Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:')) && /saved on this device/i.test(document.querySelector('.mt-own').textContent)`));
+	await sleep(600);   // (the click a drag ends with is swallowed: pointerDrag.ts)
 	await click('.mt-own .show-all');
 	check('the plan\'s line-up again: nothing kept', await until(`!Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:'))`));
 	// a quick tap opens his sheet
@@ -217,7 +220,24 @@ try {
 	await click('#mt-lock'); check('lock in', await until(`!!document.querySelector('.mt-locked')`, 20000), `${await text('.mt-locked')} · ${posted.filter((p) => p.startsWith('/fantasy/lock')).join(' | ')}`);
 	await click('#mt-unlock'); check('undo', await until(`!!document.querySelector('#mt-lock')`, 20000));
 	await setValue('#mt-ft', '0', 'change');
-	check('free transfers changed: replans', await until(`document.querySelector('.mt-plan tbody tr td:nth-child(2)')?.textContent === '0'`, 20000));
+	check('free transfers changed: replans', await until(`document.querySelector('.mt-wk .mt-wk-ft')?.textContent === '0 free'`, 20000));
+
+	// a transfer of my own: picked from the list, kept in this browser, the plan worked out from it
+	await click('#mt-add'); await until(`document.querySelectorAll('.fx-sheet .mt-pick').length === 15`);
+	// (the dearest player, so there is money for someone else)
+	await run(`[...document.querySelectorAll('.fx-sheet .mt-pick')].sort((a, b) => { const v = (e) => +e.textContent.match(/£([\\d.]+)m/)[1]; return v(b) - v(a); })[0].click()`); await until(`!!document.querySelector('#mt-in-list .mt-pick')`);
+	const bought = await text('#mt-in-list .mt-pick b'); await click('#mt-in-list .mt-pick');
+	check('add a transfer: he joins the squad and is kept in this browser', await until(`document.querySelector('.mt-preview').textContent.includes(${JSON.stringify(bought)}) && Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:')) && !!document.querySelector('#mt-reset')`, 20000), bought);
+	await click('#mt-reset'); check('back to the suggested plan', await until(`!document.querySelector('#mt-reset') && !Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:'))`, 20000));
+	await setValue('#mt-used-bboost', '8', 'change');
+	check('a chip marked used is remembered', await until(`document.querySelector('[data-chip=bboost]')?.textContent.includes('✓ Used GW8') && localStorage.getItem('mt-chips-used:v1:3996593:2026')?.includes('8')`, 20000));
+	await run(`document.querySelector('[data-chip=bboost] .mt-window button').click()`);
+	check('and can be undone', await until(`!!document.querySelector('#mt-used-bboost')`, 20000));
+	// across to my own team and back: the switch says which is shown
+	await click('#mt-other-team');
+	check('the switch: my own team, by name', await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#mt-other-team b').textContent === 'My Own XI' && document.querySelector('.mt-who-id').textContent.includes('42')`, 20000), await text('.mt-who'));
+	await click('#mt-own-team');
+	check("the switch: TheCorner FC's team", await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('#mt-lock')`, 20000));
 
 	await click('nav a[href="/fantasy-record"]');
 	check('record shows saved bench and scored players', await until(`document.querySelectorAll('#fantasy-record td button').length === 300 && document.querySelector('#fantasy-record').textContent.includes('Bench alternatives')`));

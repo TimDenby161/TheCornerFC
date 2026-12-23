@@ -237,3 +237,32 @@ test('a learned margin can turn a marginal move into a roll without inventing a 
   expect(careful.weeks[0].moves).toEqual([]);
   expect(careful.total).toBe(careful.hold);
 });
+
+test("weeks the visitor sets are kept, the rest planned around them; a move the squad can't make is left out", () => {
+  const pool = [[60, "M", 200, 50, 6], [62, "D", 202, 50, 2.5], [63, "D", 203, 50, 1]];
+  const prep = P.prepare(world([...SQUAD, ...pool]), team());
+  const plan = P.plan(prep, { ft: 1, own: { 0: [{ out: 3, in: 63 }], 2: [{ out: 4, in: 62 }, { out: 99, in: 60 }] } });
+  assert.deepEqual(plan.weeks[0].moves, [{ out: 3, in: 63 }]);
+  assert.deepEqual(plan.weeks[1].moves.map((m) => m.in), [60]);
+  assert.deepEqual(plan.weeks[2].moves, [{ out: 4, in: 62 }]);
+  assert.ok(plan.weeks[2].squad.includes(63) && plan.weeks[2].squad.includes(62));
+  assert.deepEqual(P.plan(prep, { ft: 1, own: { 0: [] } }).weeks[0].moves, []);
+});
+
+test("a chip already played: a Wildcard's transfers are free, a Free Hit's squad goes back", () => {
+  const pool = [[60, "M", 200, 50, 6], [62, "D", 202, 50, 5], [64, "F", 203, 50, 5]];
+  const prep = P.prepare(world([...SQUAD, ...pool]), team());
+  const own = { 0: [{ out: 8, in: 60 }, { out: 3, in: 62 }, { out: 13, in: 64 }] };
+  assert.equal(P.plan(prep, { ft: 1, own }).weeks[0].hits, 8);
+  const wc = P.plan(prep, { ft: 1, own, chip: "wildcard" });
+  assert.equal(wc.weeks[0].hits, 0);
+  assert.equal(wc.weeks[1].ft, 1);
+  assert.ok(wc.weeks[1].squad.includes(64));
+  const fh = P.plan(prep, { ft: 1, own: { ...own, 1: [] }, chip: "freehit" });
+  assert.equal(fh.weeks[0].hits, 0);
+  assert.ok(fh.weeks[0].squad.includes(60));
+  assert.deepEqual(fh.weeks[1].squad, prep.start.squad);
+  const none = P.plan(prep, { ft: 1, first: [] }), tc = P.plan(prep, { ft: 1, first: [], chip: "3xc" });
+  expect(tc.weeks[0].points - none.weeks[0].points).toBeCloseTo(none.weeks[0].lineup.captainPts, 9);
+  expect(tc.total - tc.hold).toBeCloseTo(none.total - none.hold, 9);
+});
