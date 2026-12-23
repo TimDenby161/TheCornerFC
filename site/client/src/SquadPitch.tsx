@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type DragEvent, type MouseEvent, type ReactNode } from 'react';
 import { PhonePitch, PhoneStrip, usePhone, type Chip, type Token } from './PhonePitch.tsx';
 import { usePointerDrag } from './pointerDrag.ts';
 import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
@@ -8,6 +8,7 @@ import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type 
 import type { Plan, Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
 import { FEE_SHARE, LOAN_SHARE, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
+import { change as changeOf, COVER_SHARE, EMPTY, squadStrength } from './strength.ts';
 
 type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean };
 
@@ -152,6 +153,19 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const rules = rulesFor(league);
 	const onBooks = Object.values(lines).flat();
 	const reg = registration(onBooks, rules, year);
+	// The squad's scores, against the season before; this season's against the squad before the plan
+	const strength = squadStrength(onBooks, need);
+	const hiddenRatings = onBooks.some(p => p.locked);
+	const beforePlan = year === current;
+	const planned = Object.keys(plan).length > 0;
+	const earlier = strength && (!beforePlan || planned)
+		? squadStrength(Object.values(pitch(groups, beforePlan ? {} : plan, current, beforePlan ? current : year - 1, years, profiles).lines).flat(), need) : undefined;
+	const versus = beforePlan ? 'before your moves' : seasonLabel(year - 1);
+	const scores = strength && ([['Overall', 'overall'], ['Attack', 'attack'], ['Defence', 'defence']] as const).map(([name, key]) =>
+		({ name, value: strength[key].toFixed(1), move: earlier && changeOf(strength[key], earlier[key]) }));
+	const gaps = strength?.gaps ? `${strength.gaps} of the XI empty` : '';
+	const scoreNote = `Worked out from the players' ability: the best XI for a ${formation} counts ${100 - COVER_SHARE * 100}%, the next XI ${COVER_SHARE * 100}%. Attack and Defence weight each position by how much it attacks or defends. An empty place counts as ${EMPTY}.`;
+	const moved = (move?: { by: number; label: string }) => move && <i data-move={move.by > 0 ? 'up' : move.by < 0 ? 'down' : undefined}>{move.label}</i>;
 	const bill = wageBill(onBooks.map(p => ({ wage: p.deal?.wage, loan: p.loan })));
 	// Signings joining this season: planned buys, and loanees signed permanently (a fee to the
 	// parent club while his contract there runs).
@@ -348,6 +362,10 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				<span><b>~{money(bill.weekly)}</b>/wk</span>
 				{canPlan && <span className="spm-save">{saving}</span>}
 			</div>
+			{scores ? <div className="spm-sum sp-scores" role="group" aria-label={`Squad scores for ${seasonLabel(year)}${earlier ? ', change from ' + versus : ''}`}>
+				{scores.map(s => <span key={s.name} title={s.name}>{s.name === 'Overall' ? s.name : s.name.slice(0, 3)} <b>{s.value}</b>{moved(s.move)}</span>)}
+				{gaps && <span className="spm-save" data-over title={gaps}><b>{strength!.gaps} empty</b></span>}
+			</div> : hiddenRatings && <div className="spm-sum"><a href="/account?view=subscribe">Squad scores: subscribers</a></div>}
 			<PhonePitch bands={view === 'ability' ? [['All']] : PHONE_BANDS} groups={groups} need={view === 'ability' ? {} : need}
 				label={role => role === 'All' ? 'By ability' : role} tap={id => { const p = find(String(id)); if (p) open(p); }}
 				drag={id => finger.dragProps(String(id))} dragging={!!held} accepts={role => !!held && role !== 'All' && role !== 'Other' && accepts(held, role)} />
@@ -388,12 +406,15 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 					{unknown.length > 0 && <button onClick={() => { menuDialog.current?.close(); unknownDialog.current?.showModal(); }}>Unknown contracts ({unknown.length})</button>}
 				</div>
 				<dl className="spm-facts">
+					{scores?.map(s => <Fragment key={s.name}><dt>{s.name}</dt><dd className="sp-scores">{s.value}{moved(s.move)}</dd></Fragment>)}
+					{gaps && <><dt>Best XI</dt><dd data-over>{gaps}</dd></>}
 					<dt>Players</dt><dd>{onBooks.length}</dd>
 					{rules.listMax != null && <><dt>{rules.name} squad list{notListed(reg) && <small>{notListed(reg)}</small>}</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax}</dd></>}
 					<dt>Loans in</dt><dd data-over={reg.loansOver || undefined}>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</dd>
 					<dt>Wage bill</dt><dd>~{money(bill.weekly)}/wk · {money(bill.yearly)} a year{bill.guessed > 0 && ` · ${bill.guessed} guessed`}</dd>
 					{spent.signings > 0 && <><dt>Signings</dt><dd>{spent.total ? '~' + money(spent.total) : '£0'} · {spent.free}/{spent.signings} free</dd></>}
 				</dl>
+				{scores && <p className="spm-help">{earlier && `Score changes are from ${versus}. `}{scoreNote}</p>}
 				<div className="spm-key">
 					<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span><span>Unknown</span>
 					<span className="spm-depth">Paler: beyond the {formation} XI</span>
@@ -521,6 +542,11 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 				title={`Fees for this season's ${spent.signings} signing${spent.signings === 1 ? '' : 's'}: ${spent.free} free. A fee is a rough guess, ${FEE_SHARE * 100}% of his wages for the rest of his contract${spent.unknown ? `; ${spent.unknown} unknown (no contract found)` : ''}.`}>
 				Signings <b>{spent.total ? '~' + money(spent.total) : '£0'}</b> · {spent.free}/{spent.signings} free{spent.unknown > 0 && <small> · {spent.unknown} fee unknown</small>}</span>}
 		</div>
+		{scores ? <div className="sp-season sp-scores" role="group" aria-label={'Squad scores for ' + seasonLabel(year)} title={scoreNote}>
+			{scores.map(s => <span key={s.name}>{s.name} <b>{s.value}</b>{moved(s.move)}</span>)}
+			{earlier && <small>change from {versus}</small>}
+			{gaps && <span data-over><b>{gaps}</b></span>}
+		</div> : hiddenRatings && <div className="sp-season"><a href="/account?view=subscribe">Squad scores: subscribers</a></div>}
 		<div className="sp-key">
 			<span data-term="soon">Ends or loan ends by Jun {seasonEnd}</span><span data-term="later">Beyond Jun {seasonEnd}</span>
 			<span>Unknown</span>{year === current ? <b>Loan in</b> : <strong>Projected · July {year}</strong>}

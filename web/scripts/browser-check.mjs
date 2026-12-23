@@ -206,6 +206,18 @@ await until(`location.pathname === '/club-planner' && document.querySelector('.b
 check('the club chooser goes back to the club it was opened from', (await run(`document.querySelector('.back-link').getAttribute('href')`)) === '/club/1345/planner', await run(`document.querySelector('.back-link').outerHTML`));
 await run(`document.querySelector('.back-link').click()`);
 check('... and from there back out, never bouncing between the two', await until(`location.pathname === '/club/1345/planner' && document.querySelector('.back-link')?.getAttribute('href') !== '/club-planner?change=true'`, 5000), await run(`document.querySelector('.back-link').outerHTML`));
+// opened from the menu it is a first page: no Back until a link is followed from it
+await open('/clubs');
+await run(`document.querySelector('.menu-link[href="/club-planner"]').click()`);
+await until(`location.pathname === '/club-planner' && !!document.querySelector('.cp-pick a[href^="/club/"]')`);
+check('the Club Planner opened from the menu has no Back arrow', (await run(`[...document.querySelectorAll('[data-back-link]')].every(b => b.hidden)`)) === true);
+await run(`document.querySelector('.cp-pick a[href^="/club/"]').click()`);
+check('... a club chosen there goes back to it', await until(`/^\\/club\\/\\d+\\/planner$/.test(location.pathname) && document.querySelector('.back-link')?.hidden === false && document.querySelector('.back-link').getAttribute('href') === '/club-planner'`, 5000));
+await run(`document.querySelector('.back-link').click()`);
+check('... which is still a first page', await until(`location.pathname === '/club-planner' && [...document.querySelectorAll('[data-back-link]')].every(b => b.hidden)`, 5000));
+// the squad's scores, or the offer where this visitor's ratings are hidden
+await open('/club/1345/planner');
+check('Club Planner: the squad has its overall, attack and defence scores', await until(`/^Overall\\s*\\d+\\.\\d.*Attack\\s*\\d+\\.\\d.*Defence\\s*\\d+\\.\\d/.test(document.querySelector('.sp-scores')?.textContent ?? '') || !!document.querySelector('.sp-season a[href="/account?view=subscribe"]')`, 5000), await run(`document.querySelector('.sp-scores')?.textContent`));
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });

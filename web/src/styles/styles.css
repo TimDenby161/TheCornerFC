@@ -2808,6 +2808,9 @@ table.leaderboard.clubs.managers-career :is(thead, tbody) :is(th, td):nth-child(
 .sp-season b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .sp-season [data-over] b { color: #e5413c; }
 .sp-season small { font-size: 11px; }
+.sp-scores i { margin-left: 4px; font-style: normal; font-size: .92em; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.sp-scores i[data-move=up] { color: var(--good-text, #2f9e58); }
+.sp-scores i[data-move=down] { color: #e5413c; }
 .sp-wrap { position: relative; min-width: 0; }
 .sp-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
     background: #0d2d23; color: #fff; font: 700 13px/18px system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px #0006; }

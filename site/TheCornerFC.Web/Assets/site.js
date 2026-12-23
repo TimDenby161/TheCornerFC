@@ -91,6 +91,12 @@
 	// reached from another page here. The pages of this tab's visit are kept as a trail ([{ url, name }], oldest first): a link adds to it, and going back (this link
 	// or the browser's) cuts it to the page returned to, so Back never bounces between two pages. A
 	// club's, player's or competition's own tabs count as one page: Back leaves the club.
+	// The Club Planner opened from the menu is a first page, with no Back until a link is followed
+	// from it (owner, 2026-12-23); it may land on /club-planner or on the visitor's own club.
+	document.addEventListener('click', (e) => {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !e.target.closest?.('.menu-link[href="/club-planner"]')) return;
+		try { sessionStorage.setItem('fc.first', '1'); } catch { /* the arrow shows instead */ }
+	});
 	const backs = document.querySelectorAll('[data-back-link]');
 	const placeOf = (url) => {
 		const [path, query = ''] = url.split('?');
@@ -105,9 +111,9 @@
 	const showBack = (arrived) => {
 		const here = location.pathname + location.search;
 		const lastAt = (url) => trail.findLastIndex((t) => placeOf(t.url) === placeOf(url));
-		let referrer = '', trail = [], returning = false;
+		let referrer = '', trail = [], returning = false, first = false;
 		try { const r = new URL(document.referrer); if (r.origin === location.origin) referrer = r.pathname + r.search; } catch { /* no page before */ }
-		try { trail = JSON.parse(sessionStorage.getItem('fc.trail') || '[]'); returning = sessionStorage.getItem('fc.returning') === here; sessionStorage.removeItem('fc.returning'); } catch { /* storage blocked: only the page before */ }
+		try { trail = JSON.parse(sessionStorage.getItem('fc.trail') || '[]'); returning = sessionStorage.getItem('fc.returning') === here; sessionStorage.removeItem('fc.returning'); first = arrived && !!sessionStorage.getItem('fc.first'); sessionStorage.removeItem('fc.first'); } catch { /* storage blocked: only the page before */ }
 		if (!Array.isArray(trail)) trail = [];
 		if (arrived && !referrer) trail = [];   // a typed address or another site: a new visit
 		if (arrived && referrer && !returning) {
@@ -117,13 +123,13 @@
 			else { trail.length = from + 1; trail[from].url = referrer; }
 		}
 		const at = lastAt(here);
-		if (at >= 0 && (!arrived || returning || at === trail.length - 1)) trail.length = at;
-		trail.push({ url: here, name: nameOf() });
+		if (at >= 0 && (!arrived || returning || at === trail.length - 1)) { first ||= !!trail[at].first; trail.length = at; }
+		trail.push({ url: here, name: nameOf(), first: first || undefined });
 		trail = trail.slice(-30);
 		try { sessionStorage.setItem('fc.trail', JSON.stringify(trail)); } catch { /* not kept */ }
 		const to = trail[trail.length - 2];
 		for (const back of backs) {
-			back.hidden = !to || location.pathname === '/';
+			back.hidden = !to || first || location.pathname === '/';
 			if (!to) continue;
 			back.href = to.url;
 			back.querySelector('.back-name').textContent = to.name || 'Back';
