@@ -13,14 +13,15 @@ import type { ChipAdvice, Move, Plan, PlanPlayer, Prep } from '../../../web/src/
 import { Pane, Segments, Sheet, usePhone } from './FantasyParts.tsx';
 import { usePointerDrag } from './pointerDrag.ts';
 import { loadPicks, pickPoints, restorePick, savePicks, swap, type Pick } from './subs.ts';
-import { changeWeek, chipKey, loadUsed, loadWeeks, saveUsed, saveWeeks, setMove, withUsed, type OwnWeeks, type UsedChips } from './ownPlan.ts';
-import { Chips, InSheet, money, Moves, nextPts, OutSheet, PlanList, Shirt, Squad, TeamBar, type Kit } from './PlannerParts.tsx';
+import { changeOwnWeek, changeWeek, chipKey, loadUsed, loadWeeks, saveUsed, saveWeeks, setMove, withUsed, type OwnWeeks, type UsedChips } from './ownPlan.ts';
+import { Chips, InSheet, money, Moves, nextPts, OutSheet, PastTransfers, PlanList, RecToggle, Shirt, Squad, TeamBar, type Kit } from './PlannerParts.tsx';
 import { LocalTime } from './LocalTime.tsx';
 import { lockTransfers, setLocks, useOwner, usePoints, type Owner } from './owner.ts';
 
 import { historyFor, learning, rememberPlan, scores } from './review.ts';
 
-type Result = { prep: Prep; plan: Plan; chips: ChipAdvice[]; lock: Lock | null; ft: number };
+// rec: the plan with the suggested transfers; bare: the team with only the transfers set or made
+type Result = { prep: Prep; rec: Plan; bare: Plan; chips: ChipAdvice[]; lock: Lock | null; ft: number };
 // chip weeks the owner has picked ({ wildcard: 12 }), kept in this browser for the season
 const pinKey = (t: TeamDoc) => `mt-chip-weeks:${t.entry}:${t.season}`;
 function readPins(t: TeamDoc): Record<string, number> {
@@ -147,6 +148,12 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 	const chipNow = chips.find((c) => c.played === t.next_event)?.name ?? null;
 	const [note, setNote] = useState('');                       // why a swap can't be made
 	const [tab, setTab] = useState<Tab>('team');
+	// the suggested transfers shown, or only the team's own: off at first on a visitor's own team (owner,
+	// 2026-12-23), on for TheCorner FC's, which follows them; the choice is kept in this browser
+	const recKey = `mt-rec:${canLock ? 'corner' : 'mine'}`;
+	const [rec, setRecState] = useState(() => { const v = store()?.getItem(recKey); return v == null ? canLock : v === '1'; });
+	const setRec = (v: boolean) => { setRecState(v); try { store()?.setItem(recKey, v ? '1' : '0'); } catch { /* kept for this visit */ } };
+	const [past, setPast] = useState(false);                    // Transfers: past ones, not the gameweek's
 	const [show, setShow] = useState<'pts' | 'price'>('pts');   // what a player's token shows under his name
 	const phone = usePhone();
 	const dropRef = useRef<(id: string, target: string) => void>(() => {});
@@ -177,11 +184,13 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 					if (first.length && !Planner.apply(prep.ctx, prep.start, first)) first = [];
 				}
 				// transfers set here since the lock come before it
-				const weeks = Object.fromEntries(prep.ctx.weeks.flatMap((w, k) => (own[w.id] ? [[k, own[w.id].moves]] : []))) as Record<number, Move[]>;
+				const weeks = Object.fromEntries(prep.ctx.weeks.flatMap((w, k) => (own[w.id] && (!canLock || !k) ? [[k, own[w.id].moves]] : []))) as Record<number, Move[]>;
 				if (weeks[0]) first = null;
 				const plan = Planner.plan(prep, { ft: ftWanted, first, caution: feedback?.caution, own: weeks, chip: chipNow });
+				// the same weeks, and nothing in the others
+				const bare = Planner.plan(prep, { ft: ftWanted, first, chip: chipNow, own: Object.fromEntries(prep.ctx.weeks.map((_, k) => [k, weeks[k] ?? []])) });
 				if (canLock && !lock && !Object.keys(weeks).length && !chipNow && ftWanted === ftFpl) setRecorded(rememberPlan(t, prep, plan.weeks[0]));
-				setR({ prep, plan, chips: Planner.chipAdvice(prep, plan, chips, { locked: !!lock || !!own[t.next_event]?.made, fixed: pins }), lock, ft: ftWanted });
+				setR({ prep, rec: plan, bare, chips: Planner.chipAdvice(prep, plan, chips, { locked: !!lock || !!own[t.next_event]?.made, fixed: pins }), lock, ft: ftWanted });
 			} catch (err) { console.error(err); setR(false); }
 			setWorking(false);
 		}, 20);
@@ -192,17 +201,18 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 	const ftNow = r ? r.ft : ftWanted;
 	const code = (id: number | string) => d.teams[id]?.[1] || '';
 
+	const shown = (x: Result) => (rec ? x.rec : x.bare);
 	// "I've made these transfers": the owner's to their account, anyone else's in this browser
 	async function lockIn(undo: boolean) {
 		if (!r || busy) return;
 		if (!canLock) {
 			const next = { ...own };
-			if (undo) delete next[t.next_event]; else next[t.next_event] = { moves: r.plan.weeks[0].moves, made: true };
+			if (undo) delete next[t.next_event]; else next[t.next_event] = { moves: shown(r).weeks[0].moves, made: true };
 			setOwn(next);
 			return;
 		}
 		const res0 = r, P = (id: number) => res0.prep.ctx.players.get(id) as PlanPlayer;
-		const transfers = res0.plan.weeks[0].moves.map((m) => ({ out: m.out, in: m.in, out_name: P(m.out).name, in_name: P(m.in).name, sell: res0.prep.start.sell[m.out], buy: P(m.in).price }));
+		const transfers = shown(res0).weeks[0].moves.map((m) => ({ out: m.out, in: m.in, out_name: P(m.out).name, in_name: P(m.in).name, sell: res0.prep.start.sell[m.out], buy: P(m.in).price }));
 		setBusy(true); setMsg('');
 		const res = await lockTransfers({ undo, season: t.season, event: t.next_event, transfers: undo ? undefined : transfers });
 		setBusy(false);
@@ -232,13 +242,14 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 		const nm = (p: PlanPlayer) => (p.fpl ? p.name : shortName(p.name));
 		const fix = (p: PlanPlayer, k: number) => (p.fixtures[k].length ? p.fixtures[k].map((x) => (x.home ? code(x.opponent) : code(x.opponent).toLowerCase())).join(' ') : '–');
 		const tag = (p: PlanPlayer) => (p.status && p.status !== 'a' ? (p.status === 'd' ? `${p.chance ?? 50}%` : FPL_STATUS[p.status] || 'Doubtful') : p.missing ? 'No prediction' : '');
-		const before = (k: number) => r.plan.weeks[k].start;
+		const { weeks } = shown(r);
+		const before = (k: number) => weeks[k].start;
 		const gainOf = (m: Move, k: number) => Planner.moveGain(r.prep, before(k), m, k);
 		// a chip's squad against the planned one: who goes, who comes
 		const chipSwaps = (a: ChipAdvice): Move[] => {
 			const best = a.best;
 			if (!best?.squad || a.verdict === 'hold') return [];
-			const from = before(best.k).squad, inn = best.squad.filter((id) => !from.includes(id));
+			const from = r.rec.weeks[Math.min(best.k, r.rec.weeks.length - 1)].start.squad, inn = best.squad.filter((id) => !from.includes(id));
 			return from.filter((id) => !best.squad!.includes(id)).flatMap((id) => {
 				const at = inn.findIndex((x) => P(x).pos === P(id).pos);
 				return at < 0 ? [] : [{ out: id, in: inn.splice(at, 1)[0] }];
@@ -260,7 +271,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			</details>;
 		};
 		const doubt = (p: PlanPlayer) => tag(p) && <>{' '}<span className="bet-tag warn">{tag(p)}</span></>;
-		const { weeks } = r.plan, H = weeks.length, ctx = r.prep.ctx, owned = d.owned ?? t.owned;
+		const H = weeks.length, ctx = r.prep.ctx, owned = d.owned ?? t.owned;
 		const k = Math.max(0, weeks.findIndex((w) => w.gw === selectedGW));
 		const week = weeks[k], made = k === 0 && (r.lock ? !own[week.gw] : !!own[week.gw]?.made);
 		const h: Kit = { d, ctx, k, week, P, nm, code, fix, tag, owned: (id) => owned?.[id] ?? -1 };
@@ -268,12 +279,15 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 		const xpOf = (id: number) => P(id).xp[k];
 		const planPick: Pick = { xi: week.lineup.xi, bench: week.lineup.bench, captain: week.lineup.captain, vice: week.lineup.vice };
 		const posOf = (id: number) => P(id).pos;
-		const mineUp = picks[week.gw] ? restorePick(picks[week.gw], planPick, posOf, xpOf) : null;
+		const mineUp = !canLock && picks[week.gw] ? restorePick(picks[week.gw], planPick, posOf, xpOf) : null;
 		const lu = mineUp ?? planPick;
 		// with the chip played that week, less any points the transfers cost
 		const points = pickPoints(lu, xpOf) + (week.chip === '3xc' ? xpOf(lu.captain) : week.chip === 'bboost' ? lu.bench.reduce((a, id) => a + xpOf(id), 0) : 0) - week.hits;
+		// TheCorner FC's team follows the plan: only what was done in the coming week is told to it, until it is saved
+		const fixed = canLock && (k > 0 || made);
 		// a change to this week's transfers: kept in this browser, and the weeks after planned again from it
-		const change = (moves: Move[]) => { setSheet(null); setOwn(changeWeek(own, weeks, week.gw, moves)); };
+		const change = (moves: Move[]) => { setSheet(null); setOwn(rec ? changeWeek(own, weeks, week.gw, moves) : changeOwnWeek(own, week.gw, moves)); };
+		const toggle = <RecToggle on={rec} onChange={(v) => { setSheet(null); setRec(v); }} />;
 		const bring = (out: number, inn: number) => {
 			const moves = setMove(week.moves, out, inn);
 			if (moves.length && !Planner.apply(ctx, before(k), moves)) { setSheet(null); setNote("That transfer doesn't fit the money or the three-a-club limit."); return; }
@@ -305,7 +319,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 		const swapsFor = (id: number) => [...lu.xi, ...lu.bench].filter((o) => { const s = swap(lu, id, o, posOf, xpOf); return !!s && 'pick' in s; });
 		const lit = dragging ? new Set(swapsFor(+dragging)) : null;
 		dropRef.current = (id, target) => { if (target.startsWith('p:')) trySwap(+id, +target.slice(2)); };
-		canDragRef.current = () => true;
+		canDragRef.current = () => !canLock;
 		function step(delta: number) {
 			const target = weeks[k + delta];
 			if (target) selectGW(target.gw);
@@ -340,26 +354,28 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				<path d="M12 200H588M168 6V76H432V6M236 6V32H364V6M168 394V324H432V394M236 394V368H364V394" />
 				<circle cx="300" cy="200" r="54" />
 			</svg>
+			{toggle}
 			{['G', 'D', 'M', 'F'].map((pos) => <div key={pos} className="mt-row">{lu.xi.map(P).filter((p) => p.pos === pos).map(card)}</div>)}
 		</div>;
 		const bench = <div className="mt-row mt-bench">{lu.bench.map(P).map(card)}</div>;
 		const penaltyNotes = lu.bench.map(P).filter(p => p.penalty[k] >= 0.15).map(p =>
 			<div key={p.id} className="stats-note mt-warn">Check {nm(p)} on the bench. Penalties already contribute {p.penalty[k].toFixed(2)} of his {p.xp[k].toFixed(2)} expected points.</div>);
-		const ownNote = mineUp && <div className="stats-note mt-own"><span>Your line-up for GW{week.gw}, saved on this device (the plan's: {week.lineup.points.toFixed(1)} xPts).</span>{' '}
-			<button type="button" className="show-all" onClick={() => setPick(null)}>Use the plan's</button></div>;
+		const ownNote = mineUp && <div className="stats-note mt-own"><span>Your line-up for GW{week.gw}, saved on this device (the best: {week.lineup.points.toFixed(1)} xPts).</span>{' '}
+			<button type="button" className="show-all" onClick={() => setPick(null)}>Use the best</button></div>;
 		const noteLine = note && <div className="stats-note mt-warn mt-note" role="status">{note}</div>;
 
 		const planOwn = Object.entries(own).some(([, w]) => !w.made);
-		const transfers = <Moves h={h} gainOf={(m) => gainOf(m, k)} sell={before(k).sell} points={points} own={!!own[week.gw] || made} ft={k === 0 ? ftSelect : <><small>Free transfers</small><b>{week.ft}</b></>}
+		const transfers = <Moves h={h} gainOf={(m) => gainOf(m, k)} sell={before(k).sell} points={points} own={!rec || !!own[week.gw] || made} made={made} fixed={fixed} toggle={toggle} ft={k === 0 ? ftSelect : <><small>Free transfers</small><b>{week.ft}</b></>}
 			onChange={(out) => setSheet({ kind: 'in', id: week.moves.find((m) => m.out === out)!.in })} onRemove={(m) => change(week.moves.filter((x) => x !== m))} onAdd={() => setSheet({ kind: 'out' })}
-			onReset={planOwn ? () => setOwn(Object.fromEntries(Object.entries(own).filter(([, w]) => w.made))) : undefined}>
+			onReset={planOwn && !fixed ? () => setOwn(Object.fromEntries(Object.entries(own).filter(([, w]) => w.made))) : undefined}>
 			{k === 0 && t.made.length > 0 && <div className="stats-note">Already made in the game: {t.made.map((m) => `${m.out_name} → ${m.in_name}`).join(', ')}.</div>}
 			{k === 0 && <>
 				{made
 					? <div className="mt-locked"><span>✓ {week.moves.length ? 'Made' : 'No transfers'}{r.lock && <> <LocalTime iso={r.lock.locked_at} show="day" />, <LocalTime iso={r.lock.locked_at} show="time" /></>}</span>
 						{!passed && <button type="button" className="filter-chip" id="mt-unlock" disabled={busy} onClick={() => lockIn(true)}>Undo</button>}</div>
 					: !passed && <div className="mt-lock"><button type="button" className="mt-btn" id="mt-lock" disabled={busy || working} onClick={() => lockIn(false)}>{week.moves.length ? "I've made these transfers" : "I'm making none"}</button></div>}
-				<div className="stats-note">{made ? 'Made different ones? Change, remove or add them above.' : 'Made different ones in the game? Change them above first, then tap the button.'}{!canLock && ' Kept in this browser.'}</div>
+				{!made && !passed && rec && <button type="button" className="show-all" id="mt-different" onClick={() => { setRec(false); setOwn(Object.fromEntries(Object.entries(own).filter(([gw]) => +gw !== t.next_event))); setSheet({ kind: 'out' }); }}>I did something different</button>}
+				<div className="stats-note">{made ? (canLock ? 'Saved to your account. Undo to change it.' : 'Made different ones? Change, remove or add them above.') : rec ? '' : 'Add what you did in the game, then tap the button.'}{!canLock && ' Kept in this browser.'}</div>
 				{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 			</>}
 			{canLock && !k && <p className="stats-note">
@@ -368,6 +384,14 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				{!!feedback?.caution && ' Recent losses add a ' + feedback.caution.toFixed(2) + ' point margin per optional transfer.'}
 			</p>}
 		</Moves>;
+		// the coming week's, once made: judged on expected points until it starts, then on the game's
+		const coming = made && week.moves.length ? week.moves.map((m) => ({ out: nm(P(m.out)), in: nm(P(m.in)), outPts: P(m.out).xp[0], inPts: P(m.in).xp[0] })) : null;
+		const movesPane = <>
+			<div className="mt-which" role="group" aria-label="Transfers shown">
+				<button type="button" aria-pressed={!past} onClick={() => setPast(false)}>GW{week.gw}</button>
+				<button type="button" id="mt-past" aria-pressed={past} onClick={() => setPast(true)}>Past transfers</button></div>
+			{past ? <PastTransfers entry={t.entry} gw={t.next_event} coming={coming} /> : transfers}
+		</>;
 		const isOwn = (gw: number) => !!own[gw] || (gw === t.next_event && !!r.lock);
 		const foot = <div className="stats-note">
 			Expected points are {d.model}'s, as on Fantasy points. The plan searches the next {H} gameweeks for the transfers that add the most:
@@ -377,14 +401,14 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			and a free transfer still banked at the end is worth 1.5 points. Selling prices keep half of any rise, as the game does.
 			Later weeks are a sketch: each week the plan is worked out again with the latest predictions.
 			Squad, bank, free transfers and chips come from your team's page in the game{canLock ? ' (updated at 07:00, 13:00 and 19:00 UTC)' : ', read again after an hour'}. A guide, not advice.</div>;
-		const plan = <PlanList h={h} plan={r.plan} own={isOwn} foot={foot} onPick={(gw) => { selectGW(gw); if (phone) setTab('moves'); }} />;
+		const plan = <PlanList h={h} plan={r.rec} own={isOwn} foot={foot} onPick={(gw) => { setRec(true); setPast(false); selectGW(gw); if (phone) setTab('moves'); }} />;
 		const chipsEl = <Chips h={h} chips={chips} advice={r.chips} marked={(c) => used[chipKey(c)] != null && t.chips.find((x) => chipKey(x) === chipKey(c))?.played == null}
 			next={t.next_event} pins={pins} onPin={pin} onUse={useChip} squadOf={chipSquad} swapsOf={chipSwaps} />;
 		const squad = <Squad h={h} starts={lu.xi} phone={phone} onOpen={openPlayer} />;
 		const openId = sheet?.kind === 'player' && week.squad.includes(sheet.id) ? sheet.id : null;
 		const sheetEl = sheet?.kind === 'out' ? <OutSheet h={h} onPick={(id) => setSheet({ kind: 'in', id })} onClose={() => setSheet(null)} />
 			: sheet?.kind === 'in' && week.squad.includes(sheet.id) ? <InSheet key={sheet.id} h={h} out={sheet.id} onPick={(inn) => bring(sheet.id, inn)} onClose={() => setSheet(null)} />
-			: openId != null && <PlayerSheet h={h} p={P(openId)} weeks={weeks.map((w) => w.gw)} lu={lu} sell={before(k).sell[openId]}
+			: openId != null && <PlayerSheet h={h} fixed={fixed} line={!canLock} p={P(openId)} weeks={weeks.map((w) => w.gw)} lu={lu} sell={before(k).sell[openId]}
 				move={week.moves.find((m) => m.in === openId)} swaps={swapsFor(openId)}
 				onSwap={(o) => { if (trySwap(openId, o)) setSheet(null); }} onOut={() => setSheet({ kind: 'in', id: openId })} onBack={(m) => change(week.moves.filter((x) => x !== m))}
 				onRole={(role) => setPick({ ...lu, ...(role === 'captain' ? { captain: openId, vice: lu.vice === openId ? lu.captain : lu.vice } : { vice: openId, captain: lu.captain === openId ? lu.vice : lu.captain }) })}
@@ -416,7 +440,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				</Pane>
 				<Pane name="moves" on={tab === 'moves'} className="mt-m-scroll">
 					{noteLine}
-					{transfers}
+					{movesPane}
 				</Pane>
 				<Pane name="plan" on={tab === 'plan'} className="mt-m-scroll">{plan}</Pane>
 				<Pane name="chips" on={tab === 'chips'} className="mt-m-scroll">{chipsEl}</Pane>
@@ -444,7 +468,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				{penaltyNotes}
 				<div className="stats-note">UPPERCASE home · lowercase away · xPts = expected points</div>
 			</div>
-			<div className="stats-card">{transfers}</div>
+			<div className="stats-card">{movesPane}</div>
 			{/* the plan */}
 			<div className="stats-card">{plan}</div>
 			{/* chips */}
@@ -458,8 +482,9 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 
 // A player's sheet (tapped on the pitch, bench or squad list): his next gameweeks and figures, a
 // transfer, the armband, and who he can swap with (the same as dragging him onto them)
-function PlayerSheet({ h, p, weeks, lu, sell, move, swaps, onSwap, onOut, onBack, onRole, onClose }: {
-	h: Kit; p: PlanPlayer; weeks: number[]; lu: Pick; sell: number | undefined; move: Move | undefined; swaps: number[];
+// fixed: no transfers here; line: the line-up can be changed
+function PlayerSheet({ h, fixed, line, p, weeks, lu, sell, move, swaps, onSwap, onOut, onBack, onRole, onClose }: {
+	h: Kit; fixed: boolean; line: boolean; p: PlanPlayer; weeks: number[]; lu: Pick; sell: number | undefined; move: Move | undefined; swaps: number[];
 	onSwap: (other: number) => void; onOut: () => void; onBack: (m: Move) => void; onRole: (role: 'captain' | 'vice') => void; onClose: () => void;
 }) {
 	const { k, P, nm, fix, code } = h, tag = h.tag(p), starts = lu.xi.includes(p.id);
@@ -478,10 +503,11 @@ function PlayerSheet({ h, p, weeks, lu, sell, move, swaps, onSwap, onOut, onBack
 			<div><small>Next {ahead.length}</small><b>{nextPts(p, k).toFixed(1)}</b></div>
 		</div>
 		{p.penalty[k] >= 0.15 && <div className="stats-note">Penalties: {p.penalty[k].toFixed(2)} of his {p.xp[k].toFixed(2)} expected points.</div>}
-		<div className="mt-sh-roles">
+		{!fixed && <div className="mt-sh-roles">
 			<button type="button" className="mt-btn" id="mt-out" onClick={onOut}>{move ? 'Pick someone else' : 'Transfer out'}</button>
 			{move && <button type="button" className="filter-chip" onClick={() => onBack(move)}>Keep {nm(P(move.out))} instead</button>}
-		</div>
+		</div>}
+		{line && <>
 		{starts && <div className="mt-sh-roles">
 			<button type="button" className="filter-chip" disabled={lu.captain === p.id} aria-pressed={lu.captain === p.id} onClick={() => onRole('captain')}>{lu.captain === p.id ? 'Captain' : 'Make captain'}</button>
 			<button type="button" className="filter-chip" disabled={lu.vice === p.id} aria-pressed={lu.vice === p.id} onClick={() => onRole('vice')}>{lu.vice === p.id ? 'Vice-captain' : 'Make vice-captain'}</button>
@@ -491,5 +517,6 @@ function PlayerSheet({ h, p, weeks, lu, sell, move, swaps, onSwap, onOut, onBack
 			{lu.bench.includes(o) && lu.bench.includes(p.id) ? 'Swap with ' : ''}{nm(P(o))} <small>{FPL_POS[P(o).pos]} · {P(o).xp[k].toFixed(1)}</small></button>)}</div>
 			: <div className="stats-note">No swap keeps a legal team.</div>}
 		<div className="stats-note">Or hold him a moment and drag him onto a player.</div>
+		</>}
 	</Sheet>;
 }

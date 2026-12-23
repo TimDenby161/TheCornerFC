@@ -147,7 +147,8 @@ with any findings under it, and stop if one says "Needs the owner" or lists a pr
   opened 2026-12-17): the Transfer planner (`/transfer-planner`, `/my-fpl-team` redirects there) for any
   signed-in account: the visitor types their team ID and the server asks FPL for that team
   (`/fantasy/team`, `Site/FplTeam.cs`: squad, selling prices, bank, free transfers, chips), the browser
-  plans it against `fantasy_points_doc`; never written into a page, without FPL's name. The lock
+  plans it against `fantasy_points_doc`; never written into a page, without FPL's name. Its Past transfers (`/fantasy/transfers`, `Site/FplHistory.cs`, owner's request
+  2026-12-23) scores them on FPL's points the same way, and TheCorner FC's own team is refused to anyone but the owner. The lock
   ("I've made these transfers") stays the owner's.
 - **New tables and views are reachable by the public key** unless shut: keep row-level security
   on and revoke `anon` from views.

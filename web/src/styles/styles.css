@@ -3498,3 +3498,28 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     .mt-squad.weeks .mt-shirt { display: none; }
     .mt-pick-list { min-height: 46dvh; }
 }
+.mt-rec { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-1); color: var(--text-primary); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.mt-rec i { position: relative; width: 24px; height: 14px; border-radius: 7px; background: var(--text-muted); }
+.mt-rec i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.mt-rec[aria-checked="true"] i { background: #16865f; }
+.mt-rec[aria-checked="true"] i::after { transform: translateX(10px); }
+.mt-rec:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 2px; }
+.mt-pitch > .mt-rec { position: absolute; top: 8px; right: 8px; z-index: 2; border-color: transparent; }
+.mt-which { display: flex; gap: 4px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: var(--chip-bg); }
+.mt-which button { flex: 1 1 0; min-height: 38px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.mt-which button[aria-pressed="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 2px #0003; }
+.mt-loss { color: var(--critical-text); }
+.mt-past-wk { margin: 10px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.mt-past-head { display: flex; align-items: baseline; gap: 8px; padding: 7px 12px; background: var(--chip-bg); font-size: 14px; }
+.mt-past-head span { flex: 1; font-size: 12px; color: var(--text-secondary); }
+.mt-past-row { display: grid; grid-template-columns: minmax(0, 1fr) 56px 74px; gap: 8px; align-items: center; padding: 7px 12px; border-top: 1px solid var(--gridline); }
+.mt-past-row > span:first-child { overflow: hidden; }
+.mt-past-row > span + span { text-align: right; }
+.mt-past-row :is(b, small) { display: block; line-height: 1.3; }
+.mt-past-row small { font-size: 11.5px; color: var(--text-muted); }
+.mt-past-row > span:first-child small { text-decoration: line-through; }
+.mt-used-row { display: flex; align-items: center; gap: 10px; min-height: 40px; border-top: 1px solid var(--gridline); font-size: 14px; }
+.mt-used-row span { margin-left: auto; color: var(--text-secondary); font-size: 13px; }
+.mt-used-row .show-all { padding: 0; }
+#mt-different, #mt-reset { display: block; width: 100%; min-height: 40px; text-align: center; }
+#mt-chips-later .mt-chip:first-of-type { margin-top: 4px; }

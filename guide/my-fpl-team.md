@@ -74,6 +74,20 @@ the planner (`site/client/src/ownPlan.ts`, kept in that browser by team and seas
   transfers, a Free Hit's squad goes back afterwards, and Triple Captain and Bench Boost add their
   points (`plan`'s `chip`).
 
+**Recommended** (on the pitch and over the week's transfers) shows the suggested transfers or the team
+without them. It starts off on a visitor's own team and on for TheCorner FC's. The Plan tab always
+shows the suggestions.
+
+**TheCorner FC's team** is the owner's to see: `/fantasy/team`, `/fantasy/squad` and
+`/fantasy/transfers` refuse its ID to anyone who isn't an administrator. It follows the plan, so only
+the coming week's transfers can be told to it, until they are saved, and its line-up can't be moved.
+
+**Past transfers** (`/fantasy/transfers`, `Site/FplHistory.cs`; owner's request 2026-12-23) scores each
+transfer in the gameweeks played: the new player's points less the old one's, that week and for as
+long as he was kept, less any points paid. A Free Hit's count for its week only. It asks the game for
+each gameweek's points once for every visitor (a finished one's kept a day, the one being played five
+minutes), and nothing is stored.
+
 The Squad tab adds each player's expected minutes, ownership and next five gameweeks, all from the
 points document.
 

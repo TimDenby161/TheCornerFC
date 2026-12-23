@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { changeWeek, loadUsed, loadWeeks, sameMoves, saveUsed, saveWeeks, setMove, withUsed } from './ownPlan.ts';
+import { changeOwnWeek, changeWeek, loadUsed, loadWeeks, saveUsed, saveWeeks, setMove, withUsed } from './ownPlan.ts';
 
 const store = () => { const m = new Map<string, string>(); return { m, getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, removeItem: (k: string) => { m.delete(k); } }; };
 
@@ -39,7 +39,8 @@ test('a chip marked used here counts; what the game says wins', () => {
 	expect(withUsed(chips, loadUsed(s, 42, 2026)).map((c) => c.played)).toEqual([4, null, 6]);
 });
 
-test('the same transfers in any order', () => {
-	expect(sameMoves([{ out: 1, in: 2 }, { out: 3, in: 4 }], [{ out: 3, in: 4 }, { out: 1, in: 2 }])).toBe(true);
-	expect(sameMoves([], [{ out: 1, in: 2 }])).toBe(false);
+test('without the suggestions only the week changed is set', () => {
+	expect(changeOwnWeek({}, 10, [{ out: 3, in: 30 }])).toEqual({ 10: { moves: [{ out: 3, in: 30 }] } });
+	expect(changeOwnWeek({ 10: { moves: [{ out: 3, in: 30 }] } }, 10, [])).toEqual({});
+	expect(changeOwnWeek({ 10: { moves: [], made: true } }, 10, [])).toEqual({ 10: { moves: [], made: true } });
 });

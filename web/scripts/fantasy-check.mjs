@@ -58,7 +58,7 @@ ws.onmessage = (e) => {
 	if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console: ' + m.params.args.map((a) => a.value ?? a.description).join(' '));
 	if (m.method === 'Fetch.requestPaused') {
 		const u = new URL(m.params.request.url);
-		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/points' ? points : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/team' ? { ok: true, team: { ...fpl_team, entry: +u.searchParams.get('entry'), name: 'My Own XI', record: undefined, squad: fpl_team.squad.map((s, i) => ({ ...s, fpl: squadIdx[i] + 70000 })) } } : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
+		const body = u.pathname === '/fantasy/data' ? answer : u.pathname === '/fantasy/points' ? points : u.pathname === '/fantasy/squad' ? (u.searchParams.get('entry') === '404' ? { ok: false, error: 'No team with that ID.' } : { ok: true, entry: +u.searchParams.get('entry'), name: 'Made Up XI', players: squadIdx.map((p) => p + 70000) }) : u.pathname === '/fantasy/transfers' ? { ok: true, weeks: [{ gw: 7, cost: 0, chip: null, live: true, swaps: [{ out_name: 'Evans', in_name: 'Bright', out: 2, in: 9, out_all: 2, in_all: 9, weeks: 1, kept: true }] }, { gw: 5, cost: 4, chip: null, live: false, swaps: [{ out_name: 'Stone', in_name: 'Evans', out: 6, in: 1, out_all: 14, in_all: 8, weeks: 2, kept: false }, { out_name: 'Marsh', in_name: 'Holt', out: 2, in: 5, out_all: 9, in_all: 21, weeks: 3, kept: true }] }] } : u.pathname === '/fantasy/team' ? { ok: true, team: { ...fpl_team, entry: +u.searchParams.get('entry'), name: 'My Own XI', record: undefined, squad: fpl_team.squad.map((s, i) => ({ ...s, fpl: squadIdx[i] + 70000 })) } } : u.pathname === '/fantasy/known' ? { ids: [100, 201, 5010] } : u.pathname === '/fantasy/lock' ? { ok: true, locked_at: '2026-10-08T10:00:00Z' } : { ok: true };
 		if (m.params.request.method === 'POST') posted.push(u.pathname + ' ' + m.params.request.postData?.slice(0, 120));
 		send('Fetch.fulfillRequest', { requestId: m.params.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'application/json' }], body: Buffer.from(JSON.stringify(body)).toString('base64') });
 	}
@@ -164,7 +164,7 @@ try {
 	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks [aria-label="Previous gameweek"]').disabled && document.querySelector('.mt-week-back').hidden && document.querySelector('.mt-summary').textContent.includes('GW8')`));
 	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
 	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip-head')].map((d) => d.textContent).join(' | ')`));
-	check('a chip already used still shows, with its next window', (await text('[data-chip=wildcard] .mt-windows'))?.includes('✓ Used GW4') && (await text('[data-chip=wildcard] .mt-windows')).includes('From GW20'), await text('[data-chip=wildcard]'));
+	check('chips: ready ones first, used and later ones folded away', await run(`document.querySelector('.mt-chip').dataset.chip === 'freehit' && !document.querySelector('#mt-chips-used').open && document.querySelector('#mt-chips-used').textContent.includes('✓ Used GW4') && document.querySelector('#mt-chips-later').textContent.includes('Wildcard')`));
 	check('squad table', (await run(`document.querySelectorAll('.mt-squad tbody tr').length`)) === 15);
 	await shot('myteam');
 	const firstPitch = await text('.mt-preview .mt-pitch');
@@ -190,6 +190,11 @@ try {
 		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 		check(`swipe to GW${gw}`, await until(`document.querySelector('.mt-m-gw b').textContent === 'GW${gw}'`));
 	}
+	// my own team: no recommended transfers until asked for; TheCorner FC's line-up can't be moved
+	await click('#mt-other-team'); await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.mt-m .mt-pitch')`, 20000);
+	check('my own team opens without recommended transfers', await run(`document.querySelector('.mt-pitch > .mt-rec').getAttribute('aria-checked') === 'false' && !document.querySelector('[data-pane=team] .mt-new')`));
+	await click('.mt-pitch > .mt-rec'); check('Recommended on: they show on the pitch', await until(`!!document.querySelector('[data-pane=team] .mt-new')`));
+	await click('.mt-pitch > .mt-rec'); await until(`!document.querySelector('[data-pane=team] .mt-new')`);
 	// a finger held on a bench player, then dragged onto a starter: the two swap (pointerDrag.ts)
 	const at = (sel) => run(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
 	const benchId = await run(`[...document.querySelectorAll('.mt-m .mt-bench .mt-player')][1].dataset.drop`);
@@ -210,6 +215,7 @@ try {
 	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	check('phone: a tap opens the player\'s sheet', await until(`!!document.querySelector('.fx-sheet .mt-sh-weeks')`));
 	await click('.fx-sheet-close');
+	await click('#mt-own-team'); await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.mt-m .mt-pitch')`, 20000);
 	await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 	await send('Emulation.clearDeviceMetricsOverride');
 	const fhWeek = await run(`document.querySelector('#mt-pin-freehit option:nth-child(3)')?.value || ''`);
@@ -217,7 +223,10 @@ try {
 	check('a picked chip week is kept, its squad in full', await until(`document.querySelector('#mt-pin-freehit')?.closest('.mt-chip')?.textContent.includes('PLANNED GW${fhWeek}') && document.querySelectorAll('.mt-chip .mt-details[open] .mt-player').length === 15`, 20000), `GW${fhWeek}`);
 	await setValue('#mt-pin-freehit', '', 'change');
 	check('back to the best week', await until(`!!document.querySelector('#mt-lock') && !document.querySelector('#mt-pin-freehit')?.closest('.mt-chip')?.textContent.includes('PLANNED')`, 20000));
+	await click('#mt-past'); check('past transfers: each scored', await until(`document.querySelectorAll('.mt-past-row').length === 3 && document.querySelector('#mt-past-sum').textContent.includes('2 of 3')`), await text('#mt-past-sum'));
+	await click('.mt-which button');
 	await click('#mt-lock'); check('lock in', await until(`!!document.querySelector('.mt-locked')`, 20000), `${await text('.mt-locked')} · ${posted.filter((p) => p.startsWith('/fantasy/lock')).join(' | ')}`);
+	check('made: TheCorner FC\'s transfers can\'t be changed until Undo', await run(`!document.querySelector('#mt-add') && !document.querySelector('.mt-swap-foot button')`));
 	await click('#mt-unlock'); check('undo', await until(`!!document.querySelector('#mt-lock')`, 20000));
 	await setValue('#mt-ft', '0', 'change');
 	check('free transfers changed: replans', await until(`document.querySelector('.mt-wk .mt-wk-ft')?.textContent === '0 free'`, 20000));
@@ -230,8 +239,8 @@ try {
 	check('add a transfer: he joins the squad and is kept in this browser', await until(`document.querySelector('.mt-preview').textContent.includes(${JSON.stringify(bought)}) && Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:')) && !!document.querySelector('#mt-reset')`, 20000), bought);
 	await click('#mt-reset'); check('back to the suggested plan', await until(`!document.querySelector('#mt-reset') && !Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:'))`, 20000));
 	await setValue('#mt-used-bboost', '8', 'change');
-	check('a chip marked used is remembered', await until(`document.querySelector('[data-chip=bboost]')?.textContent.includes('✓ Used GW8') && localStorage.getItem('mt-chips-used:v1:3996593:2026')?.includes('8')`, 20000));
-	await run(`document.querySelector('[data-chip=bboost] .mt-window button').click()`);
+	check('a chip marked used is remembered', await until(`document.querySelector('#mt-chips-used')?.textContent.includes('Bench Boost✓ Used GW8') && localStorage.getItem('mt-chips-used:v1:3996593:2026')?.includes('8')`, 20000));
+	await run(`[...document.querySelectorAll('#mt-chips-used .mt-used-row')].find((r) => r.textContent.includes('Bench Boost')).querySelector('button').click()`);
 	check('and can be undone', await until(`!!document.querySelector('#mt-used-bboost')`, 20000));
 	// across to my own team and back: the switch says which is shown
 	await click('#mt-other-team');

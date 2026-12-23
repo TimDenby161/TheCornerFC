@@ -1,6 +1,6 @@
 // The transfer planner's parts (MyTeamPage.tsx): which team is shown, a week's transfers, the plan by
 // gameweek, the chips, the squad's figures, and the list a new player is picked from
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { CHIP_GAIN, CHIP_NAMES, FPL_POS, kitColours, ownedLabel, type Chip, type PredDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Ctx, Move, Plan, PlanPlayer, PlanWeek } from '../../../web/src/lib/fplPlanner.js';
@@ -48,6 +48,10 @@ export function TeamBar({ mine, corner, view, onView, entry, same, onChange }: {
 	</div>;
 }
 
+// The suggested transfers on or off, on the pitch and over the week's transfers
+export const RecToggle = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) =>
+	<button type="button" className="mt-rec" role="switch" aria-checked={on} title={on ? 'Showing the recommended transfers' : 'Showing your team without recommended transfers'} onClick={() => onChange(!on)}><i aria-hidden="true" />Recommended</button>;
+
 // ---- a week's transfers
 function Side({ h, id, out, sell }: { h: Kit; id: number; out?: boolean; sell?: number }) {
 	const p = h.P(id);
@@ -58,8 +62,8 @@ function Side({ h, id, out, sell }: { h: Kit; id: number; out?: boolean; sell?: 
 		<span className="mt-side-pts"><b>{p.xp[h.k].toFixed(1)}</b><small>xPts</small></span>
 	</div>;
 }
-export function Moves({ h, gainOf, sell, points, ft, own, onChange, onRemove, onAdd, onReset, children }: {
-	h: Kit; gainOf: (m: Move) => number | null; sell: Record<number, number>; points: number; ft: ReactNode; own: boolean;
+export function Moves({ h, gainOf, sell, points, ft, own, made, fixed, toggle, onChange, onRemove, onAdd, onReset, children }: {
+	h: Kit; gainOf: (m: Move) => number | null; sell: Record<number, number>; points: number; ft: ReactNode; own: boolean; made: boolean; fixed: boolean; toggle: ReactNode;
 	onChange: (out: number) => void; onRemove: (m: Move) => void; onAdd: () => void; onReset?: () => void; children?: ReactNode;
 }) {
 	const w = h.week, n = w.moves.length, free = w.chip === 'wildcard' || w.chip === 'freehit';
@@ -71,21 +75,22 @@ export function Moves({ h, gainOf, sell, points, ft, own, onChange, onRemove, on
 			<div><small>In the bank</small><b>{money(w.bank)}</b></div>
 			<div><small>GW{w.gw} xPts</small><b>{points.toFixed(1)}</b></div>
 		</div>
-		<div className="mt-moves-head"><span className="stats-label">{own ? 'Your' : 'Suggested'} GW{w.gw} transfers{free ? ` · ${CHIP_NAMES[w.chip!]}` : ''}</span>
-			{onReset && <button type="button" className="show-all" id="mt-reset" onClick={onReset}>Use suggested plan</button>}</div>
+		<div className="mt-moves-head"><span className="stats-label">{made ? 'Made in' : own ? 'Your' : 'Recommended'} GW{w.gw}{made ? '' : ' transfers'}{free ? ` · ${CHIP_NAMES[w.chip!]}` : ''}</span>{toggle}</div>
 		{n ? w.moves.map((m) => {
 			const gain = gainOf(m);
 			return <div key={m.out} className="mt-swap">
 				<Side h={h} id={m.out} out sell={sell[m.out]} />
 				<Side h={h} id={m.in} />
 				<div className="mt-swap-foot">
-					{gain != null && <span title="Expected points gained over the plan's weeks, this transfer alone"><b className={gain >= 0 ? 'mt-gain' : 'mt-warn'}>{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b> over the plan</span>}
-					<button type="button" className="filter-chip" onClick={() => onChange(m.out)} aria-label={`Change ${h.nm(h.P(m.in))} for someone else`}>Change</button>
-					<button type="button" className="filter-chip" onClick={() => onRemove(m)} aria-label={`Keep ${h.nm(h.P(m.out))}`}>Remove</button>
+					{gain != null && <span title="Expected points gained over the plan's weeks, this transfer alone"><b className={gain >= 0 ? 'mt-gain' : 'mt-warn'}>{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b> over {Math.max(1, h.ctx.H - h.k)} gameweeks</span>}
+					{!fixed && <><button type="button" className="filter-chip" onClick={() => onChange(m.out)} aria-label={`Change ${h.nm(h.P(m.in))} for someone else`}>Change</button>
+					<button type="button" className="filter-chip" onClick={() => onRemove(m)} aria-label={`Keep ${h.nm(h.P(m.out))}`}>Remove</button></>}
 				</div>
 			</div>;
 		}) : <p className="mt-none">{own ? 'No transfers this week.' : 'Nothing worth a transfer: save it for next week.'}</p>}
+		{!fixed && <>
 		<button type="button" className="mt-add" id="mt-add" onClick={onAdd}>+ Add a transfer</button>
+		{onReset && <button type="button" className="show-all" id="mt-reset" onClick={onReset}>Clear my changes</button>}</>}
 		{children}
 	</>;
 }
@@ -100,7 +105,7 @@ export function PlanList({ h, plan, own, onPick, foot }: { h: Kit; plan: Plan; o
 			<div className={hits ? 'bad' : undefined}><small>Points cost</small><b>{hits ? `−${hits}` : 0}</b></div>
 		</div>
 		<div className="mt-plan">
-			{plan.weeks.map((w) => <button key={w.gw} type="button" className={`mt-wk${w === h.week ? ' on' : ''}`} aria-label={`GW${w.gw}: ${w.moves.length} transfers, ${w.points.toFixed(1)} expected points`} onClick={() => onPick(w.gw)}>
+			{plan.weeks.map((w) => <button key={w.gw} type="button" className={`mt-wk${w.gw === h.week.gw ? ' on' : ''}`} aria-label={`GW${w.gw}: ${w.moves.length} transfers, ${w.points.toFixed(1)} expected points`} onClick={() => onPick(w.gw)}>
 				<span className="mt-wk-gw"><b>GW{w.gw}</b><small className="mt-wk-ft">{w.ft} free</small></span>
 				<span className="mt-wk-main">
 					{w.moves.length ? w.moves.map((m) => <span key={m.out} className="mt-wk-move"><span>{h.nm(h.P(m.out))}</span><i aria-label="for">→</i><b>{h.nm(h.P(m.in))}</b></span>)
@@ -121,11 +126,14 @@ export function Chips({ h, chips, advice, marked, next, pins, onPin, onUse, squa
 	onPin: (name: string, gw: number | null) => void; onUse: (c: Chip, gw: number | null, swaps?: Move[]) => void;
 	squadOf: (a: ChipAdvice) => ReactNode; swapsOf: (a: ChipAdvice) => Move[];
 }) {
-	const left = chips.filter((c) => c.played == null && c.stop >= next).length;
-	return <>
-		<div className="mt-moves-head"><span className="stats-label">Chips · {left} left to play</span></div>
-		{advice.map((a) => {
-			const mine = chips.filter((c) => c.name === a.name).sort((x, y) => x.start - y.start), b = a.best;
+	const isOpen = (c: Chip) => c.played == null && c.start <= next && c.stop >= next;
+	const ready = advice.filter((a) => chips.some((c) => c.name === a.name && isOpen(c)));
+	const spent = chips.filter((c) => c.played != null || c.stop < next).sort((x, y) => (y.played ?? 0) - (x.played ?? 0));
+	// chips that open in a later gameweek: their windows, and the advice where the predictions reach
+	const later = advice.map((a) => ({ a, mine: chips.filter((c) => c.name === a.name && c.played == null && c.start > next) })).filter((x) => x.mine.length);
+	const opens = later.length ? Math.min(...later.flatMap((x) => x.mine.map((c) => c.start))) : null;
+	const card = (a: ChipAdvice, mine: Chip[]) => {
+			const b = a.best;
 			const open = mine.find((c) => c.played == null && c.start <= next && c.stop >= next);
 			const swaps = swapsOf(a), good = a.verdict === 'planned' || a.verdict === 'play' || a.verdict === 'last';
 			return <div key={a.name} className={`mt-chip${mine.every((c) => c.played != null || c.stop < next) ? ' spent' : ''}`} data-chip={a.name}>
@@ -159,7 +167,16 @@ export function Chips({ h, chips, advice, marked, next, pins, onPin, onUse, squa
 					</details>}
 				</>}
 			</div>;
-		})}
+		};
+	return <>
+		<div className="mt-moves-head"><span className="stats-label">Ready to play · {ready.length}</span></div>
+		{ready.map((a) => card(a, chips.filter((c) => c.name === a.name && isOpen(c))))}
+		{!ready.length && <p className="mt-none">No chips to play now{opens ? `: the next ones open in GW${opens}` : ''}.</p>}
+		{later.length > 0 && <details className="mt-details" id="mt-chips-later"><summary>From GW{opens}: {later.length} more</summary>
+			{later.map(({ a, mine }) => (ready.includes(a) ? <div key={a.name} className="mt-chip spent"><div className="mt-chip-head"><b>{CHIP_NAMES[a.name]}</b><small>GW{mine[0].start}–{mine[0].stop}</small></div></div> : card(a, mine)))}</details>}
+		{spent.length > 0 && <details className="mt-details" id="mt-chips-used"><summary>Used: {spent.length}</summary>
+			{spent.map((c) => <div key={c.name + c.start} className="mt-used-row"><b>{CHIP_NAMES[c.name]}</b><span>{c.played != null ? `✓ Used GW${c.played}` : 'Not used in time'}</span>
+				{marked(c) && <button type="button" className="show-all" onClick={() => onUse(c, null)} aria-label={`${CHIP_NAMES[c.name]} not used after all`}>Undo</button>}</div>)}</details>}
 		<div className="stats-note">One chip a gameweek. A chip you've just played shows here on its own after the deadline; until then mark it yourself. Double gameweeks only show once they are scheduled.</div>
 	</>;
 }
@@ -188,6 +205,41 @@ export function Squad({ h, starts, phone, onOpen }: { h: Kit; starts: number[]; 
 			</tr>)}</tbody>
 		</table>
 		<div className="stats-note">UPPERCASE home · lowercase away · Mins = expected minutes · Own = managers who have him</div>
+	</>;
+}
+
+// ---- past transfers and how they turned out (/fantasy/transfers, FplHistory.cs)
+type Past = { gw: number; cost: number; chip: string | null; live: boolean; swaps: { out_name: string; in_name: string; out: number; in: number; out_all: number; in_all: number; weeks: number; kept: boolean }[] };
+const plus = (n: number, places = 0) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(places)}`;
+const tone = (n: number) => (n > 0 ? 'mt-gain' : n < 0 ? 'mt-loss' : undefined);
+export function PastTransfers({ entry, gw, coming }: { entry: number; gw: number; coming: { out: string; in: string; outPts: number; inPts: number }[] | null }) {
+	const [weeks, setWeeks] = useState<Past[] | null>(null), [error, setError] = useState('');
+	useEffect(() => {
+		let on = true;
+		fetch(`/fantasy/transfers?entry=${entry}`).then((r) => r.json()).then((a: { ok: boolean; error?: string; weeks?: Past[] }) => {
+			if (on) { if (a.ok && a.weeks) setWeeks(a.weeks); else setError(a.error || "Couldn't load past transfers just now."); }
+		}).catch(() => { if (on) setError("Couldn't load past transfers just now."); });
+		return () => { on = false; };
+	}, [entry]);
+	const all = (weeks ?? []).flatMap((w) => w.swaps), hits = (weeks ?? []).reduce((a, w) => a + w.cost, 0);
+	const first = all.reduce((a, s) => a + s.in - s.out, 0) - hits, since = all.reduce((a, s) => a + s.in_all - s.out_all, 0) - hits, good = all.filter((s) => s.in_all > s.out_all).length;
+	return <>
+		{coming && <div className="mt-past-wk"><div className="mt-past-head"><b>GW{gw}</b><span>Not started: expected points</span></div>
+			{coming.map((m) => <div key={m.in} className="mt-past-row"><span><small>{m.out}</small><b>{m.in}</b></span><span><b className={tone(m.inPts - m.outPts)}>{plus(m.inPts - m.outPts, 1)}</b><small>{m.inPts.toFixed(1)} v {m.outPts.toFixed(1)}</small></span><span /></div>)}</div>}
+		{error ? <p className="mt-none" role="alert">{error}</p> : !weeks ? <p className="mt-none">Loading…</p> : !weeks.length ? <p className="mt-none">No transfers in a gameweek played so far.</p> : <>
+			<div className="mt-sum" id="mt-past-sum">
+				<div><small>Paid off</small><b>{good} of {all.length}</b></div>
+				<div><small>In their first week</small><b className={tone(first)}>{plus(first)}</b></div>
+				<div><small>While kept</small><b className={tone(since)}>{plus(since)}</b></div>
+				<div className={hits ? 'bad' : undefined}><small>Points cost</small><b>{hits ? `−${hits}` : 0}</b></div>
+			</div>
+			{weeks.map((w) => { const net = w.swaps.reduce((a, s) => a + s.in - s.out, 0) - w.cost; return <div key={w.gw} className="mt-past-wk">
+				<div className="mt-past-head"><b>GW{w.gw}</b><span>{[w.live && 'being played', w.chip && CHIP_NAMES[w.chip], w.cost > 0 && `−${w.cost} for transfers`].filter(Boolean).join(' · ')}</span><b className={tone(net)}>{plus(net)}</b></div>
+				{w.swaps.map((s) => <div key={s.in_name + s.out_name} className="mt-past-row"><span><small>{s.out_name}</small><b>{s.in_name}</b></span>
+					<span><b className={tone(s.in - s.out)}>{plus(s.in - s.out)}</b><small>{s.in} v {s.out}</small></span>
+					<span>{s.weeks > 1 && <><b className={tone(s.in_all - s.out_all)}>{plus(s.in_all - s.out_all)}</b><small>{s.kept ? 'since' : 'over'} {s.weeks} GWs</small></>}</span></div>)}
+			</div>; })}
+			<div className="stats-note">Points the new player scored less those of the one he replaced: that week, then for as long as he was kept. Captaincy and the bench aren't counted.</div></>}
 	</>;
 }
 

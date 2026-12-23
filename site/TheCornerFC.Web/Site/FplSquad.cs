@@ -97,6 +97,54 @@ public sealed class FplSquadClient(HttpClient http)
         return doc;
     }
 
+    // Past transfers and how they turned out (FplHistory.Build). Every gameweek's points are asked for
+    // once and shared by every visitor: a finished one's kept a day, the one being played five minutes.
+    readonly ConcurrentDictionary<int, (DateTimeOffset At, IReadOnlyList<FplHistory.Week> Weeks)> histories = new();
+    readonly ConcurrentDictionary<int, (DateTimeOffset At, bool Final, Dictionary<int, int> Points)> weekPoints = new();
+    readonly SemaphoreSlim pointsGate = new(1, 1);
+    static readonly TimeSpan KeepFinal = TimeSpan.FromDays(1), KeepLive = TimeSpan.FromMinutes(5);
+
+    async Task<Dictionary<int, int>> PointsFor(int gw, bool finished, DateTimeOffset now)
+    {
+        bool Good(out Dictionary<int, int> p)
+        {
+            var have = weekPoints.TryGetValue(gw, out var k) && k.Final == finished && now - k.At < (finished ? KeepFinal : KeepLive);
+            p = k.Points;
+            return have;
+        }
+        if (Good(out var kept)) return kept;
+        await pointsGate.WaitAsync();
+        try
+        {
+            if (Good(out var again)) return again;
+            var fresh = FplHistory.Points(await Get($"event/{gw}/live/"));
+            weekPoints[gw] = (now, finished, fresh);
+            return fresh;
+        }
+        finally { pointsGate.Release(); }
+    }
+
+    public async Task<IReadOnlyList<FplHistory.Week>> HistoryFor(int entry, DateTimeOffset now)
+    {
+        if (histories.TryGetValue(entry, out var k) && now - k.At < KeepLive) return k.Weeks;
+        var boot = await Bootstrap(now);
+        var history = await Get($"entry/{entry}/history/");
+        var transfers = await Get($"entry/{entry}/transfers/");
+        var played = FplHistory.Played(boot, now);
+        var first = transfers.ValueKind == JsonValueKind.Array && transfers.GetArrayLength() > 0
+            ? transfers.EnumerateArray().Min(t => t.TryGetProperty("event", out var e) && e.TryGetInt32(out var gw) ? gw : int.MaxValue) : int.MaxValue;
+        var points = new Dictionary<int, Dictionary<int, int>>();
+        foreach (var (gw, finished) in played.Where(p => p.Id >= first)) points[gw] = await PointsFor(gw, finished, now);
+        var weeks = FplHistory.Build(boot, history, transfers, played, points);
+        if (histories.Count >= MaxKept) histories.Clear();
+        histories[entry] = (now, weeks);
+        return weeks;
+    }
+
+    // TheCorner FC's own team is the owner's to see: no other visitor can look it up (owner, 2026-12-23)
+    public const string OurTeamError = "That's TheCorner FC's own team. Type your own team ID.";
+    static async Task<bool> OurTeam(int entry, Database db, HttpContext c) => entry == FantasyEndpoints.FplEntry && !await Admin.IsAdmin(db, c);
+
     async Task<JsonElement> Get(string path)
     {
         using var res = await http.GetAsync(path);
@@ -148,6 +196,7 @@ public sealed class FplSquadClient(HttpClient http)
             {
                 return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
             }
+            if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
             // the visitor, by a hash of their token: the token itself isn't kept
             var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
             if (!fpl.MayAsk(who, clock.GetUtcNow()))
@@ -184,6 +233,7 @@ public sealed class FplSquadClient(HttpClient http)
             {
                 return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
             }
+            if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
             var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
             if (!fpl.MayAsk(who, clock.GetUtcNow()))
                 return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
@@ -198,6 +248,40 @@ public sealed class FplSquadClient(HttpClient http)
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
             {
                 app.Logger.LogWarning(e, "Planner team lookup failed for an entry");
+                return Results.Json(new { ok = false, error = "Couldn't reach the fantasy game just now. Try again in a minute." }, Database.Json);
+            }
+        });
+
+        // How that team's past transfers turned out (FplHistory.cs): the same checks and allowance
+        app.MapGet("/fantasy/transfers", async (HttpContext c, Database db, FplSquadClient fpl, TimeProvider clock) =>
+        {
+            c.Response.Headers.CacheControl = "private, no-store";
+            if (Visitor.Of(c).Token is not { } token)
+                return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json, statusCode: 401);
+            if (!int.TryParse(c.Request.Query["entry"], out var entry) || entry < 1 || entry > MaxEntry)
+                return Results.Json(new { ok = false, error = "That isn't a team ID: it's a number, up to 8 digits." }, Database.Json);
+            try
+            {
+                var check = await db.SiteAsk<JsonElement>("fantasy_points_stamp", new { }, token);
+                if (!check.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True)
+                    return Results.Json(new { ok = false, error = "Sign in to see this" }, Database.Json);
+            }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
+            {
+                return Results.Json(new { ok = false, error = "Couldn't reach the database just now." }, Database.Json);
+            }
+            if (await OurTeam(entry, db, c)) return Results.Json(new { ok = false, error = OurTeamError }, Database.Json);
+            var who = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(token)));
+            if (!fpl.MayAsk(who, clock.GetUtcNow()))
+                return Results.Json(new { ok = false, error = "Too many team lookups just now. Try again in a few minutes." }, Database.Json);
+            try
+            {
+                return Results.Json(new { ok = true, weeks = await fpl.HistoryFor(entry, clock.GetUtcNow()) }, FplTeam.Json);
+            }
+            catch (NoSuchTeam) { return Results.Json(new { ok = false, error = "No team with that ID." }, Database.Json); }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                app.Logger.LogWarning(e, "Past transfers lookup failed for an entry");
                 return Results.Json(new { ok = false, error = "Couldn't reach the fantasy game just now. Try again in a minute." }, Database.Json);
             }
         });

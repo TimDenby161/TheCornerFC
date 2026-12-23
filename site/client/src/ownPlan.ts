@@ -66,7 +66,9 @@ export function changeWeek(own: OwnWeeks, shown: { gw: number; moves: Move[] }[]
 	return next;
 }
 
-export const sameMoves = (a: Move[], b: Move[]) => {
-	const key = (m: Move[]) => m.map((x) => `${x.out}>${x.in}`).sort().join();
-	return key(a) === key(b);
-};
+/** The same on the team without the suggestions: only that week changes, and one emptied again is as if never set */
+export function changeOwnWeek(own: OwnWeeks, gw: number, moves: Move[]): OwnWeeks {
+	const next = { ...own };
+	if (moves.length || next[gw]?.made) next[gw] = { ...next[gw], moves }; else delete next[gw];
+	return next;
+}
