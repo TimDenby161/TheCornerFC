@@ -1655,20 +1655,17 @@
   [data-tab="predictedlineups"] .home-sub { margin-left: 0; margin-right: 0; }
   .plx-record { margin: 0; max-width: 64ch; font-size: 14px; line-height: 1.45; color: var(--text-secondary); }
   .plx-record b { color: var(--good-text); }
-  /* which figure the pitches show (XiFigure): at the right of the last round's score, then held at
-     the top of the screen all the way down the matches; on a phone, a row of its own under it */
-  .plx-figure { position: sticky; top: 8px; z-index: 6; float: right; min-height: 38px; margin: 12px 12px 0 0; }
-  .panel[data-tab="predictedlineups"] > .plx-figure + * { margin-top: 0; }
+  /* which figure the pitches show (XiFigure): between the round's matches and the one open, then held
+     at the top of the screen all the way down when they are all open */
+  .plx-figure { position: sticky; top: 8px; z-index: 6; width: max-content; max-width: 100%; min-height: 38px; }
+  .panel[data-tab="predictedlineups"] > :is(.plx-pick, .plx-figure) { margin-top: 12px; }
   .plx-figure-seg { display: flex; border: 1px solid var(--border); background: var(--surface-1); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
   .plx-figure-seg button { flex: 1 1 0; min-width: 84px; height: 36px; padding: 0 12px; border: 0; border-left: 1px solid var(--border); background: transparent;
     color: var(--text-primary); font: inherit; font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
   .plx-figure-seg button:first-child { border-left: 0; }
   .plx-figure-seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
   @media (max-width: 640px) {
-    .panel[data-tab="predictedlineups"][data-active="true"]:has(> .plx-figure) { display: flex; flex-direction: column; }
-    .panel[data-tab="predictedlineups"] > .plx-last { order: -1; }
-    .plx-figure { top: 0; float: none; min-height: 46px; margin: 12px 0 0; }
-    .panel[data-tab="predictedlineups"] > .plx-figure ~ .stats-card:not(.plx-last) { margin-top: 12px; }
+    .plx-figure { top: 0; width: auto; min-height: 46px; }
     .plx-figure-seg button { height: 44px; }
   }
   /* the last round's score (owner 2026-12-21): total, percentage, and every match behind a button */

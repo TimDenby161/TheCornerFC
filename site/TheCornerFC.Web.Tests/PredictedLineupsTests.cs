@@ -25,7 +25,7 @@ public class PredictedLineupsTests
     }
 
     [Fact]
-    public void The_record_is_every_Premier_League_line_up_of_the_last_30_days_none_picked_out()
+    public void The_record_is_every_Premier_League_line_up_of_the_last_week_none_picked_out_or_30_days_after_a_quiet_one()
     {
         var d = new LiveDoc(Fields, [
             Row(1, "2026-12-06T15:00:00Z", 39, 40, 10), Row(1, "2026-12-06T15:00:00Z", 39, 41, 7),
@@ -37,6 +37,10 @@ public class PredictedLineupsTests
         Assert.Equal(3, r.LineUps);
         Assert.Equal("8.7", r.Average);
         Assert.Equal(2, r.NineOrMore);
+        Assert.Equal(30, r.Days);                          // two in the week: too few to stand alone
+        var full = Enumerable.Range(0, 5).SelectMany(i => new[] { Row(10 + i, Now.AddDays(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"), 39, 50 + i, 9), Row(10 + i, Now.AddDays(-2).ToString("yyyy-MM-ddTHH:mm:ssZ"), 39, 60 + i, 10) });
+        var week = PredictedLineups.Record(new LiveDoc(Fields, [.. full, Row(2, Now.AddDays(-12).ToString("yyyy-MM-ddTHH:mm:ssZ"), 39, 42, 1)]), Now)!;
+        Assert.Equal((10, "9.5", 7), (week.LineUps, week.Average, week.Days));
         Assert.Null(PredictedLineups.Record(new LiveDoc(Fields, []), Now));
         Assert.Null(PredictedLineups.Record(null, Now));
     }

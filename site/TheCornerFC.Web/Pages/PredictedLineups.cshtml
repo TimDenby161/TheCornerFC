@@ -23,7 +23,7 @@
                 var props = new { email = Visitor.Of(HttpContext).Email, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), rows };
                 var xiLines = TheCornerFC.Web.Site.PredictedLineups.Lines(xi);
                 <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-                    <div class="sp-pitch sp-rows-@rows">
+                    <div class="sp-pitch sp-rows-@rows@(Visitor.Of(HttpContext).SignedIn ? "" : " sp-tight")">
                         @for (var li = 0; li < xiLines.Count; li++)
                         {
                             var line = xiLines[li];
@@ -59,6 +59,7 @@
     static Microsoft.AspNetCore.Html.IHtmlContent Score(int? c) => new Microsoft.AspNetCore.Html.HtmlString(c is { } n
         ? $"<span class=\"xi-score xi-score-{TheCornerFC.Web.Site.Cards.XiClass(n)}\" title=\"Starters the model predicted\">{n}/11</span>"
         : "<span class=\"xi-score\">–</span>");
+    static string Short(TheCornerFC.Web.Site.PredictedLineups.Side s) => Markup.CrestInitials(s.Name, true);
     static string Ab(double? rank) => rank is { } ab ? TheCornerFC.Web.Site.Js.RoundInt(ab).ToString() : "–";
     static string Tier(double? rank) => $"sp-ab rk-{TheCornerFC.Web.Site.ClubPage.RankTier(rank ?? 0)}";
 
@@ -102,25 +103,69 @@
     @* How good it has been, for those deciding whether to subscribe (no description of the page: owner 2026-12-14) *@
     @if (TheCornerFC.Web.Site.Say.XisOf(Model.Record) is { } say){@await Html.PartialAsync("_Say", say)}
 
+    @* Which match (owner, 2026-12-23: "the toggle between which teams I want"): one open at a time, the
+       round's biggest first, or all of them. Links with the match in the address; site.js switches in place *@
+    @if (Model.Matches.Count > 1)
+    {
+        <nav class="plx-pick" aria-label="Matches this round">
+            <p class="plx-pick-head"><span class="stats-label">@(Model.RoundNo is { } n ? $"Premier League round {n}" : "Premier League")</span><a href="?m=all" data-plx="all" aria-current="@(Model.Open is null ? "true" : null)">Show all @Model.Matches.Count</a></p>
+            <ol class="btm-strip">
+                @foreach (var m in Model.Matches)
+                {
+                    <li><a class="btm-chip" href="?m=@m.Id" data-plx="@m.Id" title="@m.Home.Name v @m.Away.Name" aria-label="@m.Home.Name v @m.Away.Name" aria-current="@(Model.Open == m.Id ? "true" : null)"><span>@Short(m.Home)</span><b>v</b><span>@Short(m.Away)</span></a></li>
+                }
+            </ol>
+        </nav>
+    }
+
     @* What the figure under each name is: his chance of starting, his goals or his assists (owner
-       2026-12-23). Beside the last round's score, and stays in view down the matches (XiFigure.tsx) *@
+       2026-12-23). Stays in view down the matches (XiFigure, XiStarts.tsx) *@
     @if (Model.Subscriber && Model.Matches.Any(m => !m.Started && (m.Home.Xi is not null || m.Away.Xi is not null)))
     {
         <div class="plx-figure" data-island="xi-figure"><script type="application/json">{}</script></div>
     }
 
-    @* The line-ups themselves come straight after (owner, 2026-12-23): the round's free match in
-       full, or a line-up from a match played where there is none. What a subscription adds is after *@
-    @if (free is not null)
-    {
-        <div class="stats-card plx-lead">
-            <p class="plx-head"><a href="/match/@free.Id">@free.Home.Name <i>v</i> @free.Away.Name</a>
-                <span class="plx-when">@if (DateTimeOffset.TryParse(free.Kickoff, out var fat)) {@Markup.LocalTime(fat, "day", visitor) <text>· </text>@Markup.LocalTime(fat, "time", visitor)}</span></p>
-            <p class="plx-free"><span class="plx-free-tag">Free this round</span> Our predicted elevens.</p>
-            <div class="plx-sides">@{ var fr = TheCornerFC.Web.Site.PredictedLineups.Rows(free); await Eleven(free.Home, fr); await Eleven(free.Away, fr); }</div>
-        </div>
-    }
-    else if (!Model.Subscriber && Model.Example is { } ex)
+    <div class="stats-card plx-round">
+        @if (Model.Matches.Count == 0)
+        {
+            <p class="stats-note">The next round's fixtures aren't in yet. Check back soon.</p>
+        }
+        else
+        {
+            @if (Model.Matches.Any(m => m.Home.Hits is not null || m.Away.Hits is not null))
+            {
+                <div class="xi-legend plx-legend"><span><i class="xi-key xi-hit"></i>Predicted to start</span><span><i class="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>
+            }
+            <ul class="plx-matches@(Model.Open is null ? "" : " plx-one")">
+                @foreach (var m in Model.Matches)
+                {
+                    <li class="plx-match" data-match="@m.Id" hidden="@(Model.Open is { } open && open != m.Id)">
+                        <p class="plx-head"><a href="/match/@m.Id">@m.Home.Name <i>v</i> @m.Away.Name</a>
+                            <span class="plx-when">@if (DateTimeOffset.TryParse(m.Kickoff, out var at)) {@Markup.LocalTime(at, "day", visitor) <text>· </text>@Markup.LocalTime(at, "time", visitor)}</span></p>
+                        @if (m.Started && (m.Home.Started is not null || m.Away.Started is not null))
+                        {
+                            <div class="plx-sides">@{ var pr = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Played(m.Home, pr); await Played(m.Away, pr); }</div>
+                        }
+                        else if (m.Started)
+                        {
+                            <p class="plx-none">Kicked off: <a href="/match/@m.Id">see the team sheets against the prediction</a>.</p>
+                        }
+                        else if (Model.Subscriber || m == free)
+                        {
+                            if (m == free){<p class="plx-free"><span class="plx-free-tag">Free this round</span> The round's two strongest elevens.</p>}
+                            <div class="plx-sides">@{ var er = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Eleven(m.Home, er); await Eleven(m.Away, er); }</div>
+                        }
+                        else
+                        {
+                            <p class="plx-locked"><span aria-hidden="true">🔒</span> @if (Model.Pay){<a href="@Model.Subscribe">@TheCornerFC.Web.Site.PredictedLineups.Unlock(Model.Last)</a>}else{<text>Both predicted elevens are for subscribers. </text><a href="@Model.Subscribe">What subscribers get</a>}</p>
+                        }
+                    </li>
+                }
+            </ul>
+        }
+    </div>
+
+    @if (free is null && !Model.Subscriber && Model.Example is { } ex)
     {
         await ExampleXi(ex);
     }
@@ -163,45 +208,6 @@
         </aside>
     }
 
-    <div class="stats-card">
-        <div class="stats-label">@(Model.RoundNo is { } n ? $"Premier League round {n}" : "Premier League")</div>
-        @if (Model.Matches.Count == 0)
-        {
-            <p class="stats-note">The next round's fixtures aren't in yet. Check back soon.</p>
-        }
-        else
-        {
-            @if (Model.Matches.Any(m => m.Home.Hits is not null || m.Away.Hits is not null))
-            {
-                <div class="xi-legend plx-legend"><span><i class="xi-key xi-hit"></i>Predicted to start</span><span><i class="xi-key xi-miss"></i>Not predicted, with the model's pick under him</span></div>
-            }
-            <ul class="plx-matches">
-                @foreach (var m in Model.Matches.Where(m => m != free))
-                {
-                    <li class="plx-match">
-                        <p class="plx-head"><a href="/match/@m.Id">@m.Home.Name <i>v</i> @m.Away.Name</a>
-                            <span class="plx-when">@if (DateTimeOffset.TryParse(m.Kickoff, out var at)) {@Markup.LocalTime(at, "day", visitor) <text>· </text>@Markup.LocalTime(at, "time", visitor)}</span></p>
-                        @if (m.Started && (m.Home.Started is not null || m.Away.Started is not null))
-                        {
-                            <div class="plx-sides">@{ var pr = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Played(m.Home, pr); await Played(m.Away, pr); }</div>
-                        }
-                        else if (m.Started)
-                        {
-                            <p class="plx-none">Kicked off: <a href="/match/@m.Id">see the team sheets against the prediction</a>.</p>
-                        }
-                        else if (Model.Subscriber)
-                        {
-                            <div class="plx-sides">@{ var er = TheCornerFC.Web.Site.PredictedLineups.Rows(m); await Eleven(m.Home, er); await Eleven(m.Away, er); }</div>
-                        }
-                        else
-                        {
-                            <p class="plx-locked"><span aria-hidden="true">🔒</span> @if (Model.Pay){<a href="@Model.Subscribe">@TheCornerFC.Web.Site.PredictedLineups.Unlock(Model.Last)</a>}else{<text>Both predicted elevens are for subscribers. </text><a href="@Model.Subscribe">What subscribers get</a>}</p>
-                        }
-                    </li>
-                }
-            </ul>
-        }
-    </div>
     <partial name="_XiEmailBox" />
 
 </section>

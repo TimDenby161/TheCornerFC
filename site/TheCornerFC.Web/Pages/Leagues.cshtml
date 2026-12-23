@@ -5,9 +5,9 @@
     ViewData["Description"] = $"{Model.Rows.Count} leagues ranked by the average strength of their clubs, on one scale.";
     (string Key, string Label, string Tip, string Cls)[] cols =
     [
-        ("clubs", "Clubs", "Rated clubs playing in the league this season.", ""),
+        ("clubs", "Clubs", "Rated clubs playing in the league this season.", "col-n"),
         ("lt", "Baseline", "Average Baseline Strength (long-term Elo) of the league's clubs: the number on the league's page.", ""),
-        ("trend", "Gap", "Average Current Strength minus average Baseline Strength. Green: the league's clubs are rated above their long-term level; red: below it.", "col-gap"),
+        ("trend", "+/−", "Getting better or worse: average Current Strength minus average Baseline Strength. Green: the league's clubs are above their long-term level; red: below it.", ""),
         ("current", "Current", "Average Current Strength (Elo now) of the league's clubs.", ""),
     ];
 }
@@ -38,11 +38,11 @@
                         <tr>
                             <td>@i</td>
                             <td>@Markup.Crest(c.Lid, c.Name, league: true, href: $"/league/{c.Lid}")</td>
-                            <td><div class="club-cell"><a class="team-link" href="/league/@c.Lid">@c.Name</a>
+                            <td><div class="club-cell flag-after"><a class="team-link" href="/league/@c.Lid">@c.Name</a>
                                 @if (c.HasFlag){<span class="club-meta">@Markup.Flag(c.CountryKey, c.Country)</span>}</div></td>
-                            <td class="num u-muted">@c.Clubs</td>
+                            <td class="num u-muted col-n">@c.Clubs</td>
                             <td class="num"><span class="rel-chip rel-@c.LtTier">@c.Lt</span></td>
-                            <td class="num col-gap">@Markup.Move(c.Trend)</td>
+                            <td class="num">@Markup.Move(c.Trend)</td>
                             <td class="num"><span class="rel-chip rel-@c.CurrentTier">@c.Current</span></td>
                         </tr>
                     }

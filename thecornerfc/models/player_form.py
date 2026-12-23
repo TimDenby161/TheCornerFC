@@ -11,6 +11,9 @@ from .positions import GROUPS
 MIN_MINUTES = 270
 MIN_GROUP = 10
 MAX_CHANGE = 6
+# A good three months lifts a player less the nearer he is to the top (the owner, 2026-12-23: "97 is the
+# highest"): in full up to FULL_LIFT, none at TOP. A drop always counts in full.
+TOP, FULL_LIFT = 97, 85
 
 
 def window_start(end):
@@ -51,7 +54,10 @@ def _adjustments(group, players):
         peers = [p for p, gap in gaps.items() if gap <= cutoff]
         surplus = score - fmean(output[p] for p in peers)
         change = 3 * (surplus / spread) * mins / (mins + 450)
-        rating = round(min(100, ability + MAX_CHANGE, max(0, ability - MAX_CHANGE, ability + change)), 1)
+        change = max(-MAX_CHANGE, min(MAX_CHANGE, change))
+        if change > 0:
+            change *= max(0, min(1, (TOP - ability) / (TOP - FULL_LIFT)))
+        rating = round(max(0, ability + change), 1)
         results[pid] = (rating, round(rating - ability, 1), len(peers))
     return results
 

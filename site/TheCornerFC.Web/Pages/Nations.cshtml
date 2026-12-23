@@ -25,7 +25,7 @@
             <thead><tr>
                 <th data-tip="Position in this list, in the current sort order.">#</th>
                 <th><span class="th-club">Nation</span></th>
-                <th data-tip="The national team and its confederation. Hover a row for its last 12 months and last match.">Nation</th>
+                <th data-tip="The national team. Hover a row for its last 12 months and last match.">Nation</th>
                 @foreach (var col in columns)
                 {
                     var on = Model.Sort == col.Key;
@@ -40,7 +40,7 @@
                     <tr title="@n.Tip">
                         <td>@i</td>
                         <td>@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</td>
-                        <td><div class="club-cell">@if (n.Page is not null){<a class="team-link" href="/nation/@Js.EncodeUriComponent(n.Page)">@n.Name</a>}else{<span class="team-link">@n.Name</span>}@if (n.Confed is not null){<text> </text><span class="club-meta">@n.Confed</span>}</div></td>
+                        <td><div class="club-cell">@if (n.Page is not null){<a class="team-link" href="/nation/@Js.EncodeUriComponent(n.Page)">@n.Name</a>}else{<span class="team-link">@n.Name</span>}</div></td>
                         <td class="num">@Chip(n.Attack, n.AttackTier)</td>
                         <td class="num">@Chip(n.Defence, n.DefenceTier)</td>
                         <td class="num">@Signed(n.Style)</td>

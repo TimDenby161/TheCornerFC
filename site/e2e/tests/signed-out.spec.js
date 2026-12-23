@@ -53,6 +53,24 @@ test('on a phone the home page says what the site does on its first screen', asy
 	await expect(page.locator('.home-lead .home-go')).toBeInViewport({ ratio: 1 });
 });
 
+// Predicted line-ups opens on the round's biggest match; another is a tap away, or all of them (owner, 2026-12-23)
+test('predicted line-ups shows one match at a time, picked from the round', async ({ page, faults }) => {
+	await page.goto('/predicted-lineups');
+	const chips = page.locator('.plx-pick .btm-chip'), open = page.locator('.plx-match:visible');
+	test.skip(await chips.count() < 2, 'no round to pick from');
+	await expect(open).toHaveCount(1);
+	const other = page.locator('.plx-pick .btm-chip:not([aria-current])').first();
+	const id = await other.getAttribute('data-plx');
+	await other.click();
+	await expect(open).toHaveCount(1);
+	await expect(open).toHaveAttribute('data-match', id);
+	await expect(page).toHaveURL(new RegExp(`m=${id}`));
+	await page.reload();
+	await expect(open).toHaveAttribute('data-match', id);
+	await page.locator('.plx-pick a[data-plx="all"]').click();
+	await expect(open).toHaveCount(await chips.count());
+});
+
 // Leagues and Nations are narrowed from the same menu as the other lists (owner, 2026-12-23)
 test('leagues and nations are filtered by part of the world', async ({ page, faults }) => {
 	for (const [path, menu, value] of [['/leagues', '#league-filters', 'Europe'], ['/nations', '#nation-filters', 'CONMEBOL']]) {

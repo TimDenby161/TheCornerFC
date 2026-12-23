@@ -26,6 +26,8 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
 
     public bool Live { get; private set; }
     public string Range { get; private set; } = "all";
+    // the range before one is picked: the live record's last week (owner, 2026-12-23), or longer when that has too few
+    string first = "all";
     public double Shown { get; private set; }
     public string Filter { get; private set; } = "all";
     public FilterMenuModel? Menu { get; private set; }
@@ -64,6 +66,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         var r = q["r"].ToString();
         Range = Ranges.Any(x => x.Key == r) ? r : "all";
         int? days = Range == "all" ? null : int.Parse(Range);
+        var picked = Ranges.Any(x => x.Key == r);
         // (as JavaScript's Number reads the address: anything but a number is the first page)
         var n = double.TryParse(q["n"].ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var asked) && asked != 0 && !double.IsNaN(asked) ? asked : LineupRecord.Page;
         Shown = Math.Min(1000, Math.Max(LineupRecord.Page, n));
@@ -83,6 +86,8 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
             var d = await Quiet(db.KeptDoc<LiveDoc>("lineups", TimeSpan.FromMinutes(5)));
             if (d is null || d.Available == false) return;
             var rows = LineupRecord.LiveRows(d);
+            first = new[] { "7", "30" }.FirstOrDefault(k => rows.Count(x => x.Time <= now && x.Time >= now - TimeSpan.FromDays(int.Parse(k))) >= 40) ?? "all";
+            if (!picked) (Range, days) = (first, first == "all" ? null : int.Parse(first));
             menuIds = rows.Select(x => x.League).Distinct().ToList();
             var liveCountries = Matchday.CompCountries(site, menuIds);
             var liveIntl = menuIds.Where(id => site.Comp(id)?.Type == "International").ToList();
@@ -121,7 +126,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         Menu = ClubTable.Menu(site, countries, Filter, value => Matchday.FilterComps(value, countries, intl) is { } ids ? ids.Sum(id => counts.GetValueOrDefault(id)) : total, Titles, intl);
         if (s.N == 0) { State = !Live && !s.Any ? "waiting" : s.Any ? "none" : "empty"; return; }
         State = "ok";
-        Lead = Say.RecordOf(s, Live);
+        Lead = Say.RecordOf(s, Live, Range == "all" ? null : $"last {Ranges.First(x => x.Key == Range).Label}");
         Step = s.Step;
 
         string Team(int id) => site.Teams.GetValueOrDefault(id.ToString()) ?? teams.GetValueOrDefault(id.ToString()) ?? $"Team {id}";
@@ -196,7 +201,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         var q = new Dictionary<string, string>();
         if (c != "all") q["c"] = c;
         if (src != "live") q["src"] = src;
-        if (r != "all") q["r"] = r;
+        if (r != Range || Range != first) q["r"] = r;   // the range nobody picked stays out of the address
         if (n is { } x && x != 0) q["n"] = x.ToString(CultureInfo.InvariantCulture);
         return q.Count > 0 ? "?" + Markup.Query(q) : Request.Path.Value!;
     }
@@ -204,7 +209,7 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
     {
         var k = new Dictionary<string, string>();
         if (!Live) k["src"] = "history";
-        if (Range != "all") k["r"] = Range;
+        if (Range != first) k["r"] = Range;
         return k;
     }
 }

@@ -11,8 +11,9 @@ namespace TheCornerFC.Web.Site;
 public static class PredictedLineups
 {
     public const string Path = "/predicted-lineups";
-    // the record shown: the live line-ups of the Premier League over this many days
-    public const int RecordDays = 30;
+    // the record shown: the live line-ups of the Premier League over the last week (owner, 2026-12-23), or
+    // the last 30 days when the week had under a round's half (an international break)
+    public const int RecordDays = 7, QuietDays = 30, EnoughLineUps = 10;
 
     // What site_lineups answers for a match: the predicted elevens by club, or locked; for a
     // finished match also the elevens that started (Actual) and the ones predicted before the team
@@ -25,7 +26,7 @@ public static class PredictedLineups
     // many it named (null: no prediction to mark against)
     public sealed record Side(int Team, string Name, List<Lineups.XiRow>? Xi, List<Lineups.Starter>? Started = null, int? Hits = null);
     public sealed record MatchXi(int Id, string Kickoff, Side Home, Side Away, bool Started);
-    public sealed record RecordLine(int LineUps, string Average, int NineOrMore);
+    public sealed record RecordLine(int LineUps, string Average, int NineOrMore, int Days);
 
     // One predicted XI a Premier League round is free for everyone, signed out too (owner,
     // 2026-12-22): the round's biggest match, chosen by the database (site.free_lineup_fixture,
@@ -66,15 +67,25 @@ public static class PredictedLineups
     }
 
     // The model's record at naming Premier League starters, from the live record (saved before
-    // kick-off): every line-up of the last RecordDays days, none picked out. Nothing: none yet.
+    // kick-off): every line-up of those days, none picked out. Nothing: none yet.
     public static RecordLine? Record(LiveDoc? d, DateTimeOffset now)
     {
         if (d is null || d.Available == false) return null;
-        var since = now - TimeSpan.FromDays(RecordDays);
-        var rows = LineupRecord.LiveRows(d).Where(r => r.League == BeatTheModel.League && r.Time >= since && r.Time <= now).ToList();
+        var days = RecordDays;
+        List<LineupRecord.LiveRow> Of(int n) => LineupRecord.LiveRows(d).Where(r => r.League == BeatTheModel.League && r.Time >= now - TimeSpan.FromDays(n) && r.Time <= now).ToList();
+        var rows = Of(days);
+        if (rows.Count < EnoughLineUps) rows = Of(days = QuietDays);
         if (rows.Count == 0) return null;
-        return new(rows.Count, Js.ToFixed((double)rows.Sum(r => r.Correct) / rows.Count, 1), rows.Count(r => r.Correct >= 9));
+        return new(rows.Count, Js.ToFixed((double)rows.Sum(r => r.Correct) / rows.Count, 1), rows.Count(r => r.Correct >= 9), days);
     }
+
+    // The match shown first (owner, 2026-12-23: "the most exciting game"): the round's free match, which the
+    // database picks as the two strongest elevens; for a subscriber the same sum over the elevens they have
+    public static int? Biggest(IReadOnlyCollection<MatchXi> round, int? free) =>
+        free is { } f && round.Any(m => m.Id == f) ? f
+            : round.Where(m => !m.Started).DefaultIfEmpty(round.FirstOrDefault())
+                .MaxBy(m => m is null ? 0 : Strength(m.Home) + Strength(m.Away))?.Id;
+    static double Strength(Side s) => s.Xi is { Count: > 0 } xi ? xi.Average(p => p.Rank ?? 0) : 0;
 
     // The last Premier League round, scored (owner 2026-12-21: "how many I got right in the last
     // round, the amount and the percentage", with a button for every match): each side's starters

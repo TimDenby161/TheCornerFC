@@ -50,7 +50,7 @@
         </div>
         <ul class="home-asks">
             <li><a href="/predicted-lineups"><span class="home-ask">Who starts</span>
-                @if (Model.Record is { } rec){<span class="home-answer"><b>@rec.Average of 11</b> starters named right, before the team sheet</span>}
+                @if (Model.Record is { } rec){<span class="home-answer"><b>@rec.Average of 11</b> starters named right in the last @rec.Days days</span>}
                 else{<span class="home-answer"><b>Every eleven</b> before the team sheet</span>}</a></li>
             @if (Model.Calls?.List is [{ } call, ..])
             {

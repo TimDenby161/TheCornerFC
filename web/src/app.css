@@ -443,7 +443,24 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .say-go:hover { text-decoration: underline; text-underline-offset: 3px; }
 .panel[data-tab="predictedlineups"] > .say { margin: 0; }
 .panel[data-tab="predictedlineups"] > .say + * { margin-top: 14px; }
-.panel[data-tab="predictedlineups"] > .plx-lead { border-top: 0; padding-top: 0; }
+/* Predicted line-ups: the week's figure kept short, then the round's matches to pick from and the one open */
+#plx-say { padding-block: 12px 8px; }
+#plx-say .say-line b { font-size: clamp(56px, 16vw, 104px); }
+#plx-say .say-xi { margin-top: 8px; }
+#plx-say .say-go { margin-top: 2px; }
+.plx-pick-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; }
+.plx-pick-head a { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 700; color: var(--text-secondary); text-underline-offset: 3px; }
+.plx-pick-head a[aria-current] { color: var(--text-primary); text-decoration: none; }
+.plx-pick a.btm-chip { box-sizing: border-box; text-decoration: none; }
+@media (min-width: 641px) { .plx-pick a.btm-chip { grid-template-columns: auto auto auto; justify-content: center; gap: 10px; } }
+.panel[data-tab="predictedlineups"] > .plx-round { margin-top: 10px; border-top: 0; padding-top: 0; }
+.plx-matches.plx-one { margin-top: 0; }
+.plx-one .plx-match { border-top: 0; padding-top: 0; }
+.plx-match[hidden] { display: none; }
+.plx-one .plx-locked { display: grid; place-content: center; justify-items: center; gap: 6px; min-height: 200px; margin-top: 8px; padding: 16px; text-align: center; font-size: 15px; font-weight: 700; color: var(--chalk); background: var(--pitch); }
+.plx-one .plx-locked a { color: inherit; text-underline-offset: 4px; }
+/* no figure under the names: the rows close up (owner, 2026-12-23) */
+.plx-side .sp-pitch.sp-tight { --slot: 41px; padding-block: 5px; }
 @media (max-width: 480px) { .say { margin-inline: -12px; padding-inline: 12px; } .panel[data-tab="predictedlineups"] > .say { margin: -10px -12px 0; } }
 
 /* Home: what the site does, as the four questions it answers */
@@ -457,19 +474,26 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 }
 .home-asks { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--text-primary); }
 .home-asks li + li { border-top: 1px solid var(--gridline); }
-.home-asks a { display: grid; grid-template-columns: minmax(136px, .8fr) minmax(0, 1.2fr) auto; align-items: center; gap: 12px; min-height: 76px; padding: 8px 0; color: inherit; text-decoration: none; }
+.home-asks a { height: 100%; display: grid; grid-template-columns: minmax(136px, .8fr) minmax(0, 1.2fr) auto; align-items: center; gap: 12px; min-height: 76px; padding: 8px 0; color: inherit; text-decoration: none; }
 .home-asks a::after { content: "→"; font-size: 18px; color: var(--text-muted); }
 .home-asks a:hover::after { color: var(--text-primary); }
 .home-asks a:focus-visible { outline: 2px solid var(--text-primary); outline-offset: -2px; }
-.home-ask { white-space: nowrap; font-size: 25px; line-height: 0.95; font-weight: 900; font-stretch: 68%; text-transform: uppercase; }
-.home-answer { font-size: 13px; line-height: 1.3; color: var(--text-secondary); }
-.home-answer b { display: block; font-size: 21px; line-height: 1.1; font-weight: 800; font-stretch: 80%; color: var(--good-text); font-variant-numeric: tabular-nums; }
+.home-ask { white-space: nowrap; font-size: 30px; line-height: 0.95; font-weight: 900; font-stretch: 68%; text-transform: uppercase; }
+.home-answer { font-size: 14px; line-height: 1.3; color: var(--text-secondary); }
+.home-answer b { display: block; font-size: 26px; line-height: 1.1; font-weight: 800; font-stretch: 80%; color: var(--good-text); font-variant-numeric: tabular-nums; }
 .home-play + .home-hero { margin-top: 40px; }
+/* one section fills the first screen (owner, 2026-12-23), its four questions sharing the room */
+.home-lead { min-height: calc(100vh + 12px); min-height: calc(100svh + 12px); box-sizing: border-box; align-items: center; }
+.home-asks { align-self: stretch; display: grid; grid-auto-rows: 1fr; max-height: 640px; margin-block: auto; }
 @media (max-width: 899px) {
   .home-lead { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 24px; }
   .home-lead-say { display: contents; }
   .home-lead-title { margin: 0; font-size: clamp(60px, 18.5vw, 120px); }
-  .home-asks { order: 1; }
+  .home-asks { order: 1; max-height: none; margin: 0; }
+  .home-asks a { grid-template-columns: 146px minmax(0, 1fr) auto; }
+  .home-ask { font-size: 27px; }
+  .home-answer b { font-size: 24px; }
+  .home-lead { grid-template-rows: auto 1fr auto; min-height: calc(100vh - 33px); min-height: calc(100svh - 33px); }
   .home-lead .home-actions { order: 2; }
 }
 @media (max-width: 480px) { .home-lead { margin: -10px -12px 0; padding: 18px 12px 20px; } }
@@ -501,6 +525,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .cpl-who { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
 .cpl-who > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cpl-pick { margin: 14px 0 0; }
+@media (max-width: 480px) { .panel > .cpl-say:first-child { margin-top: -10px; } }   /* against the bar, no strip of page over it */
 
 /* Beat the Model: the two sides in their shirts, and what the model says, large */
 .btm-versus { margin: 0 0 6px; font-size: clamp(40px, 14vw, 84px); line-height: 0.9; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
@@ -531,3 +556,9 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .mt-top .mt-shirt { width: 56px; height: auto; }
 .mt-top li span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
 .mt-top li b { font-size: 28px; line-height: 1; font-weight: 800; font-stretch: 76%; font-variant-numeric: tabular-nums; }
+
+/* Leagues: the flag straight after the name, and room for the move on a phone */
+table.leaderboard.clubs .club-cell.flag-after { display: flex; align-items: center; gap: 6px; }
+table.leaderboard.clubs .club-cell.flag-after > .team-link { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+table.leaderboard.clubs .club-cell.flag-after > .club-meta { flex: none; margin: 0; }
+@container (max-width: 480px) { table.leaderboard.clubs .col-n { display: none; } }

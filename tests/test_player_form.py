@@ -1,7 +1,7 @@
 import unittest
 from datetime import date, datetime, timedelta, timezone
 
-from thecornerfc.models.player_form import current_form, window_start
+from thecornerfc.models.player_form import WEIGHTS, _adjustments, current_form, window_start
 from thecornerfc.publish.site_players import SITE_PLAYER_FIELDS, attach_form, site_player_rows
 from test_site_players import player
 from test_scouting import row
@@ -28,6 +28,17 @@ class CurrentFormTests(unittest.TestCase):
         self.assertEqual(base, self.sample(23, extra=[row(2, 91, goals=8), row(2, -1, goals=9)])[1])
         self.assertEqual(base[0][0], 81)
         self.assertLess(base[1][0], 75)
+
+    def test_a_player_near_the_top_is_lifted_less_and_never_past_it_but_drops_in_full(self):
+        def top(ability):
+            pool = {p: (ability, 1800, {k: (3.0 if p == 0 else 0.0 if p == 1 else 1.0 + p / 100) for k in WEIGHTS["ST"]}) for p in range(15)}
+            return _adjustments("ST", pool)
+        lifts = {a: max(r[1] for r in top(a).values()) for a in (75, 85, 91, 96, 97.6)}
+        self.assertEqual(lifts[75], lifts[85])
+        self.assertAlmostEqual(lifts[91], lifts[85] / 2, delta=.1)
+        self.assertEqual(lifts[97.6], 0)
+        self.assertLessEqual(max(r[0] for r in top(96).values()), 97)
+        self.assertEqual(min(r[1] for r in top(75).values()), min(r[1] for r in top(96).values()))
 
     def test_small_samples_and_thin_roles_do_not_create_ratings(self):
         self.assertFalse(self.sample(2)[1])

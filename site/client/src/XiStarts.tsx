@@ -75,7 +75,9 @@ export function XiStarts({ email, xi, rows = 6 }: { email: string | null; xi: Xi
 		watch.observe(root);
 		return () => watch.disconnect();
 	}, [lines]);
-	return <div ref={pitch} className={`sp-pitch sp-rows-${rows}`}>
+	// no figure to come under any name (signed out): the rows close up (owner 2026-12-23)
+	const tight = (!email || !!answer) && !lines.some((l) => l.some((s) => shown(s, fig)));
+	return <div ref={pitch} className={`sp-pitch sp-rows-${rows}${tight ? ' sp-tight' : ''}`}>
 		{lines.map((line, i) => <div key={i} className={`sp-line sp-slot-${slot(i, lines.length, rows)}`}>
 			{line.map((s) => { const v = shown(s, fig); return <div key={s.pid} className="sp-spot">
 				<a className="sp-box" href={`/player/${s.pid}`} title={`${s.name} · ${s.role}${s.ability != null ? ` · Ability ${Math.round(s.ability)}` : ''}${v ? ` · ${v.title}` : ''}`}>

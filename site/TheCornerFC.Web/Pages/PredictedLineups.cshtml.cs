@@ -18,6 +18,8 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
     public bool SignedIn { get; private set; }
     // the round's one free predicted XI (PredictedLineups.FreeXi), shown to everyone
     public int? FreeId { get; private set; }
+    // the match open: the one asked for (?m=), else the round's biggest; null is all of them (?m=all)
+    public int? Open { get; private set; }
     public string Subscribe { get; private set; } = "/account?view=subscribe";
     public bool Pay => Payments.From(settings, env) is not null;
     public AccountModel.PriceWords Prices => AccountModel.PricesAt(clock.GetUtcNow());
@@ -92,6 +94,8 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                     players = ClubData.Players(site, pa.Rows).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
             }
             Matches = PredictedLineups.Round(ms, site, answers, now, players);
+            var asks = Request.Query["m"].ToString();
+            Open = asks == "all" ? null : int.TryParse(asks, out var wanted) && Matches.Any(m => m.Id == wanted) ? wanted : PredictedLineups.Biggest(Matches, FreeId);
         }
         // the round before, scored from the record already read (no new database question)
         if (site is not null)

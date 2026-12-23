@@ -151,6 +151,19 @@
 	showBack(performance.getEntriesByType('navigation')[0]?.type === 'navigate');
 	addEventListener('pageshow', (e) => { if (e.persisted) showBack(false); });
 
+	// Predicted line-ups: the round's matches, one open at a time or all of them, switched without
+	// asking the server again (every eleven the visitor may see is already in the page)
+	document.addEventListener('click', (e) => {
+		const link = e.target.closest?.('a[data-plx]');
+		if (!link || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		const id = link.dataset.plx;
+		for (const m of document.querySelectorAll('.plx-match')) m.hidden = id !== 'all' && m.dataset.match !== id;
+		for (const a of document.querySelectorAll('a[data-plx]')) a === link ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+		document.querySelector('.plx-matches')?.classList.toggle('plx-one', id !== 'all');
+		history.replaceState(history.state, '', link.href);
+	});
+
 	// A link shared from the old site (thecornerfc.com/#/club/42/matches) names its page after a #,
 	// which the server never sees: go to the same address here.
 	const old = /^#\/(clubs|players|leagues|nations|matches|stats|lineups|fpl|my-fpl-team|efl-fantasy|(?:club|player|league|country|nation)\/[^?#]+)(\?[^#]*)?$/.exec(location.hash);

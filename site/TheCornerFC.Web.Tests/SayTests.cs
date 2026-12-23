@@ -13,9 +13,12 @@ public class SayTests
     public void Stats_lead_with_the_strongest_calls_and_say_the_bar_and_every_match_too()
     {
         var say = Say.StatsOf(Stats("[[200,0.3,0.3],[30,0.74,0.8],[10,0.84,0.9]]"))!;
-        Assert.Equal("83%", say.Figure);                                  // (30 x 0.8 + 10 x 0.9) / 40
-        Assert.Contains("40 strongest calls", say.What);
-        Assert.Contains("70%", say.Text);
+        Assert.Equal("33 of 40", say.Figure);                             // 30 x 0.8 + 10 x 0.9: too few at 80%, so 70%
+        Assert.Equal("sure things won", say.What);
+        var surer = Say.StatsOf(Stats("[[30,0.74,0.8],[40,0.84,0.9]]"))!;
+        Assert.Equal("36 of 40", surer.Figure);
+        Assert.Contains("an 80%", surer.Text);
+        Assert.Contains("a 70%", say.Text);
         Assert.Equal("52%", say.Nums[0].N);
         Assert.Contains("44%", say.Nums[0].What);                         // what picking the home side would get
         Assert.Contains("saved before kick-off", say.Nums[^1].What);

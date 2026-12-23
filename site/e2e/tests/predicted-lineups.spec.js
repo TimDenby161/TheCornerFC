@@ -6,10 +6,11 @@ const ROLES = ['GK', 'RB', 'CB', 'CB', 'LB', 'DM', 'CM', 'AM', 'RW', 'ST', 'LW']
 const MATCHES = 6;
 const island = (name, props, cls = '') => `<div class="${cls}" data-island="${name}"><script type="application/json">${JSON.stringify(props)}</script></div>`;
 const side = (t) => `<div class="plx-side"><p class="plx-club"><a href="/clubs">Club ${t}</a></p>${island('xi-starts', { email: 'player@example.com', rows: 5, xi: ROLES.map((r, i) => [t * 100 + i, `Player Surname${i}`, r, 70 + i]) })}</div>`;
-const body = `${island('xi-figure', {}, 'plx-figure')}
+const body = `<nav class="plx-pick"><p class="plx-pick-head"><span class="stats-label">Premier League round 18</span><a href="?m=all" data-plx="all" aria-current="true">Show all ${MATCHES}</a></p></nav>
+	${island('xi-figure', {}, 'plx-figure')}
+	<div class="stats-card plx-round"><ul class="plx-matches">${Array.from({ length: MATCHES }, (_, m) => `<li class="plx-match" data-match="${m}"><p class="plx-head"><a href="/matches">Club ${2 * m + 1} <i>v</i> Club ${2 * m + 2}</a><span class="plx-when">Sat 26 Dec · 15:00</span></p><div class="plx-sides">${side(2 * m + 1)}${side(2 * m + 2)}</div></li>`).join('')}</ul></div>
 	<div class="stats-card plx-last"><div class="stats-label">Last round · Round 17</div><p class="plx-last-total"><b>176/220</b> starters predicted <span class="xi-score xi-score-good">80%</span></p>
-	<details class="plx-last-all"><summary class="mt-btn">Show all 10 results</summary></details></div>
-	<div class="stats-card"><div class="stats-label">Premier League round 18</div><ul class="plx-matches">${Array.from({ length: MATCHES }, (_, m) => `<li class="plx-match"><p class="plx-head"><a href="/matches">Club ${2 * m + 1} <i>v</i> Club ${2 * m + 2}</a><span class="plx-when">Sat 26 Dec · 15:00</span></p><div class="plx-sides">${side(2 * m + 1)}${side(2 * m + 2)}</div></li>`).join('')}</ul></div>`;
+	<details class="plx-last-all"><summary class="mt-btn">Show all 10 results</summary></details></div>`;
 
 test('one switch turns every pitch from chance of starting to goals to assists', async ({ page, faults }) => {
 	await page.route((u) => u.pathname === '/predicted-lineups', async (route) => {
