@@ -11,7 +11,7 @@ const about = <>
 		clean sheets, goals conceded, saves, penalties, cards, bonus and defensive contributions. Goals come from our match predictions, shared out by each
 		player's shots and chances; minutes from how often he starts and how long he plays; injured and suspended players count as out until they are due back,
 		and doubtful ones at their chance of playing. Prices, positions and injury news are updated every night. Tap a player to see where his points come from.
-		In the multi-round view, capitals are home games and lower case away. Further ahead assumes today's form and fitness: a guide, not a pick list.</div>
+		In the multi-round view, capitals are home games and lower case away, and a ? marks a match a cup tie may move: its points count in both rounds by how likely each is. Further ahead assumes today's form and fitness: a guide, not a pick list.</div>
 	<div className="stats-note">The Corner FC is not affiliated with the Premier League or any fantasy football game.</div>
 </>;
 
@@ -24,7 +24,7 @@ export function FantasyPointsPage({ email }: { email: string | null }) {
 				{owner.points === 'idle' || owner.points === 'busy'
 					? <div className="stats-note">Loading…</div>
 					: <>
-						<div className="stats-note">Every Premier League player's expected fantasy points for each of the next 10 rounds, with price, position and injury news. Free with an account.</div>
+						<div className="stats-note">Every Premier League player's expected fantasy points for every round left this season, with price, position and injury news. Free with an account.</div>
 						{!email && <div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signup">Create a free account</a></div>}
 						{email && <div className="stats-note mt-warn" role="alert">{owner.error || "Couldn't load the points just now."}</div>}
 					</>}

@@ -5,6 +5,7 @@ import { entryOf, FPL_ENTRY_KEY, FPL_PARTS, FPL_POS, FPL_SHOWN, fplList, squadMa
 	type FplView, type Gameweek, type ListRow, type SortKey } from '../../../web/src/lib/fantasy.ts';
 import { stopIndex } from '../../../web/src/lib/playerFilters.ts';
 import { day, FantasyWho, Scroll, Sheet, useFrozenColumns, usePhone } from './FantasyParts.tsx';
+import { OddWeeks } from './OddWeeks.tsx';
 import { askKnown, type Owner } from './owner.ts';
 
 const METRICS = ['xp', 'minutes', 'goals', 'assists'] as const;
@@ -106,7 +107,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 	return <div className="stats-card" id="fpl-next">
 		<div className="stats-label">Predicted {labels[metric].toLowerCase()}</div>
 		<div className="fpl-filters">
-			{[['gw', 'Gameweek'], ['2', 'Next 2'], ['5', 'Next 5'], ['10', 'Next 10']].map(([k, label]) =>
+			{[['gw', 'Gameweek'], ['2', 'Next 2'], ['5', 'Next 5'], ['10', 'Next 10'], ['38', 'Season']].map(([k, label]) =>
 				<button key={k} type="button" className="filter-chip" aria-pressed={v.mode === k} onClick={() => setMode(k)}>{label}</button>)}
 			{one
 				? <span className="fpl-pager"><button type="button" className="filter-chip" aria-label="Previous gameweek" disabled={v.gw === 0} onClick={() => step(-1)}>◀</button>
@@ -144,6 +145,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 			{' '}<button type="button" className="show-all" onClick={() => { setTyped(String(entry ?? '')); setTeamMsg(''); setAsking(true); }}>Change team ID</button>
 		</div>}
 		{!phone && priceBlock}
+		{!one && v.mode !== '2' && <OddWeeks d={d} upTo={gws[span.length - 1].id} />}
 		<div id="fpl-list">
 			<Scroll>
 				<table key={String(one)} className={`calib-table fpl-table${one ? '' : ' multi'}`} ref={frozen}>
@@ -183,7 +185,7 @@ export function Predictions({ owner, about }: { owner: Owner; about?: ReactNode 
 					: <>{metric !== 'minutes' && <td>{Math.round(r.minutes)}</td>}{span.map((g) => {
 							const cs = r.cells.filter((c) => c.gw === g);
 							return cs.length
-								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`}>{cs.reduce((x, c) => x + c[metric], 0).toFixed(decimals)}<span>{cs.map((c) => oppCode(pd, c)).join(' ')}</span></td>
+								? <td key={g} className={`fpl-gw${cs.length > 1 ? ' double' : ''}`} title={cs.some((c) => c.chance != null) ? versus(pd, cs) : undefined}>{cs.reduce((x, c) => x + c[metric], 0).toFixed(decimals)}<span>{cs.map((c) => oppCode(pd, c) + (c.chance == null ? '' : '?')).join(' ')}</span></td>
 								: <td key={g} className="fpl-gw dim-text">–</td>;
 						})}</>}
 			</tr>

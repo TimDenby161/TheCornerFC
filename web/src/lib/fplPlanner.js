@@ -3,16 +3,18 @@
 // (fpl_predictions) and the owner's squad (fpl_team). Pure functions, no page code; carried over
 // from the old site's assets/fpl-planner.js (fplPlanner.d.ts says what they take and give).
 //
-// Plan: a beam search over the next HORIZON gameweeks. Each week every kept plan may roll its
+// Plan: a beam search over the next HORIZON gameweeks, each judged on the LOOK from it. Each week every kept plan may roll its
 // free transfer, or make the best one, two or (with 3+ free) three transfers; a transfer beyond
 // the free ones costs HIT points. A squad is scored by its best legal XI (captain doubled) plus a
 // little for the bench, later weeks weighted down by DECAY. The constants are judgment, not fitted.
-const HORIZON = 10;          // weeks the transfer plan looks ahead
+const HORIZON = 38;          // weeks the transfer plan covers: the rest of the season (owner, 2026-12-23)
+const LOOK = 10;            // weeks ahead each week's transfers are judged on (a later one weighs under a third)
 const DECAY = 0.9;          // weight of each later week: predictions further out assume today's form and fitness
 const BENCH_WEIGHT = 0.1;   // bench points count a little: they come on when a starter doesn't play
 const FT_VALUE = 1.5;       // a free transfer still banked at the end of the plan
 const HIT = 4, MAX_FT = 5, CLUB_LIMIT = 3;
 const BEAM = 10, SINGLES = 8, DOUBLES = 6, CANDIDATES = 10, POOL = 60;
+const FAR = { beam: 4, singles: 5, doubles: 3 };   // a lighter search from week LOOK on: those weeks are planned again long before they come
 const MIN_GAIN = 0.05;
 // Owner's rule (2026-10-28): a squad player FPL lists as out (injured, suspended, unavailable,
 // left) with no expected points in any week of the plan is sold in the first week, hits and all,
@@ -23,7 +25,7 @@ const OUT = new Set(["i", "s", "u", "n"]);
 // a captain ~7 most weeks, so these want a double gameweek or a standout fixture.
 const CHIP_PLAY = { "3xc": 10, bboost: 18, freehit: 12, wildcard: 15 };
 const CHIP_ORDER = ["wildcard", "freehit", "bboost", "3xc"];
-const WILDCARD_WEEKS = 4;   // wildcard gain is checked for the first few weeks only
+const EXACT = 3;            // Free Hit weeks searched exactly: the best by the quick answer, and as many by what money no object would gain
 
 // ---- data
 // Players keyed by API-Football id (negative FPL id for a squad player we can't match), with
@@ -49,7 +51,7 @@ function prepare(pred, team) {
       p.xp[k] += cell[c.xp];
       for (const s of ["minutes", "goals", "assists"]) p[s][k] += cell[c[s]] ?? 0;
       p.penalty[k] += cell[c.parts]?.[pred.part_fields?.indexOf("penalty")] ?? 0;
-      p.fixtures[k].push({ opponent: cell[c.opponent], home: cell[c.home] });
+      p.fixtures[k].push({ opponent: cell[c.opponent], home: cell[c.home], ...(cell[c.chance] == null ? {} : { chance: cell[c.chance] }) });
     }
     players.set(p.id, p);
   });
@@ -66,12 +68,16 @@ function prepare(pred, team) {
   const ctx = { weeks, H, players, pool: { G: [], D: [], M: [], F: [] }, docs: { pred, team } };
   for (const p of players.values()) {
     if (!p.missing) ctx.pool[p.pos].push(p);
-    // p.rem[k]: weighted points from week k to the end of the plan (orders transfer candidates)
+    // p.rem[k]: weighted points from week k to the end of the plan; worth() takes the LOOK from it
     p.rem = new Array(H + 1).fill(0);
     for (let k = H - 1; k >= 0; k--) p.rem[k] = p.rem[k + 1] + DECAY ** k * p.xp[k];
   }
   return { ctx, start: { squad, sell, bank: team.bank } };
 }
+
+// A player's weighted points over the weeks a transfer in week k is judged on (orders the candidates)
+const reach = (ctx, k) => Math.min(k + LOOK, ctx.H);
+const worth = (ctx, p, k) => p.rem[k] - p.rem[reach(ctx, k)];
 
 // ---- scoring
 // Best legal XI (1 GK, 3+ DEF, 2+ MID, 1+ FWD): the top keeper, the minimum of each outfield
@@ -92,9 +98,29 @@ function lineup(ctx, squad, k) {
     points: sum(xi) + (order[0]?.xp[k] || 0), captainPts: order[0]?.xp[k] || 0,
     benchPts: sum(bench), score: sum(xi) + (order[0]?.xp[k] || 0) + BENCH_WEIGHT * sum(outfieldBench) };
 }
+// lineup().score without the names: what the search asks for tens of thousands of times
+const SHAPE = { G: 2, D: 5, M: 5, F: 3 };
+const LINES = { G: 0, D: 1, M: 2, F: 3 }, LEAST = [1, 3, 2, 1];
+function score(ctx, squad, k) {
+  const by = [[], [], [], []], rest = [];
+  for (const id of squad) {
+    const p = ctx.players.get(id), a = by[LINES[p.pos]], x = p.xp[k];
+    let i = a.length;
+    while (i && a[i - 1] < x) { a[i] = a[i - 1]; i--; }
+    a[i] = x;
+  }
+  let sum = 0, top = -Infinity, need = 11;
+  by.forEach((a, line) => a.forEach((x, i) => {
+    if (i < LEAST[line]) { sum += x; need--; if (x > top) top = x; } else if (line) rest.push(x);
+  }));
+  rest.sort((a, b) => b - a);
+  let bench = 0;
+  rest.forEach((x, i) => { if (i < need) { sum += x; if (x > top) top = x; } else bench += x; });
+  return sum + (top > -Infinity ? top : 0) + BENCH_WEIGHT * bench;
+}
 const weighted = (ctx, squad, k0, k1, base = 0) => {
   let v = 0;
-  for (let k = k0; k < k1; k++) v += DECAY ** (k - base) * lineup(ctx, squad, k).score;
+  for (let k = k0; k < k1; k++) v += DECAY ** (k - base) * score(ctx, squad, k);
   return v;
 };
 
@@ -205,7 +231,7 @@ function bestMoves(ctx, st, obj, quick, { singles = SINGLES, doubles = DOUBLES, 
 function outForPlan(ctx, squad) {
   return squad.filter((id) => {
     const p = ctx.players.get(id);
-    return OUT.has(p.status) && p.xp.slice(0, ctx.H).reduce((a, x) => a + x, 0) < MIN_GAIN;
+    return OUT.has(p.status) && p.xp.slice(0, LOOK).reduce((a, x) => a + x, 0) < MIN_GAIN;
   });
 }
 // The best few ways to sell every one of `out` at once: a small beam over them, a player at a
@@ -251,8 +277,8 @@ function plan(prep, { ft, first = null, caution = 0, own = {}, chip = null } = {
   let beam = [{ ...start, ft, steps: [], acc: 0 }];
   for (let k = 0; k < H; k++) {
     const oneWeek = k === 0 && chip === "freehit";       // its squad only plays this week
-    const obj = (sq) => weighted(ctx, sq, k, oneWeek ? 1 : H);
-    const quick = (p) => (oneWeek ? p.xp[0] : p.rem[k]);
+    const obj = (sq) => weighted(ctx, sq, k, oneWeek ? 1 : reach(ctx, k));
+    const quick = (p) => (oneWeek ? p.xp[0] : worth(ctx, p, k));
     const next = new Map();
     for (const s of beam) {
       const forced = k === 0 && out.length ? replaceAll(ctx, s, out, obj, quick) : [];
@@ -260,7 +286,7 @@ function plan(prep, { ft, first = null, caution = 0, own = {}, chip = null } = {
         : own[k] ? [{ moves: applicable(ctx, s, own[k]) }]
         : forced.length ? forced
         : (({ singles, doubles, triples }) => [{ moves: [] }, ...singles, ...doubles, ...triples])(
-          bestMoves(ctx, s, obj, quick, { triples: s.ft >= 3 }));
+          bestMoves(ctx, s, obj, quick, k < LOOK ? { triples: s.ft >= 3 } : FAR));
       for (const opt of options) {
         const st = opt.moves.length ? opt.state || apply(ctx, s, opt.moves) : s;
         if (!st) continue;
@@ -270,16 +296,16 @@ function plan(prep, { ft, first = null, caution = 0, own = {}, chip = null } = {
         const ftNext = free ? s.ft : Math.min(MAX_FT, Math.max(s.ft - n, 0) + 1);
         // A learned margin affects ranking only. Never count it as an actual points hit.
         const margin = forced.length || (k === 0 && first) || own[k] ? 0 : caution * n;
-        const acc = s.acc + DECAY ** k * (lineup(ctx, st.squad, k).score - margin) - hits;
+        const acc = s.acc + DECAY ** k * (score(ctx, st.squad, k) - margin) - hits;
         const cand = { squad: back.squad, sell: back.sell, bank: back.bank, ft: ftNext, acc,
           steps: [...s.steps, { moves: opt.moves, hits, ft: s.ft }],
-          est: acc + weighted(ctx, back.squad, k + 1, H) + FT_VALUE * ftNext };
+          est: acc + weighted(ctx, back.squad, k + 1, reach(ctx, k)) + FT_VALUE * ftNext };
         // after a Free Hit every option goes back to one squad: the best week's is kept
         const kk = key(cand);
         if (!next.has(kk) || next.get(kk).est < cand.est) next.set(kk, cand);
       }
     }
-    beam = [...next.values()].sort((a, b) => b.est - a.est).slice(0, BEAM);
+    beam = [...next.values()].sort((a, b) => b.est - a.est).slice(0, k < LOOK ? BEAM : FAR.beam);
   }
   const best = beam.reduce((a, b) => (b.acc + FT_VALUE * b.ft > a.acc + FT_VALUE * a.ft ? b : a));
   // replay the chosen steps to report each week's squad, bank and line-up
@@ -296,13 +322,13 @@ function plan(prep, { ft, first = null, caution = 0, own = {}, chip = null } = {
   return { weeks, total: weeks.reduce((a, w) => a + w.points, 0), hold };
 }
 
-// Each move's own gain over the plan's weeks, holding the rest of the squad (for display)
+// Each move's own gain over the LOOK weeks from it, holding the rest of the squad (for display)
 function moveGain(prep, st, move, k) {
   const { ctx } = prep;
   const next = apply(ctx, st, [move]);
   if (!next) return null;
   let v = 0;
-  for (let j = k; j < ctx.H; j++) v += lineup(ctx, next.squad, j).points - lineup(ctx, st.squad, j).points;
+  for (let j = k; j < reach(ctx, k); j++) v += lineup(ctx, next.squad, j).points - lineup(ctx, st.squad, j).points;
   return v;
 }
 
@@ -639,20 +665,22 @@ function freeHitMemo(ctx) {
 // first, so no other chip takes it
 function chipAdvice(prep, planned, chips, { locked = false, fixed = {} } = {}) {
   const { ctx } = prep;
-  const W = ctx.weeks.length, first = ctx.weeks[0].id, last = ctx.weeks[W - 1].id;
+  const W = ctx.weeks.length, first = ctx.weeks[0].id, last = ctx.weeks[Math.min(W, LOOK) - 1].id;
   const at = (k) => planned.weeks[Math.min(k, planned.weeks.length - 1)];
   const squadAt = (k) => at(k).squad;
   const gains = {
     "3xc": (k) => lineup(ctx, squadAt(k), k).captainPts,
     bboost: (k) => lineup(ctx, squadAt(k), k).benchPts,
-    freehit: (k) => {
+    freehit: (k, exact) => {
       const w = at(k);
       const budget = w.bank + w.squad.reduce((a, id) => a + w.sell[id], 0);
+      const quickly = () => climb(ctx, { squad: w.squad, sell: w.sell, bank: w.bank }, (sq) => lineup(ctx, sq, k).points, (p) => p.xp[k]).squad;
+      if (!exact) { const squad = quickly(); return { gain: lineup(ctx, squad, k).points - lineup(ctx, w.squad, k).points, squad }; }
       const memo = freeHitMemo(ctx), key = `${k}|${budget}|${[...w.squad].sort((a, b) => a - b)}`;
       let squad = memo?.get(key);
       if (!squad) {
         // the climb gives a floor quickly; the exact search then finds the week's best squad above it
-        const climbed = climb(ctx, { squad: w.squad, sell: w.sell, bank: w.bank }, (sq) => lineup(ctx, sq, k).points, (p) => p.xp[k]).squad;
+        const climbed = quickly();
         squad = freeHitSquad(ctx, budget, k, lineup(ctx, climbed, k).points + 1e-9) || climbed;
         memo?.set(key, squad);
       }
@@ -660,8 +688,7 @@ function chipAdvice(prep, planned, chips, { locked = false, fixed = {} } = {}) {
     },
     // against the plan over the same weeks, hits included: a wildcard squad then kept as it is
     wildcard: (k) => {
-      if (k >= WILDCARD_WEEKS) return null;
-      const end = Math.min(k + ctx.H, W);
+      const end = Math.min(k + LOOK, W);
       const w = at(k).start;
       const obj = (sq) => weighted(ctx, sq, k, end, k);
       const quick = (p) => { let v = 0; for (let j = k; j < end; j++) v += DECAY ** (j - k) * p.xp[j]; return v; };
@@ -687,6 +714,16 @@ function chipAdvice(prep, planned, chips, { locked = false, fixed = {} } = {}) {
       options.push({ k, gw: id, ...r });
     }
     options.sort((a, b) => b.gain - a.gain);
+    if (name === "freehit") {
+      const ceiling = (k) => {
+        const by = { G: [], D: [], M: [], F: [] };
+        for (const pos in by) by[pos] = [...ctx.pool[pos]].sort((a, b) => b.xp[k] - a.xp[k]).slice(0, SHAPE[pos]).map((p) => p.id);
+        return score(ctx, Object.values(by).flat(), k) - score(ctx, squadAt(k), k);
+      };
+      const open = new Set(options.map((o) => ({ k: o.k, v: ceiling(o.k) })).sort((a, b) => b.v - a.v).slice(0, EXACT).map((x) => x.k));
+      options.forEach((o, i) => { if (i < EXACT || open.has(o.k) || o.gw === fixed[name]) Object.assign(o, gains.freehit(o.k, true)); });
+      options.sort((a, b) => b.gain - a.gain);
+    }
     out.push({ name, window: [c.start, c.stop], options, closes: c.stop <= last });
   }
   // one chip a gameweek: the bigger gain keeps the week, the other takes its next best
@@ -706,4 +743,4 @@ function chipAdvice(prep, planned, chips, { locked = false, fixed = {} } = {}) {
   for (const a of out) if (a.options && !a.options.length) a.verdict = "later";
   return out;
 }
-export { HORIZON, DECAY, HIT, MAX_FT, CHIP_PLAY, prepare, lineup, apply, bestMoves, plan, moveGain, freeHitSquad, chipAdvice };
+export { score, HORIZON, LOOK, DECAY, HIT, MAX_FT, CHIP_PLAY, prepare, lineup, apply, bestMoves, plan, moveGain, freeHitSquad, chipAdvice };

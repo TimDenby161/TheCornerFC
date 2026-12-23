@@ -10,7 +10,7 @@
 <section class="panel" data-tab="fantasypoints" data-active="true">
     <div data-island="fantasy-points"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = Visitor.Of(HttpContext).Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
         <div id="points-body"><div class="stats-card"><div class="stats-label">Expected points</div>
-            <div class="stats-note">Every Premier League player, for each of the next 10 rounds. Loading…</div>
+            <div class="stats-note">Every Premier League player, for every round left this season. Loading…</div>
         </div></div>
     </div>
 </section>

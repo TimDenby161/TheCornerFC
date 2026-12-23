@@ -1,6 +1,7 @@
 // The transfer planner's parts (MyTeamPage.tsx): which team is shown, a week's transfers, the plan by
 // gameweek, the chips, the squad's figures, and the list a new player is picked from
 import { useEffect, useState, type ReactNode } from 'react';
+import { OddWeeks } from './OddWeeks.tsx';
 import { CHIP_GAIN, CHIP_NAMES, FPL_POS, kitColours, ownedLabel, type Chip, type PredDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Ctx, Move, Plan, PlanPlayer, PlanWeek } from '../../../web/src/lib/fplPlanner.js';
@@ -82,7 +83,7 @@ export function Moves({ h, gainOf, sell, points, ft, own, made, fixed, toggle, o
 				<Side h={h} id={m.out} out sell={sell[m.out]} />
 				<Side h={h} id={m.in} />
 				<div className="mt-swap-foot">
-					{gain != null && <span title="Expected points gained over the plan's weeks, this transfer alone"><b className={gain >= 0 ? 'mt-gain' : 'mt-warn'}>{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b> over {Math.max(1, h.ctx.H - h.k)} gameweeks</span>}
+					{gain != null && <span title="Expected points gained over the plan's weeks, this transfer alone, up to ten"><b className={gain >= 0 ? 'mt-gain' : 'mt-warn'}>{gain >= 0 ? '+' : '−'}{Math.abs(gain).toFixed(1)}</b> over {Math.max(1, Math.min(Planner.LOOK, h.ctx.H - h.k))} gameweeks</span>}
 					{!fixed && <><button type="button" className="filter-chip" onClick={() => onChange(m.out)} aria-label={`Change ${h.nm(h.P(m.in))} for someone else`}>Change</button>
 					<button type="button" className="filter-chip" onClick={() => onRemove(m)} aria-label={`Keep ${h.nm(h.P(m.out))}`}>Remove</button></>}
 				</div>
@@ -172,12 +173,13 @@ export function Chips({ h, chips, advice, marked, next, pins, onPin, onUse, squa
 		<div className="mt-moves-head"><span className="stats-label">Ready to play · {ready.length}</span></div>
 		{ready.map((a) => card(a, chips.filter((c) => c.name === a.name && isOpen(c))))}
 		{!ready.length && <p className="mt-none">No chips to play now{opens ? `: the next ones open in GW${opens}` : ''}.</p>}
+		<OddWeeks d={h.d} />
 		{later.length > 0 && <details className="mt-details" id="mt-chips-later"><summary>From GW{opens}: {later.length} more</summary>
 			{later.map(({ a, mine }) => (ready.includes(a) ? <div key={a.name} className="mt-chip spent"><div className="mt-chip-head"><b>{CHIP_NAMES[a.name]}</b><small>GW{mine[0].start}–{mine[0].stop}</small></div></div> : card(a, mine)))}</details>}
 		{spent.length > 0 && <details className="mt-details" id="mt-chips-used"><summary>Used: {spent.length}</summary>
 			{spent.map((c) => <div key={c.name + c.start} className="mt-used-row"><b>{CHIP_NAMES[c.name]}</b><span>{c.played != null ? `✓ Used GW${c.played}` : 'Not used in time'}</span>
 				{marked(c) && <button type="button" className="show-all" onClick={() => onUse(c, null)} aria-label={`${CHIP_NAMES[c.name]} not used after all`}>Undo</button>}</div>)}</details>}
-		<div className="stats-note">One chip a gameweek. A chip you've just played shows here on its own after the deadline; until then mark it yourself. Double gameweeks only show once they are scheduled.</div>
+		<div className="stats-note">One chip a gameweek. A chip you've just played shows here on its own after the deadline; until then mark it yourself. Likely blank and double gameweeks count by how likely they are.</div>
 	</>;
 }
 

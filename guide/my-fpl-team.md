@@ -1,7 +1,7 @@
 # My FPL team
 
 The **My FPL team** page runs the owner's own FPL team (entry 3996593, `FPL_TEAM_ENTRY`): it
-suggests this week's transfers, plans up to ten gameweeks ahead, sets the line-up and captain, and
+suggests this week's transfers, plans every gameweek left in the season (ten until 2026-12-23), sets the line-up and captain, and
 says when to play each chip left. **Owner's decision, 2026-09-30:** read FPL's manager endpoints
 for this entry (`entry/{id}/`, `entry/{id}/history/`, `entry/{id}/transfers/`,
 `entry/{id}/event/{gw}/picks/`) and show the squad, plan and chip advice publicly. It's a new FPL
@@ -16,15 +16,17 @@ signed in in that browser ([Accounts](accounts.md)).
   a Wildcard or Free Hit week keeps them), chips with their windows from `bootstrap-static`, and
   the season's history. API-Football ids come from `fpl_id_map_current`.
 - The planning runs in the browser (`web/src/lib/fplPlanner.js`, tested by
-  `web/src/lib/fplPlanner.test.ts`) from `fpl_predictions`. It's a beam search over up to ten weeks.
+  `web/src/lib/fplPlanner.test.ts`) from `fpl_predictions`. It's a beam search over the rest of the
+  season: each week's transfers are judged on the ten weeks from it, and weeks past the tenth get a lighter search.
   Each week it rolls the free transfer or makes the best one, two or three moves, and a move
   beyond the free ones costs 4 points. A squad scores its best legal XI with the captain doubled,
   plus 0.1 of the bench. Each later week is weighted 0.9 of the one before, and a free transfer
   still banked at the end is worth 1.5 points. Chips: Triple Captain's gain is the captain's
   points, Bench Boost's the bench's, Free Hit's the best one-week squad over the planned one, and
-  Wildcard's the best squad over up to ten weeks against the plan (first four weeks only). A chip is
+  Wildcard's the best squad over up to ten weeks against the plan. A chip is
   advised once its week's gain reaches 10 / 18 / 12 / 15, which usually takes a double
-  gameweek. Otherwise it's held, unless its window closes within the predictions. All of these
+  gameweek. Otherwise it's held, unless its window closes in the next ten weeks. Likely blank and double
+  gameweeks count by their chance ([how](fantasy-expected-points.md#blank-and-double-gameweeks)). All of these
   numbers are judgment, not fitted.
   **Owner's request, 2026-11-26:** each chip has a "Play in" choice of its open weeks. A picked
   week is kept (PLANNED GWn) whatever its gain, and no other chip is advised for it

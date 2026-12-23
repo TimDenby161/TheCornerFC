@@ -38,6 +38,9 @@ export type PredDoc = {
 	kits?: Record<string, [string, string | null]>;
 	// FPL ownership %, by player (the Own column on Fantasy points)
 	owned?: Record<string, number>;
+	// matches a cup tie would likely push out of their gameweek (gw null: already out, not placed yet), and where
+	// each would land, by chance. Their cells already carry the points by those chances (double_gameweeks.py)
+	moves?: { home: number; away: number; gw: number | null; chance: number; to: [number, number][] }[];
 	fields: string[]; cell_fields: string[]; part_fields?: string[]; players: unknown[][]; cells: unknown[][][];
 	// EFL Fantasy only: the divisions' names, and each club's own points by match
 	leagues?: Record<string, string>; clubs?: Record<string, unknown[][]>; club_fields?: string[]; club_part_fields?: string[];
@@ -64,6 +67,7 @@ export type OwnerAnswer =
 export type Cell = {
 	gw: number; opponent: number; home: boolean; xp: number; minutes: number; goals: number; assists: number; parts: number[];
 	p_clean_sheet?: number; np_goals?: number; pen_goals?: number; pen_misses?: number; fpl_pen_assists?: number; fpl_other_assists?: number;
+	chance?: number;   // only for a match that may be played in another gameweek: how likely it is played in this one
 	[k: string]: unknown;
 };
 export type FantasyPlayer = {
@@ -87,8 +91,34 @@ export const teamOf = (d: PredDoc, id: number | string) => d.teams[id]?.[0] || `
 export const codeOf = (d: PredDoc, id: number | string) => d.teams[id]?.[1] || teamOf(d, id).slice(0, 3).toUpperCase();
 // Home games in capitals, away in lower case
 export const oppCode = (d: PredDoc, c: { opponent: number; home: boolean }) => (c.home ? codeOf(d, c.opponent) : codeOf(d, c.opponent).toLowerCase());
-export const versus = (d: PredDoc, cells: { opponent: number; home: boolean }[]) =>
-	cells.length ? cells.map((c) => `v ${teamOf(d, c.opponent)} ${c.home ? 'H' : 'A'}`).join(' · ') : 'No match (blank)';
+export const versus = (d: PredDoc, cells: { opponent: number; home: boolean; chance?: number }[]) =>
+	cells.length ? cells.map((c) => `v ${teamOf(d, c.opponent)} ${c.home ? 'H' : 'A'}${c.chance == null ? '' : ` (${Math.round(100 * c.chance)}%)`}`).join(' · ') : 'No match (blank)';
+
+// ---- blank and double gameweeks: the clubs without a match, or with two, in each gameweek ahead, by
+// chance (1: FPL's own list has it). Clubs under `least` are left out, and weeks with none left.
+export type OddWeek = { gw: number; blanks: [number, number][]; doubles: [number, number][] };
+export function oddWeeks(d: PredDoc, least = 0.1): OddWeek[] {
+	const extra = new Map<string, number>(), off = new Map<string, number>(), sure = new Map<string, number>();
+	const add = (m: Map<string, number>, gw: number, team: number, p: number) => m.set(`${gw}|${team}`, (m.get(`${gw}|${team}`) ?? 0) + p);
+	for (const m of d.moves ?? []) for (const team of [m.home, m.away]) {
+		if (m.gw != null) add(off, m.gw, team, m.chance);
+		for (const [gw, p] of m.to) add(extra, gw, team, p);
+	}
+	const f = d.fields.indexOf('team'), [g, o, h, c] = ['gw', 'opponent', 'home', 'chance'].map((k) => d.cell_fields.indexOf(k));
+	const seen = new Set<string>(), teams = new Set<number>();
+	d.players.forEach((p, i) => { teams.add(p[f] as number); for (const x of d.cells[i] ?? []) {
+		if (c >= 0 && x[c] != null) continue;                    // a likely match: counted above
+		const gw = d.gameweeks[x[g] as number].id, k = `${gw}|${p[f]}|${x[o]}|${x[h]}`;
+		if (!seen.has(k)) { seen.add(k); add(sure, gw, p[f] as number, 1); }
+	} });
+	const top = (list: [number, number][]) => list.filter((x) => x[1] >= least).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+	return d.gameweeks.map(({ id }) => {
+		const at = (m: Map<string, number>, t: number) => m.get(`${id}|${t}`) ?? 0, all = [...teams];
+		return { gw: id,
+			blanks: top(all.map((t) => [t, at(sure, t) ? 0 : at(off, t) || 1])),
+			doubles: top(all.map((t) => [t, at(sure, t) > 1 ? 1 : at(sure, t) ? Math.min(1, at(extra, t)) : 0])) };
+	}).filter((w) => w.blanks.length || w.doubles.length);
+}
 
 // ---- the club circle: the club's shirt colour, its code in the shirt number's colour, or white or
 // near-black when that colour is missing or hard to read on the shirt (contrast under 3:1)
@@ -125,7 +155,7 @@ export type FplView = {
 	price: [number | null, number | null]; mine: boolean; target: boolean;
 };
 export type Marks = { get(id: number): [boolean, boolean] | undefined };
-// the gameweeks a view covers: one (mode "gw"), or the next 2, 5 or 10. A player's matches name
+// the gameweeks a view covers: one (mode "gw"), or the next 2, 5, 10 or all to come. A player's matches name
 // their gameweek by its place in the list.
 export const fplSpan = (d: PredDoc, v: FplView) =>
 	v.mode === 'gw' ? [v.gw] : d.gameweeks.slice(0, Math.min(+v.mode, d.gameweeks.length)).map((_, i) => i);

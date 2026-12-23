@@ -5,7 +5,7 @@ export type Pos = 'G' | 'D' | 'M' | 'F';
 export type Move = { out: number; in: number };
 export type PlanPlayer = {
 	id: number; name: string; pos: Pos; team: number | string; price: number; status?: string | null; chance?: number | null;
-	fpl?: number; missing?: boolean; penalty: number[]; xp: number[]; minutes: number[]; goals: number[]; assists: number[]; fixtures: { opponent: number; home: boolean }[][]; rem: number[];
+	fpl?: number; missing?: boolean; penalty: number[]; xp: number[]; minutes: number[]; goals: number[]; assists: number[]; fixtures: { opponent: number; home: boolean; chance?: number }[][]; rem: number[];
 };
 export type SquadState = { squad: number[]; sell: Record<number, number>; bank: number };
 export type Ctx = { weeks: { id: number; first_kickoff: string; idx: number }[]; H: number; players: Map<number, PlanPlayer>; pool: Record<Pos, PlanPlayer[]>; docs?: { pred: PredDoc; team: TeamDoc } };
@@ -21,10 +21,11 @@ export type ChipAdvice = {
 	best?: ChipOption; verdict?: 'play' | 'last' | 'hold' | 'later' | 'planned';
 };
 
-export const HORIZON: number, DECAY: number, HIT: number, MAX_FT: number;
+export const HORIZON: number, LOOK: number, DECAY: number, HIT: number, MAX_FT: number;
 export const CHIP_PLAY: Record<string, number>;
 export function prepare(pred: PredDoc, team: TeamDoc): Prep | null;
 export function lineup(ctx: Ctx, squad: number[], k: number): Lineup;
+export function score(ctx: Ctx, squad: number[], k: number): number;
 export function apply(ctx: Ctx, st: SquadState, moves: Move[]): SquadState | null;
 export function bestMoves(ctx: Ctx, st: SquadState, obj: (squad: number[]) => number, quick: (p: PlanPlayer) => number,
 	opts?: { singles?: number; doubles?: number; triples?: boolean }): Record<'singles' | 'doubles' | 'triples', { moves: Move[]; gain: number; state: SquadState }[]>;

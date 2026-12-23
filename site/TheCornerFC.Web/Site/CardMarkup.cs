@@ -15,5 +15,5 @@ public sealed record OwnerIslandModel(string Island, string BodyId, string Label
 public sealed record PlayBannerModel(string Label, string Text, string Href, string Go, string SignedInGo)
 {
     public static readonly PlayBannerModel Game = new("Beat the Model", "Predict every Premier League score this round and try to beat our model.", "/beat-the-model", "Play Beat the Model", "Make your picks");
-    public static readonly PlayBannerModel Points = new("Fantasy points", "Every Premier League player's expected fantasy points for the next 10 rounds.", "/fantasy-points", "See Fantasy points", "See Fantasy points");
+    public static readonly PlayBannerModel Points = new("Fantasy points", "Every Premier League player's expected fantasy points, every round to the end of the season.", "/fantasy-points", "See Fantasy points", "See Fantasy points");
 }

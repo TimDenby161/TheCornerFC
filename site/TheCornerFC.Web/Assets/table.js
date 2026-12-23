@@ -74,6 +74,23 @@
 		return { text: seasonTipText(age, back, !!cell.querySelector('.est'), f.data?.[year], !!f.data), then: f.data ? undefined : f.asked };
 	}
 
+	// ---- The Players table: his whole name where it fits, else "Bruno F.", else his surname: never cut
+	// short with "…" (owner, 2026-12-23). All measured first, then written, so the page is laid out twice at most.
+	function fitPlayers(rows) {
+		const links = [...rows].flatMap((r) => [...r.querySelectorAll('.pl-name .player-link')]);
+		for (const a of links) { const s = a.querySelector('.pn-full'); if (s?.dataset.full) { s.textContent = s.dataset.full; delete s.dataset.full; } }
+		const cutShort = (a) => a.scrollWidth > a.clientWidth;
+		const swap = (list, to) => {
+			for (const a of list) {
+				const s = a.querySelector('.pn-full'), full = s?.dataset.full || s?.textContent || '', name = to(full, a);
+				if (name) { s.dataset.full = full; s.textContent = name; }
+			}
+		};
+		const cut = links.filter(cutShort);
+		swap(cut, (full) => { const w = full.split(' '); return w.length > 1 && w[0].length > 2 ? `${w[0]} ${w[w.length - 1][0]}.` : ''; });
+		swap(cut.filter(cutShort), (full, a) => a.querySelector('.pn-short')?.textContent);
+	}
+
 	// ---- The club tables: each club one line. Where a name would be cut short, drop the league and
 	// keep just the flag; where it still would be, use the club's short name (data-short); past that
 	// it ends in "…" with the full name on hover. A list that spans leagues ("capped") sits in a box
@@ -82,6 +99,7 @@
 	function fitTable(wrap) {
 		const capped = () => wrap.dataset.fitTable === 'capped';
 		function fitNames() {
+			fitPlayers(wrap.querySelectorAll('table.players tbody tr'));
 			const names = [...wrap.querySelectorAll('table.clubs .club-cell > .team-link')];
 			for (const a of names) {
 				a.parentElement.classList.remove('flag-only');
@@ -186,9 +204,10 @@
 				rows.innerHTML = await r.text();
 				// (a list that has changed meanwhile keeps its own rows)
 				if (location.search !== key || body.rows.length !== at || !sentinel.isConnected) return;
-				const got = rows.content.querySelectorAll('tr').length;
+				const added = [...rows.content.querySelectorAll('tr')], got = added.length;
 				paintShortlist(rows.content);
 				body.append(rows.content);
+				fitPlayers(added);
 				if (!got || body.rows.length >= total) { seen.disconnect(); sentinel.remove(); return; }
 			} catch { /* the list stays as it is; scrolling again asks again */ } finally { busy = false; }
 			seen.unobserve(sentinel); seen.observe(sentinel); // still in view: load again

@@ -121,6 +121,11 @@ a.crest { text-decoration: none; }
 	table.leaderboard.players:not(.years) .pl-club { display: block; }
 	table.leaderboard.players:not(.years) .pl-name .player-link { min-height: 0; padding: 0; line-height: 1.35; }
 	table.leaderboard.players:not(.years) .pl-cell { gap: 8px; }
+	/* his flag beside the league, so his name has the whole line */
+	table.leaderboard.players:not(.years) .pl-text { flex: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: center; }
+	table.leaderboard.players:not(.years) .pl-name { display: contents; }
+	table.leaderboard.players:not(.years) .pl-name .player-link { grid-column: 1 / -1; }
+	table.leaderboard.players:not(.years) .pl-club { grid-column: 2; }
 }
 @container (min-width: 360px) and (max-width: 499px) {
 	table.leaderboard.players:not(.years) .pn-full { display: inline; }
@@ -460,7 +465,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .plx-one .plx-locked { display: grid; place-content: center; justify-items: center; gap: 6px; min-height: 200px; margin-top: 8px; padding: 16px; text-align: center; font-size: 15px; font-weight: 700; color: var(--chalk); background: var(--pitch); }
 .plx-one .plx-locked a { color: inherit; text-underline-offset: 4px; }
 /* no figure under the names: the rows close up (owner, 2026-12-23) */
-.plx-side .sp-pitch.sp-tight { --slot: 41px; padding-block: 5px; }
+.plx-side .sp-pitch.sp-tight { --slot: 36px; padding-block: 5px; }
 @media (max-width: 480px) { .say { margin-inline: -12px; padding-inline: 12px; } .panel[data-tab="predictedlineups"] > .say { margin: -10px -12px 0; } }
 
 /* Home: what the site does, as the four questions it answers */
@@ -562,3 +567,13 @@ table.leaderboard.clubs .club-cell.flag-after { display: flex; align-items: cent
 table.leaderboard.clubs .club-cell.flag-after > .team-link { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 table.leaderboard.clubs .club-cell.flag-after > .club-meta { flex: none; margin: 0; }
 @container (max-width: 480px) { table.leaderboard.clubs .col-n { display: none; } }
+
+/* The blank and double gameweeks ahead (OddWeeks.tsx) */
+.odd-weeks ul { list-style: none; margin: 8px 0; padding: 0; }
+.odd-weeks li { display: flex; align-items: baseline; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.odd-gw { flex: 0 0 44px; font-weight: 700; }
+.odd-kind { flex: 0 0 50px; font-size: 12px; font-weight: 700; color: var(--series-blue); }
+.odd-weeks .blank .odd-kind { color: var(--text-muted); }
+.odd-clubs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.odd-club { white-space: nowrap; }
+.odd-club b { color: var(--text-primary); }

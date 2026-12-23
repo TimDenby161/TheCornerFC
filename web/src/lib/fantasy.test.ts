@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { eflBestTeam, eflClubList, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
+import { eflBestTeam, eflClubList, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, oddWeeks, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
 	type EflView, type FplView, type PredDoc, type TeamDoc } from './fantasy';
 
 // Three players over two gameweeks: [player, name, team, position, fpl_position, price, fpl_status, fpl_chance, availability]
@@ -147,4 +147,22 @@ describe('EFL Fantasy', () => {
 		expect(eflList(EFL, rows, { ...v, club: '1' }, [12]).map((r) => r.p.player)).toEqual([101, 104, 107]);
 		expect(eflClubList(EFL, clubs, { ...v, club: '4' }, [12]).map((r) => r.c.team)).toEqual([4]);
 	});
+});
+
+test('blank and double gameweeks: confirmed from the matches, likely from the moves', () => {
+	const doc = {
+		model: 'm', gameweeks: [{ id: 30, first_kickoff: '' }, { id: 32, first_kickoff: '' }, { id: 33, first_kickoff: '' }], teams: {},
+		fields: ['player', 'team'], cell_fields: ['gw', 'opponent', 'home', 'xp', 'chance'],
+		players: [[1, 10], [2, 10], [3, 20], [4, 30]],
+		// 10 v 20 in GW30 is 80% likely to move to GW32; 30 has two matches in GW32 and none in GW33
+		cells: [[[0, 20, true, 1, 0.2], [1, 40, true, 5], [1, 20, true, 4, 0.8], [2, 50, true, 5]], [[0, 20, true, 1, 0.2], [1, 40, true, 5], [2, 50, true, 5]],
+			[[0, 10, false, 1, 0.2], [1, 50, true, 5], [1, 10, false, 4, 0.8], [2, 40, true, 5]], [[0, 50, true, 5], [1, 40, true, 5], [1, 60, true, 5]]],
+		moves: [{ home: 10, away: 20, gw: 30, chance: 0.8, to: [[32, 0.8]] as [number, number][] }]
+	};
+	expect(oddWeeks(doc)).toEqual([
+		{ gw: 30, blanks: [[10, 0.8], [20, 0.8]], doubles: [] },
+		{ gw: 32, blanks: [], doubles: [[30, 1], [10, 0.8], [20, 0.8]] },
+		{ gw: 33, blanks: [[30, 1]], doubles: [] }
+	]);
+	expect(versus({ ...doc, teams: { 20: ['Fulham', 'FUL'] } }, [{ opponent: 20, home: true, chance: 0.8 }])).toBe('v Fulham H (80%)');
 });

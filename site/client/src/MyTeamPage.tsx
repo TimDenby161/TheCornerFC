@@ -58,7 +58,7 @@ export function MyTeamPage({ email }: { email: string | null }) {
 function SignUp() {
 	return <div className="stats-card">
 		<div className="stats-label">Transfer planner</div>
-		<p className="fpl-text">Type your fantasy team ID and get the best transfers for up to ten gameweeks ahead, your line-up and captain,
+		<p className="fpl-text">Type your fantasy team ID and get the best transfers for every gameweek left, your line-up and captain,
 			and the week to play each chip, from our expected points for every Premier League player.</p>
 		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign up free</a></div>
 		<div className="stats-note">Free with an account. Already have one? The same button signs you in.</div>
@@ -100,7 +100,7 @@ function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; 
 	if (!d) return <div className="stats-card"><div className="stats-note">No predictions for the coming gameweeks yet.</div></div>;
 	if (!t) return <>{top}<div className="stats-card">
 		<h1 className="mt-hook">Who to buy. <em>Who to sell.</em></h1>
-		<p className="mt-hook-sub">Your best transfers, captain and chips, up to 10 gameweeks ahead.</p>
+		<p className="mt-hook-sub">Your best transfers, captain and chips, planned to the end of the season.</p>
 		<TopPicks d={d} />
 		<form className="fpl-team-id" id="mt-team-id" onSubmit={save}>
 			<label htmlFor="mt-entry">Your fantasy team ID</label>
@@ -254,7 +254,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 	function planned(r: Result) {
 		const P = (id: number) => r.prep.ctx.players.get(id) as PlanPlayer;
 		const nm = (p: PlanPlayer) => (p.fpl ? p.name : shortName(p.name));
-		const fix = (p: PlanPlayer, k: number) => (p.fixtures[k].length ? p.fixtures[k].map((x) => (x.home ? code(x.opponent) : code(x.opponent).toLowerCase())).join(' ') : '–');
+		const fix = (p: PlanPlayer, k: number) => (p.fixtures[k].length ? p.fixtures[k].map((x) => `${x.home ? code(x.opponent) : code(x.opponent).toLowerCase()}${x.chance == null ? '' : '?'}`).join(' ') : '–');
 		const tag = (p: PlanPlayer) => (p.status && p.status !== 'a' ? (p.status === 'd' ? `${p.chance ?? 50}%` : FPL_STATUS[p.status] || 'Doubtful') : p.missing ? 'No prediction' : '');
 		const { weeks } = shown(r);
 		const before = (k: number) => weeks[k].start;

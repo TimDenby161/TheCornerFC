@@ -217,7 +217,7 @@ test("the Free Hit advice holds the week's best squad, not one a few transfers f
   expect(opt.gain).toBeCloseTo(P.lineup(prep.ctx, opt.squad, 0).points - w.lineup.points, 9);
 });
 
-test('uses ten forecast weeks, retains penalty context and rejects a missing opening week', () => {
+test('uses every forecast week, retains penalty context and rejects a missing opening week', () => {
   const pred = world(SQUAD);
   pred.gameweeks.push({ id: 14 }, { id: 15 }, { id: 16 });
   pred.part_fields = ['goal', 'penalty'];
@@ -225,7 +225,7 @@ test('uses ten forecast weeks, retains penalty context and rejects a missing ope
   pred.cells[0][0].push([0, 0.37]);
   const prep = P.prepare(pred, team());
   expect(prep.ctx.players.get(1).penalty[0]).toBe(0.37);
-  expect(P.plan(prep, { ft: 1 }).weeks.map(w => w.gw)).toEqual([...GWS, 14, 15]);
+  expect(P.plan(prep, { ft: 1 }).weeks.map(w => w.gw)).toEqual([...GWS, 14, 15, 16]);
   expect(P.prepare(pred, team({ next_event: 5 }))).toBeNull();
 });
 
@@ -265,4 +265,25 @@ test("a chip already played: a Wildcard's transfers are free, a Free Hit's squad
   const none = P.plan(prep, { ft: 1, first: [] }), tc = P.plan(prep, { ft: 1, first: [], chip: "3xc" });
   expect(tc.weeks[0].points - none.weeks[0].points).toBeCloseTo(none.weeks[0].lineup.captainPts, 9);
   expect(tc.total - tc.hold).toBeCloseTo(none.total - none.hold, 9);
+});
+
+test("the quick score is the line-up's, whatever the squad", () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const prep = P.prepare(world(SQUAD.map(([id, pos, t, price]) => [id, pos, t, price, GWS.map(() => (rnd() < 0.15 ? 0 : 9 * rnd() - 0.5))])), team());
+  for (let k = 0; k < GWS.length; k++) expect(P.score(prep.ctx, prep.start.squad, k)).toBeCloseTo(P.lineup(prep.ctx, prep.start.squad, k).score, 9);
+});
+
+test("a whole season is planned, and a double gameweek near its end gets the chips", () => {
+  const weeks = 22, xp = (v) => Array.from({ length: weeks }, (_, i) => (i === 15 ? v * 2 : v));
+  const pred = world([]);
+  pred.gameweeks = Array.from({ length: weeks }, (_, i) => ({ id: 17 + i, first_kickoff: "2027-01-01T12:00:00Z" }));
+  for (const [id, pos, t, price] of SQUAD) { pred.players.push([id, `P${id}`, t, pos, pos, price, "a", null, null]); pred.cells.push(xp(3).map((v, i) => [i, 999, true, v])); }
+  const prep = P.prepare(pred, team({ next_event: 17 }));
+  const plan = P.plan(prep, { ft: 1 });
+  assert.equal(plan.weeks.length, weeks);
+  assert.equal(plan.weeks.at(-1).gw, 38);
+  const [bench] = P.chipAdvice(prep, plan, [{ name: "bboost", start: 17, stop: 38, played: null }]).filter((c) => c.name === "bboost");
+  assert.equal(bench.best.gw, 32);
+  assert.equal(bench.verdict, "play");
 });

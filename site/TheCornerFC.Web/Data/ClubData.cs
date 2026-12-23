@@ -85,11 +85,20 @@ public static class ClubData
         return t.Contains('&') ? System.Text.RegularExpressions.Regex.Replace(t, "&(apos|#39|quot|amp|lt|gt);", m => Entities[m.Groups[1].Value]) : t;
     }
 
+    // Known by the first of two Spanish surnames. The jobs save every such name short (known_name in
+    // ingest.py, 2026-12-23); these are the best-ranked ones, for the documents and tables written before that.
+    static readonly Dictionary<string, string> TwoSurnames = new()
+    {
+        ["Pau Cubarsí Paredes"] = "Pau Cubarsí", ["José María Andrés Baixauli"] = "José María Andrés", ["Adrián Niño Heredia"] = "Adrián Niño",
+        ["Álvaro Cortés Moyano"] = "Álvaro Cortés", ["Bruno Steven Caicedo Quiñonez"] = "Bruno Steven Caicedo", ["Bryan Josías Ramírez León"] = "Bryan Josías Ramírez",
+    };
+
     // A player's or coach's name as the site shows it: decoded, without the feed's leading initial ("E. Haaland"
     // -> "Haaland", "J. P. Smith" -> "Smith"; owner 2026-12-14: never show the initials)
     public static string PlayerName(string t)
     {
         var name = Decode(t);
+        if (TwoSurnames.TryGetValue(name, out var known)) return known;
         var bare = System.Text.RegularExpressions.Regex.Replace(name, @"^(\p{L}\.\s*)+(?=\p{L})", "");
         return bare.Length > 1 ? bare : name;
     }

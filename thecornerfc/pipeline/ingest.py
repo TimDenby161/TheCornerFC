@@ -989,11 +989,27 @@ def _int(v):
     return None if v is None else int(v)
 
 
+# Where a player has his father's surname then his mother's and is known by the first
+TWO_SURNAMES = {"Spain", "Argentina", "Bolivia", "Chile", "Colombia", "Costa Rica", "Cuba", "Dominican Republic", "Ecuador",
+                "El Salvador", "Guatemala", "Honduras", "Mexico", "Nicaragua", "Panama", "Paraguay", "Peru", "Uruguay", "Venezuela"}
+
+
+def known_name(name, firstname, lastname, nationality):
+    """The feed's name without a second Spanish surname: "Pau Cubarsí" for "Pau Cubarsí Paredes". Only
+    where the feed writes out his first names and exactly two plain surnames; any other name as it is."""
+    first, last = (firstname or "").split(), (lastname or "").split()
+    if (nationality not in TWO_SURNAMES or len(last) != 2 or not first or not all(w[:1].isupper() for w in last)
+            or last[0].lower() in ("de", "del", "la", "le", "el", "san", "santa", "mac", "van", "von", "di", "da")
+            or (name or "").split() != [*first, *last]):
+        return name
+    return " ".join([*first, last[0]])
+
+
 def _player_row(p):
     birth = p.get("birth") or {}
     return {
         "player_id": p["id"],
-        "name": p.get("name") or f"Player {p['id']}",
+        "name": known_name(p.get("name"), p.get("firstname"), p.get("lastname"), p.get("nationality")) or f"Player {p['id']}",
         "firstname": p.get("firstname"),
         "lastname": p.get("lastname"),
         "birth_date": birth.get("date"),

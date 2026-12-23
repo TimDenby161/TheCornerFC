@@ -210,7 +210,7 @@ it needs no opt-in, and it never invites them to play the next round. See [accou
 
 ## Fantasy points (`/fantasy-points`)
 
-Every Premier League player's expected fantasy points for the next 10 rounds, with price,
+Every Premier League player's expected fantasy points for every round left this season (10 until 2026-12-23), with price,
 position and injury news: the owner's [FPL](fantasy-expected-points.md) table without the owner's
 Mine and Target ticks, and without the FPL name or logo. The data is the `fpl_predictions`
 document the export writes (`fpl_owner_docs`); the rest of that table stays owner-only.
@@ -219,7 +219,7 @@ document the export writes (`fpl_owner_docs`); the rest of that table stays owne
 - **One copy on the server.** `/fantasy/points` (`site/TheCornerFC.Web/Site/FantasyPoints.cs`)
   checks each visitor with `fantasy_points_stamp()` (about 100 bytes: with their own token when
   signed in, one answer kept a minute for everyone signed out; `Site/FantasyDoor.cs`) and
-  keeps the document (about 1 MB), gzipped once, until the stamp says the nightly export has
+  keeps the document (about 1.5 MB, 0.2 MB gzipped), gzipped once, until the stamp says the nightly export has
   changed it; then `fantasy_points_doc()` is asked once. Database egress stays under 0.1 GB a
   month whatever the number of visitors.
 - **Who may read it** is decided by the database: everyone, signed in or not (owner's decision

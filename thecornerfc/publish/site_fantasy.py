@@ -87,7 +87,7 @@ def export_fantasy(conn, out_dir=OUT_DIR):
         log.exception("Fantasy findings export skipped")
 
 
-PREDICTION_GWS = 10                     # gameweeks ahead on the FPL tab
+PREDICTION_GWS = 38                     # gameweeks ahead: the rest of the season (owner, 2026-12-23)
 PUBLISHED_FANTASY_PARAMS = Path(__file__).resolve().parent.parent / "fantasy_games" / "fantasy_params_v1_7.json"   # the FPL tab shows v1.7
 FPL_POSITIONS = {"GKP": "G", "DEF": "D", "MID": "M", "FWD": "F"}
 # v1.5's figures behind the goal / penalty / FPL assist lines of the breakdown
@@ -125,6 +125,15 @@ def _round_number(name):
         return None
 
 
+def _placings(gw, move):
+    """[(gameweek, chance)] a match counts in: its own, or that and the ones it may move to."""
+    if not move:
+        return [(gw, 1.0)] if gw is not None else []
+    off, to = move
+    stays = 1 - off
+    return [*([(gw, stays)] if gw is not None and stays > 0.005 else []), *sorted(to.items())]
+
+
 HEX = re.compile(r"[0-9a-fA-F]{6}")
 
 
@@ -145,14 +154,18 @@ def _owned(conn):
 
 
 def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info, *, source, captured=None, kits=None,
-                               owned=None):
+                               owned=None, moves=None):
     """fpl_predictions.json from fantasy_snapshots.build output. fixtures: {fixture: (gameweek,
     home, away, kickoff)}; fpl_players: fpl_state()'s players. Points are rescored with the FPL
-    position where one is known, since FPL scores by its own position."""
+    position where one is known, since FPL scores by its own position.
+    moves: double_gameweeks.likely_moves(): a match likely to leave its gameweek counts there, and in
+    the gameweek it would land in, by the chance of each; such a cell ends with that chance."""
     from ..fantasy_games import fantasy as fm
     from ..fantasy_games.fantasy_gameweek import rescored
     params = doc["params"]
-    gws = sorted({g for g, *_ in fixtures.values()})
+    moves = moves or {}
+    places = {f: _placings(v[0], moves.get(f)) for f, v in fixtures.items()}
+    gws = sorted({g for g, *_ in fixtures.values() if g is not None})
     index = {g: i for i, g in enumerate(gws)}
     first = {g: min(k for gg, _, _, k in fixtures.values() if gg == g) for g in gws}
     parts = [*fm.COMPONENT_POINTS, *(fm.EXTRA_POINTS if "bonus_beta" in params else ())]   # v1.1 has no extras
@@ -162,7 +175,7 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
         parts.insert(parts.index("assist_points") + 1, "fpl_assist_points")
     players, cells = {}, {}
     for fid, team, _, preds, inputs in teams_out:
-        gw, home, away, _ = fixtures[fid]
+        _, home, away, _ = fixtures[fid]
         for p in preds:
             pid = p["player_id"]
             fpl = fpl_players.get(pid)
@@ -174,12 +187,17 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
                                 fpl[1] if fpl else None, fpl[2] if fpl else None, fpl[3] if fpl else None,
                                 inputs["availability"].get(str(pid)),
                                 fpl[4] if fpl and len(fpl) > 4 else None]   # FPL's own id: My team matches a visitor's squad by it
-            cells.setdefault(pid, []).append([index[gw], away if team == home else home, team == home,
-                                              _r(p["expected_points"]), round(p["exp_minutes"]),
-                                              _r(p["exp_goals"]), _r(p["exp_assists"]), _r(p["p_clean_sheet"]),
-                                              [_r(p[k]) for k in parts],
-                                              *([_r(p[k]) for k in PENALTY_CELLS] if pens else []),
-                                              *[_r(p[k]) for k in START_CELLS]])
+            for gw, chance in places[fid]:
+                if gw not in index:
+                    continue
+                cells.setdefault(pid, []).append([index[gw], away if team == home else home, team == home,
+                                                  _r(p["expected_points"] * chance), round(p["exp_minutes"] * chance),
+                                                  _r(p["exp_goals"] * chance), _r(p["exp_assists"] * chance),
+                                                  _r(p["p_clean_sheet"]), [_r(p[k] * chance) for k in parts],
+                                                  *([_r(p[k] * chance) for k in PENALTY_CELLS] if pens else []),
+                                                  *[_r(p[k]) for k in START_CELLS],
+                                                  *([round(chance, 2)] if chance < 1 else [])])
+    players = {pid: v for pid, v in players.items() if pid in cells}
     order = sorted(players, key=lambda pid: -sum(c[3] for c in cells[pid]))
     return {"generated_at": datetime.now(timezone.utc).isoformat(), "model": doc["version_name"], "source": source,
             "fpl_captured_at": captured.isoformat() if captured else None,
@@ -190,33 +208,55 @@ def fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, tea
             "fields": ["player", "name", "team", "position", "fpl_position", "price", "fpl_status", "fpl_chance", "availability",
                        "fpl_id"],
             "cell_fields": ["gw", "opponent", "home", "xp", "minutes", "goals", "assists", "p_clean_sheet", "parts",
-                            *([k.removeprefix("exp_") for k in PENALTY_CELLS] if pens else []), *START_CELLS],
+                            *([k.removeprefix("exp_") for k in PENALTY_CELLS] if pens else []), *START_CELLS, "chance"],
+            "moves": [{"home": fixtures[f][1], "away": fixtures[f][2], "gw": fixtures[f][0], "chance": round(p, 2),
+                       "to": [[g, round(q, 2)] for g, q in sorted(to.items())]}
+                      for f, (p, to) in sorted(moves.items(), key=lambda m: (fixtures[m[0]][0] or 0, -m[1][0], m[0]))],
             "part_fields": [k.removesuffix("_points") for k in parts],
             "players": [players[pid] for pid in order], "cells": [sorted(cells[pid]) for pid in order]}
 
 
+def _likely_moves(conn, double_gameweeks, season, fixtures, now):
+    """double_gameweeks.load() for the matches to come. Not critical: without it every match counts
+    in the gameweek FPL gives it."""
+    try:
+        starts = {}
+        for gw, _, _, kickoff in fixtures.values():
+            if gw is not None:
+                starts[gw] = min(starts.get(gw, kickoff.date()), kickoff.date())
+        return double_gameweeks.load(conn, season, {f: (gw, h, a, k.date()) for f, (gw, h, a, k) in fixtures.items()},
+                                     starts, now)
+    except Exception:
+        conn.rollback()
+        log.exception("Likely double gameweeks skipped")
+        return {}
+
+
 def export_fantasy_predictions(conn, doc=None):
-    """fpl_predictions: every player's expected points for the next PREDICTION_GWS gameweeks
+    """fpl_predictions: every player's expected points for the rest of the season's gameweeks, with
+    the matches likely to move between them (double_gameweeks.py)
     (FPL's gameweeks once FPL is captured, else API-Football rounds), with FPL position and price.
     Same code as the fantasy snapshots, with v1.7's frozen parameters (the version the site shows)
     unless doc is given. Owner only (store_owner_doc). Returns the document (None when skipped), for
     the social doc's fantasy lists. Not critical: a failure skips it."""
     try:
-        from ..fantasy_games import fantasy_snapshots
+        from ..fantasy_games import double_gameweeks, fantasy_snapshots
         now = datetime.now(timezone.utc)
         fpl_players, fpl_gws, captured = _fpl_state(conn)
         upcoming = conn.execute(
-            """select fixture_id, round, home_team_id, away_team_id, kickoff from fixtures
+            """select fixture_id, round, home_team_id, away_team_id, kickoff, season from fixtures
                where league_id = %s and status_short = any(%s) and kickoff > %s order by kickoff""",
             [fantasy_snapshots.PL, list(UPCOMING_STATUSES), now]).fetchall()
         source = "fpl" if fpl_gws else "rounds"
         fixtures = {}
-        for fid, name, home, away, kickoff in upcoming:
+        for fid, name, home, away, kickoff, _ in upcoming:
             gw = fpl_gws.get((home, away)) if fpl_gws else _round_number(name)
-            if gw is not None:          # FPL has no gameweek for it yet: a blank until rescheduled
-                fixtures[fid] = (gw, home, away, kickoff)
-        keep = sorted({g for g, *_ in fixtures.values()})[:PREDICTION_GWS]
-        fixtures = {f: v for f, v in fixtures.items() if v[0] in keep}
+            fixtures[fid] = (gw, home, away, kickoff)
+        keep = sorted({g for g, *_ in fixtures.values() if g is not None})[:PREDICTION_GWS]
+        moves = _likely_moves(conn, double_gameweeks, upcoming[0][5], fixtures, now) if fpl_gws and keep else {}
+        # FPL has no gameweek for it and we can't guess one: a blank until rescheduled
+        fixtures = {f: v for f, v in fixtures.items() if v[0] in keep or (v[0] is None and f in moves)}
+        moves = {f: m for f, m in moves.items() if f in fixtures}
         if not fixtures:
             return
         horizon = max(v[3] for v in fixtures.values()) - now + timedelta(days=1)
@@ -229,7 +269,7 @@ def export_fantasy_predictions(conn, doc=None):
             "select team_id, name, code from teams where team_id = any(%s)", [team_ids])}
         payload = fantasy_prediction_payload(fixtures, teams_out, doc, fpl_players, names, team_info,
                                              source=source, captured=captured, kits=_kits(conn, team_ids),
-                                             owned=_owned(conn))
+                                             owned=_owned(conn), moves=moves)
         store_owner_doc(conn, "fpl_predictions", payload)
         return payload
     except Exception:

@@ -94,6 +94,10 @@ try {
 	check('club circle: the club\'s initials (Club K: CK) in its shirt colour', await run(`(() => { const c = document.querySelector('#fpl-list .fpl-club'); return !!c && /^C[A-Z]$/.test(c.textContent) && !document.querySelector('#fpl-list .person-chip'); })()`), await text('#fpl-list .fpl-club'));
 	check('position and price on the line under the name', await run(`(() => { const r = document.querySelector('#fpl-list tbody tr'); return !!r.querySelector('.fpl-match .fpl-meta') && !r.querySelector('.fpl-line .fpl-meta'); })()`), await text('#fpl-list tbody tr .fpl-match'));
 	check('My team without a count, no Targets', await run(`(() => { const t = [...document.querySelectorAll('#fpl-next .filter-chip')].map((b) => b.textContent); return t.includes('My team') && !t.some((x) => x.startsWith('Targets')); })()`));
+	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Season').click()`);
+	check('Season: a column for every gameweek to come', await until(`[...document.querySelectorAll('#fpl-list thead th')].filter((h) => /^GW\\d+$/.test(h.textContent)).length === ${GW.length}`));
+	check('Season: the blank and double gameweeks', await until(`/GW11[^G]*Double/.test(document.querySelector('.odd-weeks ul')?.textContent || '')`), await text('.odd-weeks ul'));
+	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Gameweek').click()`);
 	await click('#fpl-myteam');
 	check('My team asks for the team ID', await until(`!!document.querySelector('#fpl-team-id #fpl-entry')`));
 	await setValue('#fpl-entry', '404', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);

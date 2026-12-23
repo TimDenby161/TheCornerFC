@@ -134,6 +134,7 @@ public class NationTests
         Assert.Equal("de Ligt", ClubData.PlayerName("M. de Ligt"));
         Assert.Equal("Smith", ClubData.PlayerName("J. P. Smith"));
         Assert.Equal("Rodri", ClubData.PlayerName("Rodri"));
+        Assert.Equal("Pau Cubarsí", ClubData.PlayerName("Pau Cubarsí Paredes"));
         Assert.Equal("Vinícius Júnior", ClubData.PlayerName("Vinícius Júnior"));
         Assert.Equal("Tuchel", new Coach(1, "T. Tuchel", null).Name);
     }

@@ -36,5 +36,16 @@ class StandingsIngestTests(unittest.TestCase):
         conn.commit.assert_called_once()
 
 
+class KnownNameTests(unittest.TestCase):
+    def test_a_second_spanish_surname_is_left_off(self):
+        from thecornerfc.pipeline.ingest import known_name
+        self.assertEqual(known_name("Pau Cubarsí Paredes", "Pau", "Cubarsí Paredes", "Spain"), "Pau Cubarsí")
+        self.assertEqual(known_name("José María Andrés Baixauli", "José María", "Andrés Baixauli", "Spain"), "José María Andrés")
+        for name, first, last, nation in (("Robin Le Normand", "Robin", "Le Normand", "Spain"), ("Julio Díaz del Romo", "Julio Díaz", "del Romo", "Spain"),
+                                          ("Mathias Pereira Lage", "Mathias", "Pereira Lage", "Portugal"), ("Rodri", "Rodrigo", "Hernández Cascante", "Spain"),
+                                          ("E. Haaland", "Erling", "Haaland", "Norway"), (None, None, None, None)):
+            self.assertEqual(known_name(name, first, last, nation), name)
+
+
 if __name__ == "__main__":
     unittest.main()

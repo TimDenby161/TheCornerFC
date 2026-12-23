@@ -286,6 +286,21 @@ class PredictionPayloadTests(unittest.TestCase):
         self.assertEqual(out['part_fields'], ['appearance', 'goal', 'assist', 'clean_sheet', 'goals_conceded', 'save'])
         self.assertAlmostEqual(sum(cells[0]['parts']), cells[0]['xp'], places=1)
 
+    def test_a_likely_move_counts_in_both_weeks_by_its_chance(self):
+        k = KICKOFF
+        fixtures = {1: (30, 10, 20, k), 2: (32, 30, 10, k + timedelta(days=28))}
+        teams_out = [(fid, 10, k, [self.pred(7, 'M')], {'availability': {}}) for fid in (1, 2)]
+        out = export.fantasy_prediction_payload(fixtures, teams_out, fs.load_params(), {7: ('M', 85, 'a', None, 301)}, {7: 'Mid'},
+                                                {10: ['Home FC', 'HOM']}, source='fpl', moves={1: (0.8, {32: 0.8})})
+        cells = [dict(zip(out['cell_fields'], c)) for c in out['cells'][0]]
+        whole = next(c for c in cells if c['opponent'] == 30)
+        self.assertNotIn('chance', whole)
+        stays, goes = ([c for c in cells if c['opponent'] == 20 and c['gw'] == g][0] for g in (0, 1))
+        self.assertEqual((stays['chance'], goes['chance']), (0.2, 0.8))
+        self.assertAlmostEqual(stays['xp'] + goes['xp'], whole['xp'], places=1)
+        self.assertEqual(goes['p_clean_sheet'], whole['p_clean_sheet'])     # a chance if he plays: not shared out
+        self.assertEqual(out['moves'], [{'home': 10, 'away': 20, 'gw': 30, 'chance': 0.8, 'to': [[32, 0.8]]}])
+
     def test_v1_5_payload_splits_goals_penalties_and_fpl_assists(self):
         doc = fs.load_params(ROOT / 'thecornerfc/fantasy_games/fantasy_params_v1_5.json')
         mins = fm.minutes_expectation(0.9, 0.5, 85, 0.9, 20, 0.0)

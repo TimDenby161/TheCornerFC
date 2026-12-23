@@ -37,3 +37,31 @@ fitted offsets lift his start and sub chances (`fantasy_params_v1_8.json`, `expe
 The look-back features alone under-rate players back from injury (MC-0056). The site keeps v1.7
 until P21 (`experiments/prospective/PROTOCOLS.md`) has judged v1.8 on later rounds.
 
+## Blank and double gameweeks
+
+FPL's fixture list gives every match a gameweek, and a gameweek with two matches for a club has always been
+summed. What the list can't show is a match that will probably move: a League Cup final or an FA Cup
+semi-final takes a league weekend, so any club still in that cup has its match put off (a **blank**) and played
+in a midweek (a **double**). `thecornerfc/fantasy_games/double_gameweeks.py` works those out each night
+(owner's request, 2026-12-23), in the way the well-known fixture watchers reason but from our own fixtures and ranks:
+
+- **Who will be in it.** The rest of each cup is played out 4,000 times. A tie's chances come from the stored
+  prediction where there is one, else from the two clubs' ranks; a round not drawn yet is drawn at random.
+- **Where the match goes.** To a midweek neither club has a match in: usually (three times in four) one before
+  the clash when there are 12 days' notice, else the next one after it. The February one is not free to a club in a
+  European play-off, which is worked out from the league stage's table. A midweek match counts in the gameweek before it.
+- **How it counts.** The match's expected points are split between the gameweeks by those chances, so a match 80%
+  likely to move gives a fifth of its points in its own gameweek. Moves under 5% likely are left out. Such a match
+  has a `?` in the tables, and the pages list the clubs at 25% or more.
+- **FPL's list always wins.** A match FPL has moved is where FPL put it, and nothing is guessed in the last week
+  before a clash. A match FPL has taken out without a new gameweek goes to its likeliest midweek.
+
+**Each summer** add the new season's cup weekends and free midweeks to `CALENDAR` (from the FA's, the EFL's and
+UEFA's published dates). A season that isn't there gets no guesses.
+
+**Checked against two seasons.** Replayed on 2024/25 and 2025/26 with the cup ties known, it named all ten
+league matches that the League Cup finals and FA Cup semi-finals moved, and its likeliest week was the right one for
+six. The four it missed: Newcastle v Crystal Palace (2025) went to April, not February; Nottingham Forest v Brentford
+(2025) stayed in its gameweek, a few days later; and in 2026 Manchester City's two swapped places (Burnley in April,
+Crystal Palace in May). The notice, the 75% and the free midweeks are judgment set with those seasons in view, so this
+shows the rule fits them, not how often it will be right.
