@@ -151,7 +151,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 	const ranked = rankPlayers(Object.values(lines).flat());
 	const rules = rulesFor(league);
 	const onBooks = Object.values(lines).flat();
-	const reg = registration(onBooks, rules);
+	const reg = registration(onBooks, rules, year);
 	const bill = wageBill(onBooks.map(p => ({ wage: p.deal?.wage, loan: p.loan })));
 	// Signings joining this season: planned buys, and loanees signed permanently (a fee to the
 	// parent club while his contract there runs).
@@ -512,7 +512,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		</div>
 		<div className="sp-season" aria-label={'Squad for ' + seasonLabel(year)}>
 			{rules.listMax != null && <span data-over={reg.listOver || undefined}
-				title={`The ${rules.name} squad list leaves out under-21s (judged by age)${rules.keepersFree ? ' and goalkeepers' : ''}${rules.loansCount ? ', but not under-21 loanees' : ''}. ${rules.loansNote}`}>
+				title={`The ${rules.name} squad list leaves out under-21s (born in ${year - 21} or later)${rules.keepersFree ? ' and goalkeepers' : ''}${rules.loansCount ? ', but not under-21 loanees' : ''}. ${rules.loansNote}`}>
 				Squad list <b>{reg.listed}/{rules.listMax}</b>{notListed(reg) && <small> · {notListed(reg)}</small>}</span>}
 			<span data-over={reg.loansOver || undefined} title={rules.loansNote}>Loans <b>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</b></span>
 			<span title={`Weekly wages of the squad on the pitch. Loanees at ${LOAN_SHARE * 100}% of their wage; ${bill.guessed} of ${bill.total} wages guessed (loan shares and unknown wages at the squad median). Extended contracts keep their last wage.`}>

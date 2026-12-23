@@ -37,7 +37,8 @@ public sealed class ClubPlannerModel(Database db) : PageModel
         var site = await db.KeptDoc<SiteDoc>("site");
         var answer = await db.SiteAsk<PlayersAnswer>("site_players",
             new { p_ids = players.Select(int.Parse).ToArray(), p_limit = players.Length }, Visitor.Of(HttpContext).Token);
-        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site)));
+        var born = await db.KeptDocOrNull<BornDoc>("born");
+        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site, born: born?.For(p.Id))));
     }
 
     public async Task<IActionResult> OnGetSuggestionsAsync(int club, string? position, int season = 0)
@@ -52,8 +53,9 @@ public sealed class ClubPlannerModel(Database db) : PageModel
             p_age = new[] { 16, 25 }, p_positions = new[] { position },
             p_crank = new int?[] { Math.Max(1, place - 10), null }, p_limit = 30, p_sort = $"f{season}"
         });
+        var born = await db.KeptDocOrNull<BornDoc>("born");
         return new JsonResult(ClubData.Players(site, answer.Rows).Where(p => p.Team != club)
-            .Select(p => ClubPlans.Profile(p, site)));
+            .Select(p => ClubPlans.Profile(p, site, born: born?.For(p.Id))));
     }
 
     public async Task<IActionResult> OnGetSearchAsync(string? q)
@@ -63,6 +65,7 @@ public sealed class ClubPlannerModel(Database db) : PageModel
         var site = await db.KeptDoc<SiteDoc>("site");
         var answer = await db.AskAs<PlayersAnswer>(Visitor.Of(HttpContext).Token, "site_players",
             new { p_q = query, p_limit = 12 });
-        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site)));
+        var born = await db.KeptDocOrNull<BornDoc>("born");
+        return new JsonResult(ClubData.Players(site, answer.Rows).Select(p => ClubPlans.Profile(p, site, born: born?.For(p.Id))));
     }
 }

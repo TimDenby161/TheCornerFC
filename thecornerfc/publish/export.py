@@ -120,6 +120,7 @@ from .site_players import (
     _ENTITIES,
     _ban,
     _club_positions,
+    export_birth_years,
     _club_spells,
     _decode,
     _fold,
@@ -345,6 +346,7 @@ def _write_site_data(conn, out_dir=OUT_DIR):
     fields = {key: SITE_PLAYER_FIELDS.index(key) for key in ("team", "name", "position", "age")}
     squad = {r["player_id"]: {key: r["data"][i] for key, i in fields.items()} for r in listed["rows"]}
     export_clubs(conn, out_dir, _club_positions(player_team, detail["positions"]), squad)
+    export_birth_years(conn, squad, out_dir)
     export_leagues(conn, out_dir)
     export_player_pages(conn, out_dir, detail, listed["free"], evidence)
     del evidence

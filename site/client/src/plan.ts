@@ -2,7 +2,7 @@ import { contract, type Contract } from './contracts.ts';
 
 export const moves = ['Keep', 'Renew', 'Buy', 'Sell', 'Loan out', 'Release'] as const;
 export const positions = ['GK', 'RB', 'RWB', 'CB', 'LB', 'LWB', 'DM', 'CM', 'RM', 'LM', 'AM', 'RW', 'LW', 'ST', 'Other'];
-export type Player = { estimate?: string; locked?: boolean; order?: number; cover?: string[]; id: number; name: string; position?: string | null; age?: number; flag?: string | null; team?: number | null; from?: string; loanFrom?: string | null; loanParent?: number | null; loanTerm?: string | null; rating?: number | null; future?: (number | null)[] | null; contract?: Contract | null };
+export type Player = { estimate?: string; locked?: boolean; order?: number; cover?: string[]; id: number; name: string; position?: string | null; age?: number; born?: number | null; flag?: string | null; team?: number | null; from?: string; loanFrom?: string | null; loanParent?: number | null; loanTerm?: string | null; rating?: number | null; future?: (number | null)[] | null; contract?: Contract | null };
 export type Change = { start?: number; move?: typeof moves[number]; position?: string; wage?: number | null; noWage?: boolean; expiry?: string; added?: Player };
 export type Plan = Record<number, Change>;
 

@@ -96,7 +96,8 @@ public class ClubOverviewTests
                     ? """{"total":1,"rows":[[123,"A. Keeper","GK",62.4,51,39,"England",19,[62.4],[],1,10,{},[300,0,0]]]}"""
                     : Players);
             var q = r.RequestUri.Query;
-            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : club);
+            return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings
+                : q.Contains("p_key=born") ? "{\"years\":{\"1460\":2005}}" : club);
         });
         var client = site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") });
         var html = await client.GetStringAsync("/club/42/planner");
@@ -107,6 +108,7 @@ public class ClubOverviewTests
         Assert.Contains("\"ability\":62.4", html);
         Assert.Contains("\"cover\":[\"LW\"]", html);
         Assert.Contains("\"starts\":1,\"games\":2", html);
+        Assert.Contains("\"born\":2005", html);                   // for the squad list's under-21s
         Assert.DoesNotContain("300,000", html);
         Assert.Contains("No verified contract dates", html);
         // planning is for subscribers: a visitor without one is sent back to the squad

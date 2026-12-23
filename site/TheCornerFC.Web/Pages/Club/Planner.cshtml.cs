@@ -19,7 +19,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
         string? Loan = null, string? Term = null, double?[]? Future = null, string? Estimate = null,
         bool Locked = false, double? Order = null, string[]? Cover = null, int? Starts = null, int? Games = null,
-        int? Minutes = null, int? Goals = null, int? Assists = null, string? Flag = null);
+        int? Minutes = null, int? Goals = null, int? Assists = null, string? Flag = null, int? Born = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -45,6 +45,10 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     // Planning (moves, signings, extensions, later seasons) is for subscribers (owner, 2026-12-22);
     // anyone can see the current squad, its contracts and wages
     public bool CanPlan { get; private set; }
+
+    // His birth year, for the squad list's under-21s: the exported one, else Chesterfield's given by hand
+    BornDoc? born;
+    int? BornIn(Player p) => born?.For(p.Id) ?? (C.Id == ChesterfieldSquad.Club ? ChesterfieldSquad.Born(p)?.Year : null);
 
     public int Covered { get; private set; }
     public int Total { get; private set; }
@@ -101,7 +105,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
                 incoming ? $"On loan from {loan!.ParentName}" : outOnLoan ? $"On loan at {loan!.HostName}" : null,
                 loan?.Term, p.Locked || !CanPlan ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
                 outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count,
-                p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality)));
+                p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality), BornIn(p)));
         }
         groups.Add(away);
         Total = groups.Sum(g => g.Members.Count);
@@ -130,6 +134,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
         if (edit && !CanPlan) return Redirect($"/club/{C.Id}/planner");
         try
         {
+            born = await db.KeptDocOrNull<BornDoc>("born");
             var players = (await C.Players(db, visitor.Token)).List;
             var loans = (C.Doc?.Loans ?? []).ToDictionary(l => l.Player);
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
@@ -173,8 +178,8 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             {
                 club = C.Id, account = visitor.UserId, saved,
                 years = C.Site.PlayerFutureSeasons ?? [],
-                targets = targets.Select(p => ClubPlans.Profile(p, C.Site)),
-                players = players.Select(p => ClubPlans.Profile(p, C.Site, loans.GetValueOrDefault(p.Id)))
+                targets = targets.Select(p => ClubPlans.Profile(p, C.Site, born: born?.For(p.Id))),
+                players = players.Select(p => ClubPlans.Profile(p, C.Site, loans.GetValueOrDefault(p.Id), BornIn(p)))
             };
         }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)

@@ -31,14 +31,14 @@ public static class ClubPlans
     public static string? FlagCode(string? nat) => nat is { Length: > 0 }
         ? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(nat)) ?? Names.FlagCodes.GetValueOrDefault(nat) : null;
 
-    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null)
+    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null, int? born = null)
     {
         var ability = Assess(p);
         var deal = Pages.ClubTabs.PlannerModel.Reported(p.Id);
         return new
         {
             contract = deal is null ? null : new { club = deal.Club, expiry = deal.Expiry, wage = deal.Wage, label = deal.Source ?? "Capology", source = deal.Link },
-            id = p.Id, name = p.Name, age = p.Age, flag = FlagCode(p.Nationality), position = p.Position, team = p.Team,
+            id = p.Id, name = p.Name, age = p.Age, born, flag = FlagCode(p.Nationality), position = p.Position, team = p.Team,
             loanFrom = loan?.Host == p.Team ? loan?.ParentName : null,
             loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
             from = p.Team is int id ? site.TeamName(id) : null,

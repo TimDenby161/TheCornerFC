@@ -4,21 +4,27 @@ import { notListed, registration, rulesFor, signingFee, spend, wageBill } from '
 describe('registration', () => {
 	const squad = [{ age: 25 }, { age: 19 }, { age: 20, loan: 'On loan from X' }, { age: 30, loan: 'On loan from Y' }];
 	it('counts players over 21, and in the Championship a loanee of any age', () => {
-		expect(registration(squad, rulesFor(42))).toMatchObject({ listed: 2, young: 2, loans: 2 });
-		expect(registration(squad, rulesFor(40))).toMatchObject({ listed: 3, young: 1, loans: 2 });
-		expect(registration(squad, rulesFor(39))).toMatchObject({ listed: 2, loans: 2, loansOver: false });
+		expect(registration(squad, rulesFor(42), 2026)).toMatchObject({ listed: 2, young: 2, loans: 2 });
+		expect(registration(squad, rulesFor(40), 2026)).toMatchObject({ listed: 3, young: 1, loans: 2 });
+		expect(registration(squad, rulesFor(39), 2026)).toMatchObject({ listed: 2, loans: 2, loansOver: false });
 	});
 	it('leaves goalkeepers off in Leagues One and Two only, a young one counted once', () => {
 		const keepers = [{ age: 30, position: 'GK' }, { age: 19, position: 'GK' }, { age: 27, position: 'CB' }, { position: 'ST' }];
-		expect(registration(keepers, rulesFor(42))).toMatchObject({ listed: 2, keepers: 2, young: 0 });
-		expect(registration(keepers, rulesFor(40))).toMatchObject({ listed: 3, keepers: 0, young: 1 });
+		expect(registration(keepers, rulesFor(42), 2026)).toMatchObject({ listed: 2, keepers: 2, young: 0 });
+		expect(registration(keepers, rulesFor(40), 2026)).toMatchObject({ listed: 3, keepers: 0, young: 1 });
 	});
 	it('says who is left off', () => {
 		expect(notListed({ keepers: 4, young: 1 })).toBe('4 keepers and 1 under-21 not counted');
 		expect(notListed({ keepers: 0, young: 0 })).toBe('');
 	});
+	it('goes by birth year, not age, once the new year has begun', () => {
+		// January 2027: both are 22, but only the one born in 2005 is an under-21 for 2026/27
+		const both = [{ age: 22, born: 2005 }, { age: 22, born: 2004 }];
+		expect(registration(both, rulesFor(42), 2026)).toMatchObject({ listed: 1, young: 1 });
+		expect(registration(both, rulesFor(42), 2027)).toMatchObject({ listed: 2, young: 0 });
+	});
 	it('flags a list over the limit', () => {
-		expect(registration(Array(23).fill({ age: 25 }), rulesFor(41)).listOver).toBe(true);
+		expect(registration(Array(23).fill({ age: 25 }), rulesFor(41), 2026).listOver).toBe(true);
 	});
 });
 

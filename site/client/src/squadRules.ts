@@ -1,7 +1,6 @@
 // Squad registration rules for the Club Planner, by league (API-Football ids), as each competition
-// published them for 2026/27 (the EFL's: Regulations 44.9 and 55.4). Under-21s here are judged by age
-// alone: the leagues go by birth date (2026/27: born on or after 1 January 2005), so a player who
-// turns 22 between January and the season's end is counted when he shouldn't be.
+// published them for 2026/27 (the EFL's: Regulations 44.9 and 55.4). An under-21 was born on or after
+// 1 January, 21 years before the season starts (2026/27: 2005 or later).
 export type Rules = {
 	name: string;
 	listMax?: number;          // players 21 or over on the squad list
@@ -33,15 +32,19 @@ export function notListed({ keepers, young }: { keepers: number; young: number }
 export const rulesFor = (league?: number | null): Rules =>
 	(league != null && RULES[league]) || { name: 'This league', loansMax: 6, loansNote: fifa };
 
-type Counted = { age?: number; loan?: string; position?: string };
+type Counted = { age?: number; born?: number | null; loan?: string; position?: string };
+
+// By birth year where the site has it (players of 23 or under), else by age, which is a year out for
+// some players between January and July. Neither known: he is counted as a senior player.
+const under21 = (p: Counted, season: number) => p.born != null ? p.born >= season - 21 : p.age != null && p.age <= 21;
 
 // Who fills the squad list and how many loanees, for one season's squad; and who needn't be on it:
 // goalkeepers where the league leaves them off, then under-21s (a young goalkeeper counts once).
-export function registration(squad: Counted[], rules: Rules) {
+export function registration(squad: Counted[], rules: Rules, season: number) {
 	const loans = squad.filter(p => p.loan).length;
 	const keepers = rules.keepersFree ? squad.filter(p => p.position === 'GK').length : 0;
 	const young = squad.filter(p => !(rules.keepersFree && p.position === 'GK')
-		&& p.age != null && p.age <= 21 && !(rules.loansCount && p.loan)).length;
+		&& under21(p, season) && !(rules.loansCount && p.loan)).length;
 	const listed = squad.length - keepers - young;
 	return { listed, keepers, young, loans, listOver: rules.listMax != null && listed > rules.listMax, loansOver: rules.loansMax != null && loans > rules.loansMax };
 }

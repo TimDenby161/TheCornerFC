@@ -741,6 +741,23 @@ def export_player_seasons(conn, out_dir=OUT_DIR):
     return detail
 
 
+BORN_MAX_AGE = 23        # nobody older can be an under-21 this season or in one still to come
+
+
+def export_birth_years(conn, players, out_dir):
+    """.export/born.json: {"years": {player: birth year}} for listed players of BORN_MAX_AGE or
+    under. The leagues' squad lists leave out under-21s by birth date (born on or after 1 January,
+    21 years before the season starts), which an age can't settle once the new year has begun: the
+    Club Planner counts with these. The year only, never the date, and no page shows it."""
+    years = dict(conn.execute(
+        """select player_id, extract(year from birth_date)::int from players
+           where player_id = any(%s) and extract(year from age(birth_date)) between 14 and %s
+           order by player_id""", [list(players), BORN_MAX_AGE]))
+    (out_dir / "born.json").write_text(
+        json.dumps({"years": {str(p): y for p, y in years.items()}}, separators=(",", ":")), encoding="utf-8")
+    log.info("Exported %d birth years", len(years))
+
+
 def _club_positions(player_team, positions):
     """{team: {player: [[role, minutes], ...]}}: each club's current players' starting minutes by
     position over the last 12 months (the "12m" rows of the season detail), for its club file."""

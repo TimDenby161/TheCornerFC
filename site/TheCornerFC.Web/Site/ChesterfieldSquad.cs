@@ -65,7 +65,7 @@ public static class ChesterfieldSquad
                 players[i] = players[i] with { Nationality = "Latvia" };
     }
 
-    static DateOnly? Born(Player p) =>
+    public static DateOnly? Born(Player p) =>
         p.Id == 557398 ? new(2006, 1, 11) // Danny Anisjko
         : p.Name.EndsWith("Sissons", StringComparison.OrdinalIgnoreCase) ? new(2007, 3, 26)
         : p.Name.EndsWith("Whitney", StringComparison.OrdinalIgnoreCase) ? new(2008, 6, 19)
