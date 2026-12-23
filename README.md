@@ -17,6 +17,7 @@ Each topic has its own page in `guide/`. A note elsewhere that says "README: Acc
 - [Nightly refresh](guide/nightly-refresh.md)
 - [Players and injuries](guide/players-and-injuries.md)
 - [Player ranks and team XI ratings](guide/player-ranks.md)
+- [What a player is like](guide/player-qualities.md)
 - [Club ranking](guide/club-ranking.md)
 - [National team ranking](guide/national-team-ranking.md)
 - [Match predictions](guide/match-predictions.md)

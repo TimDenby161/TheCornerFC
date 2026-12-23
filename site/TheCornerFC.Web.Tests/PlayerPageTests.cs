@@ -130,6 +130,21 @@ public class PlayerPageTests
     }
 
     [Fact]
+    public async Task The_overview_says_what_he_is_like_and_where_he_plays_but_not_behind_the_paywall()
+    {
+        var row = SkillRow.Replace("\"finishing\":40.2", "\"q_duels\":81,\"q_security\":12,\"q_forward\":70,\"q_peers\":61,\"q_league\":39,\"q_wide\":0,\"d_reading\":-32");
+        var html = await Skills(row);
+        Assert.Contains("What he's like · centre-back", html);
+        Assert.Contains("Among 61 others", html);
+        Assert.Contains("in Premier League among centre-backs", html);
+        Assert.Contains("sw-81", html);
+        Assert.Contains("Down in his last 8 league games", html);
+        Assert.Contains("Started in the last 12 months at left-back (75%), centre-back (25%), by minutes.", html);
+        Assert.DoesNotContain("pl-qualities", await Skills(LockedRow));
+        Assert.DoesNotContain("pl-qualities", await Skills(SkillRow));
+    }
+
+    [Fact]
     public async Task The_overview_shows_his_skills_and_how_much_each_counts_in_his_position()
     {
         var html = await Skills(SkillRow);

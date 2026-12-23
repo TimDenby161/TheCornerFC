@@ -25,6 +25,7 @@ from .site_files import (
     _sync_table,
     _write_json_file,
 )
+from .site_traits import player_traits
 
 # the export's one log, whichever module writes to it
 log = logging.getLogger("thecornerfc.publish.export")
@@ -439,6 +440,10 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
         period, forms = current_form({r[0]: (r[2], r[7][0]) for r in rows}, *evidence)
         attach_form(site_rows, forms)
         profiles = scouting_profiles({r[0]: r[2] for r in rows}, *evidence, ages={r[0]: r[8] for r in rows})
+        # what he is like, against his position in his own league (site_traits.py): the same field
+        for pid, marks in player_traits({r[0]: r[2] for r in rows}, *evidence).items():
+            if pid in profiles:
+                profiles[pid].update(marks)
         attach_profiles(site_rows, profiles)
     stored = store_players(conn, site_rows)
     # {player: his club}, for the club files' positions

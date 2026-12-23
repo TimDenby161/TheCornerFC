@@ -54,6 +54,37 @@
                     <span class="pos-chip-pct">@(c.Pct > 0 ? $"{c.Pct}%" : "–")</span></div>
             }
         </div>
+        @if (Model.Plays is { } plays)
+        {
+            <p class="page-note">@plays A dash means no starts there: that rank is an estimate from his stats.</p>
+        }
+    </div>
+}
+
+@if (Model.Qualities is { } ql)
+{
+    <div class="club-section pl-block" id="pl-qualities">
+        <div class="modal-section">What he's like · @ql.GroupName</div>
+        <table class="profile-table">
+            <thead><tr><th>Quality</th><th>Among @ql.Peers others</th></tr></thead>
+            <tbody>
+            @foreach (var line in ql.Lines)
+            {
+                <tr><th scope="row">@line.Label <small>@line.Tip@(line.Chancy ? " · varies a lot by season" : "")</small></th>
+                    <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Mark"></span></span><b>@line.Mark</b></div><small>@line.Word</small></td></tr>
+            }
+            </tbody>
+        </table>
+        @if (ql.Forward is { } forward){<p class="page-note">@forward</p>}
+        @if (ql.Lately.Count > 0)
+        {
+            <h3 class="profile-heading">Lately</h3>
+            @foreach (var change in ql.Lately){<p class="page-note">@change</p>}
+        }
+        <details class="page-note"><summary>How to read this</summary>
+            <p>100 is the most in @ql.League among @ql.Pool with 900 minutes or more in their last 20 league games, 50 the middle. It compares him with his own league, so an 80 in League Two isn't an 80 in the Premier League.</p>
+            <p>Our data has no pace, distance run, crosses, shot locations or errors leading to goals, so none of those is scored. Red cards and penalties conceded are left out: they hardly repeat from one season to the next.</p>
+        </details>
     </div>
 }
 
