@@ -9885,7 +9885,7 @@ END; $$;
 COMMIT;
 NOTIFY pgrst, 'reload schema';
 
--- Repeatable. NOT YET APPLIED (write the date here once it has been).
+-- Repeatable. Applied to staging and production 2026-12-24.
 -- The age each club's squad list gives a player (/players/squads, fetched every night already), kept
 -- because API-Football has no usable birth date for many academy and non-league players: without one
 -- the Club Planner can't tell whether he counts on a squad list (owner's decision 2026-12-24). Only
