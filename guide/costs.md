@@ -7,12 +7,12 @@ with the cost. The answer is usually a cheaper design, not a bigger bill.
 
 ## What is paid today
 
-$54 a month, as the owner confirmed on 14 October 2026:
+$54 a month, as the owner confirmed on 14 October 2026, before Supabase added $5 VAT in December:
 
 | Service | Plan | Price | Allowance to stay within |
 |---|---|---|---|
 | **API-Football** | Pro | $19 a month | 7,500 calls a day, reset daily; the jobs keep `API_DAILY_RESERVE` (200) back |
-| **Supabase** (production) | Pro | $25 a month | Its included disk, egress and the smallest compute (the credit covers it); Disk IO is the tightest limit. Anything above is billed as overage or needs a bigger compute size |
+| **Supabase** (production) | Pro | $30 a month ($25 plus 20% VAT, charged since the 24 December 2026 invoice) | Its included disk, egress and the smallest compute (the credit covers it); Disk IO is the tightest limit. Anything above is billed as overage or needs a bigger compute size |
 
 **API-Football is on Pro** ($19 a month, 7,500 calls a day), the step down the owner wanted on
 14 October 2026. So every day's total, backfills included, has to stay under 7,500 less the
