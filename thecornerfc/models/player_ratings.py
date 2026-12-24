@@ -1699,6 +1699,7 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
             if SLOT_BEST_FIT:
                 predicted = _place_best(predicted, [x[4] for x in placed], roles_of, last_role_of) or predicted
             predicted = _swap_misfits(predicted, scored, roles_of, last_role_of)
+            predicted = _with_striker(predicted, scored, roles_of, last_role_of)
     return candidates, scored, predicted
 
 
@@ -1729,6 +1730,70 @@ def _swap_misfits(predicted, scored, roles_of, last_role_of):
     if out != predicted and SLOT_BEST_FIT:
         out = _place_best(out, [x[4] for x in out], roles_of, last_role_of) or out
     return out
+
+
+# MC-0117 (owner's decision 2026-12-24, after experiments/lineup_striker failed its rule: +0.21
+# players in the right place, -0.06 correct starters, in the 3% of elevens it changes): only a
+# striker is placed at striker while the club has one with this chance of starting or more
+STRIKER_MIN_CHANCE = 0.05
+
+
+def _is_striker(p, pos, roles_of, last_role_of):
+    """He has started at ST in his window, or in his last start, or has no known starting role and
+    is listed as a forward."""
+    roles = +roles_of(p)
+    last = last_role_of(p) if last_role_of else None
+    return roles["ST"] > 0 or last == "ST" or (not roles and not last and pos == "ST")
+
+
+def _place_strikers(eleven, slots, roles_of, last_role_of):
+    """(placed eleven, total fit), as _place_best but with strikers first in the striker slots;
+    None if anyone is left in a slot he doesn't fit."""
+    fit, cost = [], []
+    for p, pos, s, m, _ in eleven:
+        played = +roles_of(p) or Counter({"GK" if pos == "GK" else pos: 1})
+        last = last_role_of(p) if last_role_of else None
+        if last:
+            played = played + Counter({last: sum(played.values())})
+        total = sum(played.values())
+        row = [sum(n * role_fit(r, slot) for r, n in played.items()) / total for slot in slots]
+        striker = _is_striker(p, pos, roles_of, last_role_of)
+        fit.append(row)
+        cost.append([-(f + 1e-3 * m * f) + (100 if slot == "ST" and not striker else 0)
+                     for f, slot in zip(row, slots)])
+    col = _assign(cost)
+    if any(fit[i][j] <= 0 for i, j in enumerate(col)):
+        return None
+    return [(*x[:4], slots[j]) for x, j in zip(eleven, col)], sum(fit[i][j] for i, j in enumerate(col))
+
+
+def _with_striker(predicted, scored, roles_of, last_role_of):
+    """The placed eleven with strikers in the striker slots where the club has any (Hume, a
+    right-back, was Sunderland's striker with Isidor and Brobbey missing). If the eleven hold too
+    few, the likeliest unpicked one comes in for the non-striker outfielder whose removal leaves
+    the most chance and role fit. scored: most likely first."""
+    def striker(x):
+        return _is_striker(x[0], x[1], roles_of, last_role_of)
+    if all(striker(x) for x in predicted if x[4] == "ST"):
+        return predicted
+    slots, out = [x[4] for x in predicted], list(predicted)
+    picked = {x[0] for x in out}
+    spare = [c for c in scored if c[0] not in picked and c[1] != "GK" and c[3] >= STRIKER_MIN_CHANCE and striker(c)]
+    while sum(map(striker, out)) < slots.count("ST") and spare:
+        new = (*spare.pop(0), "ST")
+        options = []
+        for i, x in enumerate(out):
+            if x[4] == "GK" or striker(x):
+                continue
+            eleven = out[:i] + [new] + out[i + 1:]
+            got = _place_strikers(eleven, slots, roles_of, last_role_of)
+            if got:
+                options.append((got[1] + sum(y[3] for y in eleven), -i, got[0]))
+        if not options:
+            break
+        out = max(options)[2]
+    got = _place_strikers(out, slots, roles_of, last_role_of)
+    return got[0] if got else predicted
 
 
 def _drop_moved(minutes, last_team, opponent):

@@ -283,6 +283,41 @@ class MisfitTests(unittest.TestCase):
         self.assertNotIn(12, placed)
 
 
+class StrikerTests(unittest.TestCase):
+    """MC-0117: no right-back at striker because the strikers are out (Hume, Sunderland, 2026-12-24)."""
+    ROLES = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "RB", 6: "DM", 7: "DM", 8: "LW", 9: "AM",
+             10: "RW", 11: "RW", 12: "ST"}
+
+    def place(self, striker_chance):
+        chance = Counter({p: 0.9 for p in self.ROLES})
+        chance[10], chance[12] = 0.5, striker_chance
+        raw = lambda p, _: ((0.0, 1000.0), "GK" if p == 1 else pr.role_group(self.ROLES[p]), 0)
+        return {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1",
+                                                    lambda p: Counter({self.ROLES[p]: 3}), True)[2]}
+
+    def test_the_likeliest_striker_comes_in_for_the_least_needed_player(self):
+        placed = self.place(0.3)
+        self.assertEqual(placed[12], "ST")
+        self.assertNotIn(10, placed)                # the spare, less likely right winger
+        self.assertEqual((placed[8], placed[11]), ("LW", "RW"))
+        self.assertEqual(len(placed), 11)
+
+    def test_a_striker_with_almost_no_chance_changes_nothing(self):
+        placed = self.place(0.01)
+        self.assertNotIn(12, placed)
+        self.assertEqual(len(placed), 11)
+
+    def test_a_striker_already_picked_takes_the_slot(self):
+        roles = {**{p: Counter({r: 3}) for p, r in self.ROLES.items() if p < 11},
+                 11: Counter({"LW": 8, "ST": 1})}
+        roles[8] = Counter({"AM": 3})
+        predicted = [(p, "GK" if p == 1 else "X", 0.0, 0.9, slot) for p, slot in
+                     zip(roles, ("GK", "LB", "CB", "CB", "RB", "DM", "DM", "ST", "AM", "RW", "LW"))]
+        placed = {x[0]: x[4] for x in pr._with_striker(predicted, predicted, roles.get, None)}
+        self.assertEqual(placed[11], "ST")
+        self.assertEqual(set(placed), set(roles))
+
+
 class SlotFitTests(unittest.TestCase):
     """MC-0067: a midfielder covers full-back, not centre-back (Szoboszlai, Liverpool, 2026-12-17)."""
 

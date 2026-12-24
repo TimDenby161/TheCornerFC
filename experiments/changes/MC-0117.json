@@ -1,0 +1,30 @@
+{
+ "id": "MC-0117",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "Only a striker is predicted at striker",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "The striker slots of a predicted XI go only to players who have started at striker (or forwards with no recorded starting position), while the club has one with at least a 5% chance of starting. If the eleven hold too few, the likeliest striker comes in for the outfielder whose removal leaves the most chance and role fit, and the eleven are placed again.",
+  "why": "The owner, 2026-12-24: Sunderland's predicted XI had Hume, who has never started there, at striker while the club's two usual strikers were missing. Released at the owner's decision although MC-0115 failed its rule.",
+  "how": "player_ratings._with_striker in _pick_lineup (STRIKER_MIN_CHANCE 0.05), so the nightly and the match-day re-pick both use it. tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0115: in the 3% of elevens it changes, about 0.21 more players in the right role group and 0.06 fewer correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: right positions up, correct starters about the same, against the previous version's.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_striker",
+   "model_version": null
+  }
+ },
+ "events": []
+}
