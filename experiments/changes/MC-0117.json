@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "deployed",
+   "commit": "66501f870",
+   "note": "Reached main 2026-12-24; the next nightly run registers the new line-up model version and picks its predicted line-ups this way."
+  }
+ ]
 }

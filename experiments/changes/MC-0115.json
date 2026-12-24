@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner chose to release it although it failed its rule: more players in the right position (+0.21) and a real striker at striker are worth 0.055 fewer correct starters in the 3% of elevens it changes."
+  },
+  {
+   "date": "2026-12-24",
+   "type": "released",
+   "as": "MC-0117",
+   "note": "Released at its tested setting (swap_least) as MC-0117, on main 2026-12-24."
   }
  ]
 }
