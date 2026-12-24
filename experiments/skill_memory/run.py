@@ -87,12 +87,14 @@ def recipes(rows):
     norm = {}
     for k in {k for rec in pr.SKILLS.values() for k in rec}:
         v = np.array([m[k] for m in ms if m[k] is not None], float)
-        norm[k] = (v.mean(), v.std() or 1)
+        if len(v):
+            norm[k] = (v.mean(), v.std() or 1)
 
     def mixed(recipe):
         def f(s):
             m = pr.metrics(s)
-            return None if any(m[k] is None for k in recipe) else sum(w * (m[k] - norm[k][0]) / norm[k][1] for k, w in recipe.items())
+            known = [(k, w) for k, w in recipe.items() if m[k] is not None and k in norm]      # as skill_scores
+            return sum(w * (m[k] - norm[k][0]) / norm[k][1] for k, w in known) if known else None
         return f
     out = {k: (mixed(rec), tuple(g for g in pr.SKILL_MIX if pr.SKILL_MIX[g].get(k, 0) > 0)) for k, rec in pr.SKILLS.items()}
     out.update({k: ((lambda f: lambda s: f(pr.metrics(s)))(f), ("GK",)) for k, f in pr.KEEPER_SKILLS.items()})
@@ -104,6 +106,8 @@ def table(rows):
     for skill, (f, groups) in recipes(rows).items():
         got = [(r[0], f(r[2]), f(r[3]), f(r[4]), r[2]["minutes"], r[3]["minutes"]) for r in rows if r[1] in groups]
         a = np.array([g for g in got if None not in g], float)
+        if len(a) < 50:
+            continue
         z = (a[:, 1:3] - a[:, 1].mean()) / a[:, 1].std()
         m = a[:, 4:6]
         out[skill] = (a[:, 0].astype(int), (z * m + pr.MINUTES_PRIOR * pr.SHRINK_MINUTES) / (m + pr.SHRINK_MINUTES), a[:, 3])
@@ -115,7 +119,7 @@ def rho(a, b):
 
 
 def score(tables, skill):
-    return [float(np.mean([rho(t[skill][1][:, i], t[skill][2]) for t in tables])) for i in (0, 1)]
+    return [float(np.mean([rho(t[skill][1][:, i], t[skill][2]) for t in tables if skill in t])) for i in (0, 1)]
 
 
 def interval(tables, skill):
@@ -141,7 +145,7 @@ def main():
     out = {"generated_at": datetime.now(timezone.utc).isoformat(), "environment": env,
            "code_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
            "model_source_sha256": hashlib.sha256(Path(pr.__file__).read_bytes()).hexdigest(), "skills": {}}
-    for skill in dev[0]:
+    for skill in test[0]:
         d, t, ci = score(dev, skill), score(test, skill), interval(test, skill)
         out["skills"][skill] = {"rows": sum(len(x[skill][0]) for x in test), "development": d, "test": t, "delta": t[1] - t[0],
                                 "ci95": ci, "passes": bool(d[1] > d[0] and ci[0] > 0)}

@@ -57,3 +57,8 @@ side he plays for.
     python experiments/skill_memory/run.py     # results.json
 
 The lists' scores only: no rank reads them. No database, no API.
+
+Amendment, 2026-12-24, before any result: the first run stopped with an error and printed no figure,
+because no match before mid-2022 has expected goals. A recipe now leaves out a stat that is missing,
+as `skill_scores` does, and a skill is skipped at a date with under 50 players (goals prevented in
+July 2022).
