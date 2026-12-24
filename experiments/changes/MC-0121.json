@@ -1,0 +1,30 @@
+{
+ "id": "MC-0121",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "How far back each skill score should look",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Each skill score, and nine more qualities to be scored across all leagues, worked out over the last 100 appearances with older ones counting less, against the last 20.",
+  "why": "The owner (2026-12-24) wants players listed by every skill with the best in the world on top; MC-0116 found 20 games too few for finishing.",
+  "how": "experiments/skill_memory/run.py: at eight half-yearly dates, each arm's score against the same figure over each player's next 20 league appearances, skill by skill.",
+  "hypothesis": "Most skills are better guides to what a player does next with the longer memory.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "For each skill on its own: higher mean Spearman on the 2022-07 to 2024-01 dates, and on the 2024-07 to 2026-01 dates higher with the 95% player-bootstrap interval wholly above zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/skill_memory",
+   "model_version": null
+  }
+ },
+ "events": []
+}
