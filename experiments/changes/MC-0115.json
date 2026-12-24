@@ -1,0 +1,30 @@
+{
+ "id": "MC-0115",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "Only a striker is predicted at striker",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "When the predicted eleven hold nobody who has started at striker, the club's likeliest striker comes in, for the player in the striker slot or for the least needed outfielder, and the eleven are placed again.",
+  "why": "The owner, 2026-12-24: Sunderland's predicted XI had Hume, who has never started there, at striker while the club's two usual strikers were missing.",
+  "how": "experiments/lineup_striker/run.py: one read-only model run on production with the pick wrapped, every finished league team-match the rule changes scored against its team sheet.",
+  "hypothesis": "More of the predicted players are placed in the role group they then start in, with no fewer correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06; on 2024-07 onwards, over the team-matches it changes, more predicted players in the right role group with the 95% UTC-week bootstrap interval above zero, and mean correct starters no lower (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_striker",
+   "model_version": null
+  }
+ },
+ "events": []
+}
