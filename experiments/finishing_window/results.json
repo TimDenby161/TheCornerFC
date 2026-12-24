@@ -1,0 +1,89 @@
+{
+ "generated_at": "2026-12-24T11:52:21.922922+00:00",
+ "environment": "production",
+ "data_extracted_at": "2026-12-22 07:58:54.872349+00:00",
+ "input_sha256": "e49a2ac9af06517829a096d342e5ad86ed07e49cc17217f0b05889560cd46a65",
+ "code_sha256": "f9dbda4c16702f1f8603bd1f54a686c6229f5d71d644559f94ebf4cba8f435ea",
+ "model_source_sha256": "5ccb58735629bc7220a40cdab5ba4bc4549aefa5849fadbe59bc0e171bedc093",
+ "n": {
+  "development": 3888,
+  "test": 3173,
+  "test_players": 1452
+ },
+ "development": {
+  "last20": {
+   "spearman": 0.5931963496183029,
+   "top20_next_goals_per90": 0.6867042844718503
+  },
+  "last40": {
+   "spearman": 0.6248960079046527,
+   "top20_next_goals_per90": 0.7116951800618021
+  },
+  "last60": {
+   "spearman": 0.6359440042177646,
+   "top20_next_goals_per90": 0.7365501202385198
+  },
+  "half20": {
+   "spearman": 0.632614606438111,
+   "top20_next_goals_per90": 0.7382981128399492
+  },
+  "half30": {
+   "spearman": 0.6374631688305027,
+   "top20_next_goals_per90": 0.7265112325262877
+  }
+ },
+ "test": {
+  "last20": {
+   "spearman": 0.504995346311918,
+   "top20_next_goals_per90": 0.7369804329877363
+  },
+  "last40": {
+   "spearman": 0.5502732605647057,
+   "top20_next_goals_per90": 0.7241478961532568
+  },
+  "last60": {
+   "spearman": 0.5532442966410229,
+   "top20_next_goals_per90": 0.7141792755925245
+  },
+  "half20": {
+   "spearman": 0.5534881815110382,
+   "top20_next_goals_per90": 0.7256069445219657
+  },
+  "half30": {
+   "spearman": 0.5584529864152962,
+   "top20_next_goals_per90": 0.7324235035185532
+  }
+ },
+ "test_strikers": {
+  "last20": {
+   "spearman": 0.4189031634746205,
+   "top20_next_goals_per90": 0.715972902894228
+  },
+  "last40": {
+   "spearman": 0.4460735336371282,
+   "top20_next_goals_per90": 0.6960043320862561
+  },
+  "last60": {
+   "spearman": 0.43578174377445555,
+   "top20_next_goals_per90": 0.6912437563643001
+  },
+  "half20": {
+   "spearman": 0.44861270571767564,
+   "top20_next_goals_per90": 0.7053110203583243
+  },
+  "half30": {
+   "spearman": 0.44862518578920896,
+   "top20_next_goals_per90": 0.7189577141630115
+  }
+ },
+ "primary": {
+  "chosen_on_development": "half30",
+  "delta_spearman": 0.05345764010337817,
+  "ci95": [
+   0.03946090886798036,
+   0.06689842253537595
+  ],
+  "delta_top20_goals_per90": -0.004556929469183069,
+  "passes": false
+ }
+}
