@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "For the 15 skills that passed their rule; the other four keep the last 20 appearances."
+  },
+  {
+   "date": "2026-12-24",
+   "type": "released",
+   "as": "MC-0122",
+   "note": "Released as MC-0122, on main 2026-12-24."
   }
  ]
 }

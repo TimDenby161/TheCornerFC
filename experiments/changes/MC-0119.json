@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "deployed",
+   "commit": "4b409259d",
+   "note": "Reached main 2026-12-24; the next nightly run registers the new player model version and scores finishing this way."
+  }
+ ]
 }

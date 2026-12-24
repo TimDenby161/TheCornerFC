@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "deployed",
+   "commit": "1d8754a36",
+   "note": "Reached main 2026-12-24; the new skills have scores after the next nightly run."
+  }
+ ]
 }

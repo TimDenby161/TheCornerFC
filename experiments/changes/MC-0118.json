@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "Passed its rule; the owner asked for it."
+  },
+  {
+   "date": "2026-12-24",
+   "type": "released",
+   "as": "MC-0120",
+   "note": "Released as MC-0120, on main 2026-12-24."
   }
  ]
 }

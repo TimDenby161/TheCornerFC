@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "The owner chose to release it although it failed its rule: the order of attackers is clearly better and the top-20 gap is small."
+  },
+  {
+   "date": "2026-12-24",
+   "type": "released",
+   "as": "MC-0119",
+   "note": "Released as MC-0119, on main 2026-12-24."
   }
  ]
 }
