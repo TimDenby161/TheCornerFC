@@ -169,12 +169,22 @@ public class PlayerPageTests
         var html = await Skills(SkillRow);
         Assert.Contains("Skills · as a centre-back", html);
         // the heaviest in a centre-back's mix first, with his score and its share; the rest weigh nothing
-        Assert.Matches("<td title=\"How much he is on the ball: passes per 90, and pass accuracy\">Involvement</td>\\s*<td><span class=\"mc-progress\"><span class=\"mc-bar\"><span class=\"mc-fill sw-89\"></span></span><b>89</b></span></td>\\s*<td>30%</td>", html);
-        Assert.Matches("Ball-winning</td>\\s*<td>.*?<b>63</b></span></td>\\s*<td>23%</td>", html);
-        Assert.Matches("Finishing</td>\\s*<td>.*?<b>40</b></span></td>\\s*<td>–</td>", html);
+        Assert.Matches("<td title=\"How much he is on the ball: passes per 90, and pass accuracy\">Involvement</td>\\s*<td><span class=\"mc-progress\"><span class=\"mc-bar\"><span class=\"mc-fill sw-89\"></span></span><b>89</b></span></td>\\s*<td>–</td>\\s*<td>30%</td>", html);
+        Assert.Matches("Ball-winning</td>\\s*<td>.*?<b>63</b></span></td>\\s*<td>–</td>\\s*<td>23%</td>", html);
+        Assert.Matches("Finishing</td>\\s*<td>.*?<b>40</b></span></td>\\s*<td>–</td>\\s*<td>–</td>", html);
         Assert.True(html.IndexOf(">Involvement<", StringComparison.Ordinal) < html.IndexOf(">Finishing<", StringComparison.Ordinal));
         Assert.Contains("each skill counting by its share in a centre-back's mix", html);
         Assert.DoesNotContain("Skill scores are for subscribers", html);
+    }
+
+    [Fact]
+    public async Task The_skills_no_rank_uses_follow_with_his_place_in_the_world()
+    {
+        var html = await Skills(SkillRow.Replace("\"solidity\":81.2", "\"solidity\":81.2,\"tackling\":97.4,\"wp_tackling\":1204,\"wp_passing\":3"));
+        Assert.Matches("Tackling</td>\\s*<td>.*?<b>97</b></span></td>\\s*<td><a href=\"/players\\?sort=k_tackling\">1,204</a></td>\\s*<td>–</td>", html);
+        Assert.Contains("<a href=\"/players?sort=k_passing\">3</a>", html);
+        Assert.True(html.IndexOf(">Finishing<", StringComparison.Ordinal) < html.IndexOf(">Tackling<", StringComparison.Ordinal));
+        Assert.DoesNotContain(">Goal threat<", html);                                         // not scored at his position
     }
 
     [Fact]
@@ -182,7 +192,7 @@ public class PlayerPageTests
     {
         var html = await Skills(LockedRow);
         Assert.Contains("Skills · as a centre-back", html);
-        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
+        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
         Assert.DoesNotContain("mc-fill sw-", html);
         Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
         Assert.DoesNotContain("No skill scores yet", html);
@@ -197,7 +207,7 @@ public class PlayerPageTests
         Assert.Contains("<span class=\"val\">93</span><span class=\"lbl\">Ability</span>", html);
         Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
         Assert.DoesNotContain("No skill scores yet", html);
-        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
+        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
         Assert.DoesNotContain("No skill scores yet", html);
     }
 
@@ -207,9 +217,9 @@ public class PlayerPageTests
         const string keeper = """{"total":1,"rows":[[129033,"J. Gvardiol","G",92.6,50,39,"Croatia",24,[92.6,91.1,96.0],[],3,600,{"GK":92.6},[459,0,0],{"shot_stopping":88.2,"goals_prevented":61.0,"distribution":40.4}]]}""";
         var html = await Skills(keeper);
         Assert.Contains("Skills · as a goalkeeper", html);
-        Assert.Matches("Shot-stopping</td>\\s*<td>.*?<b>88</b></span></td>\\s*<td>50%</td>", html);
-        Assert.Matches("Goals prevented</td>\\s*<td>.*?<b>61</b></span></td>\\s*<td>–</td>", html);
-        Assert.Matches("Distribution</td>\\s*<td>.*?<b>40</b></span></td>\\s*<td>25%</td>", html);
+        Assert.Matches("Shot-stopping</td>\\s*<td>.*?<b>88</b></span></td>\\s*<td>–</td>\\s*<td>50%</td>", html);
+        Assert.Matches("Goals prevented</td>\\s*<td>.*?<b>61</b></span></td>\\s*<td>–</td>\\s*<td>–</td>", html);
+        Assert.Matches("Distribution</td>\\s*<td>.*?<b>40</b></span></td>\\s*<td>–</td>\\s*<td>25%</td>", html);
         Assert.DoesNotContain(">Finishing<", html);
         Assert.Contains("the defence in front of him counts too", html);
     }

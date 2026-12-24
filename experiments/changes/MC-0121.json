@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Spearman between the creating score and the same figure over the next 20 league appearances, 2024-07 to 2026-01 dates: 100-game memory against the last 20",
+   "metric": "other",
+   "delta": 0.0489,
+   "n": 8128,
+   "baseline": 0.6269,
+   "after": 0.6758,
+   "interval": [
+    0.0428,
+    0.0556
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Creating stands for the rest here; every skill was judged on its own and is in the results file. 15 of 19 pass. Passing, keeping the ball, keepers' distribution and goals prevented don't. Shot-stopping passes, but barely repeats either way (0.087 to 0.131).",
+   "source": "experiments/skill_memory/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-24",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "For the 15 skills that passed their rule; the other four keep the last 20 appearances."
+  }
+ ]
 }

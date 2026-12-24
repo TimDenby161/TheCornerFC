@@ -9,11 +9,18 @@ namespace TheCornerFC.Web.Site;
 // as his ranks are hidden.
 public static class PlayerSkills
 {
-    public sealed record Line(string Key, string Label, string Tip, int Weight, double? Score, int Bar);
+    public sealed record Line(string Key, string Label, string Tip, int Weight, double? Score, int Bar, int? World);
     public sealed record View(string Group, string GroupName, List<Line> Lines, bool Locked, bool Scored)
     {
         // "a centre-back", "an attacking mid"
         public string AGroup => $"{("aeiou".Contains(GroupName[0]) ? "an" : "a")} {GroupName}";
+    }
+
+    static Line LineOf((string Key, string Label, string Tip) s, int weight, Dictionary<string, double>? scores)
+    {
+        var score = Players.SkillScore(scores, s.Key);
+        return new(s.Key, s.Label, s.Tip, weight, score, score is { } sc ? Math.Clamp(Js.RoundInt(sc), 0, 100) : 0,
+            Players.SkillScore(scores, "wp_" + s.Key) is { } place ? (int)place : null);
     }
 
     // paywall: the database held back the paid fields for this visitor; skill scores are for
@@ -28,11 +35,7 @@ public static class PlayerSkills
             // keepers' own three (MC-0037), with the share of his rank where one counts: his rank
             // uses save % and pass accuracy, and goals conceded per 90 rather than goals prevented
             var keeper = Players.KeeperSkills.Select(k =>
-            {
-                double? score = scores is not null && scores.TryGetValue(k.Key, out var v) ? v : null;
-                var weight = k.Key switch { "shot_stopping" => 50, "distribution" => 25, _ => 0 };
-                return new Line(k.Key, k.Label, k.Tip, weight, score, score is { } sc ? Math.Clamp(Js.RoundInt(sc), 0, 100) : 0);
-            }).ToList();
+                LineOf(k, k.Key switch { "shot_stopping" => 50, "distribution" => 25, _ => 0 }, scores)).ToList();
             return new("GK", Names.GroupSingle.GetValueOrDefault("GK") ?? "goalkeeper", keeper, locked, keeper.Any(l => l.Score is not null));
         }
         if (group is null || site.SkillMix?.GetValueOrDefault(group) is not { Count: > 0 } mix) return null;
@@ -40,11 +43,9 @@ public static class PlayerSkills
         var lines = Players.Skills
             .Select(s => (s, w: mix.GetValueOrDefault(s.Key)))
             .OrderByDescending(x => x.w).ThenBy(x => Array.IndexOf(Players.Skills, x.s))
-            .Select(x =>
-            {
-                double? score = scores is not null && scores.TryGetValue(x.s.Key, out var v) ? v : null;
-                return new Line(x.s.Key, x.s.Label, x.s.Tip, Js.RoundInt(100 * x.w), score, score is { } sc ? Math.Clamp(Js.RoundInt(sc), 0, 100) : 0);
-            })
+            .Select(x => LineOf(x.s, Js.RoundInt(100 * x.w), scores))
+            // then the skills no rank uses, those he is scored on
+            .Concat(Players.ListSkills.Select(s => LineOf(s, 0, scores)).Where(l => l.Score is not null))
             .ToList();
         return new(group, Names.GroupSingle.GetValueOrDefault(group) ?? group, lines, locked, lines.Any(l => l.Score is not null));
     }

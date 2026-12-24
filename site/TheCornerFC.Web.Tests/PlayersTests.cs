@@ -202,6 +202,12 @@ public class PlayersTests
         Assert.Equal("k_passing", Ask(Choose(sort: "k_passing"))["p_sort"]);
         Assert.Equal("passing", Players.SkillOf("k_passing"));
         Assert.Null(Players.SkillOf("s2026"));
+        // one the database's list doesn't name goes through a reserved entry, as form does (MC-0122)
+        var tackling = Ask(Choose(sort: "k_tackling", positions: ["CB"]));
+        Assert.Equal("pos", tackling["p_sort"]);
+        Assert.Equal(new[] { "_k_tackling" }, (string[])tackling["p_groups"]!);
+        Assert.Equal("[\"CB\"]", Json(tackling["p_positions"]!));
+        Assert.Equal(Players.AllSkills.Select(s => s.Key).Order(), Players.SkillGroups.SelectMany(g => g.Keys).Order());   // every skill has a button
         // the page's skills are the model's (player_ratings.SKILLS, in the migration's sort list)
         var sql = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../db/migrations/20261021_player_skills.sql"));
         Assert.All(Players.Skills, s => Assert.Contains($"'k_{s.Key}'", sql));

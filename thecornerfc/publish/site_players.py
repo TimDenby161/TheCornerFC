@@ -292,7 +292,7 @@ def attach_profiles(site_rows, profiles):
         minutes = profile["recent_mins"] if profile else 0
         row["minutes"] = row["data"][index] = row["data_free"][index] = minutes
         if profile:
-            row["data"][-1] = {**(row["skills"] or {}), **profile}
+            row["data"][-1] = {**(row["data"][-1] or row["skills"] or {}), **profile}
 
 
 def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
@@ -547,6 +547,7 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
     Ability's change over 30 days} (_player_trends). Places are counted as the site counted them from the
     whole list: by Ability (this season's rank) among every listed player and within his
     league; a tie shares the higher place."""
+    from ..models.player_ratings import LIST_SKILLS
     from ..models.positions import GROUPS
     at = {name: i for i, name in enumerate(PLAYER_FIELDS)}
     ability = lambda r: r[at["seasons"]][0] if r[at["seasons"]] else None
@@ -571,6 +572,14 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
     strengths = [r[4] for r in rankings if r[4] is not None]
     club_places = _places(strengths)
     club_world = {r[0]: club_places[r[4]] for r in rankings if r[4] is not None}
+    # his place in the world in each skill ("wp_<skill>"), beside his score, for his page
+    by_skill = defaultdict(list)
+    for r in rows:
+        for skill, v in ((skills or {}).get(r[at["id"]]) or {}).items():
+            by_skill[skill].append(v)
+    skill_place = {skill: _places(v) for skill, v in by_skill.items()}
+    placed_skills = {p: {**scores, **{"wp_" + skill: skill_place[skill][v] for skill, v in scores.items()}}
+                     for p, scores in ((r[at["id"]], (skills or {}).get(r[at["id"]])) for r in rows) if scores}
     out = []
     for i, r in enumerate(rows):
         a, league, team = ability(r), r[at["league"]], r[at["team"]]
@@ -586,7 +595,7 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
         data = [*r, world[a] if placed else None,
                 league_place[league][a] if in_league else None, len(by_league[league]) if in_league else None,
                 club_place[league][r[at["rank"]]] if with_club else None, len(club_league[league]) if with_club else None, i,
-                (trends or {}).get(r[at["id"]]), None, (skills or {}).get(r[at["id"]])]
+                (trends or {}).get(r[at["id"]]), None, placed_skills.get(r[at["id"]])]
         out.append({
             "free": bool((placed and world[a] <= FREE_WORLD)
                          or (in_league and league_place[league][a] <= FREE_LEAGUE)
@@ -596,7 +605,10 @@ def site_player_rows(rows, rankings=(), skills=None, trends=None):
             "team_id": team, "league_id": league, "age": r[at["age"]], "nationality": r[at["nationality"]],
             "plays": plays, "ability": None if a is None else math.floor(a + 0.5),
             "club_world": club_world.get(team), "minutes": r[at["minutes"]],
-            "seasons": r[at["seasons"]], "future": r[at["future"]], "pos_ranks": r[at["position_ranks"]],
+            "seasons": r[at["seasons"]], "future": r[at["future"]],
+            # a skill the database's sort list doesn't name is sorted through a reserved key, as form is
+            "pos_ranks": {**(r[at["position_ranks"]] or {}), **{"_k_" + k: v for k, v in ((skills or {}).get(r[at["id"]]) or {}).items()
+                                                                if k in LIST_SKILLS}} or r[at["position_ranks"]],
             "ga": None if season is None else goals + assists + goals / 1000,
             "skills": (skills or {}).get(r[at["id"]]),
             "data": data,

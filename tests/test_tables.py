@@ -262,9 +262,15 @@ class PaidPlayersTests(unittest.TestCase):
                 "England", ["CM"], {"CM": 95 - i * 0.5}, [90.0], [900, 3, 2]] for i in range(120)]
         rows = export.site_player_rows(raw, (), {1: {"passing": 88.0}, 71: {"passing": 40.0}})
         at = export.SITE_PLAYER_FIELDS.index("skills")
-        self.assertEqual((rows[0]["skills"], rows[0]["data"][at]), ({"passing": 88.0}, {"passing": 88.0}))
-        self.assertEqual((rows[70]["data"][at], rows[70]["data_free"][at]), ({"passing": 40.0}, None))   # outside the free slice
+        self.assertEqual((rows[0]["skills"], rows[0]["data"][at]), ({"passing": 88.0}, {"passing": 88.0, "wp_passing": 1}))   # with his world place
+        self.assertEqual((rows[70]["data"][at], rows[70]["data_free"][at]), ({"passing": 40.0, "wp_passing": 2}, None))   # outside the free slice
         self.assertIsNone(rows[5]["skills"])
+        # a skill the database's sort list doesn't name is sorted through a reserved position rank (MC-0122)
+        rows = export.site_player_rows(raw, (), {1: {"passing": 88.0, "tackling": 97.5}})
+        self.assertEqual(rows[0]["pos_ranks"], {"CM": 95.0, "_k_tackling": 97.5})
+        self.assertEqual(rows[0]["data"][export.SITE_PLAYER_FIELDS.index("position_ranks")], {"CM": 95.0})
+        raw[3][export.PLAYER_FIELDS.index("position_ranks")] = {}
+        self.assertEqual(export.site_player_rows(raw, (), {1: {"tackling": 97.5}})[3]["pos_ranks"], {})   # the column takes no null
 
     def test_trend_sits_before_skills_and_is_paid(self):
         from thecornerfc.publish import export

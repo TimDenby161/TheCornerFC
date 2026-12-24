@@ -1,0 +1,30 @@
+{
+ "id": "MC-0122",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "Nine more skills to list players by, and a longer memory for most of them",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "Players can be listed by nine more skills that no rank uses: goal threat, keeping the ball, tackling, reading the game, blocking, hard to get past, discipline, lasting the match and attacking share. All skill scores but passing, keeping the ball, goals prevented and distribution read the last 100 league appearances as finishing does. Every rank is unchanged.",
+  "why": "The owner (2026-12-24) wants every skill to sort by and on the player page, the best in the world on top; MC-0121 found the longer memory a better guide for 15 of 19.",
+  "how": "player_ratings.LIST_SKILLS, RECIPES, memory_sums, WINDOW_SKILLS, skill_scores; site_players.site_player_rows; guide/player-ranks.md.",
+  "hypothesis": "As MC-0121: the lists change less from week to week and lead with players known for the skill.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run on this version each skill's list has scores and one player on top, and no rank has moved because of it.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/skill_memory",
+   "model_version": null
+  }
+ },
+ "events": []
+}

@@ -29,7 +29,7 @@ class LeagueOffsetTests(unittest.TestCase):
         self.assertEqual(pr.skill_league_offsets(units)[L2]["finishing"], 0.0)
 
     def test_a_skill_score_takes_off_his_leagues_offsets_by_minutes(self):
-        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
         base = dict.fromkeys(pr.SUMS, 0.0)
         base.update(minutes=1800, goals=10, shots_on=30, passes=900, passes_accurate=800, duels=200, duels_won=100,
                     dribbles=40, dribbles_won=20, tackles=30, interceptions=20, blocks=10, key_passes=30, assists=5)
@@ -47,7 +47,7 @@ class LeagueOffsetTests(unittest.TestCase):
     def test_the_level_pull_moves_scores_by_club_strength_from_the_reference_level(self):
         # MC-0033: two players with the same numbers, one at reference-league clubs of 1,000, one in
         # League Two at clubs of 800; a crowd at the reference level for the percentiles
-        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
         base = dict.fromkeys(pr.SUMS, 0.0)
         base.update(minutes=1800, goals=10, shots_on=30, passes=900, passes_accurate=800, duels=200, duels_won=100,
                     dribbles=40, dribbles_won=20, tackles=30, interceptions=20, blocks=10, key_passes=30, assists=5)
@@ -68,37 +68,53 @@ class LeagueOffsetTests(unittest.TestCase):
         self.assertEqual(pr.skill_scores(above, norms, level_pull=0.5)[1]["dribbling"],
                          pr.skill_scores(at, norms, level_pull=0.5)[1]["dribbling"])
 
-    def test_the_finishing_score_reads_more_games_and_the_newest_count_most(self):
-        # MC-0119: his last FINISHING_APPS appearances, each half as much FINISHING_HALF_LIFE later
+    def test_the_longer_memory_reads_more_games_and_the_newest_count_most(self):
+        # MC-0119, MC-0122: his last MEMORY_APPS appearances, each half as much MEMORY_HALF_LIFE later
         now = datetime(2026, 12, 20)
         game = lambda goals: {"minutes": 90, "goals": goals, "shots_on": 2, "pxg": 0.5, "club_mins": 90000.0, "passes": 40, ("lg", PL): 90}
         rows = [(now - timedelta(days=i), 1, game(1 if i < 30 else 0)) for i in range(150)]
         rows += [(now - timedelta(days=i), 2, game(0 if i < 30 else 1)) for i in range(60)]
-        rows += [(now - timedelta(days=pr.FINISHING_DAYS + 1), 3, game(1)), (now, 4, game(1))]
+        rows += [(now - timedelta(days=pr.MEMORY_DAYS + 1), 3, game(1)), (now, 4, game(1))]
         rows.sort(key=lambda r: r[0], reverse=True)
-        sums = pr.finishing_sums(iter(rows), {1, 2, 3})
+        sums = pr.memory_sums(iter(rows), {1, 2, 3})
         self.assertEqual(set(sums), {1, 2})                                 # too long ago, and not on the list
-        weights = [0.5 ** (i / pr.FINISHING_HALF_LIFE) for i in range(pr.FINISHING_APPS)]
+        weights = [0.5 ** (i / pr.MEMORY_HALF_LIFE) for i in range(pr.MEMORY_APPS)]
         self.assertAlmostEqual(sums[1]["minutes"], 90 * sum(weights))       # 100 appearances of his 150
         self.assertAlmostEqual(sums[1]["goals"], sum(weights[:30]))
         self.assertGreater(sums[1]["goals"], sums[2]["goals"])              # 30 goals each, his more recent
-        self.assertEqual(sums[1]["passes"], 0.0)                            # only what finishing reads
+        self.assertAlmostEqual(sums[1]["passes"], 40 * sum(weights))
 
-    def test_only_the_finishing_score_takes_the_longer_sums(self):
-        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+    def test_the_skills_the_longer_memory_did_not_help_keep_his_window(self):
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
         base = dict.fromkeys(pr.SUMS, 0.0)
         base.update(minutes=1800, passes=900, passes_accurate=800, duels=200, duels_won=100, dribbles=40, dribbles_won=20)
         players = {p: ({**base, "goals": p, "pxg": p, "shots_on": 2 * p, "key_passes": p}, "ST") for p in range(1, 41)}
         longer = {1: {**players[40][0], "minutes": 5400, "goals": 120, "pxg": 120, "shots_on": 240}}
-        plain, moved = pr.skill_scores(players, norms), pr.skill_scores(players, norms, finishing=longer)
+        plain, moved = pr.skill_scores(players, norms), pr.skill_scores(players, norms, memory=longer)
         self.assertGreater(moved[1]["finishing"], plain[1]["finishing"])
-        for skill in set(plain[1]) - {"finishing"}:
+        for skill in set(plain[1]) & set(pr.WINDOW_SKILLS):
             self.assertEqual(moved[1][skill], plain[1][skill])
+
+    def test_the_list_skills_are_scored_where_they_apply_and_no_rank_reads_them(self):
+        # MC-0122: the qualities SKILLS doesn't have, best first; none is in a position's mix
+        self.assertFalse(set(pr.LIST_SKILLS) & {s for mix in pr.SKILL_MIX.values() for s in mix})
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
+        base = dict.fromkeys(pr.SUMS, 0.0)
+        base.update(minutes=1800, passes=900, passes_accurate=800, duels=200, duels_won=100, dribbles=40, dribbles_won=20, starts=20)
+        players = {p: ({**base, "tackles": p, "fouls_committed": p, "full": p / 2, "pxg": p}, "CB") for p in range(1, 41)}
+        scores = pr.skill_scores(players, norms)
+        self.assertGreater(scores[40]["tackling"], scores[1]["tackling"])
+        self.assertGreater(scores[1]["discipline"], scores[40]["discipline"])      # fewer fouls is better
+        self.assertGreater(scores[40]["lasts"], scores[1]["lasts"])
+        self.assertNotIn("threat", scores[1])                                       # not a centre-back's
+        self.assertEqual(max(v["tackling"] for v in scores.values()), scores[40]["tackling"])
+        few = pr.skill_scores({**players, 1: ({**base, "starts": 7, "full": 7}, "CB")}, norms)
+        self.assertNotIn("lasts", few[1])                                           # too few starts to say
 
     def test_a_skill_is_scored_only_where_his_position_uses_it(self):
         # MC-0035: a centre-back has no finishing score and a winger no solidity, and each skill's
         # percentile is among the positions that use it
-        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
         base = dict.fromkeys(pr.SUMS, 0.0)
         base.update(minutes=1800, goals=2, shots_on=5, passes=1500, passes_accurate=1400, duels=200, duels_won=120,
                     dribbles=10, dribbles_won=5, tackles=40, interceptions=30, blocks=20, key_passes=5, assists=1, dribbled_past=5)
@@ -114,7 +130,7 @@ class LeagueOffsetTests(unittest.TestCase):
     def test_keepers_have_their_own_three_skills_against_other_keepers(self):
         # MC-0037: shot-stopping (save %), goals prevented (team xG conceded less goals conceded,
         # per 90) and distribution (pass accuracy); no outfield skill, and no keeper skill outfield
-        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.RECIPES.values() for k in r}}
         base = dict.fromkeys(pr.SUMS, 0.0)
         base.update(minutes=1800, passes=600, passes_accurate=480, xga=1.2 * 1800, xg_mins=1800)
         players = {p: ({**base, "saves": 40 + p, "goals_conceded": 20, "club_mins": 1000 * 1800, ("lg", PL): 1800}, "GK") for p in range(1, 30)}

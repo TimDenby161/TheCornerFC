@@ -207,7 +207,8 @@ STATS = ("minutes", "rating_mins", "rated_mins", "goals", "assists", "shots_on",
 # place so the appearance rows and STATS[3:] line up as before. dribbles = dribbles attempted
 # plus, from the opponent's xG in matches with xG: xga = opponent xG x his minutes, xg_mins = those minutes;
 # and pxg, his expected goals (player_xg)
-SUMS = STATS + ("xga", "xg_mins", "pxg")
+# starts and full (starts of 85+ minutes), for the skill lists (MC-0122)
+SUMS = STATS + ("xga", "xg_mins", "pxg", "starts", "full")
 
 # Finishing from expected goals (MC-0084, owner's decision 2026-12-21: match results from the
 # predicted XIs were better, log loss 1.00522 to 1.00457). The feed has no player xG, so a
@@ -266,6 +267,29 @@ SKILL_MIX = {
 }
 
 
+# Skills players are listed by but no rank uses (MC-0122, the owner's request 2026-12-24): recipe, and
+# the positions scored on it. The qualities of guide/player-qualities.md that SKILLS doesn't have,
+# compared across every league as SKILLS are
+OUTFIELD = ("CB", "FB", "WB", "DM", "CM", "AM", "W", "ST")
+LIST_SKILLS = {
+    "threat": ({"xg90": 1.0}, ("CM", "AM", "W", "ST")),
+    "security": ({"kept": 1.0}, OUTFIELD),
+    "tackling": ({"tackles": 1.0}, ("CB", "FB", "WB", "DM", "CM")),
+    "reading": ({"interceptions": 1.0}, ("CB", "FB", "WB", "DM", "CM")),
+    "blocking": ({"blocks": 1.0}, ("CB", "FB", "WB", "DM")),
+    "hard_to_pass": ({"dribbled_past": -1.0}, ("CB", "FB", "WB", "DM")),
+    "discipline": ({"fouls": -1.0}, ("CB", "FB", "WB", "DM", "CM")),
+    "lasts": ({"full_share": 1.0}, OUTFIELD),
+    "forward": ({"attacking": 1.0}, OUTFIELD),
+}
+RECIPES = {**SKILLS, **{skill: recipe for skill, (recipe, _) in LIST_SKILLS.items()}}
+
+
+def skills_scored(pos):
+    """The outfield skills a position is scored on: those in its mix, and its LIST_SKILLS."""
+    return [s for s in SKILLS if SKILL_MIX[pos].get(s, 0) > 0] + [s for s, (_, groups) in LIST_SKILLS.items() if pos in groups]
+
+
 def _skill_weights(mix):
     """A position's weight on each stat: its share of each skill times the skill's recipe."""
     out = defaultdict(float)
@@ -292,6 +316,10 @@ def metrics(s):
         return None
     p90 = lambda k: s[k] * 90 / m
     ratio = lambda a, b: s[a] / s[b] if s[b] else None
+    tries = s["passes"] + s.get("dribbles", 0)
+    lost = tries - s["passes_accurate"] - s["dribbles_won"]
+    front = s["shots_on"] + s["key_passes"] + s.get("dribbles", 0)
+    back = s["tackles"] + s["interceptions"] + s["blocks"]
     return {
         "goals": p90("goals"), "assists": p90("assists"), "shots_on": p90("shots_on"),
         "key_passes": p90("key_passes"), "dribbles_won": p90("dribbles_won"),
@@ -309,6 +337,12 @@ def metrics(s):
         # expected goals per 90 plus the part of his goals above them that repeats (MC-0084)
         "xg_fin": (s.get("pxg", 0.0) + (s["goals"] - s.get("pxg", 0.0)) * s["shots_on"]
                    / (s["shots_on"] + FINISHING_K)) * 90 / m,
+        # for LIST_SKILLS: chances he gets, passes and dribbles not lost, starts that go 85 minutes
+        # or more, and the attacking share of his actions
+        "xg90": s.get("pxg", 0.0) * 90 / m, "tackles": p90("tackles"), "interceptions": p90("interceptions"),
+        "fouls": p90("fouls_committed"), "kept": 1 - lost / tries if tries >= 100 and lost >= 0 else None,
+        "full_share": s["full"] / s["starts"] if s.get("starts", 0) >= 8 else None,
+        "attacking": front / (front + back) if front + back > 0 else None,
     }
 
 
@@ -386,6 +420,8 @@ def _row_stats(r):
     d = dict(zip(STATS[3:], (x or 0 for x in r["stats"])))
     d["minutes"] = r["minutes"]
     d["pxg"] = _row_xg(r["stats"])
+    d["starts"] = int(bool(r.get("started")))
+    d["full"] = int(d["starts"] and (r["minutes"] or 0) >= 85)
     if r.get("opp_xg") is not None:
         d["xga"] = r["opp_xg"] * r["minutes"]
         d["xg_mins"] = r["minutes"]
@@ -490,6 +526,9 @@ def _add_season(entry, row, rating=None):
     for k, v in zip(STATS[3:], row[11:]):
         sums[k] += v or 0
     sums["pxg"] = sums.get("pxg", 0.0) + _row_xg(row[11:])
+    if row[4]:
+        sums["starts"] = sums.get("starts", 0) + 1
+        sums["full"] = sums.get("full", 0) + (mins >= 85)
     if row[-1] is not None:              # opponent's xG in the match
         sums["xga"] += row[-1] * mins
         sums["xg_mins"] += mins
@@ -548,7 +587,7 @@ def _skill_norms(apps):
     rows = [m for entry in seasons.values() if entry["sums"]["minutes"] >= 900 and season_group(entry) in SKILL_MIX
             for m in [metrics(entry["sums"])] if m]
     out = {}
-    for k in {k for recipe in SKILLS.values() for k in recipe}:
+    for k in {k for recipe in RECIPES.values() for k in recipe}:
         vals = [r[k] for r in rows if r[k] is not None]
         mean = sum(vals) / len(vals) if vals else 0.0
         sd = math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals)) if vals else 0.0
@@ -559,9 +598,10 @@ def _skill_norms(apps):
 SKILL_SAMPLE_MINUTES = 900     # the players a skill score is a percentile among: listed outfield players with this many window minutes
 SKILL_UNIT_MINUTES = 900       # a player's season in one league counts towards the league offsets from this many minutes
 SKILL_OFFSET_MOVERS = 30       # a league's offset is shrunk towards 0 by n / (n + this), n its units of players seen in another league
-FINISHING_APPS = 100           # the finishing score reads his last this-many league appearances within
-FINISHING_DAYS = 1100          # this many days, each counting half as much as one FINISHING_HALF_LIFE appearances
-FINISHING_HALF_LIFE = 30       # later (MC-0119, the owner's decision, from MC-0116); the other skills read his window
+MEMORY_APPS = 100              # a skill score reads his last this-many league appearances within this many days,
+MEMORY_DAYS = 1100             # each counting half as much as one MEMORY_HALF_LIFE appearances later (finishing: MC-0119,
+MEMORY_HALF_LIFE = 30          # from MC-0116; the rest: MC-0122, from MC-0121), ...
+WINDOW_SKILLS = ("passing", "security", "goals_prevented", "distribution")   # ... but these, no better for it, read his window
 SKILL_LEVEL_PULL = 0.75        # skill z moved down by this per 100 points of club strength below the reference level (MC-0033: the owner's judgement)
 
 
@@ -589,7 +629,7 @@ def skill_reference_level(players):
 def _skill_z(m, norms, skill):
     """A skill's recipe over metrics m, per 90, against the skill norms (no pull towards the prior),
     or None if none of its stats is known."""
-    known = [(k, w) for k, w in SKILLS[skill].items() if m[k] is not None]
+    known = [(k, w) for k, w in RECIPES[skill].items() if m[k] is not None]
     return sum(w * (m[k] - norms[k][0]) / norms[k][1] for k, w in known) if known else None
 
 
@@ -605,7 +645,7 @@ def skill_units(apps, norms):
             continue
         m = metrics(entry["sums"])
         if m:
-            z = {skill: v for skill in SKILLS for v in [_skill_z(m, norms, skill)] if v is not None}
+            z = {skill: v for skill in RECIPES for v in [_skill_z(m, norms, skill)] if v is not None}
             out.append((player, season, league, entry["sums"]["minutes"], z))
     return out
 
@@ -621,7 +661,7 @@ def skill_league_offsets(units):
         leagues_of[player].add(league)
     movers = Counter(league for player, _, league, _, _ in units if len(leagues_of[player]) > 1)
     out = defaultdict(dict)
-    for skill in SKILLS:
+    for skill in RECIPES:
         rows = [(player, league, z[skill]) for player, _, league, _, z in units if skill in z]
         if not rows:
             continue
@@ -656,17 +696,17 @@ KEEPER_SKILLS = {
 }
 
 
-def _keeper_skills(players, pull, reference):
+def _keeper_skills(players, pull, reference, memory=None):
     """{keeper: {skill: raw score}} with the window minutes: each KEEPER_SKILLS figure standardised
     against the keepers with SKILL_SAMPLE_MINUTES or more, moved down by the one-way level pull as
-    the outfield skills are, then pulled towards MINUTES_PRIOR with few minutes."""
-    figures = {}
+    the outfield skills are, then pulled towards MINUTES_PRIOR with few minutes. memory: as skill_scores."""
+    figures, read = {}, {}
     for player, (sums, pos) in players.items():
         if pos != "GK" or not sums.get("minutes"):
             continue
-        m = metrics(sums)
-        if m:
-            figures[player] = (sums, {skill: v for skill, f in KEEPER_SKILLS.items() for v in [f(m)] if v is not None})
+        read[player] = {skill: sums if skill in WINDOW_SKILLS else (memory or {}).get(player, sums) for skill in KEEPER_SKILLS}
+        figures[player] = (sums, {skill: v for skill, f in KEEPER_SKILLS.items() for v in [f(metrics(read[player][skill]))]
+                                  if v is not None})
     norms = {}
     for skill in KEEPER_SKILLS:
         vals = [f[skill] for sums, f in figures.values() if skill in f and sums["minutes"] >= SKILL_SAMPLE_MINUTES]
@@ -675,45 +715,48 @@ def _keeper_skills(players, pull, reference):
             norms[skill] = (mean, math.sqrt(sum((v - mean) ** 2 for v in vals) / len(vals)) or 1)
     out = {}
     for player, (sums, f) in figures.items():
-        minutes, club = sums["minutes"], _club_level(sums)
-        lift = pull * min(club - reference, 0.0) / 100 if reference is not None and club is not None else 0.0
-        out[player] = (minutes, {skill: (((v - norms[skill][0]) / norms[skill][1] + lift) * minutes + MINUTES_PRIOR * SHRINK_MINUTES)
-                                 / (minutes + SHRINK_MINUTES) for skill, v in f.items() if skill in norms})
+        scores = {}
+        for skill, v in f.items():
+            if skill in norms:
+                minutes, club = read[player][skill]["minutes"], _club_level(read[player][skill])
+                lift = pull * min(club - reference, 0.0) / 100 if reference is not None and club is not None else 0.0
+                scores[skill] = ((((v - norms[skill][0]) / norms[skill][1] + lift) * minutes + MINUTES_PRIOR * SHRINK_MINUTES)
+                                 / (minutes + SHRINK_MINUTES))
+        out[player] = (sums["minutes"], scores)
     return out
 
 
-def finishing_sums(appearances, listed):
-    """{player: sums} for the finishing score (MC-0119): the listed players' minutes, goals, shots on
-    target, expected goals, club strength and league minutes over their last FINISHING_APPS
-    appearances within FINISHING_DAYS of the newest, weighted 0.5 ^ (appearances since / FINISHING_HALF_LIFE).
+def memory_sums(appearances, listed):
+    """{player: sums} for the skill scores (MC-0119, MC-0122): the listed players' stats, club strength
+    and league minutes over their last MEMORY_APPS appearances within MEMORY_DAYS of the newest,
+    weighted 0.5 ^ (appearances since / MEMORY_HALF_LIFE).
     appearances: (kickoff, player, _row_stats dict with club_mins and ("lg", league)), newest first."""
     out, seen, oldest = {}, Counter(), None
     for kickoff, player, stats in appearances:
-        oldest = oldest or kickoff - timedelta(days=FINISHING_DAYS)
+        oldest = oldest or kickoff - timedelta(days=MEMORY_DAYS)
         if kickoff < oldest:
             break
-        if player not in listed or not stats["minutes"] or seen[player] >= FINISHING_APPS:
+        if player not in listed or not stats["minutes"] or seen[player] >= MEMORY_APPS:
             continue
         sums = out.setdefault(player, dict.fromkeys(SUMS + ("club_mins",), 0.0))
-        w = 0.5 ** (seen[player] / FINISHING_HALF_LIFE)
+        w = 0.5 ** (seen[player] / MEMORY_HALF_LIFE)
         seen[player] += 1
         for k, v in stats.items():
-            if k in ("minutes", "goals", "shots_on", "pxg", "club_mins") or isinstance(k, tuple):
-                sums[k] = sums.get(k, 0.0) + w * v
+            sums[k] = sums.get(k, 0.0) + w * v
     return out
 
 
-def skill_scores(players, norms, offsets=None, level_pull=None, finishing=None):
+def skill_scores(players, norms, offsets=None, level_pull=None, memory=None):
     """{player: {skill: 0-100}} for players {player: (window sums, role group)}: each skill's
     recipe over his rating window, per 90, against every outfield regular (norms, _skill_norms),
     less his leagues' offsets (skill_league_offsets, weighted by his window minutes in each:
     MC-0031), moved down by level_pull (SKILL_LEVEL_PULL unless given) per 100 points his club
     strength sits below the reference level (skill_reference_level: MC-0033), pulled towards MINUTES_PRIOR with few minutes as a position score is, then as a
     percentile among the listed outfield players with SKILL_SAMPLE_MINUTES or more. Only the skills
-    his position's mix uses are scored, each against the players of positions that use it (MC-0035):
+    his position is scored on (skills_scored), each against the players of positions that use it (MC-0035):
     a centre-back has no finishing score, a winger no solidity. Keepers have their own three
-    (KEEPER_SKILLS, MC-0037), against other keepers. finishing: {player: sums} to score finishing on
-    instead of his window (finishing_sums, MC-0119). For the lists on the site: nothing in the
+    (KEEPER_SKILLS, MC-0037), against other keepers. memory: {player: sums} to score every
+    skill but WINDOW_SKILLS on instead of his window (memory_sums). For the lists on the site: nothing in the
     ranks reads them."""
     raw = {}
     pull = SKILL_LEVEL_PULL if level_pull is None else level_pull
@@ -727,20 +770,21 @@ def skill_scores(players, norms, offsets=None, level_pull=None, finishing=None):
         played = {k[1]: v for k, v in sums.items() if isinstance(k, tuple) and k[0] == "lg" and v > 0}
         total = sum(played.values())
         level = sum(v * (offsets or {}).get(lg, {}).get(skill, 0.0) for lg, v in played.items()) / total if total else 0.0
-        z = sum(w * (m[k] - norms[k][0]) / norms[k][1] for k, w in SKILLS[skill].items() if m[k] is not None)
+        z = sum(w * (m[k] - norms[k][0]) / norms[k][1] for k, w in RECIPES[skill].items() if m[k] is not None)
         return ((z - level + lift) * minutes + MINUTES_PRIOR * SHRINK_MINUTES) / (minutes + SHRINK_MINUTES)
 
     for player, (sums, pos) in players.items():
         if pos not in SKILL_MIX or not metrics(sums):
             continue
-        longer = (finishing or {}).get(player, sums)
-        raw[player] = (sums["minutes"], {skill: score(longer if skill == "finishing" else sums, skill)
-                                         for skill in SKILLS if SKILL_MIX[pos].get(skill, 0) > 0})
-    raw.update(_keeper_skills(players, pull, reference))
+        longer = (memory or {}).get(player, sums)
+        read = {skill: sums if skill in WINDOW_SKILLS else longer for skill in skills_scored(pos)}
+        raw[player] = (sums["minutes"], {skill: score(s, skill) for skill, s in read.items()
+                                         if any(metrics(s)[k] is not None for k in RECIPES[skill])})
+    raw.update(_keeper_skills(players, pull, reference, memory))
     sample = {skill: sorted(v[skill] for mins, v in raw.values() if mins >= SKILL_SAMPLE_MINUTES and skill in v)
-              for skill in (*SKILLS, *KEEPER_SKILLS)}
+              for skill in (*RECIPES, *KEEPER_SKILLS)}
     pct = lambda ref, x: 100 * bisect.bisect_left(ref, x) / len(ref) if ref else None
-    return {player: {skill: round(pct(sample[skill], x), 1) for skill, x in v.items() if sample[skill]}
+    return {player: {skill: round(pct(sample[skill], x), 3) for skill, x in v.items() if sample[skill]}
             for player, (_, v) in raw.items()}
 
 
@@ -2245,7 +2289,7 @@ def compute_player_ratings(conn):
                     yield kickoff, a["player"], {**_row_stats(a), "minutes": minutes, ("lg", fixture_league.get(fid)): minutes,
                                                  "club_mins": team_rank.get((fid, a["team"]), tr_mean) * minutes}
     skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets,
-                          finishing=finishing_sums(newest_first(), listed))
+                          memory=memory_sums(newest_first(), listed))
     current, components = [], {}
     for player, (s, pos, minutes) in listed.items():     # retired players are off the list
         current.append((player, now_rank.get(player, to_rank(s, pos)), windows[player].label(), int(minutes)))

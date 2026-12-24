@@ -120,7 +120,7 @@ public static partial class Players
     // "k_<skill>", and the column shows each player's 0 to 100 score in it
     public static readonly (string Key, string Label, string Tip)[] Skills =
     [
-        ("finishing", "Finishing", "Expected goals per 90, plus goals above them that repeat, over his last 100 league games with the newest counting most"),
+        ("finishing", "Finishing", "Expected goals per 90, plus goals above them that repeat"),
         ("creating", "Creating", "Key passes and assists per 90"),
         ("passing", "Involvement", "How much he is on the ball: passes per 90, and pass accuracy"),
         ("dribbling", "Dribbling", "Dribbles won per 90, less the ones lost"),
@@ -135,7 +135,34 @@ public static partial class Players
         ("goals_prevented", "Goals prevented", "Keepers: his team's xG conceded less the goals he let in, per 90 (the data has no post-shot xG, so the defence in front of him counts too)"),
         ("distribution", "Distribution", "Keepers: pass accuracy"),
     ];
-    public static readonly (string Key, string Label, string Tip)[] AllSkills = [.. Skills, .. KeeperSkills];
+    // skills no rank uses (player_ratings.LIST_SKILLS, MC-0122): the database sorts by them through a
+    // reserved entry of a player's position ranks, "_k_<skill>", as it does by form
+    public static readonly (string Key, string Label, string Tip)[] ListSkills =
+    [
+        ("threat", "Goal threat", "The chances he gets: expected goals per 90"),
+        ("security", "Keeping the ball", "How rarely a pass or dribble of his loses the ball"),
+        ("tackling", "Tackling", "Tackles per 90"),
+        ("reading", "Reading the game", "Interceptions per 90"),
+        ("blocking", "Blocking", "Shots and passes blocked per 90"),
+        ("hard_to_pass", "Hard to get past", "Times dribbled past per 90 (fewer is better)"),
+        ("discipline", "Discipline", "Fouls per 90 (fewer is better)"),
+        ("lasts", "Lasting the match", "Share of his starts that go 85 minutes or more"),
+        ("forward", "Attacking share", "How much of what he does is attacking: shots, key passes and dribbles against tackles, interceptions and blocks. A style, not a strength"),
+    ];
+    public static readonly (string Key, string Label, string Tip)[] AllSkills = [.. Skills, .. ListSkills, .. KeeperSkills];
+    // the picker's groups
+    public static readonly (string Name, string[] Keys)[] SkillGroups =
+    [
+        ("Attacking", ["finishing", "threat", "creating", "dribbling"]),
+        ("On the ball", ["passing", "security"]),
+        ("Defending", ["ball_winning", "tackling", "reading", "blocking", "duels", "hard_to_pass", "solidity", "discipline"]),
+        ("Style and stamina", ["forward", "lasts"]),
+        ("Goalkeeping", ["shot_stopping", "goals_prevented", "distribution"]),
+    ];
+    // the games a score reads (player_ratings.WINDOW_SKILLS, MC-0121)
+    public static string SkillGames(string key) => key is "passing" or "security" or "goals_prevented" or "distribution"
+        ? "over his last 20 appearances" : "over his last 100 league appearances, the newest counting most";
+    static bool IsListSkill(string sort) => ListSkills.Any(s => "k_" + s.Key == sort);
     public static string? SkillOf(string sort) => sort.StartsWith("k_", StringComparison.Ordinal) && AllSkills.Any(s => "k_" + s.Key == sort) ? sort[2..] : null;
 
     public static string SortKey(string? asked, int[] seasons, int[] future, bool open, List<string> groups, bool hasForm = false)
@@ -152,7 +179,7 @@ public static partial class Players
     }
     // the same for the database: seasons and projected seasons by their place, newest first
     static string SortParam(string key, int[] seasons, int[] future) =>
-        key is "form" or "gain" ? "pos" : key is "age" or "ga" or "pos" || SkillOf(key) is not null ? key
+        key is "form" or "gain" || IsListSkill(key) ? "pos" : key is "age" or "ga" or "pos" || SkillOf(key) is not null ? key
         : key[0] == 'f' ? $"f{Array.IndexOf(future, int.Parse(key[1..]))}" : $"s{Array.IndexOf(seasons, int.Parse(key[1..]))}";
 
     // ---- The page's choices, as its address has them
@@ -258,7 +285,7 @@ public static partial class Players
         if (ex.Count > 0) p["p_not_leagues"] = ex;
         p["p_sort"] = SortParam(ch.Sort, site.PlayerSeasons!, site.PlayerFutureSeasons ?? []);
         // Reserved index entries are separate from the visible position ratings.
-        if (ch.Sort is "form" or "gain") p["p_groups"] = new[] { "_" + ch.Sort };
+        if (ch.Sort is "form" or "gain" || IsListSkill(ch.Sort)) p["p_groups"] = new[] { "_" + ch.Sort };
         if (ch.Sort == "pos") p["p_groups"] = SelectedGroups(ch.Positions);
         return p;
     }

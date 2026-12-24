@@ -180,11 +180,12 @@
     <div class="club-section pl-block" id="pl-skills">
         <div class="modal-section">Skills · as @sk.AGroup</div>
         <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows pl-skills">
-            <thead><tr><th>Skill</th><th>Adjusted percentile</th><th>Role weight</th></tr></thead>
+            <thead><tr><th>Skill</th><th>Adjusted percentile</th><th title="His place among every listed player scored on it">World</th><th>Role weight</th></tr></thead>
             <tbody>@foreach (var l in sk.Lines)
             {
                 <tr><td title="@l.Tip">@l.Label</td>
                     <td>@if (l.Score is { } sc){<span class="mc-progress"><span class="mc-bar"><span class="mc-fill sw-@l.Bar"></span></span><b>@Js.ToFixed(sc, 0)</b></span>}else{<text>–</text>}</td>
+                    <td>@if (l.World is { } place){<a href="/players?sort=k_@l.Key">@place.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</a>}else{<text>–</text>}</td>
                     <td>@(l.Weight > 0 ? $"{l.Weight}%" : "–")</td></tr>
             }</tbody></table></div>
         @if (!sk.Locked && !sk.Scored)
@@ -194,7 +195,7 @@
         <p class="page-note">Ability estimates his current level from club strength, age, playing time and performances over multiple seasons. The recent skill percentiles above are separate comparisons. They do not add up to Ability.</p>
         @if (sk.Group == "GK")
         {
-            <p class="page-note">The keeper model weights save percentage at 50%, pass completion at 25% and goals conceded per 90 at 25%. Goals prevented compares team xG conceded with goals allowed. There is no post-shot xG, so the defence in front of him counts too.</p>
+            <p class="page-note">The keeper model weights save percentage at 50%, pass completion at 25% and goals conceded per 90 at 25%. Goals prevented compares team xG conceded with goals allowed. There is no post-shot xG, so the defence in front of him counts too. Shot-stopping and goals prevented barely repeat from one spell to the next: read them as how he has done, not how good he is.</p>
         }
         else
         {

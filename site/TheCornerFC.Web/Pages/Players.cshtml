@@ -120,12 +120,15 @@
                         @foreach (var (k, v) in Model.Choices("sort")) { <input type="hidden" name="@k" value="@v" /> }
                         <div class="pos-head"><span>Sort by skill</span>
                             @if (Players.SkillOf(Model.Ch.Sort) is not null){<button type="submit" name="sort" value="" class="pos-clear">Clear</button>}</div>
-                        <div class="skill-picks">
-                            @foreach (var s in Players.AllSkills)
+                        @foreach (var (name, keys) in Players.SkillGroups)
+                        {
+                        <div class="skill-picks" role="group" aria-label="@name"><span class="skill-kind">@name</span>
+                            @foreach (var s in keys.Select(k => Players.AllSkills.First(x => x.Key == k)))
                             {
                                 <button type="submit" name="sort" value="k_@s.Key" class="skill-pick" aria-pressed="@(Model.Ch.Sort == "k_" + s.Key ? "true" : "false")" title="@s.Tip">@s.Label</button>
                             }
                         </div>
+                        }
                     </form>
                 </div>
                 <div id="who-filter" data-island="who-picker">@Props(whoProps)
@@ -220,7 +223,7 @@
                             }
                             @if (Players.SkillOf(Model.Ch.Sort) is { } sk && Players.AllSkills.First(s => s.Key == sk) is var skill)
                             {
-                                SortTh(Model.Ch.Sort, "col-skill", $"{skill.Label}, 0 to 100: {skill.Tip}, over his last 20 appearances, as a percentile among the regulars of the positions that use it (50 is average), allowing for his league and level. Players with few minutes are marked down; players whose position doesn't use it come last.", skill.Label);
+                                SortTh(Model.Ch.Sort, "col-skill", $"{skill.Label}, 0 to 100: {skill.Tip}, {Players.SkillGames(skill.Key)}, as a percentile among the regulars of the positions that use it (50 is average), allowing for his league and level. Players with few minutes are marked down; players whose position doesn't use it come last.", skill.Label);
                             }
                             @for (var i = shown - 1; i >= 0; i--)
                             {
