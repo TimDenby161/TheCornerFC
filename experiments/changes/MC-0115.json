@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Predicted players who started in the role group they were placed in, per team-match the rule changes, 2024-07 onwards (722 of 24,007 team-matches): swap_least (chosen on 2023-07 to 2024-06) against production",
+   "metric": "other",
+   "delta": 0.2078,
+   "n": 722,
+   "baseline": 6.2978,
+   "after": 6.5055,
+   "interval": [
+    0.1399,
+    0.2728
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its rule: +0.21 players in the right role group (interval above zero), but 0.055 fewer correct starters (8.475 to 8.420, interval -0.093 to -0.020), where the rule asked for no fewer. The player placed at striker started there 34% of the time against 20%. Nothing is released.",
+   "source": "experiments/lineup_striker/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
