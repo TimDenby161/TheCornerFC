@@ -2,7 +2,7 @@ import type { Plan, Player } from './plan.ts';
 
 export type Member = {
 	estimate?: string; locked?: boolean; order?: number; cover?: string[]; starts?: number; games?: number;
-	id: number; name: string; position?: string; age?: number; born?: number | null; flag?: string | null; ability?: number | null;
+	id: number; name: string; position?: string; age?: number; born?: [number, number] | null; flag?: string | null; ability?: number | null;
 	minutes?: number | null; goals?: number | null; assists?: number | null;
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
 	future?: (number | null)[]; target?: boolean; retained?: 'Renew' | 'Buy'; from?: string;

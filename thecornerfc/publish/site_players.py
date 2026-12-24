@@ -751,17 +751,28 @@ BORN_MAX_AGE = 23        # nobody older can be an under-21 this season or in one
 
 
 def export_birth_years(conn, players, out_dir):
-    """.export/born.json: {"years": {player: birth year}} for listed players of BORN_MAX_AGE or
-    under. The leagues' squad lists leave out under-21s by birth date (born on or after 1 January,
+    """.export/born.json: {"years": {player: birth year}, "between": {player: [earliest, latest]}}.
+    years: listed players of BORN_MAX_AGE or under. between: the two years a listed player without a
+    usable birth date can have been born in, from the age on his club's squad list (team_squads). The leagues' squad lists leave out under-21s by birth date (born on or after 1 January,
     21 years before the season starts), which an age can't settle once the new year has begun: the
     Club Planner counts with these. The year only, never the date, and no page shows it."""
     years = dict(conn.execute(
         """select player_id, extract(year from birth_date)::int from players
            where player_id = any(%s) and extract(year from age(birth_date)) between 14 and %s
            order by player_id""", [list(players), BORN_MAX_AGE]))
+    between = {}
+    if conn.execute("""select 1 from information_schema.columns where table_schema = 'public'
+                       and table_name = 'team_squads' and column_name = 'age'""").fetchone():
+        between = {p: [y - 1, y] for p, y in conn.execute(
+            """select distinct on (s.player_id) s.player_id, extract(year from s.fetched_at)::int - s.age
+               from team_squads s join players p using (player_id)
+               where s.player_id = any(%s) and s.age is not null
+                 and (p.birth_date is null or extract(year from age(p.birth_date)) not between 14 and 50)
+               order by s.player_id, s.fetched_at desc""", [list(players)])}
     (out_dir / "born.json").write_text(
-        json.dumps({"years": {str(p): y for p, y in years.items()}}, separators=(",", ":")), encoding="utf-8")
-    log.info("Exported %d birth years", len(years))
+        json.dumps({"years": {str(p): y for p, y in years.items()},
+                    "between": {str(p): y for p, y in between.items()}}, separators=(",", ":")), encoding="utf-8")
+    log.info("Exported %d birth years, and %d from squad-list ages", len(years), len(between))
 
 
 def _club_positions(player_team, positions):

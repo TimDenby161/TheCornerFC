@@ -31,7 +31,7 @@ public static class ClubPlans
     public static string? FlagCode(string? nat) => nat is { Length: > 0 }
         ? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(nat)) ?? Names.FlagCodes.GetValueOrDefault(nat) : null;
 
-    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null, int? born = null)
+    public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null, int[]? born = null)
     {
         var ability = Assess(p);
         var deal = Pages.ClubTabs.PlannerModel.Reported(p.Id);

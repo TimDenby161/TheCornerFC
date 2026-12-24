@@ -23,6 +23,9 @@ export const RULES: Record<number, Rules> = {
 		loansNote: 'At least 8 of the 22 homegrown. Five loanees at most in a matchday squad.' },
 };
 
+// "+ 4 age unknown", beside the count
+export const ageUnknown = ({ unknown }: { unknown: number }) => unknown ? `+ ${unknown} age unknown` : '';
+
 // "4 keepers and 5 under-21s not counted"
 export function notListed({ keepers, young }: { keepers: number; young: number }) {
 	const parts = [keepers && `${keepers} keeper${keepers === 1 ? '' : 's'}`, young && `${young} under-21${young === 1 ? '' : 's'}`].filter(Boolean);
@@ -32,21 +35,29 @@ export function notListed({ keepers, young }: { keepers: number; young: number }
 export const rulesFor = (league?: number | null): Rules =>
 	(league != null && RULES[league]) || { name: 'This league', loansMax: 6, loansNote: fifa };
 
-type Counted = { age?: number; born?: number | null; loan?: string; position?: string };
+type Counted = { age?: number; born?: [number, number] | null; loan?: string; position?: string };
 
 // By birth year where the site has it (players of 23 or under), else by age, which is a year out for
-// some players between January and July. Neither known: he is counted as a senior player.
-const under21 = (p: Counted, season: number) => p.born != null ? p.born >= season - 21 : p.age != null && p.age <= 21;
+// some players between January and July. `born` is the earliest and latest year possible: they differ
+// for a player known only by the age on his club's squad list. Undefined where it can't be told.
+function under21(p: Counted, season: number): boolean | undefined {
+	if (!p.born) return p.age == null ? undefined : p.age <= 21;
+	const [earliest, latest] = p.born, cutoff = season - 21;
+	return earliest >= cutoff ? true : latest < cutoff ? false : undefined;
+}
 
 // Who fills the squad list and how many loanees, for one season's squad; and who needn't be on it:
 // goalkeepers where the league leaves them off, then under-21s (a young goalkeeper counts once).
+// `unknown`: players who may or may not need a place, as their age isn't known. They are in neither
+// count, so a list is over only when the players known to be on it are too many.
 export function registration(squad: Counted[], rules: Rules, season: number) {
 	const loans = squad.filter(p => p.loan).length;
 	const keepers = rules.keepersFree ? squad.filter(p => p.position === 'GK').length : 0;
-	const young = squad.filter(p => !(rules.keepersFree && p.position === 'GK')
-		&& under21(p, season) && !(rules.loansCount && p.loan)).length;
-	const listed = squad.length - keepers - young;
-	return { listed, keepers, young, loans, listOver: rules.listMax != null && listed > rules.listMax, loansOver: rules.loansMax != null && loans > rules.loansMax };
+	const rest = squad.filter(p => !(rules.keepersFree && p.position === 'GK') && !(rules.loansCount && p.loan));
+	const young = rest.filter(p => under21(p, season)).length;
+	const unknown = rest.filter(p => under21(p, season) === undefined).length;
+	const listed = squad.length - keepers - young - unknown;
+	return { listed, keepers, young, unknown, loans, listOver: rules.listMax != null && listed > rules.listMax, loansOver: rules.loansMax != null && loans > rules.loansMax };
 }
 
 type Paid = { wage?: number; loan?: string };

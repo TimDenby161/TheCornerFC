@@ -108,7 +108,7 @@ public class ClubOverviewTests
         Assert.Contains("\"ability\":62.4", html);
         Assert.Contains("\"cover\":[\"LW\"]", html);
         Assert.Contains("\"starts\":1,\"games\":2", html);
-        Assert.Contains("\"born\":2005", html);                   // for the squad list's under-21s
+        Assert.Contains("\"born\":[2005,2005]", html);                   // for the squad list's under-21s
         Assert.DoesNotContain("300,000", html);
         Assert.Contains("No verified contract dates", html);
         // planning is for subscribers: a visitor without one is sent back to the squad

@@ -664,8 +664,12 @@ def _current_player_league_teams(conn):
 def sync_squads(api, conn):
     """Current squad of every club in this season's per-match player leagues (/players/squads,
     one call per club) into team_squads, replacing each club's list: the club a player is shown
-    at, and the players listed even with few minutes (a new signing)."""
+    at, and the players listed even with few minutes (a new signing). With each player's age, which
+    the list has for some players without a birth date (export_birth_years)."""
     teams = _current_player_league_teams(conn)
+    # (the column waits for db/migrations/20261224_squad_ages.sql)
+    ages_kept = conn.execute("""select 1 from information_schema.columns where table_schema = 'public'
+                                and table_name = 'team_squads' and column_name = 'age'""").fetchone()
     log.info("Squads to fetch: %d clubs", len(teams))
     known = {p for (p,) in conn.execute("select player_id from players")}
     for n, team in enumerate(teams, 1):
@@ -680,17 +684,22 @@ def sync_squads(api, conn):
             """select p.name, max(p.player_id) from fixture_players fp join fixtures f using (fixture_id)
                join players p using (player_id)
                where fp.team_id = %s and f.kickoff > now() - interval '365 days' group by 1""", [team]).fetchall())
-        ids, mapped = set(), {}
+        ids, mapped, ages = set(), {}, {}
         for item in items:
             for pl in item.get("players") or []:
                 pid = pl.get("id") if pl.get("id") in known else by_name.get(pl.get("name"))
                 if pid:
                     ids.add(pid)
+                    if isinstance(pl.get("age"), int) and 14 <= pl["age"] <= 50:   # (0 stands for unknown)
+                        ages[pid] = pl["age"]
                     mapped[pl.get("id")] = pid
         # Dated history of the list (evaluation only; team_squads above stays the live copy)
         squad_evidence.capture_squad(conn, team, squad_evidence.squad_players(items, mapped))
         conn.execute("delete from team_squads where team_id = %s", [team])
-        if ids:
+        if ids and ages_kept:
+            conn.execute("insert into team_squads (team_id, player_id, age) select %s, * from unnest(%s::int[], %s::int[])",
+                         [team, list(ids), [ages.get(p) for p in ids]])
+        elif ids:
             conn.execute("insert into team_squads (team_id, player_id) select %s, unnest(%s::int[])", [team, list(ids)])
         if n % 50 == 0:
             conn.commit()

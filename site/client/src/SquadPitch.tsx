@@ -7,7 +7,7 @@ import { AddPlayer } from './AddPlayer.tsx';
 import { byRole, rankPlayers, pitch, retain, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Plan, Player } from './plan.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
-import { FEE_SHARE, LOAN_SHARE, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
+import { FEE_SHARE, LOAN_SHARE, ageUnknown, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 import { change as changeOf, COVER_SHARE, EMPTY, squadStrength } from './strength.ts';
 
 type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean };
@@ -358,7 +358,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			</div>
 			<div className="spm-sum" role="status" data-alert={(canPlan && status !== 'ready') || undefined}>
 				<span><b>{onBooks.length}</b> players</span>
-				<span data-over={reg.listOver || undefined}>{rules.listMax != null ? <>List <b>{reg.listed}/{rules.listMax}</b></> : <>Loans <b>{reg.loans}</b></>}</span>
+				<span data-over={reg.listOver || undefined}>{rules.listMax != null ? <>List <b>{reg.listed}/{rules.listMax}</b>{reg.unknown > 0 && <small title={ageUnknown(reg)}> +{reg.unknown}?</small>}</> : <>Loans <b>{reg.loans}</b></>}</span>
 				<span><b>~{money(bill.weekly)}</b>/wk</span>
 				{canPlan && <span className="spm-save">{saving}</span>}
 			</div>
@@ -409,7 +409,7 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 					{scores?.map(s => <Fragment key={s.name}><dt>{s.name}</dt><dd className="sp-scores">{s.value}{moved(s.move)}</dd></Fragment>)}
 					{gaps && <><dt>Best XI</dt><dd data-over>{gaps}</dd></>}
 					<dt>Players</dt><dd>{onBooks.length}</dd>
-					{rules.listMax != null && <><dt>{rules.name} squad list{notListed(reg) && <small>{notListed(reg)}</small>}</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax}</dd></>}
+					{rules.listMax != null && <><dt>{rules.name} squad list{notListed(reg) && <small>{notListed(reg)}</small>}</dt><dd data-over={reg.listOver || undefined}>{reg.listed}/{rules.listMax} {ageUnknown(reg)}</dd></>}
 					<dt>Loans in</dt><dd data-over={reg.loansOver || undefined}>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</dd>
 					<dt>Wage bill</dt><dd>~{money(bill.weekly)}/wk · {money(bill.yearly)} a year{bill.guessed > 0 && ` · ${bill.guessed} guessed`}</dd>
 					{spent.signings > 0 && <><dt>Signings</dt><dd>{spent.total ? '~' + money(spent.total) : '£0'} · {spent.free}/{spent.signings} free</dd></>}
@@ -533,8 +533,8 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 		</div>
 		<div className="sp-season" aria-label={'Squad for ' + seasonLabel(year)}>
 			{rules.listMax != null && <span data-over={reg.listOver || undefined}
-				title={`The ${rules.name} squad list leaves out under-21s (born in ${year - 21} or later)${rules.keepersFree ? ' and goalkeepers' : ''}${rules.loansCount ? ', but not under-21 loanees' : ''}. ${rules.loansNote}`}>
-				Squad list <b>{reg.listed}/{rules.listMax}</b>{notListed(reg) && <small> · {notListed(reg)}</small>}</span>}
+				title={`The ${rules.name} squad list leaves out under-21s (born in ${year - 21} or later)${rules.keepersFree ? ' and goalkeepers' : ''}${rules.loansCount ? ', but not under-21 loanees' : ''}.${reg.unknown ? ` ${reg.unknown} more may need a place: we don't have their ages.` : ''} ${rules.loansNote}`}>
+				Squad list <b>{reg.listed}/{rules.listMax}</b> {ageUnknown(reg)}{notListed(reg) && <small> · {notListed(reg)}</small>}</span>}
 			<span data-over={reg.loansOver || undefined} title={rules.loansNote}>Loans <b>{reg.loans}{rules.loansMax != null && '/' + rules.loansMax}</b></span>
 			<span title={`Weekly wages of the squad on the pitch. Loanees at ${LOAN_SHARE * 100}% of their wage; ${bill.guessed} of ${bill.total} wages guessed (loan shares and unknown wages at the squad median). Extended contracts keep their last wage.`}>
 				Wage bill <b>~{money(bill.weekly)}/wk</b> · {money(bill.yearly)} a year{bill.guessed > 0 && <small> · {bill.guessed} guessed</small>}</span>

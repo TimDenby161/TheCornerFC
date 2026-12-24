@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
+import { ageUnknown, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 
 describe('registration', () => {
 	const squad = [{ age: 25 }, { age: 19 }, { age: 20, loan: 'On loan from X' }, { age: 30, loan: 'On loan from Y' }];
@@ -10,8 +10,8 @@ describe('registration', () => {
 	});
 	it('leaves goalkeepers off in Leagues One and Two only, a young one counted once', () => {
 		const keepers = [{ age: 30, position: 'GK' }, { age: 19, position: 'GK' }, { age: 27, position: 'CB' }, { position: 'ST' }];
-		expect(registration(keepers, rulesFor(42), 2026)).toMatchObject({ listed: 2, keepers: 2, young: 0 });
-		expect(registration(keepers, rulesFor(40), 2026)).toMatchObject({ listed: 3, keepers: 0, young: 1 });
+		expect(registration(keepers, rulesFor(42), 2026)).toMatchObject({ listed: 1, keepers: 2, young: 0, unknown: 1 });
+		expect(registration(keepers, rulesFor(40), 2026)).toMatchObject({ listed: 2, keepers: 0, young: 1, unknown: 1 });
 	});
 	it('says who is left off', () => {
 		expect(notListed({ keepers: 4, young: 1 })).toBe('4 keepers and 1 under-21 not counted');
@@ -19,9 +19,25 @@ describe('registration', () => {
 	});
 	it('goes by birth year, not age, once the new year has begun', () => {
 		// January 2027: both are 22, but only the one born in 2005 is an under-21 for 2026/27
-		const both = [{ age: 22, born: 2005 }, { age: 22, born: 2004 }];
+		const both = [{ age: 22, born: [2005, 2005] as [number, number] }, { age: 22, born: [2004, 2004] as [number, number] }];
 		expect(registration(both, rulesFor(42), 2026)).toMatchObject({ listed: 1, young: 1 });
 		expect(registration(both, rulesFor(42), 2027)).toMatchObject({ listed: 2, young: 0 });
+	});
+	it('counts a player of unknown age apart, never as over the limit', () => {
+		const squad = [...Array(22).fill({ age: 25 }), {}, { position: 'GK' }, { loan: 'On loan from X' }];
+		const reg = registration(squad, rulesFor(42), 2026);
+		expect(reg).toMatchObject({ listed: 22, keepers: 1, young: 0, unknown: 2, listOver: false });
+		expect(ageUnknown(reg)).toBe('+ 2 age unknown');
+		expect(ageUnknown({ unknown: 0 })).toBe('');
+		// the Championship lists a loanee whatever his age
+		expect(registration([{ loan: 'On loan from X' }], rulesFor(40), 2026)).toMatchObject({ listed: 1, unknown: 0 });
+	});
+	it('settles a squad-list age where both years it allows agree', () => {
+		const of = (years: [number, number], season = 2026) => registration([{ born: years }], rulesFor(42), season);
+		expect(of([2005, 2006])).toMatchObject({ young: 1, unknown: 0 });
+		expect(of([2003, 2004])).toMatchObject({ listed: 1, unknown: 0 });
+		expect(of([2004, 2005])).toMatchObject({ listed: 0, young: 0, unknown: 1 });
+		expect(of([2004, 2005], 2027)).toMatchObject({ listed: 1, unknown: 0 });
 	});
 	it('flags a list over the limit', () => {
 		expect(registration(Array(23).fill({ age: 25 }), rulesFor(41), 2026).listOver).toBe(true);
