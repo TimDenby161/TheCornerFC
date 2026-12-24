@@ -516,6 +516,25 @@ class SpreadMatchingTests(unittest.TestCase):
         self.assertLessEqual(out[3099], pr.TOP_CAP["GK"])
         self.assertGreater(out[2099], pr.TOP_CAP["D"])                # a striker can go past it
 
+    def test_the_best_midfielder_stays_at_his_rank_before_matching(self):
+        # MC-0120: midfielders stand as far clear of their own top 1% as strikers, from lower down;
+        # matching used to put their best level with the best striker
+        rows, group_of = [], {}
+        for i, (g, low) in enumerate((("AM", 60.0), ("ST", 63.0))):
+            for k in range(200):
+                p = i * 1000 + k
+                rows.append((p, 2026, low + k * 0.15 + (4.0 if k == 199 else 0.0), 1000, None))
+                group_of[(p, 2026)] = g
+        out = {p: r for p, _, r, _, _ in pr._match_spreads(rows, group_of, 2026)}
+        self.assertLessEqual(out[199], 60.0 + 199 * 0.15 + 4.0)
+        self.assertLess(out[199], out[1199])
+        mids = [out[k] for k in range(200)]
+        self.assertEqual(mids, sorted(mids))                          # nobody changes places within the group
+        with patch.object(pr, "OWN_BEST_CAP", set()):
+            free = {p: r for p, _, r, _, _ in pr._match_spreads(rows, group_of, 2026)}
+        self.assertEqual(free[199], free[1199])                       # what it did before
+        self.assertEqual([out[1000 + k] for k in range(200)], [free[1000 + k] for k in range(200)])   # strikers unmoved
+
     def test_a_small_group_is_left_alone(self):
         rows = [(p, 2026, 50.0 + p, 1000, None) for p in range(40)] + [(40, 2026, 10.0, 1000, None)]
         group_of = {(p, 2026): "CB" for p in range(40)} | {(40, 2026): "GK"}   # GK: a group of one

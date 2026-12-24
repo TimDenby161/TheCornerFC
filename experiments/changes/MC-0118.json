@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-24",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Pearson r between season-Y and season-Y+1 rank, 2021-22 to 2024-25, players with 900+ league minutes in both: midfielders held at their own best before matching against production",
+   "metric": "other",
+   "delta": -5e-05,
+   "n": 16458,
+   "baseline": 0.8641,
+   "after": 0.864,
+   "interval": [
+    -0.0001,
+    -2e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its no-harm rule (lower end above -0.005), though very slightly less repeatable (interval just below zero). 16 to 19 midfield regulars a season move, by at most 1.7. This season (2026-12-14 data) Wirtz goes from 97.0 (2nd) to 95.3 (5th). The registration was committed before the run but reached GitHub after it: its push was refused over the change number.",
+   "source": "experiments/midfield_limit/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-24",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "Passed its rule; the owner asked for it."
+  }
+ ]
 }

@@ -1,0 +1,30 @@
+{
+ "id": "MC-0120",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "Midfielders top out at their own best before matching",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "A midfielder's (DM, CM, AM) matched season rank, projection and position rank top out at the best midfield regular's rank before matching, the gaps above the group's 99th percentile squeezed in below it. Match-day ranks are unchanged.",
+  "why": "MC-0118 passed: ranks as repeatable (r 0.8641 to 0.8640, within its rule). The owner judged Wirtz first in the world wrong; matching had lifted him past forwards who were ahead of him.",
+  "how": "player_ratings.OWN_BEST_CAP, _match_spreads; guide/player-ranks.md.",
+  "hypothesis": "On 2026-12-14's data: Yamal 97.2, Haaland 96.5, Mbappé 95.9, Olise 95.6, Wirtz 95.3 (from 97.0).",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run on this version the best midfielder is not above the best forward.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/midfield_limit",
+   "model_version": null
+  }
+ },
+ "events": []
+}

@@ -1,0 +1,30 @@
+{
+ "id": "MC-0119",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "The finishing score reads his last 100 games, newest counting most",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The finishing score players are listed by is worked out over a player's last 100 league appearances within 1,100 days, each counting half as much 30 appearances later, in place of his last 20. The other skill scores and every rank are unchanged.",
+  "why": "MC-0116: it orders attackers clearly better by their next 20 games' goals (Spearman 0.505 to 0.558, interval above zero), but failed its rule because its top 20 scored 0.732 goals per 90 against 0.737. The owner chose to release it knowing that.",
+  "how": "player_ratings.finishing_sums, FINISHING_APPS, FINISHING_DAYS, FINISHING_HALF_LIFE, skill_scores; guide/player-ranks.md.",
+  "hypothesis": "As MC-0116: proven scorers in a quieter spell move up the list and players on a hot half-season move down.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "After the next nightly run on this version Kane is in the finishing list's top ten, and no rank has moved because of it.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/finishing_window",
+   "model_version": null
+  }
+ },
+ "events": []
+}

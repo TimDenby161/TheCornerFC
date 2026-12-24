@@ -193,6 +193,9 @@ TOP_GAPS_Q = 0.99          # MC-0108 (from MC-0101, the owner's request): above 
 TOP_CAP = {"GK": 95.0, "D": 95.0}   # MC-0108 (the owner's decision): a keeper's or defender's matched rank tops out
                            # here, the gaps above his group's top 1% squeezed in below it ("a defender can't be the
                            # best player in the world")
+OWN_BEST_CAP = {"M"}       # MC-0120 (the owner's decision, from MC-0118): these groups' matched ranks top out at their
+                           # own best regular's rank before matching, so matching no longer lifts the best midfielder
+                           # past forwards who were ahead of him
 MATCH_DAY_SPREADS = True   # MC-0083 (owner's decision): match-day ranks (predicted XIs, predictions) matched the same way
 FUTURE_SEASONS = 5         # seasons after the current one projected along his age curve
 
@@ -556,6 +559,9 @@ def _skill_norms(apps):
 SKILL_SAMPLE_MINUTES = 900     # the players a skill score is a percentile among: listed outfield players with this many window minutes
 SKILL_UNIT_MINUTES = 900       # a player's season in one league counts towards the league offsets from this many minutes
 SKILL_OFFSET_MOVERS = 30       # a league's offset is shrunk towards 0 by n / (n + this), n its units of players seen in another league
+FINISHING_APPS = 100           # the finishing score reads his last this-many league appearances within
+FINISHING_DAYS = 1100          # this many days, each counting half as much as one FINISHING_HALF_LIFE appearances
+FINISHING_HALF_LIFE = 30       # later (MC-0119, the owner's decision, from MC-0116); the other skills read his window
 SKILL_LEVEL_PULL = 0.75        # skill z moved down by this per 100 points of club strength below the reference level (MC-0033: the owner's judgement)
 
 
@@ -676,7 +682,28 @@ def _keeper_skills(players, pull, reference):
     return out
 
 
-def skill_scores(players, norms, offsets=None, level_pull=None):
+def finishing_sums(appearances, listed):
+    """{player: sums} for the finishing score (MC-0119): the listed players' minutes, goals, shots on
+    target, expected goals, club strength and league minutes over their last FINISHING_APPS
+    appearances within FINISHING_DAYS of the newest, weighted 0.5 ^ (appearances since / FINISHING_HALF_LIFE).
+    appearances: (kickoff, player, _row_stats dict with club_mins and ("lg", league)), newest first."""
+    out, seen, oldest = {}, Counter(), None
+    for kickoff, player, stats in appearances:
+        oldest = oldest or kickoff - timedelta(days=FINISHING_DAYS)
+        if kickoff < oldest:
+            break
+        if player not in listed or not stats["minutes"] or seen[player] >= FINISHING_APPS:
+            continue
+        sums = out.setdefault(player, dict.fromkeys(SUMS + ("club_mins",), 0.0))
+        w = 0.5 ** (seen[player] / FINISHING_HALF_LIFE)
+        seen[player] += 1
+        for k, v in stats.items():
+            if k in ("minutes", "goals", "shots_on", "pxg", "club_mins") or isinstance(k, tuple):
+                sums[k] = sums.get(k, 0.0) + w * v
+    return out
+
+
+def skill_scores(players, norms, offsets=None, level_pull=None, finishing=None):
     """{player: {skill: 0-100}} for players {player: (window sums, role group)}: each skill's
     recipe over his rating window, per 90, against every outfield regular (norms, _skill_norms),
     less his leagues' offsets (skill_league_offsets, weighted by his window minutes in each:
@@ -685,26 +712,30 @@ def skill_scores(players, norms, offsets=None, level_pull=None):
     percentile among the listed outfield players with SKILL_SAMPLE_MINUTES or more. Only the skills
     his position's mix uses are scored, each against the players of positions that use it (MC-0035):
     a centre-back has no finishing score, a winger no solidity. Keepers have their own three
-    (KEEPER_SKILLS, MC-0037), against other keepers. For the lists on the site: nothing in the
+    (KEEPER_SKILLS, MC-0037), against other keepers. finishing: {player: sums} to score finishing on
+    instead of his window (finishing_sums, MC-0119). For the lists on the site: nothing in the
     ranks reads them."""
     raw = {}
     pull = SKILL_LEVEL_PULL if level_pull is None else level_pull
     reference = skill_reference_level(players) if pull else None
-    for player, (sums, pos) in players.items():
-        m = metrics(sums) if pos in SKILL_MIX else None
-        if not m:
-            continue
-        minutes = sums["minutes"]
-        club = _club_level(sums)
+
+    def score(sums, skill):
+        m, minutes, club = metrics(sums), sums["minutes"], _club_level(sums)
         # one way only (owner, 2026-10-22): below the reference level a player comes down, above it
         # nobody is lifted, so a strong club doesn't hand out skills its players don't show
         lift = pull * min(club - reference, 0.0) / 100 if reference is not None and club is not None else 0.0
         played = {k[1]: v for k, v in sums.items() if isinstance(k, tuple) and k[0] == "lg" and v > 0}
         total = sum(played.values())
-        level = lambda skill: sum(v * (offsets or {}).get(lg, {}).get(skill, 0.0) for lg, v in played.items()) / total if total else 0.0
-        raw[player] = (minutes, {skill: ((sum(w * (m[k] - norms[k][0]) / norms[k][1] for k, w in recipe.items()
-                                              if m[k] is not None) - level(skill) + lift) * minutes + MINUTES_PRIOR * SHRINK_MINUTES)
-                                 / (minutes + SHRINK_MINUTES) for skill, recipe in SKILLS.items() if SKILL_MIX[pos].get(skill, 0) > 0})
+        level = sum(v * (offsets or {}).get(lg, {}).get(skill, 0.0) for lg, v in played.items()) / total if total else 0.0
+        z = sum(w * (m[k] - norms[k][0]) / norms[k][1] for k, w in SKILLS[skill].items() if m[k] is not None)
+        return ((z - level + lift) * minutes + MINUTES_PRIOR * SHRINK_MINUTES) / (minutes + SHRINK_MINUTES)
+
+    for player, (sums, pos) in players.items():
+        if pos not in SKILL_MIX or not metrics(sums):
+            continue
+        longer = (finishing or {}).get(player, sums)
+        raw[player] = (sums["minutes"], {skill: score(longer if skill == "finishing" else sums, skill)
+                                         for skill in SKILLS if SKILL_MIX[pos].get(skill, 0) > 0})
     raw.update(_keeper_skills(players, pull, reference))
     sample = {skill: sorted(v[skill] for mins, v in raw.values() if mins >= SKILL_SAMPLE_MINUTES and skill in v)
               for skill in (*SKILLS, *KEEPER_SKILLS)}
@@ -1428,7 +1459,7 @@ def _match_spreads(rows, group_of, last_season, projections=None, position_ranks
     GK, D, M, F since MC-0095) has the same spread of ranks as all regulars together that season
     (see spread_rank). Above a group's TOP_GAPS_Q regular (MC-0108) the rank keeps its distance
     above that line instead, scaled so the furthest-clear group's best reaches the best regular's
-    rank, and GK and D top out at TOP_CAP."""
+    rank, GK and D top out at TOP_CAP, and M at its own best before matching (OWN_BEST_CAP)."""
     group_of = {k: SPREAD_GROUPS.get(g, g) for k, g in group_of.items()}
     maps = _spread_maps(rows, group_of, marks)
     tops = {}
@@ -1446,7 +1477,7 @@ def _match_spreads(rows, group_of, last_season, projections=None, position_ranks
         if not m:
             return r
         p99, best, widest, lines = tops[season]
-        top = min(TOP_CAP.get(g, best), best)
+        top = min(TOP_CAP.get(g, best), best, lines[g][1] if g in OWN_BEST_CAP else best)
         line = lines[g][0]
         if r <= line or widest <= 0 or p99 >= top:
             return min(spread_rank(r, *m), top)
@@ -2206,7 +2237,15 @@ def compute_player_ratings(conn):
         season_rows = apply_caps(held, this_season, season_rows, projections, position_ranks)
         log.info("Player ratings: %d hand-set caps holding", len(held))
     now_rank = {p: r for p, y, r, _, _ in season_rows if y == this_season}
-    skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets)
+    def newest_first():
+        for fid, kickoff, _, _, upcoming, _ in sorted(fixtures, key=lambda f: (f[1], f[0]), reverse=True):
+            for a in () if upcoming else apps.get(fid, ()):
+                if a["player"] in listed:
+                    minutes = a["minutes"] or 0
+                    yield kickoff, a["player"], {**_row_stats(a), "minutes": minutes, ("lg", fixture_league.get(fid)): minutes,
+                                                 "club_mins": team_rank.get((fid, a["team"]), tr_mean) * minutes}
+    skills = skill_scores({p: (windows[p].sums, pos) for p, (_, pos, _) in listed.items()}, skill_norms, skill_offsets,
+                          finishing=finishing_sums(newest_first(), listed))
     current, components = [], {}
     for player, (s, pos, minutes) in listed.items():     # retired players are off the list
         current.append((player, now_rank.get(player, to_rank(s, pos)), windows[player].label(), int(minutes)))

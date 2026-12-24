@@ -68,6 +68,33 @@ class LeagueOffsetTests(unittest.TestCase):
         self.assertEqual(pr.skill_scores(above, norms, level_pull=0.5)[1]["dribbling"],
                          pr.skill_scores(at, norms, level_pull=0.5)[1]["dribbling"])
 
+    def test_the_finishing_score_reads_more_games_and_the_newest_count_most(self):
+        # MC-0119: his last FINISHING_APPS appearances, each half as much FINISHING_HALF_LIFE later
+        now = datetime(2026, 12, 20)
+        game = lambda goals: {"minutes": 90, "goals": goals, "shots_on": 2, "pxg": 0.5, "club_mins": 90000.0, "passes": 40, ("lg", PL): 90}
+        rows = [(now - timedelta(days=i), 1, game(1 if i < 30 else 0)) for i in range(150)]
+        rows += [(now - timedelta(days=i), 2, game(0 if i < 30 else 1)) for i in range(60)]
+        rows += [(now - timedelta(days=pr.FINISHING_DAYS + 1), 3, game(1)), (now, 4, game(1))]
+        rows.sort(key=lambda r: r[0], reverse=True)
+        sums = pr.finishing_sums(iter(rows), {1, 2, 3})
+        self.assertEqual(set(sums), {1, 2})                                 # too long ago, and not on the list
+        weights = [0.5 ** (i / pr.FINISHING_HALF_LIFE) for i in range(pr.FINISHING_APPS)]
+        self.assertAlmostEqual(sums[1]["minutes"], 90 * sum(weights))       # 100 appearances of his 150
+        self.assertAlmostEqual(sums[1]["goals"], sum(weights[:30]))
+        self.assertGreater(sums[1]["goals"], sums[2]["goals"])              # 30 goals each, his more recent
+        self.assertEqual(sums[1]["passes"], 0.0)                            # only what finishing reads
+
+    def test_only_the_finishing_score_takes_the_longer_sums(self):
+        norms = {k: (0.0, 1.0) for k in {k for r in pr.SKILLS.values() for k in r}}
+        base = dict.fromkeys(pr.SUMS, 0.0)
+        base.update(minutes=1800, passes=900, passes_accurate=800, duels=200, duels_won=100, dribbles=40, dribbles_won=20)
+        players = {p: ({**base, "goals": p, "pxg": p, "shots_on": 2 * p, "key_passes": p}, "ST") for p in range(1, 41)}
+        longer = {1: {**players[40][0], "minutes": 5400, "goals": 120, "pxg": 120, "shots_on": 240}}
+        plain, moved = pr.skill_scores(players, norms), pr.skill_scores(players, norms, finishing=longer)
+        self.assertGreater(moved[1]["finishing"], plain[1]["finishing"])
+        for skill in set(plain[1]) - {"finishing"}:
+            self.assertEqual(moved[1][skill], plain[1][skill])
+
     def test_a_skill_is_scored_only_where_his_position_uses_it(self):
         # MC-0035: a centre-back has no finishing score and a winger no solidity, and each skill's
         # percentile is among the positions that use it
