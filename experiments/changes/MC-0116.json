@@ -1,0 +1,30 @@
+{
+ "id": "MC-0116",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "The finishing score reads more than the last 20 games",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The finishing score players are listed by, worked out over the last 40 or 60 league appearances, or the last 100 with older ones counting less, against the last 20 as now.",
+  "why": "The owner (2026-12-24) found Haaland 8th, Messi 19th and Kane 24th for finishing: 20 appearances reward a hot half-season.",
+  "how": "experiments/finishing_window/run.py: at nine half-yearly dates, each window's score against the goals per 90 of each attacker's next 20 league appearances; window chosen on 2022-01 to 2024-01, scored once on 2024-07 to 2026-01.",
+  "hypothesis": "A longer window ranks attackers closer to the order in which they score next.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On the test dates the chosen window's mean Spearman correlation with next goals per 90 is above production's with the 95% player-bootstrap interval wholly above zero, and its top 20 go on to score at least as often as production's (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/finishing_window",
+   "model_version": null
+  }
+ },
+ "events": []
+}
