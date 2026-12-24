@@ -1,0 +1,30 @@
+{
+ "id": "MC-0118",
+ "registration": {
+  "recorded": "2026-12-24",
+  "retrospective": false,
+  "date": "2026-12-24",
+  "title": "A midfielder's rank can't pass his group's best before matching",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A midfielder's matched season rank tops out at the best midfield regular's rank before matching that season, the gaps above the group's 99th percentile squeezed in below it, as MC-0108 does for keepers and defenders at 95.",
+  "why": "The owner (2026-12-24) found Wirtz first in the world and judged it wrong: matching the spreads had lifted him past forwards who were ahead of him.",
+  "how": "experiments/midfield_limit/run.py: season_model at the end of each season 2021 to 2025 on saved production inputs, each arm's season ranks against the next season's.",
+  "hypothesis": "Season ranks stay as repeatable, and the best midfielder no longer passes forwards who were ahead of him.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Pearson r between season-Y and season-Y+1 rank (900+ league minutes in both, 2021-22 to 2024-25 pairs): the 95% player-bootstrap interval of the limit minus production has its lower end above -0.005 (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/midfield_limit",
+   "model_version": null
+  }
+ },
+ "events": []
+}
