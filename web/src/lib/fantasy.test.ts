@@ -48,9 +48,10 @@ describe('FPL predictions', () => {
 		expect(fplList(FPL, rows, view({ sort: 'minutes' }), none).map((r) => r.p.player)).toEqual([11, 10, 12]);
 	});
 	test('club circle: shirt colour, the number colour when it reads, else white or black', () => {
-		expect(kitColours(['ef0107', 'ffffff'])).toEqual({ shirt: '#ef0107', text: '#ffffff' });   // red shirt, white number
-		expect(kitColours(['ffffff', 'ffffff'])).toEqual({ shirt: '#ffffff', text: '#161616' });   // white on white can't be read
-		expect(kitColours(['FDE100', null])).toEqual({ shirt: '#fde100', text: '#161616' });       // yellow, no number colour
+		expect(kitColours(['ef0107', 'ffffff'])).toEqual({ shirt: '#ea0006', text: '#ffffff' });   // red shirt, white number: just short, so a deeper red
+		expect(kitColours(['e41e2c', 'ffffff'])).toEqual({ shirt: '#e41e2c', text: '#ffffff' });   // reads: left alone
+		expect(kitColours(['ffffff', 'ffffff'])).toEqual({ shirt: '#ffffff', text: '#111111' });   // white on white can't be read
+		expect(kitColours(['FDE100', null])).toEqual({ shirt: '#fde100', text: '#111111' });       // yellow, no number colour
 		expect(kitColours(['034694', 'zzz'])).toEqual({ shirt: '#034694', text: '#ffffff' });
 		expect([kitColours(null), kitColours(['red', null])]).toEqual([null, null]);
 	});

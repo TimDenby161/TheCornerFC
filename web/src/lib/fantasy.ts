@@ -121,17 +121,26 @@ export function oddWeeks(d: PredDoc, least = 0.1): OddWeek[] {
 }
 
 // ---- the club circle: the club's shirt colour, its code in the shirt number's colour, or white or
-// near-black when that colour is missing or hard to read on the shirt (contrast under 3:1)
+// black or white when that colour is missing or too like the shirt.
+// The same rule as the site's other chips (KitsDoc.Readable): a near miss (3 to 4.5:1, white on bright red)
+// keeps its colours, the darker one deepened until the initials read
 const luminance = (hex: string) => {
 	const c = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
 	return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 const contrast = (a: string, b: string) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const shade = (hex: string, keep: number) => keep === 100 ? hex
+	: [0, 2, 4].map((i) => Math.floor(parseInt(hex.slice(i, i + 2), 16) * keep / 100).toString(16).padStart(2, '0')).join('');
 export function kitColours(kit: [string, string | null] | null | undefined): { shirt: string; text: string } | null {
 	const hex = /^[0-9a-f]{6}$/i;
 	if (!kit || !hex.test(kit[0])) return null;
 	const shirt = kit[0].toLowerCase(), num = kit[1] && hex.test(kit[1]) ? kit[1].toLowerCase() : null;
-	const text = num && contrast(shirt, num) >= 3 ? num : contrast(shirt, 'ffffff') >= contrast(shirt, '161616') ? 'ffffff' : '161616';
+	if (num && contrast(shirt, num) >= 3)
+		for (let keep = 100; keep >= 70; keep -= 2) {
+			const [s, t] = luminance(shirt) < luminance(num) ? [shade(shirt, keep), num] : [shirt, shade(num, keep)];
+			if (contrast(s, t) >= 4.5) return { shirt: `#${s}`, text: `#${t}` };
+		}
+	const text = ['ffffff', '111111', '000000'].find((c) => contrast(shirt, c) >= 4.5) ?? '000000';
 	return { shirt: `#${shirt}`, text: `#${text}` };
 }
 
