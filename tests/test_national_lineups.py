@@ -77,7 +77,7 @@ class NationalLineupsTests(unittest.TestCase):
     def test_a_team_checked_before_careers_were_stored_is_due_once(self):
         kick = datetime(2026, 9, 26, tzinfo=timezone.utc)
         before = ingest.CAREERS_FROM - timedelta(hours=1)
-        after = min(ingest.CAREERS_FROM + timedelta(hours=1), datetime.now(timezone.utc))
+        after = datetime.now(timezone.utc)          # never a fixed date: a week on, it would be due again
         conn = mock.Mock()
         conn.execute.side_effect = [
             [(10, 5, before), (12, 7, after)],          # both checked this week
