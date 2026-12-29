@@ -166,33 +166,37 @@ public static class PredictedLineups
     public static int Rows(MatchXi m) => Math.Clamp(Math.Max(RowsOf(m.Home), RowsOf(m.Away)), 3, 6);
     public static int Slot(int line, int count, int rows) => line == count - 1 ? rows : Math.Min(line + 1, rows);
 
+    // Every player named in the answers' elevens, once each, lowest id first (the same question for the same elevens)
+    public static int[] Pids(IEnumerable<Answer?> answers) =>
+        answers.SelectMany(a => new[] { a?.Xi, a?.Actual, a?.Prematch }).SelectMany(d => d?.Values ?? Enumerable.Empty<JsonElement[][]>())
+            .SelectMany(rows => rows ?? []).Select(r => r[0].GetInt32()).Distinct().Order().ToArray();
+
     // The round's matches, still to play first, each with its elevens where the answers have them (answers: by match id).
-    // With the round's players: each player's Ability in the position he is picked in or played, as
-    // his own page and a match card have it, for a finished match too (owner 2026-12-14: not the
-    // rank from his last 20 games that the database keeps for the match, which jumps about; that
-    // only where the player is no longer at the club)
+    // players: those in the elevens, as this visitor may see them. Each shows his Ability in the
+    // position he is picked in or played, as his own page and a match card have it, for a finished
+    // match too (owner 2026-12-14), and none where his page shows none. Never the rank from his last
+    // 20 games that the answers carry (owner 2026-12-29: one number per player)
     public static List<MatchXi> Round(List<Match> matches, SiteDoc site, IReadOnlyDictionary<int, Answer?> answers, DateTimeOffset now,
-                                      IReadOnlyDictionary<int, Data.Player>? players = null) =>
+                                      IReadOnlyDictionary<int, Data.Player> players) =>
         matches.Select(m =>
         {
             var a = answers.GetValueOrDefault(m.Id);
             var started = DateTimeOffset.TryParse(m.Kickoff, CultureInfo.InvariantCulture, DateTimeStyles.None, out var k) && k <= now;
-            double? Ability(int pid, string? role, double? kept) =>
-                players is null ? kept : players.TryGetValue(pid, out var p) ? Lineups.RankIn(p, role) : kept;
+            double? Ability(int pid, string? role) => Lineups.RankIn(players.GetValueOrDefault(pid), role);
             Side SideOf(int team)
             {
                 var key = team.ToString(CultureInfo.InvariantCulture);
                 if (started && a?.Actual?.GetValueOrDefault(key) is { Length: > 0 } sheet)
                 {
                     var xiStarted = sheet.Select(Lineups.ReadRow).Select(r => r with { Role = r.Role is { Length: > 0 } role ? role : "CM" })
-                        .Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role!, Ability(r.Pid, r.Role, r.Rank))).ToList();
+                        .Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role!, Ability(r.Pid, r.Role))).ToList();
                     if (a.Prematch?.GetValueOrDefault(key) is not { Length: > 0 } pre) return new(team, site.TeamName(team), null, Started: xiStarted);
-                    var picked = pre.Select(Lineups.ReadRow).Select(r => r with { Rank = Ability(r.Pid, r.Role, r.Rank) }).ToList();
+                    var picked = pre.Select(Lineups.ReadRow).Select(r => r with { Rank = Ability(r.Pid, r.Role) }).ToList();
                     var (marked, hits) = Lineups.MarkPredicted(xiStarted, picked);
                     return new(team, site.TeamName(team), null, Started: marked, Hits: hits);
                 }
                 var xi = XiOf(a, team);
-                return new(team, site.TeamName(team), players is null || xi is null ? xi : Lineups.WithSlotRank(xi, players));
+                return new(team, site.TeamName(team), xi is null ? null : Lineups.WithSlotRank(xi, players));
             }
             return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
         })

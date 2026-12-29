@@ -83,16 +83,14 @@ public sealed class PredictedLineupsModel(Database db, IConfiguration settings, 
                 answers[free] = fa;
                 FreeId = free;
             }
-            // the squads of the clubs whose elevens are shown, for each player's Ability in his
-            // position: one question, asked with the subscriber's own sign-in
-            Dictionary<int, Player>? players = null;
-            var teams = ms.Where(m => answers.GetValueOrDefault(m.Id) is { } a && (a.Actual is { Count: > 0 } || (!Kicked(m) && a.Xi is { Count: > 0 })))
-                .SelectMany(m => new[] { m.Home, m.Away }).Distinct().ToArray();
-            if (Subscriber && visitor.Token is { } t2 && teams.Length > 0)
-            {
-                if (await Quiet(db.AskAs<PlayersAnswer>(t2, "site_players", new { p_teams = teams, p_limit = 2000 })) is { } pa)
-                    players = ClubData.Players(site, pa.Rows).GroupBy(p => p.Id).ToDictionary(g => g.Key, g => g.First());
-            }
+            // the players in the elevens shown, for each one's Ability in his position: one question. A
+            // subscriber's own sign-in for every match; anyone else for the free match, as they may see
+            // them (a shared answer signed out), the ranks in a match played being the subscribers'
+            var players = new Dictionary<int, Player>();
+            var pids = PredictedLineups.Pids(Subscriber ? answers.Values : FreeId is { } fi ? [answers[fi]] : []);
+            if (pids.Length > 0
+                && await Quiet(db.AskAs<PlayersAnswer>(visitor.Token, "site_players", new { p_ids = pids, p_limit = pids.Length }, TimeSpan.FromMinutes(10))) is { } pa)
+                foreach (var p in ClubData.Players(site, pa.Rows)) players[p.Id] = p;
             Matches = PredictedLineups.Round(ms, site, answers, now, players);
             var asks = Request.Query["m"].ToString();
             Open = asks == "all" ? null : int.TryParse(asks, out var wanted) && Matches.Any(m => m.Id == wanted) ? wanted : PredictedLineups.Biggest(Matches, FreeId);

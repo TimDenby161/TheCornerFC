@@ -185,8 +185,8 @@ public static partial class MatchEndpoints
         // predicted line-ups are for subscribers
         if (!finished && (fx?.Locked == true || paywall)) return new { locked = true };
         // a finished match: each player's Ability in the position he played or was picked in, as his
-        // own page has it (owner 2026-12-14, as Predicted line-ups: not the rank from his last 20
-        // games the match keeps, which jumps about); the kept one where there is none
+        // own page has it, and none where his page has none (as Predicted line-ups: never the rank from
+        // his last 20 games the match keeps, owner 2026-12-29)
         Dictionary<string, List<Lineups.XiRow>>? prematch = null;
         Dictionary<string, List<Lineups.XiRow>> exact;
         if (finished)
@@ -196,7 +196,7 @@ public static partial class MatchEndpoints
             var players = await PlayersOf(db, site, token, exact.Values.Concat(prematch.Values).SelectMany(rows => rows.Select(r => r.Pid)));
             List<Lineups.XiRow> Now(List<Lineups.XiRow> rows) => rows.Select(r => r with
             {
-                Rank = players.TryGetValue(r.Pid, out var p) && Site.Lineups.RankIn(p, r.Role is { Length: > 0 } role ? role : "CM") is { } ab ? ab : r.Rank,
+                Rank = Site.Lineups.RankIn(players.GetValueOrDefault(r.Pid), r.Role is { Length: > 0 } role ? role : "CM"),
             }).ToList();
             exact = exact.ToDictionary(kv => kv.Key, kv => Now(kv.Value));
             prematch = prematch.ToDictionary(kv => kv.Key, kv => Now(kv.Value));

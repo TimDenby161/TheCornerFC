@@ -84,6 +84,8 @@ public class PredictedLineupsTests
         ["STRIPE_PRICE_YEARLY"] = "price_y", ["SUPABASE_SERVICE_KEY"] = "service",
         ["STRIPE_PRICE_FOUNDER_MONTHLY"] = "price_fm", ["STRIPE_PRICE_FOUNDER_YEARLY"] = "price_fy",
     };
+    static Data.Match M(int id, string kickoff, string status) => new(id, kickoff, BeatTheModel.League, "Regular Season - 15", 40 + id, 60 + id, status,
+        null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, []);
     static string Fn(HttpRequestMessage r) => r.RequestUri!.AbsolutePath.Replace("/rest/v1/rpc/", "");
     // played: how many of the round's six matches have finished (yesterday), their elevens that
     // started and the ones predicted before the team sheet in the answer
@@ -152,11 +154,35 @@ public class PredictedLineupsTests
         var asked = Assert.Single(site.Handler.Sent, x => Fn(x) == "site_lineups");
         Assert.NotEqual("access-1", asked.Headers.Authorization?.Parameter);
         Assert.Contains("102", asked.RequestUri!.Query + site.Handler.Bodies.GetValueOrDefault(asked));
+        // each player's Ability as his own page has it, not the rank over his last 20 games the answer
+        // carries (88.1, 90.2): one more shared question, with no sign-in
+        Assert.Contains(">72</span><span class=\"sp-name\">Saka", page);
+        Assert.Contains(">93</span><span class=\"sp-name\">Palmer", page);
+        Assert.DoesNotContain("88.1", page);
+        Assert.DoesNotContain("90.2", page);
+        var players = Assert.Single(site.Handler.Sent, x => Fn(x) == "site_players");
+        Assert.NotEqual("access-1", players.Headers.Authorization?.Parameter);
         // the subscribe link keeps where the visitor came from, nothing else
         Assert.Contains("href=\"/account?view=subscribe&amp;ref=anna&amp;utm_source=x\"", page);
         Assert.DoesNotContain("junk", page);
         // (a ?ref= visit sets the creator cookie, so this answer isn't shared: CreatorRef)
         Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+    }
+
+    [Fact]
+    public void A_player_whose_Ability_the_visitor_may_not_see_has_no_rank_never_the_one_the_line_up_carries()
+    {
+        var day = DateTimeOffset.UtcNow;
+        var site = new TheCornerFC.Web.Data.SiteDoc("", [], [], null, null);
+        var rows = JsonSerializer.Deserialize<Dictionary<string, JsonElement[][]>>("{\"41\":[[7,\"Bukayo Saka\",\"RW\",88.1],[8,\"Locked\",\"ST\",97.5]]}")!;
+        TheCornerFC.Web.Data.Player P(int id, double? rank) => new(id, "X", "RW", rank, null, null, null, null, null, rank is null);
+        var players = new Dictionary<int, TheCornerFC.Web.Data.Player> { [7] = P(7, 70), [8] = P(8, null) };
+        PredictedLineups.MatchXi Round(int days, PredictedLineups.Answer a, Dictionary<int, TheCornerFC.Web.Data.Player> known) =>
+            PredictedLineups.Round([M(1, day.AddDays(days).ToString("yyyy-MM-ddTHH:mm:ssZ"), days < 0 ? "FT" : "NS")], site, new Dictionary<int, PredictedLineups.Answer?> { [1] = a }, day, known).Single();
+        Assert.Equal([70, null], Round(1, new(false, rows), players).Home.Xi!.Select(r => r.Rank));
+        Assert.Equal([null, null], Round(1, new(false, rows), []).Home.Xi!.Select(r => r.Rank));
+        Assert.Equal([70, null], Round(-1, new(false, null, rows), players).Home.Started!.Select(r => r.Rank));
+        Assert.Equal([7, 8], PredictedLineups.Pids([new(false, rows, rows), null]));
     }
 
     [Fact]
@@ -287,8 +313,6 @@ public class PredictedLineupsTests
         Assert.Equal("2026-12-07T00:00:00Z", from);
         Assert.Equal("2027-01-11T00:00:00Z", to);
         // a round of Saturday, Sunday and Monday, on the Monday: every match of it is listed
-        static Data.Match M(int id, string kickoff, string status) => new(id, kickoff, BeatTheModel.League, "Regular Season - 15", 40 + id, 60 + id, status,
-            null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, []);
         var round = BeatTheModel.PreviewRound([M(1, "2026-12-12T15:00:00Z", "FT"), M(2, "2026-12-12T15:00:00Z", "FT"), M(3, "2026-12-13T14:00:00Z", "FT"),
             M(4, "2026-12-13T16:30:00Z", "FT"), M(5, "2026-12-14T20:00:00Z", "NS")], DateTimeOffset.Parse("2026-12-14T12:00:00Z"));
         Assert.Equal([1, 2, 3, 4, 5], round!.Value.Matches.Select(m => m.Id));
