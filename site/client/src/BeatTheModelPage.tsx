@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { remindAsk, remindMoment, REMIND_TEXT, REMIND_KEY, type EmailPrefs, boardRanks, challengeText, challengeUrl, VS_KEY, draftOf, draftToSave, DRAFT_KEY, AUTOSAVE_KEY, favourite, frac, goals, varietyBonus, COMPS, compName, compOf, compRounds, matchState, nameOk, pointsText, roundScore, scoreHeadline, xiRoundScore, xiState, xiVerdict, inviteCode, inviteText, inviteUrl, JOIN_KEY, leagueNameOk, type LeagueRef, type LeagueRow, type RemindMoment, type LeagueTable, type Board, type BoardRow, type BotRow, type BtmMatch, type BtmPreview, type BtmRound, type Draft, type XiMatch, type XiPlayer, type XiRound, type XiSide, withXi, xisPicked, xiRoundNames, tableIfPicks, type StandRow } from '../../../web/src/lib/beatTheModel.ts';
 import { pageHref } from '../../../web/src/lib/menu.ts';
 import { CLUB_SHORT } from '../../../web/src/lib/names.ts';
-import { Crest, KitFlood } from './Crest.tsx';
+import { Crest, KitSide } from './Crest.tsx';
 import { LocalTime } from './LocalTime.tsx';
 import { RoundCard } from './RoundCard.tsx';
 import { XiBoard, XiPicker } from './XiPicker.tsx';
@@ -238,10 +238,10 @@ function Duel({ pick, chances, model, points = null, modelPoints = null, home, a
 	const pts = (n: number | null) => n != null && <> <span className={`btm-pts p${n}`}>{pointsText(n)}</span></>;
 	return <div className="btm-duel">
 		<div className="btm-duel-row">
-			<div className="btm-duel-you"><span>You</span>{' '}<b>{pick ? `${pick[0]}–${pick[1]}` : '?–?'}</b>{' '}
-				<small>{pick ? resultOf(pick[0], pick[1], home, away) : 'Set your score'}{pts(points)}</small></div>
-			<div className="btm-duel-model"><span>The Model</span>{' '}<b>{theirs?.length === 2 ? `${theirs[0]}–${theirs[1]}` : fav ? `${fav.pct}%` : '?–?'}</b>{' '}
-				<small>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Shown once you lock in'}{pts(modelPoints)}</small></div>
+			<div className="btm-duel-you"><span>You{pick && <>{' '}<i>{pick[0]}–{pick[1]}</i></>}{pts(points)}</span>{' '}
+				<b>{pick ? resultOf(pick[0], pick[1], home, away) : 'Your call'}</b></div>
+			<div className="btm-duel-model"><span>The Model{theirs?.length === 2 ? <>{' '}<i>{theirs[0]}–{theirs[1]}</i></> : fav && <>{' '}<i>{fav.pct}%</i></>}{pts(modelPoints)}</span>{' '}
+				<b>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Lock in to see'}</b></div>
 		</div>
 		{pays && points == null && <Pays />}
 	</div>;
@@ -1084,10 +1084,10 @@ function Deck({ chips, index, setIndex, label, children }: { chips: Chip[]; inde
 
 type Steps = { value: [string, string]; set: (side: 0 | 1, v: string) => void };
 function FaceTeams({ home, away, homeName, awayName, score = null, steps = null }: { home: number; away: number; homeName: string; awayName: string; score?: string | null; steps?: Steps | null }) {
-	const side = (id: number, name: string, at: 0 | 1) => <div className="btm-face-side"><KitFlood id={id} />
-		<Crest id={id} name={name} href={pageHref('club', id)} size="club-logo-lg" /><span>{name}</span>
-		{steps && <Stepper value={steps.value[at]} label={`${name} goals`} set={(v) => steps.set(at, v)} />}</div>;
-	return <div className="btm-face-teams">{side(home, homeName, 0)}<b className={`btm-face-mid${score ? ' is-score' : ''}`}>{score ?? 'v'}</b>{side(away, awayName, 1)}</div>;
+	const side = (id: number, name: string, at: 0 | 1) => <KitSide id={id} className="btm-face-side">
+		<a className="btm-face-name" href={pageHref('club', id)} title={name}>{CLUB_SHORT[id] || name}</a>
+		{steps && <Stepper value={steps.value[at]} label={`${name} goals`} set={(v) => steps.set(at, v)} />}</KitSide>;
+	return <div className="btm-face-teams">{side(home, homeName, 0)}{score && <b className="btm-face-mid is-score">{score}</b>}{side(away, awayName, 1)}</div>;
 }
 function Stepper({ value, set, label }: { value: string; set: (v: string) => void; label: string }) {
 	const n = goals(value);

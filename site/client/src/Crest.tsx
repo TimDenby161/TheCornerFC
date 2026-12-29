@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { crestHue, crestInitials } from '../../../web/src/lib/site.ts';
 
 // Every ranked club's kit colours, {team: "shirt,number"}, asked for once a page from /kits the
@@ -42,7 +42,7 @@ export function Crest({ id, name, href, size = 'club-logo' }: { id: number; name
 		: <span className={cls} style={style} title={name} aria-hidden="true">{text}</span>;
 }
 
-// A side of a match in its club's shirt colour, behind the chip and the name (Beat the Model)
-export function KitFlood({ id }: { id: number }) {
-	return <i className="kit-flood" style={useKit(id)} aria-hidden="true" />;
+// A side of a match painted in its club's shirt, its text in the number's colour (Beat the Model)
+export function KitSide({ id, className, children }: { id: number; className: string; children: ReactNode }) {
+	return <div className={className} style={useKit(id)}>{children}</div>;
 }
