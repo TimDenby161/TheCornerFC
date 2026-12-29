@@ -1,0 +1,30 @@
+{
+ "id": "MC-0131",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "An attacking score built from single traits",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Seven attacking traits added into one score a position, each weighted by its evidence with three judges before 2024-07: chances his side makes, the level of his next club, and the minutes his coach gives him.",
+  "why": "The owner asked for an attacking score built from the traits that passed MC-0130, tested against the present ratings.",
+  "how": "experiments/attacking_score/run.py: the new score against production's weights on the player's own stats, with the same three judges on 2024-07 onwards.",
+  "hypothesis": "The new score agrees with the three judges more than production's stats part does.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Strikers, wide and central midfielders, 2024-07 onwards: the partial correlations x root n, added, above zero and above production's, both 95% club bootstrap intervals clear of zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/attacking_score",
+   "model_version": null
+  }
+ },
+ "events": []
+}
