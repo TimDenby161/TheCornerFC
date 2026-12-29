@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Nine attacking traits over a player's next 20 league games, deviance as a share of production's, averaged over the nine, four cut-offs from 2024-07 (4,729 player rows): the new figures against production's",
+   "metric": "other",
+   "delta": -0.1272101336975205,
+   "n": 4729,
+   "baseline": 1.0,
+   "after": 0.8727898663024796,
+   "interval": [
+    -0.13555369122205524,
+    -0.1185376079692345
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 12.72% better on 4,729 rows, 95% interval -0.135554 to -0.118538 (clear of zero).",
+   "source": "experiments/attacking_traits/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
