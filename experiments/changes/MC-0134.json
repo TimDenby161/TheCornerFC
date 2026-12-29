@@ -1,0 +1,30 @@
+{
+ "id": "MC-0134",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Are players who break out rated too low?",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "For players 5 or more points above what their earlier seasons say, this season counts for more of Ability, at four sizes, against production's.",
+  "why": "The owner asked whether players who come from nowhere are held back by their past seasons.",
+  "how": "experiments/breakouts/run.py: Ability's season formula rebuilt at past dates on a saved read-only extract, scored on the next 350 days.",
+  "hypothesis": "Breakout players finish above their Ability, so counting this season for more is closer to what they do next.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on dates to July 2023; on breakouts from July 2024, squared error at least 0.5% below production's with the 95% player bootstrap interval wholly below zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/breakouts",
+   "model_version": null
+  }
+ },
+ "events": []
+}

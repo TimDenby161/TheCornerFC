@@ -1,0 +1,30 @@
+{
+ "id": "MC-0135",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Spotting players before they move up",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A chance that a player of 27 or under will be playing for a clearly stronger club within a year, from his form as well as his Ability, club, age, position, league and minutes.",
+  "why": "The owner wants the site to find players from smaller clubs before bigger clubs sign them.",
+  "how": "experiments/rising_players/run.py: fitted on dates to July 2023, scored on four dates from July 2024, on a saved read-only extract.",
+  "hypothesis": "Form adds to what Ability, club, age, position, league and minutes already say about who moves up.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "From July 2024, log loss below the baseline's with the 95% player bootstrap interval wholly below zero, and at least as many who moved up among its 50 likeliest a date (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/rising_players",
+   "model_version": null
+  }
+ },
+ "events": []
+}
