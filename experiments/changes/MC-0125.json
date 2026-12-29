@@ -1,0 +1,30 @@
+{
+ "id": "MC-0125",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Defending measured one trait at a time",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Eight separate defending traits for centre-backs and full-backs: strength, one-on-one, tackling, reading, blocking, not beaten, clean, and chances given up with him or without him. Each has its own chance to act, a fading memory of up to 100 games and a pull to the average.",
+  "why": "The owner asked for player ratings to be built from specific skills upwards, defending first. Production scores defending in one step from the last 20 games.",
+  "how": "experiments/defending_traits/run.py: each trait before a cut-off against the same trait over the next 20 league games, on saved read-only extracts; settings chosen on 2022-07 to 2024-01 cut-offs, tested on 2024-07 to 2026-01.",
+  "hypothesis": "Most of the traits are the player's own: they repeat after a change of club, and the counted ones predict his next 20 games better than production's figures.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Each trait: rank correlation at least 0.30 among players who changed club with the 95% interval above 0.20, and for the five counted traits a Poisson deviance on the next 20 games lower than production's figure with the interval below zero (DESIGN.md). Summary: that deviance averaged over the five.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/defending_traits",
+   "model_version": null
+  }
+ },
+ "events": []
+}
