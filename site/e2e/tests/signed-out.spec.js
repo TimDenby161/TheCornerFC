@@ -32,25 +32,43 @@ test('on a phone the managers list is name, rating, career and club +/-, with no
 	expect(await page.locator('table.managers').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth)).toBe(true);
 });
 
-// Home leads with who starts (owner, 2026-12-13: FC becomes a fantasy team helper), on Predicted
-// line-ups since 2026-12-14; the ratings are the first slide's button under it
-test('the home page sends a visitor to Predicted line-ups, and to the ratings', async ({ page, faults }) => {
+// Home sells (owner, 2026-12-29): the predicted team on the pitch and one button, with the
+// main pages along the top on a computer; its × is the way past it, and the site opens on Matches from then on
+test('the home page leads to joining and to Predicted line-ups, and closes to Matches', async ({ page, isMobile, faults }) => {
 	await page.goto('/');
-	await page.locator('.home-lead .home-go').click();
-	await expect(page).toHaveURL(/\/predicted-lineups/);
-	await expect(page.locator('.plx-offer')).toBeVisible();
+	const go = page.locator('.hm-lead .hm-cta');
+	await expect(go).toHaveAttribute('href', /^\/(account|matches)/);
+	// (the top bar is the computer's; a phone has the menu's own pages past the ×)
+	if (!isMobile) {
+		await page.locator('.hm-top a[href="/predicted-lineups"]').click();
+		await expect(page).toHaveURL(/\/predicted-lineups/);
+		await expect(page.locator('.plx-offer')).toBeVisible();
+		await page.goto('/');
+	}
+	await page.locator('[data-home-close]').locator('visible=true').first().click();
+	await expect(page).toHaveURL(/\/matches/);
 	await page.goto('/');
-	await page.locator('.home-slide .home-go[href="/clubs"]').first().click();
-	await expect(page).toHaveURL(/\/clubs/);
-	await expect(page.locator('table.clubs tbody tr').first()).toBeVisible();
+	await expect(page).toHaveURL(/\/matches/);
 });
 
 // The first screen of a phone says what the site does, whole, with the way in on it (owner, 2026-12-23)
 test('on a phone the home page says what the site does on its first screen', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'the wide layout has it all on one screen');
 	await page.goto('/');
-	await expect(page.locator('.home-asks li')).toHaveCount(4);
-	await expect(page.locator('.home-lead .home-go')).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('#hm-know')).toBeInViewport({ ratio: 1 });
+	await expect(page.locator('.hm-cta').locator('visible=true').first()).toBeInViewport({ ratio: 1 });
+});
+
+// Subscribe (owner, 2026-12-29): a plan picked before there is an account goes with the visitor to it
+test('the plan picked on Subscribe goes to the sign-up form', async ({ page, faults }) => {
+	await page.goto('/account?view=subscribe');
+	await expect(page.locator('.sub-more section').first()).toBeVisible();
+	expect(await fitsTheWidth(page)).toBe(true);
+	test.skip(await page.locator('#sub-form').count() === 0, 'nothing to buy here without the payments\' secrets');
+	await page.locator('.sub-plans label', { hasText: 'Monthly' }).click();
+	await page.getByRole('button', { name: 'Use my email' }).click();
+	await expect(page.locator('#account-title')).toHaveText('Join free');
+	await expect(page.locator('form.account-form input[name=plan]')).toHaveValue('monthly');
 });
 
 // Predicted line-ups opens on the round's biggest match; another is a tap away, or all of them (owner, 2026-12-23)

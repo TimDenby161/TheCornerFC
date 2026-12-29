@@ -16,15 +16,15 @@
 <main>
 <p class="back"><a href="./">The Corner FC</a></p>
 <h1>Privacy, corrections and security</h1>
-<p class="updated">Last updated 22 December 2026</p>
+<p class="updated">Last updated 29 December 2026</p>
 
 <h2 id="privacy">Privacy</h2>
 <p>The Corner FC has no advertising, and it counts visits without cookies (below). You can use the
 free pages without an account, and it stores nothing about you unless you choose to create one or
-to <a href="#subscribers">subscribe</a> or to join the deadline-day email list. It sets four
+to <a href="#subscribers">subscribe</a> or to join the deadline-day email list. It sets five
 cookies at most: one that remembers your time zone, one that keeps you signed in if you sign in,
-and, only if you arrive by a creator's link or a tagged link from one of our posts, one that
-remembers which creator sent you and one that remembers which post. All four are described
+one that remembers the plan you picked while you sign in to subscribe, and, only if you arrive by a creator's link or a tagged link from one of our posts, one that
+remembers which creator sent you and one that remembers which post. All five are described
 below.</p>
 <ul>
   <li><strong>Hosting.</strong> The site is served by Cloudflare. Like any web host, Cloudflare
@@ -49,7 +49,11 @@ below.</p>
     time; it never leaves your device. If you close the free-account banner on Matches or Players
     with its &times;, the time it may show again (12 hours later) is saved there too
     (<code>fc.bannerHiddenUntil</code>), and also never leaves your device. Closing the predicted XIs email box
-    with its &times; is remembered the same way (<code>fc.xiEmailHidden</code>), until you clear it. If you star players, your browser keeps their IDs
+    with its &times; is remembered the same way (<code>fc.xiEmailHidden</code>), until you clear it. Closing
+    Home with its &times; is too (<code>fc.homeClosed</code>), so the site then opens on Matches, and so is a score you call on
+    Home (<code>btm-draft</code>), ready for Beat the Model. If you pick a subscription before signing in, a cookie
+    (<code>fc_plan</code>, for a day at most) holds only "yearly" or "monthly", so you needn't pick again, and is removed
+    once you're back on the Subscribe page signed in. If you star players, your browser keeps their IDs
     (<code>fc.shortlist</code>). Opening your shortlist puts those IDs in the page address so the site
     can show their current ratings. Anyone you share that link with can see the selection.
     When signed out, Club Planner saves your changes in local storage per club (<code>fc.planner.v1.</code> followed by the club ID).

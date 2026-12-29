@@ -277,14 +277,13 @@ public class AccountTests
             var page = await Client(site).GetStringAsync($"/account?view={view}&then=subscribe");
             Assert.Contains("<input type=\"hidden\" name=\"then\" value=\"subscribe\" />", page);
             Assert.Contains("<input type=\"hidden\" name=\"back\" value=\"/account?view=subscribe\" />", page);
-            Assert.Contains("then choose your plan.", page);
             var plain = await Client(site).GetStringAsync($"/account?view={view}");
             Assert.DoesNotContain("name=\"then\"", plain);
             Assert.Contains("<input type=\"hidden\" name=\"back\" value=\"/\" />", plain);
         }
         // a new account's emailed link comes back to /subscribe, and the note says what comes next
         var made = await Client(site).SendAsync(Post("/account?handler=signup", new() { ["email"] = "fan@example.com", ["password"] = "longenough", ["cf-turnstile-response"] = "ok", ["then"] = "subscribe" }, json: true));
-        Assert.Contains("Open it to finish creating your account and choose your plan.", await made.Content.ReadAsStringAsync());
+        Assert.Contains("Open it to finish creating your account and start your free week.", await made.Content.ReadAsStringAsync());
         Assert.Equal("?redirect_to=https%3A%2F%2Fthecornerfc.com%2Fsubscribe", site.Handler.Sent.Single(x => x.RequestUri!.AbsolutePath == "/auth/v1/signup").RequestUri!.Query);
         var back = await Client(site).GetAsync("/subscribe?token_hash=abc&type=email");
         Assert.Equal("/subscribe", back.Headers.Location!.ToString());

@@ -61,6 +61,27 @@ public static class Shirts
         _ => "",
     };
 
+    // One flat shirt, for lists and small pictures
+    const string Outline = "M16 2.5Q24 9 32 2.5L41.5 6L47 17.5L38 21.5L36 18.5V40H12V18.5L10 21.5L1 17.5L6.5 6Z";
+    static string FlatPattern(string pattern)
+    {
+        // the top edge follows the collar and the shoulders
+        static double Top(double x) => Math.Abs(x - 24) > 8 ? 2.5 + (Math.Abs(x - 24) - 8) * .37 : (x - 16) / 16 is var t ? 2.5 + 13 * t * (1 - t) : 0;
+        static string N(double x) => x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        static string Col(double from, double to) => $"M{N(from)} {N(Top(from))}" + string.Concat(Enumerable.Range(1, 4).Select(k => from + (to - from) * k / 4).Select(x => $"L{N(x)} {N(Top(x))}")) + $"V40H{N(from)}Z";
+        return pattern switch
+        {
+            "stripes" => Col(15.4, 18.9) + Col(22.3, 25.7) + Col(29.1, 32.6), "halves" => Col(24, 36), "band" => Col(20, 28),
+            "hoops" => "M12 9.5H36V14.1H12ZM12 18.7H36V23.3H12ZM12 27.9H36V32.5H12ZM12 36H36V40H12Z", "chest" => "M12 16H36V25H12Z", "sash" => "M12 5L16 2.6L36 29V37Z",
+            "sleeves" => "M12 4L6.5 6L1 17.5L10 21.5L12 18.5ZM36 4L41.5 6L47 17.5L38 21.5L36 18.5Z", _ => "",
+        };
+    }
+    public static IHtmlContent Flat(Shirt s, string cls = "") => new HtmlString(
+        $"<svg class=\"kf{(cls == "" ? "" : " " + cls)}\" viewBox=\"0 0 48 42\" aria-hidden=\"true\" focusable=\"false\"><path d=\"{Outline}\" fill=\"#{s.Fill}\"/>" +
+        (FlatPattern(s.Pattern) is { Length: > 0 } p ? $"<path d=\"{p}\" fill=\"#{s.PatternFill}\"/>" : "") +
+        $"<path d=\"M16 2.5Q24 14 32 2.5{(s.Pattern == "sleeves" ? "" : "M2.6 14.2L11.6 18.2M45.4 14.2L36.4 18.2")}\" fill=\"none\" stroke=\"#{s.Trim}\" stroke-width=\"3\"/>" +
+        $"<path d=\"{Outline}\" fill=\"none\" stroke=\"#0d1410\" stroke-opacity=\".42\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>");
+
     // The shirt with light, folds and shadow, for a page's big pictures
     public static IHtmlContent Big(Shirt s, string cls = "") => new HtmlString(BigText(s, cls));
     public static string BigText(Shirt s, string cls = "")

@@ -40,11 +40,14 @@ emailed link or from Google, and reading who is signed in) and the account page,
 - **Inside an app's browser** (X, Instagram, Facebook...: `SignupDraft.InAppBrowser`, `inApp.ts`),
   Google refuses to sign anyone in, so the forms say so and offer the email form instead of a Google
   button that can't work.
-- **On the way to subscribing.** The Subscribe view (`/account?view=subscribe`, also reached as
-  `/subscribe`) offers a signed-out visitor Google or an account by email, and either comes back
-  to that view with the plans to pick from: the forms carry `then=subscribe`, Google is sent back
-  to the view, and a new account's emailed link returns to `/subscribe` (an address with no `?`
-  of its own, because the email template adds its token after one).
+- **On the way to subscribing.** The Subscribe page (`/account?view=subscribe`, also reached as
+  `/subscribe`; `Pages/_Subscribe.cshtml`) has the plan picked first, then Google, an account by
+  email or signing in. The forms carry `then=subscribe` and the plan; Google is sent back to the
+  page, and a new account's emailed link returns to `/subscribe` (an address with no `?` of its
+  own, because the email template adds its token after one). The plan is kept meanwhile in this
+  browser's `fc_plan` cookie (a day, `AccountModel.KeepPlan`); back and signed in, an account that
+  has never subscribed goes straight on to the checkout, once (`Go`, `Assets/account.js`). One that
+  has subscribed before is charged at once, so it always presses the button itself.
 - **Deleting an account.** Account → Delete account calls `delete_my_account()`
   (`db/migrations/20261004_delete_my_account.sql`), which removes the caller's own row from
   Supabase Auth and nothing else.

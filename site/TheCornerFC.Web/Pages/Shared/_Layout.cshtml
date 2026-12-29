@@ -24,7 +24,6 @@
         user = visitor.SignedIn ? new { email = visitor.Email } : null,
         sub = sub is null ? null : new { paywall = sub.Paywall, subscriber = sub.Subscriber, status = sub.Status, plan = sub.Plan, renewsAt = sub.RenewsAt, ends = sub.Ends },
         botCheck = Env.BotCheck, pay = Payments.From(Settings, Env) is not null,
-        prices = TheCornerFC.Web.Pages.AccountModel.PricesAt(DateTimeOffset.UtcNow) is var pr ? new { monthly = pr.Monthly, yearly = pr.Yearly, note = pr.Note, yearlyMonth = pr.YearlyMonth, yearlySave = pr.YearlySave } : null,
     }).Replace("<", "\\u003c");
 }
 <!doctype html>
@@ -36,6 +35,7 @@
     <link rel="stylesheet" href="/styles/app.css" asp-append-version="true" />
     <link rel="stylesheet" href="/styles/placed.css" asp-append-version="true" />
     <link rel="stylesheet" href="/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="/account.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
 <body class="@(ViewData["AppPage"] is true ? "app-page" : ViewData["BodyClass"])" data-tab="@tab" data-tz="@visitor.Zone.Tz" data-uk-time="@(visitor.Zone.UkTime ? "1" : "0")">

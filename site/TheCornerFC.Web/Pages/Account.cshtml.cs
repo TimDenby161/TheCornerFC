@@ -41,8 +41,8 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     public static readonly HashSet<string> Views = ["signin", "signup", "reset", "newpass", "subscribe", "delete"];
     public static readonly Dictionary<string, string> Titles = new()
     {
-        ["signin"] = "Sign in", ["signup"] = "Create an account", ["reset"] = "Reset your password", ["newpass"] = "Choose a new password",
-        ["note"] = "Check your email", ["account"] = "Your profile", ["delete"] = "Delete your account", ["subscribe"] = "Subscribe",
+        ["signin"] = "Welcome back", ["signup"] = "Join free", ["reset"] = "New password", ["newpass"] = "New password",
+        ["note"] = "Check your email", ["account"] = "Your account", ["delete"] = "Delete it?", ["subscribe"] = "Subscribe",
     };
     // whether subscriptions can be bought yet: the server has payments' secrets
     Payments? P => Payments.From(settings, env);
@@ -67,27 +67,52 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         ? Words(4.99m, 39m, "Founder's price until 31 January 2027 (then £5.99 a month or £49 a year), kept for as long as you stay subscribed.")
         : Words(5.99m, 49m, null);
     public PriceWords Prices => PricesAt(clock.GetUtcNow());
-    // What a subscription adds, as Home and the Subscribe view list it (the account box's script has
-    // the same list, AccountBox.tsx: change the two together, and guide/paid-tier.md says what is gated)
-    public static readonly (string What, string Detail)[] Benefits =
-    [
-        ("Who starts", "Every Premier League player's chance of starting this round, with his expected minutes and fantasy points."),
-        ("Predicted line-ups", "The eleven the model expects each club to start, before the team sheets."),
-        ("Club Planner", "Plan your club's signings, sales and new contracts, and see the squad two seasons ahead."),
-        ("The projected score", "Goals for each side and the likeliest scoreline, for every match."),
-        ("The key reasons", "What moved each prediction, with the model's working step by step."),
-        ("Projected tables", "Where every club finishes its league, with its chance of each place."),
-        ("Every player ranked", "The full 0 to 100 list in every position, not only the top 50."),
-        ("Matches further ahead", "The model's chances for matches beyond the next 7 days and each league's next round."),
-    ];
-    public const string Free = "Free without an account: the club ratings, the league tables, results, the model's record, the chances for every match in the next 7 days and each league's next round, the top 50 players with the top 10 of each league and position, and every club's squad with its contracts and wages.";
     // (the promise is the terms', #subscriptions: a full refund within 14 days of first subscribing)
     public const string Promise = "Cancel whenever you like. Change your mind in the first 14 days and you get a full refund.";
     // the free trial, for an account that has never subscribed (Payments.TrialDays; the box's script
     // has the same words, AccountBox.tsx TRIAL)
     public static readonly string Trial = $"New subscribers get the first {Payments.TrialDays} days free, no card needed. Add a card before the {Payments.TrialDays} days are up to keep going; otherwise the trial simply ends and you pay nothing.";
     // ... and for an account that has subscribed before, which pays from the start
-    public const string NoTrial = "This account has subscribed before, so the free trial doesn't apply: a new subscription is charged from the start.";
+    public const string NoTrial = "This account has subscribed before, so there’s no free week: a new subscription is charged from the start.";
+    // the day a week's trial begun now would end, UK time, as the page says it
+    public DateOnly FreeUntil => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById("Europe/London")).AddDays(Payments.TrialDays).DateTime);
+    public bool FounderNow => Payments.Founder(clock.GetUtcNow());
+    // For its pictures: how the week's predicted line-ups did (null: not worth saying) and two
+    // of the players everyone can see
+    public string? Right { get; private set; }
+    public List<Home.PlayerRow> Best { get; private set; } = [];
+    public KitsDoc Kits { get; private set; } = new(null);
+
+    // The plan picked before there was an account: kept in this browser while they sign in or join
+    // (a cookie, so the addresses Google and the emailed link come back to stay as they are), then
+    // the page goes straight on to the checkout (account.js), once. Only for a first subscription:
+    // anyone else picks again, knowing what it charges.
+    const string PlanCookie = "fc_plan";
+    public static string? PlanOf(string? s) => s is "yearly" or "monthly" ? s : null;
+    public string? Picked => PlanOf(Request.HasFormContentType ? Request.Form["plan"].ToString() : Request.Query["plan"].ToString());
+    public bool Go { get; private set; }
+    public string PlanShown { get; private set; } = "yearly";
+    void KeepPlan()
+    {
+        if (Then && Picked is { } plan)
+            Response.Cookies.Append(PlanCookie, plan, new CookieOptions { HttpOnly = true, Secure = Request.IsHttps, SameSite = SameSiteMode.Lax, Path = "/", MaxAge = TimeSpan.FromDays(1), IsEssential = true });
+    }
+    async Task Offer()
+    {
+        if (View != "subscribe") return;
+        PlanShown = Picked ?? "yearly";
+        if (Who.SignedIn && PlanOf(Request.Cookies[PlanCookie]) is { } plan)
+        {
+            PlanShown = plan;
+            Go = HttpMethods.IsGet(Request.Method) && Pay && Sub is { Subscriber: false, Status: null } && Gift is null;
+            Response.Cookies.Delete(PlanCookie, new CookieOptions { Path = "/" });
+        }
+        Kits = await db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+        var record = PredictedLineups.Record(await Home.LineupDoc(db), clock.GetUtcNow());
+        Right = record is { Days: PredictedLineups.RecordDays } && double.Parse(record.Average, System.Globalization.CultureInfo.InvariantCulture) >= FrontPage.Worth ? record.Average : null;
+        try { Best = await Home.Players(db, await db.KeptDoc<SiteDoc>("site")) ?? []; }
+        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { }
+    }
     // the buttons that lead to it (Home, Predicted line-ups)
     public static readonly string TrialButton = $"{Payments.TrialDays} days free, no card needed";
     // what a subscription's status is called on the profile
@@ -123,6 +148,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     {
         Sub = await Subscription.Of(db, HttpContext);
         ViewData["Title"] = $"{Titles[View]} · The Corner FC";
+        await Offer();
     }
 
     public async Task OnGet()
@@ -164,6 +190,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     public async Task<IActionResult> OnPostSignin()
     {
         var email = Text("email").Trim();
+        KeepPlan();
         if (Captcha is null) return await Fail(NoCheck, "signin", email);
         var a = await auth.SignIn(email, Text("password"), Captcha);
         if (!a.Ok || a.Session is null) return await Fail(AuthClient.ErrorText(a), "signin", email);
@@ -174,6 +201,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     public async Task<IActionResult> OnPostSignup()
     {
         var email = Text("email").Trim();
+        KeepPlan();
         if (Captcha is null) return await Fail(NoCheck, "signup", email);
         // (the emailed link comes back to Home, to /subscribe on the way to subscribing, or to Beat the
         // Model from its "Save my picks": an address with no "?" of its own, since the email's template
@@ -183,7 +211,7 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         if (!a.Ok) return await Fail(AuthClient.ErrorText(a), "signup", email);
         // the same answer whether or not the email has an account, so the box can't be used to find out
         if (a.Session is { } s) { Sessions.Keep(HttpContext, s); return await Done("signin"); }
-        return await Done("note", $"We've sent a link to {email}. Open it to finish creating your account{(Then ? " and choose your plan" : Play ? ": your picks will be waiting on Beat the Model, in whichever browser opens it" : "")}.");
+        return await Done("note", $"We've sent a link to {email}. Open it to finish creating your account{(Then ? " and start your free week" : Play ? ": your picks will be waiting on Beat the Model, in whichever browser opens it" : "")}.");
     }
 
     public async Task<IActionResult> OnPostReset()
@@ -206,7 +234,8 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     // on to Google, which sends the visitor back to the page they were on
     public IActionResult OnPostGoogle()
     {
-        var back = AuthClient.SafePath(Text("back"));
+        var back = Text("back") == "" && Then ? Subscribe : AuthClient.SafePath(Text("back"));
+        KeepPlan();
         var (url, verifier) = auth.GoogleUrl($"{Origin}{back}");
         Sessions.KeepVerifier(HttpContext, verifier);
         return Away(url);

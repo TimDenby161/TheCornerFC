@@ -261,15 +261,14 @@ const matchHref = await run(`document.querySelector('#matches-list .match-card .
 await run(`document.querySelector('.secondary-filters a.today-btn')?.click()`); await sleep(1800);
 check('Next goes to the round to come, where the paid parts are locked', (await run('location.search')) === '?c=39' && (await run(`document.querySelectorAll('#matches-list .paid-lock').length`)) > 0);
 await run(`document.querySelector('#matches-list .paid-lock a[href="/account?view=subscribe"]')?.click()`);
-check('"What subscribers get" opens the account box there', (await until(`document.querySelector('#account-title')?.textContent === 'Subscribe'`, 3000)));
-// signed out, with the checkout on: the price, Google coming back to the plans, and an account by
-// email that does the same (the checkout is off where the server has no payments' secrets: coming soon)
+// Subscribe is a page of its own: the plans, then Google or an account by email, which carries the
+// plan (the checkout is off where the server has no payments' secrets: coming soon)
+check('"What subscribers get" opens the Subscribe page', (await until(`location.pathname === '/account' && location.search === '?view=subscribe' && document.querySelectorAll('.sub-more section').length >= 2`, 5000)));
 if (await run(`!/coming soon/.test(document.querySelector('#account-body')?.textContent || '')`)) {
-	check('the Subscribe box: Google comes back to the plans', (await run(`document.querySelector('#account-body input[name=back]')?.value`)) === '/account?view=subscribe');
-	await run(`[...document.querySelectorAll('#account-body .account-links .link-btn')].find((b) => /Create an account/.test(b.textContent))?.click()`);
-	check('... and an account made from it carries on to the plans', (await until(`document.querySelector('#account-title')?.textContent === 'Create an account'`, 3000)) && (await run(`document.querySelector('#account-body form.account-form input[name=then]')?.value`)) === 'subscribe' && (await run(`document.querySelector('#account-body input[name=back]')?.value`)) === '/account?view=subscribe');
-} else check('the Subscribe box: subscriptions are coming soon here (no payments\' secrets)', true);
-await run(`document.querySelector('#account-modal .modal-close')?.click()`); await sleep(300);
+	check('Subscribe: the year picked first, Google the way on', await run(`document.querySelector('#sub-form input[name=plan]:checked')?.value === 'yearly' && document.querySelector('#sub-form').getAttribute('action') === '/account?/google' && !!document.querySelector('#sub-form .google-btn')`));
+	await run(`document.querySelector('#sub-form input[value=monthly]').click(); document.querySelector('#sub-form button[value=signup]').click()`);
+	check('... and an account made from it carries the plan', await until(`document.querySelector('#account-title')?.textContent === 'Join free' && document.querySelector('form.account-form input[name=then]')?.value === 'subscribe' && document.querySelector('form.account-form input[name=plan]')?.value === 'monthly'`, 5000));
+} else check('Subscribe: subscriptions are coming soon here (no payments\' secrets)', true);
 // "See an example": a finished match's own page, saying what it is an example of
 const exampleHref = await run(`document.querySelector('#matches-list .paid-lock a[href="/match/example"]')?.getAttribute('href') || ''`);
 if (exampleHref) await open(exampleHref);
@@ -391,10 +390,10 @@ for (let i = errors.length - 1; i >= 0; i--) if (/404 \(Not Found\)|no-such-page
 // the account box: opens from the menu, shows the forms and the bot check, and answers in place
 await open('/clubs?c=39');
 await run(`document.querySelector('a.account-btn')?.click()`); await sleep(2500);
-check('Sign in opens the account box', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Sign in' && (await run(`!!document.querySelector('#account-modal form[action="/account?/signin"]')`)));
+check('Sign in opens the account box', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Welcome back' && (await run(`!!document.querySelector('#account-modal form[action="/account?/signin"]')`)));
 check('the bot check is drawn in the form', await run(`!!document.querySelector('#account-botcheck iframe, #account-botcheck input[name="cf-turnstile-response"]')`));
-await run(`[...document.querySelectorAll('#account-body .link-btn')].find((b) => b.textContent === 'Create an account')?.click()`); await sleep(600);
-check('Create an account view', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Create an account' && (await run(`document.querySelector('#account-body input[name=password]')?.minLength`)) === 8);
+await run(`[...document.querySelectorAll('#account-body .account-ways button')].find((b) => b.textContent === 'Create account')?.click()`); await sleep(600);
+check('Create an account view', (await run(`document.querySelector('#account-title')?.textContent`)) === 'Join free' && (await run(`document.querySelector('#account-body input[name=password]')?.minLength`)) === 8);
 check('... with the round email box, unticked (T-116)', (await run(`document.querySelector('#account-body #signup-weekly')?.checked`)) === false);
 check('... and the site news box, its own and unticked (T-127)', (await run(`document.querySelector('#account-body #signup-news')?.checked`)) === false);
 await run(`document.querySelector('#account-modal .modal-close')?.click()`); await sleep(300);
@@ -463,12 +462,12 @@ if (tryRow) {
 	// itself (then=play), whose form carries the typed scores with the sign-up
 	check('... the save button stays in view once a score is typed', await run(`document.querySelector('#btm-join')?.classList.contains('btm-sticky') && getComputedStyle(document.querySelector('#btm-join')).position === 'sticky'`));
 	await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
-	check('... and opens the sign-up page, which carries the typed scores', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Create an account' && (document.querySelector('#signup-draft')?.value || '').includes('"${tryRow}":[2,1]')`));
+	check('... and opens the sign-up page, which carries the typed scores', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Join free' && (document.querySelector('#signup-draft')?.value || '').includes('"${tryRow}":[2,1]')`));
 	await run(`localStorage.removeItem('btm-draft')`);
 } else {
 	check('... no Premier League match to try just now', await run(`(document.querySelector('#btm-try')?.textContent || '').includes('No Premier League match')`));
 	await run(`document.querySelector('#btm-join a.owner-signin')?.click()`);
-	check('... and its button opens the sign-up page (then=play)', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Create an account'`));
+	check('... and its button opens the sign-up page (then=play)', await until(`location.pathname === '/account' && location.search.includes('then=play') && document.querySelector('#account-title')?.textContent === 'Join free'`));
 }
 // an invite link (T-121): the code is kept in this browser for after signing up and asked about by
 // /btm/league/peek only; an unknown one shows no banner and the round to try still draws
@@ -497,7 +496,7 @@ await open('/who-starts');
 check('/who-starts: sent on to Predicted line-ups', await until(`location.pathname === '/predicted-lineups'`));
 await open('/predicted-lineups');
 await run(`document.querySelector('.plx-offer a.mt-btn')?.click()`);
-check('... and its button opens the Subscribe view', await until(`document.querySelector('#account-title')?.textContent === 'Subscribe' || location.search.includes('view=subscribe')`, 4000));
+check('... and its button opens the Subscribe view', await until(`location.pathname === '/account' && location.search.includes('view=subscribe') && !!document.querySelector('.sub-more')`, 4000));
 // Players opens on its list: the choices that stood over it are in Filters (owner 2026-12-23)
 await open('/players');
 check('Players: nothing over the list but the menu, the search and the shortlist', await until(`!document.querySelector('.play-banner') && !!document.querySelector('.scout-find #shortlist:not([hidden])') && !!document.querySelector('#more-panel #scout-picks a')`));

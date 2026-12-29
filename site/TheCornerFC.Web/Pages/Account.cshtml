@@ -5,6 +5,7 @@
 @removeTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["NoIndex"] = true;
+    ViewData["BodyClass"] = "door";
     var view = Model.View;
     var user = Model.Who;
     var sub = Model.Sub;
@@ -14,7 +15,16 @@
     var play = Model.Play;
     var inApp = Model.InApp;
     // (where the page's script isn't running, a link to another view opens the page on it)
-    string Href(string to) => $"/account?view={to}{(to is "signin" or "signup" ? (then ? "&then=subscribe" : play ? "&then=play" : "") : "")}";
+    string Href(string to) => $"/account?view={to}{(to is "signin" or "signup" ? (then ? $"&then=subscribe{(Model.Picked is { } pk ? $"&plan={pk}" : "")}" : play ? "&then=play" : "") : "")}";
+    // the line under the page's big words
+    var line = view switch
+    {
+        "signin" => then ? "Sign in, then start your free week." : play ? "Sign in to save your picks." : "Your picks and your teams are where you left them.",
+        "signup" => then ? "Join, then start your free week. No card." : play ? "" : "No card. Takes a few seconds.",
+        "reset" => "Enter your email and we’ll send you a link to choose one.",
+        "newpass" => "Choose one with 8 characters or more.",
+        _ => "",
+    };
 }
 @functions {
     // the page they were on, to come back to after Google (the account page itself: Home), or the
@@ -22,7 +32,7 @@
     const string Here = "/";
     void Then(bool then, bool play = false)
     {
-        if (then){<input type="hidden" name="then" value="subscribe" />}
+        if (then){<input type="hidden" name="then" value="subscribe" />@if (Model.Picked is { } plan){<input type="hidden" name="plan" value="@plan" />}}
         else if (play){<input type="hidden" name="then" value="play" />}
     }
     void Field(string name, string label, string type, string autocomplete, int? min = null, string value = "")
@@ -39,11 +49,21 @@
         }
         <form method="post" action="/account?/google">
             <input type="hidden" name="back" value="@back" />
-            <button type="submit" class="google-btn">
-                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" /><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z" /><path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" /><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z" /></svg>
-                <span>Continue with Google</span></button>
+            <button type="submit" class="google-btn">@{ GoogleMark(); }<span>Continue with Google</span></button>
         </form>
         <div class="account-or">or</div>
+    }
+    void GoogleMark()
+    {
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62z" /><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.84.86-3.04.86-2.34 0-4.33-1.58-5.04-3.71H.96v2.33A9 9 0 0 0 9 18z" /><path fill="#FBBC05" d="M3.96 10.71a5.41 5.41 0 0 1 0-3.42V4.96H.96a9 9 0 0 0 0 8.08l3-2.33z" /><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.96l3 2.33C4.67 5.16 6.66 3.58 9 3.58z" /></svg>
+    }
+    // Sign in or Create account, side by side over the form
+    void Ways(string on, string signin, string signup)
+    {
+        <div class="account-ways">
+            @if (on == "signin"){<b aria-current="page">Sign in</b>}else{<a href="@signin">Sign in</a>}
+            @if (on == "signup"){<b aria-current="page">Create account</b>}else{<a href="@signup">Create account</a>}
+        </div>
     }
     // the check that a visitor isn't a bot (Cloudflare Turnstile), drawn by Cloudflare's script into the form
     void BotCheck()
@@ -52,37 +72,41 @@
     }
 }
 <section class="panel" data-tab="club" data-active="true">
-    <div class="modal-card account-page@(view == "subscribe" ? " modal-sub" : "")">
-        <div class="modal-header"><div id="account-title">@AccountModel.Titles[view]</div></div>
-        <div id="account-body">
+@if (view == "subscribe")
+{
+    @await Html.PartialAsync("_Subscribe", Model)
+}
+else
+{
+    <div class="door-in">
+        <h2 class="door-big" id="account-title">@AccountModel.Titles[view]</h2>
+        @if (line != ""){<p class="door-line">@line</p>}
+        <div class="account-card" id="account-body">
             @if (view == "signin")
             {
-                if (then){<p class="account-text">Sign in, then choose your plan.</p>}
-                else if (play){<p class="account-text">Sign in to save your picks.</p>}
+                Ways(view, Href("signin"), Href("signup"));
                 Google(then ? AccountModel.Subscribe : play ? AccountModel.Game : Here, inApp);
                 <form class="account-form" method="post" action="/account?/signin">
                     @{ Then(then, play); Field("email", "Email", "email", "username", value: Model.Email); Field("password", "Password", "password", "current-password"); BotCheck(); }
                     <button type="submit" class="mt-btn">Sign in</button>
                 </form>
-                <div class="account-links"><a class="link-btn" href="@Href("signup")">Create an account</a><a class="link-btn" href="@Href("reset")">Forgotten your password?</a></div>
+                <div class="account-links"><a class="link-btn" href="@Href("reset")">Forgotten your password?</a></div>
             }
             else if (view == "signup")
             {
-                if (then){<p class="account-text">Create an account, then choose your plan.</p>}
-                else if (play){<p class="account-text" id="account-play">Create a free account to save your picks. We'll email you a link: open it and your picks are waiting on Beat the Model.</p>}
+                if (play){<p class="account-text" id="account-play">Create a free account to save your picks. We'll email you a link: open it and your picks are waiting on Beat the Model.</p>}
+                Ways(view, Href("signin"), Href("signup"));
                 Google(then ? AccountModel.Subscribe : play ? AccountModel.Game : Here, inApp);
                 <form class="account-form" method="post" action="/account?/signup">
                     @* the scores typed on Beat the Model, put here by the page's script from this browser (SignupDraft.cs) *@
                     @if (play){<input type="hidden" name="draft" id="signup-draft" value="" />}
-                    @{ Then(then, play); Field("email", "Email", "email", "email", value: Model.Email); Field("password", "Password (8 characters or more)", "password", "new-password", 8); BotCheck(); }
-                    <button type="submit" class="mt-btn">Create account</button>
+                    @{ Then(then, play); Field("email", "Email", "email", "email", value: Model.Email); Field("password", "Password, 8 characters or more", "password", "new-password", 8); BotCheck(); }
+                    <button type="submit" class="mt-btn">Create my account</button>
                 </form>
-                <div class="stats-note">By creating an account you agree to the <a href="/terms">terms of use</a> and the <a href="/privacy">privacy notice</a>.</div>
-                <div class="account-links"><a class="link-btn" href="@Href("signin")">Already have an account? Sign in</a></div>
+                <div class="stats-note">By joining you agree to the <a href="/terms">terms</a> and <a href="/privacy">privacy notice</a>.</div>
             }
             else if (view == "reset")
             {
-                <p class="account-text">Enter your email and we'll send you a link to choose a new password.</p>
                 <form class="account-form" method="post" action="/account?/reset">
                     @{ Field("email", "Email", "email", "username", value: Model.Email); BotCheck(); }
                     <button type="submit" class="mt-btn">Send the link</button>
@@ -92,7 +116,7 @@
             else if (view == "newpass")
             {
                 <form class="account-form" method="post" action="/account?/newpass">
-                    @{ Field("password", "New password (8 characters or more)", "password", "new-password", 8); }
+                    @{ Field("password", "New password", "password", "new-password", 8); }
                     <button type="submit" class="mt-btn">Save password</button>
                 </form>
             }
@@ -100,70 +124,6 @@
             {
                 <p class="account-text">@Model.Note</p>
                 <div class="account-links"><a class="link-btn" href="@Href("signin")">Back to sign in</a></div>
-            }
-            else if (view == "subscribe")
-            {
-                var prices = Model.Prices;
-                @* what it adds first, then the plans, then the way on; what is free comes last *@
-                <p class="sub-title">The whole prediction. <em>Before kick-off.</em></p>
-                <p class="account-text">Everyone gets the model's chance of a win, a draw and a defeat for the next 7 days, and for each league's next round when it's further off. Subscribers get everything behind it, for every match:</p>
-                <ul class="sub-list">@foreach (var (what, _) in AccountModel.Benefits){<li>@what</li>}</ul>
-                <p class="account-text sub-example"><a class="link-btn" href="/match/example" rel="nofollow">See an example match</a></p>
-                @if (!Model.Pay)
-                {
-                    <p class="account-text"><b>Subscriptions are coming soon.</b> Until then, everything listed as free below is here for everyone, with no account needed.</p>
-                }
-                else if (sub?.Subscriber == true)
-                {
-                    <p class="account-text"><b>This account is subscribed.</b></p>
-                }
-                else
-                {
-                    if (Model.Gift is not null)
-                    {
-                        <p class="account-text sub-trial"><b>@(user.SignedIn ? AccountModel.GiftText : AccountModel.GiftSignIn)</b></p>
-                    }
-                    else if (sub?.Status is null)
-                    {
-                        <p class="account-text sub-trial"><b>@AccountModel.Trial</b></p>
-                    }
-                    else
-                    {
-                        <p class="account-text sub-trial">@AccountModel.NoTrial</p>
-                    }
-                    if (user.SignedIn)
-                    {
-                        <form method="post" action="/account?/subscribe" class="account-plans">
-                            @if (Model.Gift is not null){<input type="hidden" name="gift" value="@Model.GiftCode" />}
-                            <button type="submit" name="plan" value="yearly" class="sub-plan sub-plan-best"><span class="sub-plan-name">Yearly<i>Save @prices.YearlySave</i></span><b>@prices.Yearly</b><span class="sub-plan-sub">Works out at @prices.YearlyMonth</span><span class="sub-plan-go">Choose yearly</span></button>
-                            <button type="submit" name="plan" value="monthly" class="sub-plan"><span class="sub-plan-name">Monthly</span><b>@prices.Monthly</b><span class="sub-plan-sub">Paid a month at a time</span><span class="sub-plan-go">Choose monthly</span></button>
-                        </form>
-                    }
-                    else
-                    {
-                        <div class="account-plans">
-                            <div class="sub-plan sub-plan-best"><span class="sub-plan-name">Yearly<i>Save @prices.YearlySave</i></span><b>@prices.Yearly</b><span class="sub-plan-sub">Works out at @prices.YearlyMonth</span></div>
-                            <div class="sub-plan"><span class="sub-plan-name">Monthly</span><b>@prices.Monthly</b><span class="sub-plan-sub">Paid a month at a time</span></div>
-                        </div>
-                    }
-                    if (prices.Note is { } note)
-                    {
-                        <p class="account-text sub-note">@note</p>
-                    }
-                    if (!user.SignedIn)
-                    {
-                        @* the shortest way on: an account (Google is one press), then straight back here to the plans *@
-                        <p class="account-text">Sign in or create an account, and you come straight back here to choose your plan.</p>
-                        Google(AccountModel.Subscribe);
-                        <div class="account-links"><a class="link-btn" href="/account?view=signup&amp;then=subscribe">Create an account with an email</a><a class="link-btn" href="/account?view=signin&amp;then=subscribe">Sign in</a></div>
-                    }
-                    <p class="sub-trust">@AccountModel.Promise Payment is taken by Stripe; this site never sees your card. <a href="/terms#subscriptions">Terms</a></p>
-                }
-                <p class="sub-free">@AccountModel.Free</p>
-                @if (user.SignedIn || !Model.Pay)
-                {
-                    <div class="account-links"><a class="link-btn" href="@(user.SignedIn ? "/account" : Href("signin"))">@(user.SignedIn ? "Back to your account" : "Sign in")</a></div>
-                }
             }
             else if (view == "account")
             {
@@ -180,7 +140,7 @@
                     }
                     else
                     {
-                        <p class="account-text">No subscription on this account. <a class="link-btn" href="@Href("subscribe")">What subscribers get</a></p>
+                        <p class="account-text">No subscription on this account. <a class="link-btn" href="@Href("subscribe")">What members get</a></p>
                     }
                 }
                 <a class="link-btn" href="/club-planner?change=true">Set my Club Planner club</a>
@@ -195,9 +155,19 @@
             }
             <div class="stats-note@(Model.Message != "" && !Model.MessageOk ? " bad" : "")" id="account-msg" role="@(Model.Message != "" && !Model.MessageOk ? "alert" : "status")">@Model.Message</div>
         </div>
+        @if (view == "signup" && !then && !play)
+        {
+            <div class="door-gets">
+                <div>@Shirts.Flat(Shirts.For("Manchester United", ["e10600", "ffffff"]))<span><b>Fantasy points</b>for every player</span></div>
+                <div>@Shirts.Flat(Shirts.For("Brighton", null))<span><b>Transfers</b>planned for your team</span></div>
+                <div><span class="door-big">2–1</span><span><b>Beat the Model</b>with your mates</span></div>
+            </div>
+        }
     </div>
+}
 </section>
 @section Scripts {
+    <script src="/account.js" nonce="@HttpContext.Nonce()"></script>
     @if (view is "signin" or "signup" or "reset")
     {
         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer nonce="@HttpContext.Nonce()"></script>

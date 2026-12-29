@@ -120,18 +120,48 @@ public class PaymentsTests
         var page = await Client(site).GetStringAsync("/account?view=subscribe");
         // (both plans with their prices, the year first with what it saves, and the promise)
         var prices = AccountModel.PricesAt(DateTimeOffset.UtcNow);
-        Assert.Contains($"<i>Save {prices.YearlySave}</i></span><b>{prices.Yearly}</b>", page);
-        Assert.Contains($"<b>{prices.Monthly}</b>", page);
-        Assert.True(page.IndexOf(prices.Yearly, StringComparison.Ordinal) < page.IndexOf(prices.Monthly, StringComparison.Ordinal));
+        Assert.Contains($"<em>Save {prices.YearlySave}</em>", page);
+        Assert.Contains($"Then {prices.Yearly}, only if you add a card.", page);
+        Assert.Contains($"Then {prices.Monthly}, only if you add a card.", page);
+        Assert.True(page.IndexOf("value=\"yearly\" checked", StringComparison.Ordinal) is > 0 and var y && y < page.IndexOf("value=\"monthly\"", StringComparison.Ordinal));
         Assert.Contains(AccountModel.Promise, page);
-        Assert.DoesNotContain("name=\"plan\"", page);     // nothing to buy with until there's an account
-        Assert.Contains("you come straight back here to choose your plan", page);
-        Assert.Contains("<input type=\"hidden\" name=\"back\" value=\"/account?view=subscribe\" />", page);
-        Assert.Contains("href=\"/account?view=signup&amp;then=subscribe\"", page);
-        Assert.Contains("href=\"/account?view=signin&amp;then=subscribe\"", page);
+        // (the plan is picked first; Google, an account by email or signing in then carry it)
+        Assert.Contains("action=\"/account?/google\"", page);
+        Assert.Contains("<input type=\"hidden\" name=\"then\" value=\"subscribe\" />", page);
+        Assert.Contains("name=\"view\" value=\"signup\"", page);
+        Assert.Contains("name=\"view\" value=\"signin\"", page);
+        Assert.DoesNotContain("sub-form go", page);      // never sent on by itself
         Assert.Contains("href=\"/match/example\"", page);
-        Assert.DoesNotContain("name=\"plan\"", page); // the plans are a signed-in visitor's to pick
-        Assert.Contains(AccountModel.Trial, page);    // a newcomer is offered the free trial
+        Assert.Contains($"{Payments.TrialDays} days free", page);    // a newcomer is offered the free trial
+        // the sign-up page it leads to carries the plan in its form
+        Assert.Contains("name=\"plan\" value=\"monthly\"", await Client(site).GetStringAsync("/account?then=subscribe&plan=monthly&view=signup"));
+    }
+
+    // A plan picked before there was an account is kept while they sign in, then the page goes on to
+    // the checkout by itself, once; an account that has subscribed before (charged at once) never is
+    [Theory]
+    [InlineData("null", true)]
+    [InlineData("\"canceled\"", false)]
+    public async Task A_plan_picked_signed_out_goes_on_to_the_checkout_for_a_first_subscription_only(string status, bool goes)
+    {
+        using var site = new SiteFactory("staging", r => r.RequestUri!.AbsolutePath.EndsWith("my_subscription")
+            ? StubHandler.Json($$"""{"paywall":true,"signed_in":true,"subscriber":false,"status":{{status}},"plan":null,"renews_at":null,"ends":false}""")
+            : StubHandler.Json("null"), All);
+        var google = new HttpRequestMessage(HttpMethod.Post, "/account?/google") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["then"] = "subscribe", ["plan"] = "monthly" }) };
+        google.Headers.Add("Origin", "https://staging.thecornerfc.com");
+        Assert.Contains((await Client(site).SendAsync(google)).Headers.GetValues("Set-Cookie"), c => c.StartsWith("fc_plan=monthly;"));
+        async Task<string> Back(string cookie)
+        {
+            var m = new HttpRequestMessage(HttpMethod.Get, "/account?view=subscribe");
+            m.Headers.Add("Cookie", cookie);
+            return await (await Client(site).SendAsync(m)).Content.ReadAsStringAsync();
+        }
+        var signedIn = Cookie("user-1", "fan@example.com");
+        var page = await Back($"{signedIn}; fc_plan=monthly");
+        Assert.Equal(goes, page.Contains("sub-form go"));
+        Assert.Contains("value=\"monthly\" checked", page);
+        Assert.DoesNotContain("sub-form go", await Back(signedIn));
+        Assert.DoesNotContain("sub-form go", await Back($"{signedIn}; fc_plan=free"));
     }
 
     // Someone who has subscribed before is told the trial doesn't apply, and isn't offered it
@@ -145,7 +175,7 @@ public class PaymentsTests
         m.Headers.Add("Cookie", Cookie("user-1", "fan@example.com"));
         var page = await (await Client(site).SendAsync(m)).Content.ReadAsStringAsync();
         Assert.Contains("name=\"plan\"", page);
-        Assert.DoesNotContain(AccountModel.Trial, page);
+        Assert.DoesNotContain("days free", page);
         Assert.Contains("This account has subscribed before", page);
     }
 
