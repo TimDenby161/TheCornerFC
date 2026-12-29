@@ -7,8 +7,7 @@
     // MatchCards.tsx) asks /match/<id>/... for them and draws them in its panels' place.
     var m = Model.M;
     var visitor = Visitor.Of(Context);
-    // (a locked match's own page says what is locked already: its line-ups open only from a list's row)
-    var canLineups = Model.Lineups && m.CanLineups && !(Model.Page && m.Lock is not null);
+    var canLineups = Model.Lineups && m.CanLineups;
     var kickoff = DateTimeOffset.Parse(m.Kickoff);
     var round = m.Round is null ? "" : $" · {(Model.When == "day" ? Cards.RoundName(m.Round) : System.Text.RegularExpressions.Regex.Replace(m.Round, "^Regular Season - ", "Round "))}";
     var meta = new HtmlContentBuilder();
@@ -23,7 +22,7 @@
         : null;
     if (m.Tag != "") right.AppendHtml($"<span class=\"status-tag{(m.Live ? " live" : "")}\">{System.Net.WebUtility.HtmlEncode(m.Tag)}</span>");
 }
-<div class="match-card @(m.Rating is { } r ? $"rated acc-{r.Score}" : "")@(canLineups ? " lineup-card" : "")" data-fixture="@m.Id" data-lineups="@(canLineups ? "1" : null)" data-squads="@(m.CanSquads ? "1" : null)" data-finished="@(m.Finished ? "1" : null)" data-open="@(Model.Page ? "1" : null)">
+<div class="match-card @(m.Rating is { } r ? $"rated acc-{r.Score}" : "")@(canLineups ? " lineup-card" : "")" data-fixture="@m.Id" data-lineups="@(canLineups ? "1" : null)" data-squads="@(m.CanSquads ? "1" : null)" data-finished="@(m.Finished ? "1" : null)">
     @await Html.PartialAsync("_MatchHead", new MatchHeadModel(m.Home, m.Away, m.Status, m.Hg, m.Ag, m.PenH, m.PenA, m.HomeXg, m.AwayXg, m.Likely, m.Source, meta, right, m.XiHome, m.XiAway))
     @if (m.Probs is not null){@await Html.PartialAsync("_ProbBars", new ProbBarsModel(m.Probs, m.Market))}
     @if (m.Lock is not null)
@@ -37,17 +36,14 @@
             <ul class="why-list">@foreach (var x in m.Reasons){<li><span>@x.Text</span><b>@x.Size</b></li>}</ul>
         </div>
     }
-    @if (canLineups || m.CanDetail || !Model.Page || m.Playable)
-    {
-        <div class="card-toggles">
-            @if (canLineups){<button type="button" class="lineup-toggle" aria-expanded="false">@(m.Finished ? "Line-ups" : "Predicted line-ups")</button>}
-            @if (m.CanDetail){<button type="button" class="why-toggle" aria-expanded="false">@(m.Finished ? "Pre-match model detail" : "Model detail")</button>}
-            @* the match's own page, to share or come back to *@
-            @if (!Model.Page){<a class="match-page-link" href="/match/@m.Id">Match page</a>}
-            @* Beat the Model: a Premier League match still to play (T-105) *@
-            @if (m.Playable){<a class="play-link" href="/beat-the-model">Predict this score</a>}
-        </div>
-    }
+    <div class="card-toggles">
+        @if (canLineups){<button type="button" class="lineup-toggle" aria-expanded="false">@(m.Finished ? "Line-ups" : "Predicted line-ups")</button>}
+        @if (m.CanDetail){<button type="button" class="why-toggle" aria-expanded="false">@(m.Finished ? "Pre-match model detail" : "Model detail")</button>}
+        @* the match's own page, to share or come back to *@
+        <a class="match-page-link" href="/match/@m.Id">Match page</a>
+        @* Beat the Model: a Premier League match still to play (T-105) *@
+        @if (m.Playable){<a class="play-link" href="/beat-the-model">Predict this score</a>}
+    </div>
     @if (canLineups || m.CanDetail || m.Rating is not null)
     {
         @* (how the prediction did, for the panel that opens from its badge) *@

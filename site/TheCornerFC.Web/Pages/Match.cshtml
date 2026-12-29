@@ -1,22 +1,202 @@
 @page "/match/{id}"
 @model MatchModel
 @{
+    // One match (owner's design, 2026-12-29): the score under the lights, a hundred little shirts for
+    // the chances, both line-ups on one pitch, the sides compared, and the words and working at the foot.
     var visitor = Visitor.Of(HttpContext);
-    var kickoff = DateTimeOffset.Parse(Model.Card.Kickoff);
+    var m = Model.Card;
+    var kickoff = DateTimeOffset.Parse(m.Kickoff);
+    var played = m.Finished || (m.Live && m.Hg is not null);
+    string home = FrontPage.Brief(m.Home.Name), away = FrontPage.Brief(m.Away.Name);
+    var off = ClubData.NoGame.Contains(m.Status);
+    var likely = m.Likely?.Split('-');
+    ViewData["BodyClass"] = "mz-body";
+    var t = Model.Teams;
+    var showTeams = t.Locked || t.Home is not null || t.Away is not null;
+    var marked = t.Home?.Hits is not null && t.Away?.Hits is not null;
 }
-<section class="panel match-page" data-active="true">
-    <p class="match-page-head">
-        @if (Model.CompetitionHref is not null){<a href="@Model.CompetitionHref">@Model.Competition</a>}else{@Model.Competition}
-        · @Markup.LocalTime(kickoff, "day", visitor)
-    </p>
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /> }
+@functions {
+    void SideOf(TheCornerFC.Web.Site.Cards.Side s, Shirt shirt, string name)
+    {
+        <a href="@(s.Nation ? s.Href : $"/club/{s.Id}")">@Shirts.Big(shirt)<b>@name</b></a>
+    }
+    // one team's lines on the pitch: the home side from the top down, the away side facing it
+    void Lines(MatchView.Team? team, Shirt shirt, bool top)
+    {
+        if (team is null) { <p class="mz-none">Not predicted yet</p> return; }
+        // (each side's right is the watcher's left when it plays down the page)
+        var lines = top ? team.Lines.Select(l => l.AsEnumerable().Reverse().ToList()).ToList() : team.Lines.AsEnumerable().Reverse().ToList();
+        foreach (var line in lines)
+        {
+            <div class="mz-line@(line.Count > 4 ? " five" : "")">@foreach (var p in line)
+            {
+                if (p.Picked is { } right)
+                {
+                    <a class="mz-man" href="/player/@p.Id">@Shirts.Flat(shirt)<em class="@(right ? null : "no")" aria-label="@(right ? "we named him" : "we missed him")">@(right ? "✓" : "✗")</em><b>@p.Name</b>@if (p.Instead is not null){<small>not @p.Instead</small>}</a>
+                }
+                else if (Model.Teams.Started) { <a class="mz-man" href="/player/@p.Id">@Shirts.Flat(shirt)<b>@p.Name</b></a> }
+                else { <button type="button" class="mz-man" data-man="@p.Id" data-role="@p.Role" data-ability="@p.Ability" data-side="@(top ? "h" : "a")" aria-pressed="false">@Shirts.Flat(shirt)<b>@p.Name</b></button> }
+            }</div>
+        }
+    }
+    void Hidden(Shirt shirt, bool top)
+    {
+        foreach (var n in top ? new[] { 1, 4, 3, 3 } : new[] { 3, 3, 4, 1 }) { <div class="mz-line">@for (var i = 0; i < n; i++){<span class="mz-man">@Shirts.Flat(shirt)</span>}</div> }
+    }
+}
+<section class="panel match-page" data-active="true" data-fixture="@m.Id" data-finished="@(m.Finished ? "1" : null)">
+    @Shirts.Defs
+    <div class="mz-top">
+        <p class="mz-when">@if (Model.CompetitionHref is not null){<a href="@Model.CompetitionHref">@Model.Competition</a>}else{@Model.Competition} · @Markup.LocalTime(kickoff, "day", visitor)@if (!played){<text>, @Markup.LocalTime(kickoff, "time", visitor)</text>}</p>
+        <div class="mz-two">@{ SideOf(m.Home, Model.HomeShirt, home); SideOf(m.Away, Model.AwayShirt, away); }</div>
+        <div class="mz-led">
+            @if (played)
+            {
+                <p>@(m.Live ? "Live" : m.Status == "AET" ? "After extra time" : m.Status == "PEN" ? "After penalties" : "Full time")</p>
+                <div class="mz-score mz-big"><span>@m.Hg</span><i>–</i><span>@m.Ag</span></div>
+                @if (m.PenH is not null){<p>Penalties: @m.PenH–@m.PenA</p>}
+            }
+            else if (off) { <p class="mz-off">@m.Tag</p> }
+            else if (likely is { Length: 2 })
+            {
+                <p>Our predicted score</p>
+                <div class="mz-score mz-big"><span>@likely[0]</span><i>–</i><span>@likely[1]</span></div>
+                @if (m.HomeXg is { } hx && m.AwayXg is { } ax){<p>We expect about @Js.ToFixed(hx, 1) and @Js.ToFixed(ax, 1) goals</p>}
+            }
+            else if (m.Lock is not null)
+            {
+                <p>Our predicted score</p>
+                <div class="mz-score mz-big mz-dark" aria-hidden="true"><span>?</span><i>–</i><span>?</span></div>
+                <p>and the reasons behind it are for subscribers</p>
+            }
+            else { <p class="mz-off">Our call comes nearer the day</p> }
+        </div>
+        @if (m.Lock is not null){<a class="mz-btn" href="@Model.Join">@(Model.Pay ? $"See our score: {TheCornerFC.Web.Site.Payments.TrialDays} days free" : "What members get")</a>}
+        @if (Model.Verdict is { } v){<div class="mz-verdict@(v.Right ? " right" : "")"><span class="mz-big" aria-hidden="true">@(v.Right ? "✓" : "✗")</span><p><b>@v.Title</b>@v.Text</p></div>}
+    </div>
+
     @if (Model.Example)
     {
-        <p class="match-example"><b>An example of what subscribers get.</b> This match has been played, so nothing here is held back: the projected score beside the result, the line-up the model predicted marked against who started, and the model's working step by step. Subscribers get all of it before kick-off, with the key reasons and each player's rank, for the matches to come. <partial name="_SubscriberLink" /></p>
+        <section class="mz-sec"><p class="match-example mz-card"><b>An example of what subscribers get.</b> This match has been played, so it’s all here. Members see our score, both line-ups and the reasons before kick-off. <partial name="_SubscriberLink" /></p></section>
     }
-    @await Html.PartialAsync("_MatchCard", new MatchCardModel(Model.Card, When: "day", Page: true))
-    @if (Model.Preview.Count > 0)
+
+    @if (m.Probs is { } p)
     {
-        <div class="match-preview">@foreach (var line in Model.Preview){<p>@line</p>}</div>
+        int[] n = p;
+        var was = m.Finished ? MatchView.Outcome(m.Hg!.Value, m.Ag!.Value) : (int?)null;
+        var best = was ?? MatchView.Call(n);
+        <section class="mz-sec">
+            <h2>@(played ? "What we said" : "Play it 100 times")</h2>
+            <div class="mz-card">
+                <svg class="shirt-defs" width="0" height="0" aria-hidden="true" focusable="false">@Html.Raw(Shirts.Symbol("mz-0", Model.HomeShirt))@Html.Raw(Shirts.Symbol("mz-1", MatchModel.DrawShirt))@Html.Raw(Shirts.Symbol("mz-2", Model.AwayShirt))</svg>
+                <div class="mz-100" role="img" aria-label="Out of 100: @home win @n[0], draw @n[1], @away win @n[2]">@for (var o = 0; o < 3; o++){for (var i = 0; i < n[o]; i++){<svg viewBox="0 0 48 42" class="@(was is not null && was != o ? "fd" : null)"><use href="#mz-@o" /></svg>}}</div>
+                <div class="mz-3">@for (var o = 0; o < 3; o++){<div class="@(o == best ? "hi" : null)"><b class="mz-big">@n[o]</b>@(o == 0 ? $"{home} win" : o == 1 ? "Draw" : $"{away} win")</div>}</div>
+                @if (was is { } w || m.Market is not null)
+                {
+                    <p class="mz-foot">@if (was is { } o2){@($"{MatchView.Hundred(n[o2], o2, home, away)} ")}@if (m.Market is { } mk){@(was is null ? MatchView.Bookmakers(n, mk, home, away) : $"The bookmakers had {mk[was.Value]}.")}</p>
+                }
+            </div>
+        </section>
     }
-    <p class="match-page-foot"><a href="/matches">All matches</a> · <a href="/methodology">How the model works</a> · <a href="/stats">How good it is</a></p>
+    else if (m.Lock == "chances")
+    {
+        <section class="mz-sec"><h2>Play it 100 times</h2><p class="mz-card">Our chances open to everyone 7 days before kick-off. Subscribers have them now. <partial name="_SubscriberLink" /></p></section>
+    }
+
+    @if (m.Reasons.Count > 0)
+    {
+        <section class="mz-sec"><h2>Why</h2>
+            <ul class="mz-card mz-why" title="What moved our score most, in goals. It's how we got to the number, not what will decide the match.">@foreach (var x in m.Reasons){<li><span>@x.Text</span><b>@x.Size</b></li>}</ul></section>
+    }
+
+    @if (showTeams)
+    {
+        var got = marked ? t.Home!.Hits!.Value + t.Away!.Hits!.Value : 0;
+        <section class="mz-sec">
+            <h2>@(marked ? $"Our line-ups: {got} of {t.Home!.Count + t.Away!.Count} right" : t.Started ? "The line-ups" : "Who starts")</h2>
+            <div class="mz-pitch@(t.Locked ? " locked" : "")" data-pitch>
+                <p class="mz-hd">@Shirts.Flat(Model.HomeShirt)<b>@home</b><span>@(t.Home?.Hits is { } hh ? $"{hh} of {t.Home.Count} right" : t.Started ? "" : "Predicted")</span></p>
+                <div class="mz-half"><i class="mz-boxline"></i>@{ if (t.Locked) { Hidden(Model.HomeShirt, true); } else { Lines(t.Home, Model.HomeShirt, true); } }</div>
+                <div class="mz-mid">
+                    @if (t.Locked)
+                    {
+                        <p class="mz-say"><b>Who starts?</b>Both predicted line-ups are for subscribers.</p>
+                        <a class="mz-btn" href="@Model.Join">@(Model.Pay ? $"See both teams: {TheCornerFC.Web.Site.Payments.TrialDays} days free" : "What members get")</a>
+                    }
+                    else if (marked) { <p class="mz-say"><b>@(t.Home!.Count + t.Away!.Count - got) we missed</b>Under each, the man we named instead</p> }
+                    else if (t.Started) { <p class="mz-say"><b>The teams that started</b>We had no line-up to mark for this one</p> }
+                    else { <div class="mz-who" data-who aria-live="polite"><p class="mz-say"><b>Tap a player</b>to see more about him</p></div> }
+                </div>
+                <div class="mz-half low"><i class="mz-boxline"></i>@{ if (t.Locked) { Hidden(Model.AwayShirt, false); } else { Lines(t.Away, Model.AwayShirt, false); } }</div>
+                <p class="mz-hd">@Shirts.Flat(Model.AwayShirt)<b>@away</b><span>@(t.Away?.Hits is { } ah ? $"{ah} of {t.Away.Count} right" : t.Started ? "" : "Predicted")</span></p>
+            </div>
+            @if (t.Free){<p class="mz-note">Free this round: everyone can see this match’s line-ups.</p>}
+        </section>
+        @if (!t.Locked && !t.Started)
+        {
+            <section class="mz-sec" data-scorers hidden><h2>Who scores</h2><ol class="mz-card mz-scorers"></ol><p class="mz-note">Most likely first. The longer the bar, the likelier he is to score.</p>
+                <template data-shirt="h">@Shirts.Flat(Model.HomeShirt)</template><template data-shirt="a">@Shirts.Flat(Model.AwayShirt)</template></section>
+        }
+    }
+
+    @if (played && m.HomeXg is { } ehx && m.AwayXg is { } eax)
+    {
+        <section class="mz-sec"><h2>Goals</h2>
+            <table class="mz-card mz-goals"><thead><tr><th><span class="sr-only">What</span></th><th scope="col">@home</th><th scope="col">@away</th></tr></thead>
+                <tbody><tr class="now"><th scope="row">@(m.Live ? "So far" : "Full time")</th><td class="mz-big">@m.Hg</td><td class="mz-big">@m.Ag</td></tr>
+                    <tr><th scope="row">We expected</th><td class="mz-big">@Js.ToFixed(ehx, 1)</td><td class="mz-big">@Js.ToFixed(eax, 1)</td></tr></tbody></table></section>
+    }
+
+    @if (!played && Model.Compared.Count > 0)
+    {
+        <section class="mz-sec"><h2>Side by side</h2>
+            <table class="mz-card mz-side"><thead class="sr-only"><tr><th scope="col">@home</th><th scope="col">What</th><th scope="col">@away</th></tr></thead><tbody>
+                @foreach (var c in Model.Compared)
+                {
+                    <tr>@if (c.Form){<td>@{ Form(c.Home); }</td>}else{<td class="mz-big@(c.Better > 0 ? " up" : "")">@c.Home</td>}
+                        <th scope="row">@c.Label</th>
+                        @if (c.Form){<td>@{ Form(c.Away); }</td>}else{<td class="mz-big@(c.Better < 0 ? " up" : "")">@c.Away</td>}</tr>
+                }
+            </tbody></table></section>
+    }
+    @functions { void Form(string s) { <span class="mz-form">@foreach (var ch in s.Take(5)){<i class="@ch">@ch</i>}</span> } }
+
+    @if (m.Playable)
+    {
+        <section class="mz-sec"><h2>Think you know better?</h2><a class="mz-btn ink" href="/beat-the-model">Predict this score</a></section>
+    }
+
+    @if (played && Model.Next.Count > 0)
+    {
+        <section class="mz-sec"><h2>Next for these two</h2><div class="mz-card mz-next">
+            @foreach (var x in Model.Next)
+            {
+                <a href="/match/@x.Id">@Shirts.Flat(x.Team == m.Home.Id ? Model.HomeShirt : Model.AwayShirt)<span><b>@x.Home v @x.Away</b>@Markup.LocalTime(DateTimeOffset.Parse(x.Kickoff), "day", visitor), @Markup.LocalTime(DateTimeOffset.Parse(x.Kickoff), "time", visitor)</span>@if (x.Chip is not null){<em>@x.Chip</em>}</a>
+            }
+        </div></section>
+    }
+
+    @if (m.CanDetail || Model.Preview.Count > 0)
+    {
+        <section class="mz-sec mz-folds">
+            @if (m.CanDetail)
+            {
+                <details class="mz-card" data-working="@m.Id"><summary>The full working</summary>
+                    @if (m.Rating is { } r)
+                    {
+                        <div class="why-sec"><div class="why-sec-hd">How good our call was</div>
+                            <div class="why-row"><span>Overall</span><b>@r.Score out of 5: @r.Label.ToLowerInvariant()</b></div>
+                            @foreach (var f in r.Factors){<div class="why-row"><span>@f.Label (@f.Weight of it)</span><b>@f.Score</b></div>}</div>
+                    }
+                    <div class="why-detail" data-sections><p class="why-note">Loading…</p></div></details>
+            }
+            @if (Model.Preview.Count > 0)
+            {
+                <details class="mz-card"><summary>This match in words</summary><div class="match-preview">@foreach (var line in Model.Preview){<p>@line</p>}</div></details>
+            }
+        </section>
+    }
+    <p class="match-page-foot"><a href="/matches">All matches</a> · <a href="/methodology">How it works</a> · <a href="/stats">How good we are</a></p>
 </section>
+@section Scripts { <script src="/match.js" asp-append-version="true" nonce="@HttpContext.Nonce()"></script> }

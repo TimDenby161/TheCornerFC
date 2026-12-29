@@ -54,7 +54,8 @@ public sealed partial record ClubBase(int Id, SiteDoc Site, List<Club> All, Club
     // gets the players outside the free slice with their ranks blanked: `Paywall`)
     public async Task<(List<Player> List, bool Paywall)> Players(Database db, string? token)
     {
-        var answer = await db.AskAs<PlayersAnswer>(token, "site_players", new { p_teams = new[] { Id }, p_limit = 2000 });
+        var answer = await db.AskAs<PlayersAnswer?>(token, "site_players", new { p_teams = new[] { Id }, p_limit = 2000 });
+        if (answer is null) return ([], false);
         var list = ClubData.Players(Site, answer.Rows).Where(p => p.Team == Id).ToList();
         return (list, answer.Paywall == true || list.Any(p => p.Locked));
     }

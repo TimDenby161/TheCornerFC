@@ -5,10 +5,9 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages;
 
-// One match on a page of its own, to share or come back to: its card as the Matches page draws it,
-// with the line-ups and model detail already open. What the database holds back for this visitor
-// stays held back, as on the card.
-public sealed class MatchModel(Database db, TimeProvider clock) : PageModel
+// One match on a page of its own, to share or come back to (owner's design, 2026-12-29; MatchView has
+// its sums). What the database holds back for this visitor stays held back, as on the Matches page.
+public sealed class MatchModel(Database db, TimeProvider clock, IConfiguration settings, SiteEnvironment env) : PageModel
 {
     public Cards.View Card { get; private set; } = null!;
     public string Competition { get; private set; } = "";
@@ -18,6 +17,16 @@ public sealed class MatchModel(Database db, TimeProvider clock) : PageModel
     public bool Example { get; private set; }
     // a few sentences about the match for its page (T-091), from what this visitor's card holds
     public List<string> Preview { get; private set; } = [];
+    public MatchView.Teams Teams { get; private set; } = new(null, null);
+    public List<MatchView.Compared> Compared { get; private set; } = [];
+    public List<MatchView.Next> Next { get; private set; } = [];
+    public (bool Right, string Title, string Text)? Verdict { get; private set; }
+    // each side's shirt; where the two can't be told apart, the away side takes its second colour
+    public Shirt HomeShirt { get; private set; } = null!;
+    public Shirt AwayShirt { get; private set; } = null!;
+    public static readonly Shirt DrawShirt = new("c3cabf", "7c8880");
+    public bool Pay => Payments.From(settings, env) is not null;
+    public string Join => PredictedLineups.SubscribeLink(Request.Query);
 
     public async Task<IActionResult> OnGet(string id)
     {
@@ -38,6 +47,20 @@ public sealed class MatchModel(Database db, TimeProvider clock) : PageModel
         Example = Request.Query.ContainsKey("example") && Card.Finished && Card.Probs is not null;
         if (Example) ViewData["NoIndex"] = true;
         else ViewData["ShareImage"] = $"/share/match/{fixture}.png";
+
+        var now = clock.GetUtcNow();
+        var teamsTask = MatchView.TeamsOf(db, site, m, Card, visitor.Token, now);
+        var leagueTask = MatchView.LeagueOf(db, m);
+        var kitsTask = db.KeptDocOrNull<KitsDoc>("kits");
+        await Task.WhenAll(teamsTask, leagueTask, kitsTask);
+        Teams = teamsTask.Result;
+        if (Card.Finished) Next = MatchView.After(leagueTask.Result, m, now);
+        else Compared = MatchView.SideBySide(leagueTask.Result, m, Card);
+        Shirt ShirtOf(Cards.Side s) => Shirts.For(s.Name, s.Nation ? NationKits.For(s.Name) : kitsTask.Result?.Kit(s.Id));
+        HomeShirt = ShirtOf(Card.Home);
+        AwayShirt = Shirts.Apart(HomeShirt, ShirtOf(Card.Away));
+        if (Card is { Finished: true, Probs: { } said, Hg: { } hg, Ag: { } ag })
+            Verdict = MatchView.Verdict(said, hg, ag, FrontPage.Brief(Card.Home.Name), FrontPage.Brief(Card.Away.Name));
 
         if (!visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         var name = $"{Card.Home.Name} v {Card.Away.Name}";

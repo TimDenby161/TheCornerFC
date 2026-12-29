@@ -158,6 +158,7 @@ app.MapGet("/model", () => Results.Redirect("/methodology#changes", permanent: t
 
 // What a match card asks for as it is opened or comes into view
 MatchEndpoints.Map(app);
+MatchView.Map(app);
 ShareCards.Map(app);
 ClubPlans.Map(app);
 FantasyEndpoints.Map(app);

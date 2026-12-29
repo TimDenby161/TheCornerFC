@@ -2,9 +2,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './visitor.js';
 
-for (const path of ['/', '/clubs', '/players', '/matches', '/stats', '/methodology', '/beat-the-model', '/fantasy-points', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
+// (`free`: the round's free match, the one match page open to everyone)
+for (const path of ['free', '/', '/clubs', '/players', '/matches', '/stats', '/methodology', '/beat-the-model', '/fantasy-points', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
 	test(`${path} has no serious accessibility fault`, async ({ page }) => {
-		await page.goto(path);
+		if (path === 'free') {
+			await page.goto('/predicted-lineups');
+			await page.goto(await page.locator('main a[href^="/match/"]').first().getAttribute('href'));
+			await expect(page.locator('.match-page')).toBeVisible();
+		} else await page.goto(path);
 		// (the account forms' bot check, Cloudflare's own, never leaves the network idle; it isn't ours to mark)
 		if (path.startsWith('/account')) await expect(page.locator('#account-body')).toBeVisible();
 		else await page.waitForLoadState('networkidle');

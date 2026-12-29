@@ -256,7 +256,7 @@ check('opening another card\'s model detail closes the first card', (await run(`
 	const heads = await run(`[...document.querySelectorAll('#matches-list .why-detail .why-sec-hd')].map((h) => h.firstChild?.textContent?.trim()).join('|')`);
 	check('a model detail works through the steps to the chances, where the export has written them', !/Chances/.test(heads) || (/Each side's usual goals/.test(heads) && /Projected goals/.test(heads)), /Chances/.test(heads) ? 'steps shown' : 'no steps written yet');
 }
-// a match's own page, from its card's link: the card with its line-ups and model detail open
+// a match's own page, from its card's link: the score, the hundred goes, both line-ups
 const matchHref = await run(`document.querySelector('#matches-list .match-card .match-page-link')?.getAttribute('href') || ''`);
 await run(`document.querySelector('.secondary-filters a.today-btn')?.click()`); await sleep(1800);
 check('Next goes to the round to come, where the paid parts are locked', (await run('location.search')) === '?c=39' && (await run(`document.querySelectorAll('#matches-list .paid-lock').length`)) > 0);
@@ -272,11 +272,11 @@ if (await run(`!/coming soon/.test(document.querySelector('#account-body')?.text
 // "See an example": a finished match's own page, saying what it is an example of
 const exampleHref = await run(`document.querySelector('#matches-list .paid-lock a[href="/match/example"]')?.getAttribute('href') || ''`);
 if (exampleHref) await open(exampleHref);
-check('"See an example" on a locked card opens a finished match as the example', exampleHref === '/match/example' && (await until(`/^\\/match\\/\\d+$/.test(location.pathname) && location.search === '?example=1' && !!document.querySelector('.match-example') && document.querySelector('.match-page .match-card')?.dataset.finished === '1'`)), `${await run('location.pathname + location.search')}`);
+check('"See an example" on a locked card opens a finished match as the example', exampleHref === '/match/example' && (await until(`/^\\/match\\/\\d+$/.test(location.pathname) && location.search === '?example=1' && !!document.querySelector('.match-example') && !!document.querySelector('.match-page .mz-verdict')`)), `${await run('location.pathname + location.search')}`);
 check('each card links to the match\'s own page', /^\/match\/\d+$/.test(matchHref), matchHref);
 if (matchHref) await open(matchHref);
-const matchPage = await until(`document.querySelectorAll('.match-page .fixture-lineup-panel .sp-box').length === 22 && document.querySelectorAll('.match-page .why-detail .why-sec').length >= 2`);
-check('a match\'s own page: its card with the line-ups and model detail open, both sides in its name', matchPage && / v /.test(await run(`document.querySelector('h1.app-title')?.textContent`)) && / vs? .* · /.test(await run('document.title')), `${await run('location.pathname')} · ${await run('document.title')}`);
+const matchPage = await until(`document.querySelectorAll('.match-page .mz-man').length === 22 && document.querySelectorAll('.match-page .mz-100 a').length === 100`);
+check('a match\'s own page: the hundred goes and both line-ups, both sides in its name', matchPage && / v /.test(await run(`document.querySelector('h1.app-title')?.textContent`)) && / vs? .* · /.test(await run('document.title')), `${await run('location.pathname')} · ${await run('document.title')}`);
 
 // Leagues: the list, a league's page and its tabs, a country's page
 await open('/leagues');

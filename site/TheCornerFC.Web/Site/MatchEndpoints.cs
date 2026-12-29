@@ -156,6 +156,14 @@ public static partial class MatchEndpoints
         return side.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
     }
 
+    // The eleven the squad model gives a club for a match in this competition, where none is stored
+    internal static async Task<List<Lineups.XiRow>?> SquadXi(Database db, string? token, int team, int league)
+    {
+        var club = await ClubBase.Load(db, team.ToString());
+        return club is null ? null : Depth.PredictedXi((await club.SquadFor(db, token, league)).Depth)
+            ?.Select(p => new Lineups.XiRow(p.P.Id, p.P.Name, p.Box.Label, p.Rank)).ToList();
+    }
+
     static async Task<object> Lineups(Database db, SiteDoc site, Match m, bool paywall, string? token, bool owner)
     {
         var done = IsFinished(m);

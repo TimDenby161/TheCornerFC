@@ -82,6 +82,14 @@ public static class Shirts
         $"<path d=\"M16 2.5Q24 14 32 2.5{(s.Pattern == "sleeves" ? "" : "M2.6 14.2L11.6 18.2M45.4 14.2L36.4 18.2")}\" fill=\"none\" stroke=\"#{s.Trim}\" stroke-width=\"3\"/>" +
         $"<path d=\"{Outline}\" fill=\"none\" stroke=\"#0d1410\" stroke-opacity=\".42\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>");
 
+    // A flat shirt drawn once, for a page that shows many of it (<use href="#id">)
+    public static string Symbol(string id, Shirt s)
+    {
+        var svg = Flat(s).ToString()!;
+        var from = svg.IndexOf('>') + 1;
+        return $"<symbol id=\"{id}\" viewBox=\"0 0 48 42\">{svg[from..svg.LastIndexOf("</svg>", StringComparison.Ordinal)]}</symbol>";
+    }
+
     // The shirt with light, folds and shadow, for a page's big pictures
     public static IHtmlContent Big(Shirt s, string cls = "") => new HtmlString(BigText(s, cls));
     public static string BigText(Shirt s, string cls = "")
