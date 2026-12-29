@@ -1,0 +1,30 @@
+{
+ "id": "MC-0132",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Who covers for a missing regular, and a ban isn't a demotion",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "A missing player's chance of starting is shared among the available players who fit his role, a club's chances are made to add up to a full eleven, and matches a player missed through a ban (or any listed absence) no longer count as matches he wasn't picked for. Six arms, one chosen on validation.",
+  "why": "The owner, 2026-12-29: Hull's predicted eleven, with eight regulars out, had a centre-back at 17% and a striker at 31%, and Brentford's keeper was at 55% straight after a one-match ban.",
+  "how": "experiments/lineup_cover/run.py: one read-only model run on production with the pick wrapped, every finished league team-match scored against its team sheet.",
+  "hypothesis": "The chances of starting are more accurate, most of all where several regulars are missing, with no fewer correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 by log loss of starting; on 2024-07 onwards its log loss is lower than production's with the 95% UTC-week bootstrap interval wholly below zero, and mean correct starters is no lower (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_cover",
+   "model_version": null
+  }
+ },
+ "events": []
+}
