@@ -192,10 +192,20 @@ function Preview() {
 	const deck = narrow && !!p?.ok && open.length > 0;
 	const shown = deck ? Math.min(at ?? Math.max(0, open.findIndex((m) => !done[String(m.id)])), open.length - 1) : 0;
 	const team = (id: number) => p?.teams?.[String(id)] || `Team ${id}`;
+	// a match to call: the whole card on a phone, one of a grid of them on a wider screen
+	const card = (m: (typeof open)[number]) => {
+		const [h, a] = boxes[String(m.id)] || ['', ''];
+		return <div className="btm-face" data-fixture={m.id} key={m.id}>
+			<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
+			<FaceTeams home={m.home} away={m.away} homeName={team(m.home)} awayName={team(m.away)}
+				steps={{ value: [h, a], set: (side, v) => stepTo(m.id, side, v) }} />
+			<Duel pick={done[String(m.id)] ?? null} chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} pays={deck} />
+		</div>;
+	};
 	return <div className="stats-card" id="btm-try">
 		<h1 className="btm-versus"><span>You</span> <i>v</i> <em>The Model</em></h1>
 		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round} · call every score` : 'This round'}</div>
-		<div className="stats-note">Predict every Premier League score and try to beat our model. No account needed to start: type your scores below.</div>
+		{!deck && <Pays />}
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
 			: deck ? <Deck index={shown} setIndex={setAt} label={`Round ${p.round ?? ''} matches`}
@@ -203,45 +213,10 @@ function Preview() {
 					const d = done[String(m.id)];
 					return { home: team(m.home), away: team(m.away), mid: d ? `${d[0]}–${d[1]}` : 'v', cls: d ? 'is-picked' : 'is-open' };
 				})}>
-				{(() => {
-					const m = open[shown];
-					const [h, a] = boxes[String(m.id)] || ['', ''];
-					return <div className="btm-face" data-fixture={m.id} key={m.id}>
-						<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
-						<FaceTeams home={m.home} away={m.away} homeName={team(m.home)} awayName={team(m.away)} />
-						<div className="btm-steps">
-							<Stepper value={h} label={`${team(m.home)} goals`} set={(v) => stepTo(m.id, 0, v)} />
-							<span className="btm-dash">–</span>
-							<Stepper value={a} label={`${team(m.away)} goals`} set={(v) => stepTo(m.id, 1, v)} />
-						</div>
-						<ModelSays chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} />
-						<div className="stats-note btm-face-note">{done[String(m.id)] ? 'Kept on this phone until you create your free account.' : 'Tap + and − to set your score.'}</div>
-					</div>;
-				})()}
+				{card(open[shown])}
 			</Deck>
-			: <div className="btm-list">
-				{open.length ? open.map((m) => {
-					const [h, a] = boxes[String(m.id)] || ['', ''];
-					const home = team(m.home), away = team(m.away);
-					const side = (id: number, name: string, cls: string) =>
-						<div className={`btm-side ${cls}`}><Crest id={id} name={name} href={pageHref('club', id)} />
-							<span title={name}><span className="nm-full">{name}</span><span className="nm-short">{CLUB_SHORT[id] || name}</span></span></div>;
-					return <div className="btm-match" data-fixture={m.id} key={m.id}>
-						{side(m.home, home, 'home')}
-						<div className="btm-mid"><span className="btm-score btm-v">v</span></div>
-						{side(m.away, away, 'away')}
-						<div className="btm-under">
-							<div className="btm-boxes">
-								<input inputMode="numeric" maxLength={2} value={h} aria-label={`${home} goals`} onChange={(e) => type(m.id, 0, e.currentTarget.value)} />
-								<span>–</span>
-								<input inputMode="numeric" maxLength={2} value={a} aria-label={`${away} goals`} onChange={(e) => type(m.id, 1, e.currentTarget.value)} />
-							</div>
-							<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
-						</div>
-						<ModelChances chances={m.chances} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />
-					</div>;
-				}) : <div className="stats-note">No Premier League match to pick just now: create a free account and we'll have the next round ready.</div>}
-			</div>}
+			: open.length ? <div className="btm-cards">{open.map(card)}</div>
+			: <div className="stats-note">No Premier League match to pick just now: create a free account and we'll have the next round ready.</div>}
 		{/* the way on stays in view once a score is typed (T-132), and opens the sign-up page itself,
 		    which comes back here with the scores (then=play) */}
 		<div className={`mt-lock${n ? ' btm-sticky' : ''}`} id="btm-join">
@@ -251,28 +226,26 @@ function Preview() {
 	</div>;
 }
 
-// The model's chances for a match, as the Matches page shows them: who it favours, in bold
-// The same on the match being picked, large: what there is to beat
-function ModelSays({ chances, home, away }: { chances?: [number, number, number] | null; home: string; away: string }) {
+// The game itself, under the match being picked on a phone: your score beside the model's call, and
+// what a right one is worth. Before a pick is locked in the model shows only who it favours (the
+// try-it round) or nothing (signed in); its own score comes with the pick saved
+const resultOf = (h: number, a: number, home: string, away: string) => h > a ? `${home} win` : a > h ? `${away} win` : 'Draw';
+const Pays = () => <div className="btm-pays"><span><b>3</b> points for the exact score</span><span><b>1</b> for the right result</span></div>;
+function Duel({ pick, chances, model, points = null, modelPoints = null, home, away, pays = true }: { pick: [number, number] | null; chances?: [number, number, number] | null;
+	model?: string | null; points?: number | null; modelPoints?: number | null; home: string; away: string; pays?: boolean }) {
 	const fav = favourite(chances);
-	if (!chances || !fav) return null;
-	const [h, d, a] = chances;
-	return <div className="btm-says" role="img" aria-label={`The model's chances: ${home} ${h}%, draw ${d}%, ${away} ${a}%`}>
-		<div className="btm-says-line"><span>The model says</span><b>{fav.side === 'home' ? `${home} ${h}%` : fav.side === 'away' ? `${away} ${a}%` : `Draw ${d}%`}</b></div>
-		<div className="prob-bar"><span className={`prob-home sw-${h}`} /><span className={`prob-draw sw-${d}`} /><span className={`prob-away sw-${a}`} /></div>
+	const theirs = model?.split('-').map(Number);
+	const pts = (n: number | null) => n != null && <> <span className={`btm-pts p${n}`}>{pointsText(n)}</span></>;
+	return <div className="btm-duel">
+		<div className="btm-duel-row">
+			<div className="btm-duel-you"><span>You</span>{' '}<b>{pick ? `${pick[0]}–${pick[1]}` : '?–?'}</b>{' '}
+				<small>{pick ? resultOf(pick[0], pick[1], home, away) : 'Set your score'}{pts(points)}</small></div>
+			<div className="btm-duel-model"><span>The Model</span>{' '}<b>{theirs?.length === 2 ? `${theirs[0]}–${theirs[1]}` : fav ? `${fav.pct}%` : '?–?'}</b>{' '}
+				<small>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Shown once you lock in'}{pts(modelPoints)}</small></div>
+		</div>
+		{pays && points == null && <Pays />}
 	</div>;
 }
-function ModelChances({ chances, home, away }: { chances?: [number, number, number] | null; home: string; away: string }) {
-	const fav = favourite(chances);
-	if (!chances || !fav) return null;
-	const [h, d, a] = chances;
-	const part = (side: 'home' | 'draw' | 'away', label: string, pct: number) =>
-		fav.side === side ? <b>{label} {pct}%</b> : <span>{label} {pct}%</span>;
-	return <div className="btm-chances" aria-label={`The model's chances: ${home} ${h}%, draw ${d}%, ${away} ${a}%`}>
-		<span className="btm-chances-who">Model</span>{part('home', home, h)}<span aria-hidden="true">·</span>{part('draw', 'Draw', d)}<span aria-hidden="true">·</span>{part('away', away, a)}
-	</div>;
-}
-
 // Pressing "Save my picks" (or Sign in) from the try-it list: the picks are saved once signed in
 function markAutosave() { try { localStorage.setItem(AUTOSAVE_KEY, '1'); } catch { /* private mode: the Save button still shows */ } }
 function takeAutosave(): boolean {
@@ -816,17 +789,15 @@ function MatchRow({ m, home, away, put, card = false, value, setValue, xiText, x
 		return <div className="btm-face" data-fixture={m.id}>
 			<div className="btm-when">{when}</div>
 			<FaceTeams home={m.home} away={m.away} homeName={home} awayName={away}
-				score={state === 'done' || state === 'live' ? `${m.hg ?? 0}–${m.ag ?? 0}` : null} />
+				score={state === 'done' || state === 'live' ? `${m.hg ?? 0}–${m.ag ?? 0}` : null}
+				steps={state === 'open' ? { value: [h, a], set: stepTo } : null} />
+			{state === 'open' && <Duel pick={ready ? [goals(h)!, goals(a)!] : null} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
+			{m.pick && <Duel pick={m.pick} model={m.model} points={m.points} modelPoints={m.model_points} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
 			{state === 'open' && <form className="btm-face-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-				<div className="btm-steps">
-					<Stepper value={h} label={`${home} goals`} set={(v) => stepTo(0, v)} />
-					<span className="btm-dash">–</span>
-					<Stepper value={a} label={`${away} goals`} set={(v) => stepTo(1, v)} />
-				</div>
 				<button type="submit" className="mt-btn btm-lock" disabled={busy || !ready}>{ready ? `Lock in ${h}–${a}` : 'Set your score'}</button>
 				{ready && <button type="button" className="filter-chip btm-do-xi" disabled={busy} onClick={() => void save(true)}>Lock in and do the line-ups</button>}
 			</form>}
-			{lines}
+			{!m.pick && lines}
 			{before && !(state === 'open' && ready) && <button type="button" className="filter-chip btm-do-xi" onClick={onXi}>{xiText}</button>}
 			{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 		</div>;
@@ -1097,27 +1068,27 @@ function Deck({ chips, index, setIndex, label, children }: { chips: Chip[]; inde
 		if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(index + (dx < 0 ? 1 : -1));
 	};
 	return <div className="btm-deck">
-		<ol className="btm-strip" aria-label={label}>
-			{chips.map((c, i) => <li key={i}><button type="button" className={`btm-chip ${c.cls}`} aria-current={i === index ? 'true' : undefined}
-				aria-label={`${c.home} ${c.mid} ${c.away}`} onClick={() => go(i)}>
-				<span>{crestInitials(c.home, true)}</span><b>{c.mid}</b><span>{crestInitials(c.away, true)}</span></button></li>)}
-		</ol>
 		<div className="btm-card" onPointerDown={down} onPointerUp={up} onPointerCancel={() => { press.current = null; }}>{children}</div>
 		<div className="btm-deck-nav">
 			<button type="button" className="filter-chip" aria-label="Previous match" disabled={index <= 0} onClick={() => go(index - 1)}>◀</button>
 			<span aria-live="polite">Match {index + 1} of {chips.length}</span>
 			<button type="button" className="filter-chip" aria-label="Next match" disabled={index >= chips.length - 1} onClick={() => go(index + 1)}>▶</button>
 		</div>
+		<ol className={`btm-strip per-${chips.length > 8 || chips.length === 5 ? 5 : chips.length > 6 || chips.length === 4 ? 4 : 3}`} aria-label={label}>
+			{chips.map((c, i) => <li key={i}><button type="button" className={`btm-chip ${c.cls}`} aria-current={i === index ? 'true' : undefined}
+				aria-label={`${c.home} ${c.mid} ${c.away}`} onClick={() => go(i)}>
+				<span>{crestInitials(c.home, true)}</span><b>{c.mid}</b><span>{crestInitials(c.away, true)}</span></button></li>)}
+		</ol>
 	</div>;
 }
 
-function FaceTeams({ home, away, homeName, awayName, score = null }: { home: number; away: number; homeName: string; awayName: string; score?: string | null }) {
-	const side = (id: number, name: string) => <div className="btm-face-side"><KitFlood id={id} />
-		<Crest id={id} name={name} href={pageHref('club', id)} size="club-logo-lg" /><span>{name}</span></div>;
-	return <div className="btm-face-teams">{side(home, homeName)}<b className="btm-face-mid">{score ?? 'v'}</b>{side(away, awayName)}</div>;
+type Steps = { value: [string, string]; set: (side: 0 | 1, v: string) => void };
+function FaceTeams({ home, away, homeName, awayName, score = null, steps = null }: { home: number; away: number; homeName: string; awayName: string; score?: string | null; steps?: Steps | null }) {
+	const side = (id: number, name: string, at: 0 | 1) => <div className="btm-face-side"><KitFlood id={id} />
+		<Crest id={id} name={name} href={pageHref('club', id)} size="club-logo-lg" /><span>{name}</span>
+		{steps && <Stepper value={steps.value[at]} label={`${name} goals`} set={(v) => steps.set(at, v)} />}</div>;
+	return <div className="btm-face-teams">{side(home, homeName, 0)}<b className={`btm-face-mid${score ? ' is-score' : ''}`}>{score ?? 'v'}</b>{side(away, awayName, 1)}</div>;
 }
-
-// a score of 0 to 20 by taps: no keyboard over the match
 function Stepper({ value, set, label }: { value: string; set: (v: string) => void; label: string }) {
 	const n = goals(value);
 	return <div className="btm-step" role="group" aria-label={label}>
