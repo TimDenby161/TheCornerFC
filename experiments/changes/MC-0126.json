@@ -1,0 +1,30 @@
+{
+ "id": "MC-0126",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Only a defender is predicted in defence",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "When the predicted eleven leave a defensive slot to someone who has never started in defence, the club's likeliest player who has comes in for the least needed outfielder, and the eleven are placed again. A third arm asks the same of every outfield slot.",
+  "why": "The owner, 2026-12-29: Arsenal's predicted XI had Merino, a midfielder, at right-back while White, a right-back, was available.",
+  "how": "experiments/lineup_defenders/run.py: one read-only model run on production with the pick wrapped, every finished league team-match the rule changes scored against its team sheet.",
+  "hypothesis": "More of the predicted players are placed in the role group they then start in, with no fewer correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06; on 2024-07 onwards, over the team-matches it changes, more predicted players in the right role group with the 95% UTC-week bootstrap interval above zero, and mean correct starters no lower (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_defenders",
+   "model_version": null
+  }
+ },
+ "events": []
+}
