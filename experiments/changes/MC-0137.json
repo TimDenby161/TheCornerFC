@@ -1,0 +1,30 @@
+{
+ "id": "MC-0137",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Early form in the live Ability",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Early form's part of the MC-0136 correction added to Ability as the live formula gives it, with nothing claimed for position, club, age or level.",
+  "why": "MC-0136 was tested on a rebuilt Ability; the owner asked for the live formula.",
+  "how": "experiments/live_breakouts/run.py: season_model with production's settings replayed at past dates on read-only production data.",
+  "hypothesis": "Early form still says something about the next year that the live figure misses.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On test dates, live plus early form's part at least 1% below live in squared error, 95% player bootstrap interval below zero; also on breakouts and weighted for who keeps playing; and early form adds to a refitted live figure (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/live_breakouts",
+   "model_version": null
+  }
+ },
+ "events": []
+}
