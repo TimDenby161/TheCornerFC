@@ -11,16 +11,16 @@
 }
 @functions {
     // Each predicted eleven on the smaller pitch, a row for each line. The server draws each
-    // player's Ability and name (the line-up is the model's own); the browser asks /fantasy/starts and adds each player's
-    // chance of starting, or his expected goals or assists (XiStarts.tsx). Fantasy figures are never
-    // written here.
+    // player's Ability and name (the line-up is the model's own) and hands the browser a subscriber's
+    // chances of starting, from the same model; the browser asks /fantasy/starts for expected goals
+    // and assists (XiStarts.tsx). Fantasy figures are never written here.
     async Task Eleven(TheCornerFC.Web.Site.PredictedLineups.Side side, int rows)
     {
         <div class="plx-side">
             <p class="plx-club"><a href="/club/@side.Team">@side.Name</a></p>
             @if (side.Xi is { } xi)
             {
-                var props = new { email = Visitor.Of(HttpContext).Email, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank }), rows };
+                var props = new { email = Visitor.Of(HttpContext).Email, xi = xi.Select(p => new object?[] { p.Pid, p.Name, p.Role, p.Rank, p.StartPct is { } pct ? TheCornerFC.Web.Site.Js.RoundInt(pct) : null }), rows };
                 var xiLines = TheCornerFC.Web.Site.PredictedLineups.Lines(xi);
                 <div data-island="xi-starts"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
                     <div class="sp-pitch sp-rows-@rows@(Visitor.Of(HttpContext).SignedIn ? "" : " sp-tight")">

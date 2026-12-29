@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lines, shown, slot, startRows } from './XiStarts.tsx';
+import { lines, shown, slot, startRows, type PickRow } from './XiStarts.tsx';
 import type { StartRow } from './starts.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
 
@@ -32,6 +32,12 @@ describe('The smaller pitch', () => {
 		expect(shown(saka, 'goals')).toEqual({ text: '0.31', title: '0.31 expected goals' });
 		expect(shown(saka, 'assists')?.text).toBe('0.00');
 		expect(shown(spot(startRows(xi, []), 9), 'goals')).toBeNull();
+	});
+	it('shows the chance of the model that picked him before the fantasy model\'s', () => {
+		const picked: PickRow[] = xi.map(([pid, name, role, rank]) => [pid, name, role, rank, pid === 9 ? 88 : null]);
+		const rows = startRows(picked, [row(9, 'Saka', 0.55), row(1, 'Raya', 0.9)]);
+		expect(spot(rows, 9).pct).toBe(88);
+		expect(spot(rows, 1).pct).toBe(90);
 	});
 	it('leaves out locked rows', () => {
 		expect(spot(startRows(xi, [row(9, 'Saka', null)]), 9).pct).toBeNull();

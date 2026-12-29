@@ -271,7 +271,8 @@ def map_ids(conn, season, bootstrap, captured, overrides=None):
         team_items.append((t['id'], t.get('code'), api_id, method, dict(detail, name=t.get('name'))))
     teams = {fpl: api for fpl, _, api, _, _ in team_items if api}
     # candidates: the squad, this season's players, and anyone on a team sheet for the club this
-    # season or last (the fantasy predictions' pool: players injured all season or not yet in a squad)
+    # season or last in any league with player data (players injured all season or not yet in a squad,
+    # a promoted club's from the Championship)
     squads = {}
     for team, pid, name, first, last in conn.execute(
             '''SELECT DISTINCT s.team_id,p.player_id,p.name,p.firstname,p.lastname FROM (
@@ -279,8 +280,8 @@ def map_ids(conn, season, bootstrap, captured, overrides=None):
                    UNION SELECT team_id,player_id FROM player_seasons
                    WHERE league_id=%s AND season=%s AND team_id=ANY(%s)
                    UNION SELECT fp.team_id,fp.player_id FROM fixture_players fp JOIN fixtures f USING (fixture_id)
-                   WHERE f.league_id=%s AND f.season>=%s AND fp.team_id=ANY(%s)) s JOIN players p USING (player_id)''',
-            [list(teams.values()), PL_LEAGUE, season, list(teams.values()), PL_LEAGUE, season - 1, list(teams.values())]):
+                   WHERE f.league_id=ANY(%s) AND f.season>=%s AND fp.team_id=ANY(%s)) s JOIN players p USING (player_id)''',
+            [list(teams.values()), PL_LEAGUE, season, list(teams.values()), config.MATCH_PLAYER_LEAGUES, season - 1, list(teams.values())]):
         squads.setdefault(team, []).append((pid, name, first, last))
     player_items = []
     for e in bootstrap.get('elements') or []:

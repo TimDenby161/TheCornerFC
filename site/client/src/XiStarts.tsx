@@ -3,8 +3,8 @@
 // overlap. A box is the player's Ability, name and one figure, his chance of
 // starting, expected goals or expected assists, whichever XiFigure's switch says: only the likeliest starter in
 // each position (owner 2026-12-14: no second player under him). The server draws the names
-// (Pages/PredictedLineups.cshtml); the chances come from the browser's question to /fantasy/starts
-// (asked once for the page, loadStarts), never from the page.
+// (Pages/PredictedLineups.cshtml), with a subscriber's chances of starting; goals and assists come
+// from the browser's question to /fantasy/starts (asked once for the page, loadStarts), never from the page.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { rankTier, shortName } from '../../../web/src/lib/club.ts';
 import type { XiRow } from '../../../web/src/lib/lineups.ts';
@@ -49,19 +49,23 @@ export function shown(s: StartSpot, f: Figure): { text: string; title: string } 
 
 const pctOf = (p: number | null | undefined) => (p == null ? null : Math.round(p * 100));
 
-// The eleven in rows, top to bottom and left to right, each with his chance of starting (none for
-// another club's player or a locked row)
-export function startRows(xi: XiRow[], rows: StartRow[]): StartSpot[][] {
+// A predicted eleven's row: his chance of starting (a whole %) comes last for a subscriber, from the
+// line-up model that picked him, as a match's line-ups show it
+export type PickRow = [...XiRow, (number | null)?];
+
+// The eleven in rows, top to bottom and left to right, each with his chance of starting: the
+// line-up model's where the row has it, else the fantasy model's (none for a locked row)
+export function startRows(xi: PickRow[], rows: StartRow[]): StartSpot[][] {
 	const byPid = new Map<number, StartRow>();
 	for (const r of rows) if (r.pid != null && !byPid.has(r.pid)) byPid.set(r.pid, r);
-	const spots = xi.map(([pid, name, role, rank]): StartSpot => ({ pid, name, role: role ?? 'CM', ability: rank, pct: pctOf(byPid.get(pid)?.start),
+	const spots = xi.map(([pid, name, role, rank, pct]): StartSpot => ({ pid, name, role: role ?? 'CM', ability: rank, pct: pct ?? pctOf(byPid.get(pid)?.start),
 		goals: byPid.get(pid)?.goals ?? null, assists: byPid.get(pid)?.assists ?? null }));
 	return lines(spots, (s) => s.role);
 }
 
 const Ab = ({ v }: { v: number | null }) => <span className={`sp-ab rk-${rankTier(v ?? 0)}`}>{v == null ? '–' : Math.round(v)}</span>;
 
-export function XiStarts({ email, xi, rows = 6 }: { email: string | null; xi: XiRow[]; rows?: number }) {
+export function XiStarts({ email, xi, rows = 6 }: { email: string | null; xi: PickRow[]; rows?: number }) {
 	const fig = useFigure();
 	const [answer, setAnswer] = useState<StartsAnswer | null>(null);
 	useEffect(() => { if (email) void loadStarts().then(setAnswer); }, [email]);

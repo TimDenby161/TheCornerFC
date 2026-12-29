@@ -224,7 +224,13 @@ class MappingTests(unittest.TestCase):
         self.assertEqual([r['fpl_id'] for r in stored], [1])
 
     def test_overrides_file_is_valid(self):
-        self.assertEqual(fpl.load_overrides(), {'teams': {}, 'players': {}})
+        got = fpl.load_overrides()
+        self.assertEqual(set(got), {'teams', 'players'})
+        # FPL spells him Tutierov, the match data Tuterov: no rule may guess that
+        tuterov = {'code': 604211, 'first_name': 'Tymur', 'second_name': 'Tutierov', 'web_name': 'Tutierov'}
+        ours = [(400033, 'Timur Tuterov', 'Timur', 'Tuterov')]
+        self.assertEqual(fpl.match_player(tuterov, ours, {})[:2], (None, 'unmatched'))
+        self.assertEqual(fpl.match_player(tuterov, ours, got['players'])[:2], (400033, 'manual'))
 
 
 class PredictionSnapshotTests(unittest.TestCase):
