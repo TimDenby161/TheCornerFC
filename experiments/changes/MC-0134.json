@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Breakout players (5+ points above their past), 2024-07 onwards: next 350 days' rank evidence, squared error, this season kept by minutes / (minutes + 500) against 1,500",
+   "metric": "mse",
+   "delta": -0.4682096083288627,
+   "n": 3483,
+   "baseline": 32.88818150895457,
+   "after": 32.419971900625704,
+   "interval": [
+    -0.9787221773992928,
+    0.07619226074198858
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 1.42% better on 3,483 rows, 95% interval -0.978722 to +0.0761923 (across zero).",
+   "source": "experiments/breakouts/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (1.42% better, interval across zero)."
+  }
+ ]
 }
