@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Next-match adjusted provider rating, mean squared error, 2024-07 onwards, defenders and central midfielders (168,115 rows): passing_full (chosen on validation) against production",
+   "metric": "mse",
+   "delta": -7.473289372422753e-05,
+   "n": 168115,
+   "baseline": 0.284351136827951,
+   "after": 0.28427640393422676,
+   "interval": [
+    -0.00018236847655673168,
+    4.671389967350739e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.03% better on 168,115 rows, 95% interval -0.000182368 to +4.67139e-05 (across zero).",
+   "source": "experiments/passing_possession/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.03% better, interval across zero)."
+  }
+ ]
 }
