@@ -1,0 +1,30 @@
+{
+ "id": "MC-0138",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Early form in Ability, for breakouts only",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Early form's part of MC-0137 given only to players this season well above their past, by a step at 5 points or a ramp from 2.5 to 7.5.",
+  "why": "MC-0137 helped breakouts and made other players slightly worse; the owner asked for breakouts only.",
+  "how": "experiments/breakouts_only/run.py: the live formula replayed, fitted on 2022/23 and scored on 2024-08 to 2025-12, then the other way round.",
+  "hypothesis": "The gain on breakouts stays and other players are no worse.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Both ways round, squared error below live's with the 95% player bootstrap interval below zero over all rows and over breakouts, at least 1% below over all rows forward, and other players at most 0.5% worse (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/breakouts_only",
+   "model_version": null
+  }
+ },
+ "events": []
+}
