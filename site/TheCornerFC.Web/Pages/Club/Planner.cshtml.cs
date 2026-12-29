@@ -6,7 +6,7 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.ClubTabs;
 
-public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
+public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration settings, SiteEnvironment env) : PageModel
 {
     public sealed record Contract(int Club, string Expiry, int Wage, string? Slug, string? Source, string? Url = null)
     {
@@ -45,6 +45,14 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
     // Planning (moves, signings, extensions, later seasons) is for subscribers (owner, 2026-12-22);
     // anyone can see the current squad, its contracts and wages
     public bool CanPlan { get; private set; }
+    // The way in for a visitor who can't plan: the free trial by creating an account (signed out), or
+    // by choosing a plan (an account that has never subscribed); else what subscribers get
+    public sealed record Offer(string Text, string Go, string Href);
+    public Offer Way { get; private set; } = null!;
+    public static Offer WayIn(string club, bool pay, bool signedIn, string? status) =>
+        !pay || (signedIn && status is not null) ? new("Subscribers plan signings and contracts two seasons ahead, and see every rating.", "What subscribers get", AccountModel.Subscribe)
+        : new($"Plan {club}'s transfers free for {Payments.TrialDays} days. No card needed.",
+            signedIn ? $"Start {Payments.TrialDays} days free" : "Create a free account", signedIn ? AccountModel.Subscribe : "/account?view=signup&then=subscribe");
 
     // His birth year, for the squad list's under-21s: the exported one, else Chesterfield's given by hand
     BornDoc? born;
@@ -131,7 +139,10 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
         ViewData["Name"] = C.Name;
         var visitor = Visitor.Of(HttpContext);
         if (!visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
-        CanPlan = Plans(await Subscription.Of(db, HttpContext));
+        var sub = await Subscription.Of(db, HttpContext);
+        CanPlan = Plans(sub);
+        // (an account whose subscription couldn't be read is not promised a trial)
+        Way = WayIn(C.Name, Payments.From(settings, env) is not null && (sub is not null || !visitor.SignedIn), visitor.SignedIn, sub?.Status);
         if (edit && !CanPlan) return Redirect($"/club/{C.Id}/planner");
         try
         {
@@ -158,7 +169,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock) : PageModel
             {
                 Props = new
                 {
-                    club = C.Id, account = visitor.UserId, saved, canPlan = CanPlan, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
+                    club = C.Id, account = visitor.UserId, saved, canPlan = CanPlan, offer = CanPlan ? null : Way, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
                     formation = BeatTheModel.UsualFormation(C.Doc?.Starts?.XiFormation),
                     league = C.Rank?.League,
                     seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)

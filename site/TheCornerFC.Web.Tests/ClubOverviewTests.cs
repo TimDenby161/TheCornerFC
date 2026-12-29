@@ -161,6 +161,20 @@ public class ClubOverviewTests
         $$"""{"paywall":true,"signed_in":true,"subscriber":{{(yes ? "true" : "false")}},"status":null,"plan":null,"renews_at":null,"ends":false}""";
 
     [Fact]
+    public void The_planners_way_in_promises_the_trial_only_to_those_who_can_have_it()
+    {
+        static TheCornerFC.Web.Pages.ClubTabs.PlannerModel.Offer Way(bool pay, bool signedIn, string? status) =>
+            TheCornerFC.Web.Pages.ClubTabs.PlannerModel.WayIn("Arsenal", pay, signedIn, status);
+        var visitor = Way(true, false, null);
+        Assert.Equal("Plan Arsenal's transfers free for 7 days. No card needed.", visitor.Text);
+        Assert.Equal(("Create a free account", "/account?view=signup&then=subscribe"), (visitor.Go, visitor.Href));
+        var account = Way(true, true, null);
+        Assert.Equal(("Start 7 days free", "/account?view=subscribe"), (account.Go, account.Href));
+        Assert.Equal("What subscribers get", Way(true, true, "canceled").Go);   // has had its trial
+        Assert.DoesNotContain("free", Way(false, false, null).Text);            // nothing to buy yet
+    }
+
+    [Fact]
     public async Task A_free_account_sees_the_squad_but_plans_nothing()
     {
         using var site = new SiteFactory("production", r =>

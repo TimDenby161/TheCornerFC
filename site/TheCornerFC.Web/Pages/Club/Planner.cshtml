@@ -27,7 +27,7 @@
     </div>
     @if (!Model.CanPlan)
     {
-        <p class="cp-offer"><span>Subscribers plan signings and contracts two seasons ahead, and see every rating.</span> <a class="link-btn" href="/account?view=subscribe">What subscribers get</a></p>
+        <p class="cp-offer"><span>@Model.Way.Text</span> <a class="link-btn" href="@Model.Way.Href">@Model.Way.Go</a></p>
     }
     @if (Model.Groups is { Count: > 0 } groups)
     {

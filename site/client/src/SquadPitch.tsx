@@ -10,7 +10,7 @@ import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web
 import { FEE_SHARE, LOAN_SHARE, ageUnknown, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 import { change as changeOf, COVER_SHARE, EMPTY, squadStrength } from './strength.ts';
 
-type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean };
+type Props = { club: number; account?: string; saved?: Saved; groups: Group[]; seasonEnd: number; years: number[]; formation?: string | null; league?: number | null; canPlan?: boolean; offer?: { text: string; go: string; href: string } | null };
 
 function contractSummary(p: Member) {
 	const term = p.loan ? 'Parent contract' : 'Contract ends';
@@ -107,7 +107,7 @@ const Shut = ({ to }: { to: { current: HTMLDialogElement | null } }) =>
 
 // Planning is for subscribers (owner, 2026-12-22): without canPlan the current season shows as it is,
 // and any move, signing, extension or later season opens the offer instead
-export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league, canPlan = true }: Props) {
+export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league, canPlan = true, offer: way }: Props) {
 	const [formation, setFormationState] = useState(() => {
 		const kept = storedFormation(club);
 		return linesOf(kept) ? kept! : linesOf(usual) ? usual! : DEFAULT_FORMATION;
@@ -435,8 +435,9 @@ export function SquadPitch({ club, account, saved, groups, seasonEnd: firstEnd, 
 			<Shut to={offerDialog}/>
 			<h3 id="sp-offer-heading">Planning is for subscribers</h3>
 			<p>Subscribers plan signings, sales and new contracts, see the squad two seasons ahead with each player's projected ability, and see every player's rating. The current squad, contracts and wages stay free.</p>
+			{way && way.go !== 'What subscribers get' && <p><b>{way.text}</b></p>}
 			<div className="sp-actions">
-				<a className="cp-switch" href="/account?view=subscribe">What subscribers get</a>
+				<a className="cp-switch" href={way?.href ?? '/account?view=subscribe'} onClick={() => offerDialog.current?.close()}>{way?.go ?? 'What subscribers get'}</a>
 				<button className="sp-shut" onClick={() => offerDialog.current?.close()}>Close</button>
 			</div>
 		</dialog>
