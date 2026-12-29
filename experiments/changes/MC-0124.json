@@ -1,0 +1,30 @@
+{
+ "id": "MC-0124",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Passes adjusted for possession, on today's ranks",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Each match's passes and accurate passes scaled by 0.5 / the side's share of the match's passes, in full or by its square root, with everything else as production.",
+  "why": "The median regular centre-back at a club rated 1050 or more is at the 93rd percentile for passing, at a club under 950 the 51st. Defending is already adjusted (MC-0062). MC-0058 and MC-0061 tried passing only together with defending, before the ranks took their present form.",
+  "how": "experiments/passing_possession/run.py: the player_club_strength chronological replay once per arm on club_level_speed's saved read-only extract, with production's possession-adjusted defending and expected goals.",
+  "hypothesis": "Defenders' and central midfielders' Ability predicts their next-match adjusted provider rating better with passes adjusted for possession.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE (CB, FB, WB, DM, CM rows); on 2024-07 onwards those rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero, and all-rows MSE not higher (DESIGN.md). A smaller gain clear of zero is a fail, put to the owner as small but real under DESIGN.md's conditions.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/passing_possession",
+   "model_version": null
+  }
+ },
+ "events": []
+}
