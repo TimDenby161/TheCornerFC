@@ -20,3 +20,7 @@ API-Football's injury lists run from 2021 for the big five, the Championship, Tu
 - The National League has no player data for 2025 or 2026.
 - Azerbaijan has no match ratings, and no player data for 2025 or 2026.
 - Ukraine and Slovakia have little or no player data for 2026 so far.
+
+## Player stats from more leagues, not used yet
+
+`other_fixture_players` holds each player's match stats from 29 leagues the ranks don't cover (`config.OTHER_PLAYER_LEAGUES`), with the same columns as `fixture_players`. The ranks read every row of `fixture_players`, so these are kept apart: no model and no page reads them until a test shows they help. The "Other leagues' players" workflow fills the table by hand, newest matches first, 20 a call, and carries on where it stopped (`other_fixture_players_fetched`). All of it is about 52,000 matches, 2,600 calls and 250 MB.

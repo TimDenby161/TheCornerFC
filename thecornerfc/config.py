@@ -321,6 +321,18 @@ INJURY_MODEL_LEAGUES = [39, 40, 140, 135, 78, 61, 203, 88, 253, 103]
 # the Saudi Pro League
 MATCH_PLAYER_LEAGUES = INJURY_MODEL_LEAGUES + [41, 42, 307]
 
+# More leagues whose per-match player stats the API plan includes (league_seasons.coverage, checked
+# 2026-12-29). Fetched into other_fixture_players only, which no model reads (ingest.sync_other_players),
+# until a test says they help; then a league moves to MATCH_PLAYER_LEAGUES
+OTHER_PLAYER_LEAGUES = [
+    94, 144, 179, 141, 79, 136, 62,    # Portugal, Belgium, Scotland, and the second divisions of Spain, Germany, Italy, France
+    71, 128, 262,                      # Brazil, Argentina, Mexico
+    119, 113, 207, 218, 106, 210, 286, # Denmark, Sweden, Switzerland, Austria, Poland, Croatia, Serbia
+    345, 197, 333, 332, 271, 283, 172, # Czechia, Greece, Ukraine, Slovakia, Hungary, Romania, Bulgaria
+    235, 318, 383, 233, 188,           # Russia, Cyprus, Israel, Egypt, Australia
+]
+OTHER_PLAYERS_FROM = "2020-07-01"
+
 # Player ranks compare every player with the players in these leagues (stat norms, percentiles,
 # the "regulars" sample), so adding a league doesn't move everyone else's rank
 RATING_REFERENCE_LEAGUES = INJURY_MODEL_LEAGUES

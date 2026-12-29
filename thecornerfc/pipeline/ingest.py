@@ -1329,6 +1329,45 @@ def sync_fixture_players(api, conn, league_ids, batch_size=20):
             log.info("Player minutes %d/%d", i + len(resp), len(pending))
 
 
+def sync_other_players(api, conn, league_ids, batch_size=20):
+    """Each player's stat line in the finished matches of config.OTHER_PLAYER_LEAGUES (/fixtures?ids=,
+    20 a call), newest first, into other_fixture_players, which no model reads: the ranks read every
+    row of fixture_players. Nothing else is written. other_fixture_players_fetched marks a match
+    done; saved call by call, so a run that stops is carried on by the next."""
+    if not conn.execute("select to_regclass('public.other_fixture_players_fetched')").fetchone()[0]:
+        log.info("other_fixture_players isn't there yet (db/migrations/20261229_other_league_players.sql)")
+        return
+    pending = [r[0] for r in conn.execute(
+        """select f.fixture_id from fixtures f
+           where f.status_short = any(%s) and f.league_id = any(%s) and f.kickoff >= %s
+             and not exists (select 1 from other_fixture_players_fetched d where d.fixture_id = f.fixture_id)
+           order by f.kickoff desc""",
+        [list(config.FINISHED_STATUSES), list(league_ids), config.OTHER_PLAYERS_FROM])]
+    log.info("Other leagues' matches needing players: %d (~%d API calls)", len(pending), -(-len(pending) // batch_size))
+    now, held = datetime.now(timezone.utc), 0
+    for i in range(0, len(pending), batch_size):
+        rows, done = [], []
+        for f in api.get("fixtures", ids="-".join(map(str, pending[i:i + batch_size]))):
+            grids, xi = {}, {}
+            for lu in f.get("lineups") or []:
+                for st in lu.get("startXI") or []:
+                    pl = st.get("player") or {}
+                    if pl.get("id"):
+                        grids[pl["id"]] = (pl.get("grid"), positions.role(lu.get("formation"), pl.get("grid")))
+                        xi.setdefault((lu.get("team") or {}).get("id"), set()).add(pl["id"])
+            rows += _player_lines(f, grids, xi)
+            if f.get("players") or now - datetime.fromisoformat(f["fixture"]["date"]) > STATS_RETRY_WINDOW:
+                done.append({"fixture_id": f["fixture"]["id"]})
+        upsert(conn, "other_fixture_players", _dedupe(rows, ("fixture_id", "player_id")),
+               ["fixture_id", "player_id"], touch_updated_at=False)
+        upsert(conn, "other_fixture_players_fetched", done, ["fixture_id"], touch_updated_at=False)
+        conn.commit()
+        held += len(done)
+        if (i // batch_size) % 50 == 0:
+            log.info("Other leagues' players %d/%d", min(i + batch_size, len(pending)), len(pending))
+    log.info("Other leagues' players stored for %d of %d matches", held, len(pending))
+
+
 @monitored("injuries", conn_index=1)
 def sync_injuries_fixtures(api, conn, fixture_ids, clubs=None):
     """Refresh the injury list for specific fixtures (one call each) - used close to kickoff.
