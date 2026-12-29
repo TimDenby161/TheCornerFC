@@ -64,7 +64,9 @@ public sealed class ClubsModel(Database db) : PageModel
         Wide = wide;
         Menu = ClubTable.Menu(site, countries, Filter, ClubTable.Counts(site, all, countries, cupsTask.Result, excluded), ClubTable.ClubTitles);
         var places = Clubs.Places(all, View == "ovr" ? "current" : Shown.Field);
-        Func<double, int> attackTier = Clubs.Tiers(all, "attack"), defenceTier = Clubs.Tiers(all, "defence"), currentTier = Clubs.Tiers(all, "current");
+        // one league's clubs are shaded against each other, as on its own page (Leagues.Heat); any wider list by the world's colours
+        Shaded = Search == "" && rows.Count >= 8 && rows.TrueForAll(r => r.League == rows[0].League);
+        Func<double, int> attackTier = Colour(all, rows, "attack"), defenceTier = Colour(all, rows, "defence"), currentTier = Colour(all, rows, "current");
         // the same answer for every visitor: a shared cache may keep it for a minute
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         ViewData["TabHead"] = TabHead.For("Clubs", "clubs");
@@ -88,13 +90,22 @@ public sealed class ClubsModel(Database db) : PageModel
     // its tier, defence, its tier, current, its tier, last 6].
     public string ViewsJson { get; private set; } = "";
 
-    static string ViewsData(SiteDoc site, List<Club> all, List<Club> rows)
+    // the chips' colours: a shade among the clubs listed (heat-0 to 6), or a world tier (rel-1 to 4)
+    public bool Shaded { get; private set; }
+    Func<double, int> Colour(List<Club> all, List<Club> rows, string key)
+    {
+        if (!Shaded) return Clubs.Tiers(all, key);
+        var heat = Leagues.Heat(rows.Select(r => r.Value(key)));
+        return v => heat(v);
+    }
+
+    string ViewsData(SiteDoc site, List<Club> all, List<Club> rows)
     {
         var order = new Dictionary<int, int>();
         for (var i = 0; i < all.Count; i++) order.TryAdd(all[i].Team, i);
         var places = Views.Select(v => Clubs.Places(all, v.Field)).ToArray();
-        Func<double, int> current = Clubs.Tiers(all, "current"),
-            attack = Clubs.Tiers(all, "attack"), defence = Clubs.Tiers(all, "defence");
+        Func<double, int> current = Colour(all, rows, "current"),
+            attack = Colour(all, rows, "attack"), defence = Colour(all, rows, "defence");
         double? Shown(double? v) => v is { } x ? Score.Of(x) : null;
         var o = Views.ToDictionary(v => v.Key, v => Enumerable.Range(0, rows.Count)
             // (ties in the order the server lists them, as ClubTable.Rows sorts)
@@ -106,7 +117,7 @@ public sealed class ClubsModel(Database db) : PageModel
             Shown(c.Attack), c.Attack is { } a ? attack(a) : 0, Shown(c.Defence), c.Defence is { } d ? defence(d) : 0,
             Score.Of(c.Current), current(c.Current), c.Form is { } f ? Score.Step(c.Current, f) : null,
         }).ToList();
-        return JsonSerializer.Serialize(new { o, r });
+        return JsonSerializer.Serialize(new { o, r, heat = Shaded });
     }
 
     // The page's choices as they go in the address, a default left out; `without` drops some

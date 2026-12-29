@@ -568,7 +568,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-duel-row b { grid-row: 1 / 3; grid-column: 2; font-size: 38px; line-height: 1; font-weight: 900; font-stretch: 62%; font-variant-numeric: tabular-nums; }
 .btm-duel-row small { font-size: 13px; line-height: 1.2; }
 .btm-duel-you { background: var(--text-primary); color: var(--page-plane); }
-.btm-duel-you .btm-pts { color: inherit; }
+.btm-duel-you .btm-pts { color: inherit; background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
 .btm-pays { display: flex; justify-content: center; gap: 4px 18px; flex-wrap: wrap; font-size: 13px; color: var(--text-secondary); }
 .btm-pays b { color: var(--good-text); font-size: 16px; font-weight: 900; }
 @media (max-width: 400px) { .btm-duel-row > div { padding: 8px 9px; } .btm-duel-row b { font-size: 32px; } .btm-duel-row small { font-size: 12px; } }

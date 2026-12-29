@@ -791,8 +791,8 @@ function MatchRow({ m, home, away, put, card = false, value, setValue, xiText, x
 			<FaceTeams home={m.home} away={m.away} homeName={home} awayName={away}
 				score={state === 'done' || state === 'live' ? `${m.hg ?? 0}–${m.ag ?? 0}` : null}
 				steps={state === 'open' ? { value: [h, a], set: stepTo } : null} />
-			{state === 'open' && <Duel pick={ready ? [goals(h)!, goals(a)!] : null} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
-			{m.pick && <Duel pick={m.pick} model={m.model} points={m.points} modelPoints={m.model_points} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
+			{state === 'open' && <Duel pays={false} pick={ready ? [goals(h)!, goals(a)!] : null} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
+			{m.pick && <Duel pays={false} pick={m.pick} model={m.model} points={m.points} modelPoints={m.model_points} home={CLUB_SHORT[m.home] || home} away={CLUB_SHORT[m.away] || away} />}
 			{state === 'open' && <form className="btm-face-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
 				<button type="submit" className="mt-btn btm-lock" disabled={busy || !ready}>{ready ? `Lock in ${h}–${a}` : 'Set your score'}</button>
 				{ready && <button type="button" className="filter-chip btm-do-xi" disabled={busy} onClick={() => void save(true)}>Lock in and do the line-ups</button>}

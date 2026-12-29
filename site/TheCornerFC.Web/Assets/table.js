@@ -392,7 +392,7 @@
 			return n + (i >= 1 && i <= 3 ? s[i] : v >= 1 && v <= 3 ? s[v] : s[0]);
 		};
 		const move = (v) => (v == null ? '' : v > 0 ? `<span class="form-up">+${v.toFixed(1)}</span>` : v < 0 ? `<span class="form-down">${v.toFixed(1)}</span>` : '0');
-		const chip = (v, tier) => `<span class="rel-chip rel-${tier}">${v.toFixed(1)}</span>`;
+		const chip = (v, cls) => `<span class="rel-chip ${cls}">${v.toFixed(1)}</span>`;
 		// Read once each time the list is drawn: its rows in the order the server drew them, the ones
 		// still to show (`order` from `next`) and whether their cells must be redrawn (`filled`)
 		function list() {
@@ -436,8 +436,8 @@
 			if (dom != null) cells[4].title = `${ordinal(dom)} of ${r[1]} in the ${r[0]} by ${MEASURE[view]}`;
 			else cells[4].removeAttribute('title');
 			while (cells.length > 5) cells[5].remove();
-			const rated = (v, tier) => `<td class="num">${v != null ? chip(v, tier) : '<span class="u-muted">–</span>'}</td>`;
-			tr.insertAdjacentHTML('beforeend', rated(r[8], r[9]) + rated(r[10], r[11]) + rated(r[12], r[13]) + `<td class="num col-recent">${move(r[14])}</td>`);
+			const rated = (v, tier, main = false) => `<td class="num">${v != null ? chip(v, d.heat ? `${main ? 'heat-main ' : ''}heat-${tier}` : `rel-${tier}`) : '<span class="u-muted">–</span>'}</td>`;
+			tr.insertAdjacentHTML('beforeend', rated(r[8], r[9]) + rated(r[10], r[11]) + rated(r[12], r[13], true) + `<td class="num col-recent">${move(r[14])}</td>`);
 			return tr;
 		}
 		// (FIRST as ClubsModel.First)
