@@ -13,17 +13,17 @@ public class ManagersTests
     [Fact]
     public void The_hover_says_what_the_figure_is_made_of()
     {
-        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10) · Clubs that started at its level −5 · Club +/- −6",
+        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 80.0 → 79.2 (−0.8) · Clubs that started at its level −0.4 · Club +/- −0.5",
             Managers.Tip(Manager(-5)));
-        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 1000 → 990 (−10)", Managers.Tip(Manager(null)));
+        Assert.Equal("In charge since Jul 2024 · 20W 10D 10L in 40 matches · Club strength 80.0 → 79.2 (−0.8)", Managers.Tip(Manager(null)));
         Assert.EndsWith(" · Measured from Aug 2021, once the club's rating had settled", Managers.Tip(Manager(0, "2021-08-14")));
     }
 
     [Fact]
-    public void Small_losses_keep_their_sign()
+    public void A_move_too_small_to_show_reads_as_none()
     {
         var m = Manager(null) with { Start = 1030.1, Now = 1030, Change = -0.1 };
-        Assert.Contains("1030.1 → 1030 (−0.1)", Managers.Tip(m));
+        Assert.Contains("82.4 → 82.4 (0)", Managers.Tip(m));
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class ManagersTests
         var m = Manager(null) with { Start = null, Now = null, Change = null, Matches = 4, W = 2, D = 1, L = 1 };
         Assert.Equal("In charge since Jul 2024 · 2W 1D 1L in 4 matches", Managers.Tip(m));
         var spells = new List<ManagersDoc.Spell> { new(1, "A", "2020-01-01", "2022-01-01", 80, 1000, 10, 1005), new(2, "B", "2010-01-01", "2012-01-01", null, null, null, null) };
-        Assert.EndsWith(" · Career: 80 rated matches at 1 club, average club strength 1000, +10 added to his clubs in all",
+        Assert.EndsWith(" · Career: 80 rated matches at 1 club, average club strength 80.0, +0.8 added to his clubs in all",
             Managers.Tip(Manager(null) with { Rating = 1005, Level = 1000, RatedMatches = 80, Spells = spells }));
     }
 
@@ -129,7 +129,7 @@ public class ManagersTests
             new(3, "C", "2020-01-01", "2020-12-01", 10, null, 300, null),    // too short to rate: still counted
             new(4, "D", "2019-01-01", "2019-06-01", null, null, null, null), // no move at all: left out
         };
-        Assert.Equal(325, Managers.Gain(Manager(null) with { Spells = spells }));
+        Assert.Equal(26, Managers.Gain(Manager(null) with { Spells = spells }));   // +3.2, −1.2 and +24.0
         Assert.Null(Managers.Gain(Manager(null)));
     }
 
@@ -138,8 +138,8 @@ public class ManagersTests
     {
         // Arteta: the publisher writes his Arsenal spell's lift as adjusted; both columns round it alike
         var m = Manager(-68.4) with { Adjusted = 38.6, Spells = [new(42, "Arsenal", "2019-12-20", null, 350, 1090, 38.6, 1120)] };
-        Assert.Equal(39, Managers.Gain(m));
-        Assert.Equal(39, Managers.ClubGain(m));
+        Assert.Equal(3.1, Managers.Gain(m)!.Value, 6);
+        Assert.Equal(3.1, Managers.ClubGain(m)!.Value, 6);
     }
 
     [Theory]

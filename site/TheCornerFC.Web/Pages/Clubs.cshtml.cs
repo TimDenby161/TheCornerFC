@@ -31,7 +31,7 @@ public sealed class ClubsModel(Database db) : PageModel
     public KitsDoc Kits { get; private set; } = new(null);
 
     public sealed record Row(int Team, string Name, string? Short, int League, string LeagueName, string CountryKey, string Country,
-        Place Place, int Lt, int LtTier, int Current, int CurrentTier, int Trend, int? Form, int? Side, int SideTier);
+        Place Place, string Lt, int LtTier, string Current, int CurrentTier, double Trend, double? Form, string? Side, int SideTier);
 
     public async Task OnGet()
     {
@@ -76,9 +76,9 @@ public sealed class ClubsModel(Database db) : PageModel
             var comp = site.Comp(r.League);
             return new Row(r.Team, site.TeamName(r.Team), Names.ClubShort.GetValueOrDefault(r.Team), r.League, site.LeagueShort(r.League),
                 comp?.Country ?? "", comp is null ? "" : ClubTable.CountryDisplay(comp.Country), places[r.Team],
-                Js.RoundInt(r.Lt), baseTier(r.Lt), Js.RoundInt(r.Current), currentTier(r.Current), r.Trend,
-                r.Form is { } f ? Js.RoundInt(f) : null,
-                r.Value(Shown.Field) is { } v && sideTier is not null ? Js.RoundInt(v) : null,
+                Score.Text(r.Lt), baseTier(r.Lt), Score.Text(r.Current), currentTier(r.Current), r.Trend,
+                r.Form is { } f ? Score.Step(r.Current, f) : null,
+                r.Value(Shown.Field) is { } v && sideTier is not null ? Score.Text(v) : null,
                 r.Value(Shown.Field) is { } w && sideTier is not null ? sideTier(w) : 0);
         }).ToList();
         ViewsJson = rows.Count > 0 ? ViewsData(site, all, rows) : "";
@@ -98,7 +98,7 @@ public sealed class ClubsModel(Database db) : PageModel
         var places = Views.Select(v => Clubs.Places(all, v.Field)).ToArray();
         Func<double, int> lt = Clubs.Tiers(all, "lt"), current = Clubs.Tiers(all, "current"),
             attack = Clubs.Tiers(all, "attack"), defence = Clubs.Tiers(all, "defence");
-        int? Round(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        double? Shown(double? v) => v is { } x ? Score.Of(x) : null;
         var o = Views.ToDictionary(v => v.Key, v => Enumerable.Range(0, rows.Count)
             // (ties in the order the server lists them, as ClubTable.Rows sorts)
             .OrderByDescending(i => rows[i].Value(v.Field) ?? -1e9).ThenBy(i => order.GetValueOrDefault(rows[i].Team)).ToArray());
@@ -106,8 +106,8 @@ public sealed class ClubsModel(Database db) : PageModel
         {
             site.LeagueShort(c.League), places[0][c.Team].DomOf,
             places[0][c.Team].World, places[0][c.Team].Dom, places[1][c.Team].World, places[1][c.Team].Dom, places[2][c.Team].World, places[2][c.Team].Dom,
-            Js.RoundInt(c.Lt), lt(c.Lt), c.Trend, Js.RoundInt(c.Current), current(c.Current), Round(c.Form),
-            Round(c.Attack), c.Attack is { } a ? attack(a) : 0, Round(c.Defence), c.Defence is { } d ? defence(d) : 0,
+            Score.Of(c.Lt), lt(c.Lt), c.Trend, Score.Of(c.Current), current(c.Current), c.Form is { } f ? Score.Step(c.Current, f) : null,
+            Shown(c.Attack), c.Attack is { } a ? attack(a) : 0, Shown(c.Defence), c.Defence is { } d ? defence(d) : 0,
         }).ToList();
         return JsonSerializer.Serialize(new { o, r });
     }

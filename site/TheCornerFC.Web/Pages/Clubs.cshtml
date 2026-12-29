@@ -6,17 +6,17 @@
     ViewData["Description"] = $"Strength ratings for {Js.Num(Model.Rows.Count)} clubs{(Model.Filter == "all" ? "" : $" ({Model.Menu.Name})")} on one scale: long-term level, current rating and recent movement.";
     (string Key, string Cls, string Tip, string Label)[] columns =
     [
-        ("lt", "", "Baseline Strength: the long-term Elo rating (LT ALGO), a smoothed rating weighted mostly to the average over the last 100 matches. Slow to move, and the better guide for matches months away.", "Baseline"),
+        ("lt", "", "Baseline Strength: the long-term level, out of 100: a smoothed rating weighted mostly to the average over the last 100 matches. Slow to move, and the better guide for matches months away.", "Baseline"),
         ("trend", "col-gap", "Gap: Current Strength minus Baseline Strength. Green: rated above its long-term level; red: below it. A difference in level, not recent movement (see Last 6).", "Gap"),
-        ("current", "", "Current Strength: the Elo rating after the latest match. 100 points is worth a goal a game. It rises when a club does better than expected against that opponent, and falls when it does worse. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.", "Current"),
-        ("form", "col-recent", "Recent movement: how much the club's Elo rating has changed over its last 6 matches.", "Last 6"),
+        ("current", "", "Current Strength: the rating after the latest match, out of 100. 8 points is worth a goal a game. It rises when a club does better than expected against that opponent, and falls when it does worse. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.", "Current"),
+        ("form", "col-recent", "Recent movement: how much the club's rating has changed over its last 6 matches.", "Last 6"),
     ];
     var showMeta = Model.Search != "" || Model.Wide;
     var side = Model.View != "ovr";
     var measure = side ? Model.Shown.Name : "Current Strength";
     string SideTip(string view) => view == "att"
-        ? "Attack: how many goals the club is rated to score, on the Elo scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest."
-        : "Defence: how few goals the club is rated to concede, on the Elo scale (higher concedes fewer). Attack and Defence average to Current Strength; 200 points of the other side's attack over this defence is about one more goal against. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.";
+        ? "Attack: how many goals the club is rated to score, out of 100 (higher scores more). Attack and Defence average to Current Strength; 16 points of attack over the other side's defence is about one more goal. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest."
+        : "Defence: how few goals the club is rated to concede, out of 100 (higher concedes fewer). Attack and Defence average to Current Strength; 16 points of the other side's attack over this defence is about one more goal against. Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.";
     // The table's heading for a view: the page's own, and in a template each the switch shows
     // without loading the page again (table.js)
     void Head(string view)

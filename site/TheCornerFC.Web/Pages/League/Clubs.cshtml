@@ -7,7 +7,7 @@
 @if (Model.Rows.Count > 0)
 {
     @await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", Model.L.Table.Count > 0, Model.Kits))
-    <div class="page-note">Baseline: Baseline Strength, the long-term Elo rating. Current: Current Strength, the Elo rating now. Gap: Current minus Baseline. Last 6: the change in Elo over the club's last 6 matches.</div>
+    <div class="page-note">Baseline: Baseline Strength, the long-term level, out of 100. Current: Current Strength, the rating now, out of 100. Gap: Current minus Baseline. Last 6: the change in Current over the club's last 6 matches.</div>
 }
 else
 {

@@ -3,11 +3,11 @@ using System.Text.Json;
 namespace TheCornerFC.Web.Data;
 
 // One club's row of the `rankings` document (web/src/lib/rankings.ts). Trend: Current Strength
-// less Baseline Strength as shown, so the sum adds up.
+// less Baseline Strength as shown (Score), so the sum adds up.
 public sealed record Club(int Team, int League, double Current, double St, double Lt, int Played, double? Form, bool InLeague,
     double? Attack, double? Defence, double? Home, double? Away)
 {
-    public int Trend => Site.Js.RoundInt(Current) - Site.Js.RoundInt(Lt);
+    public double Trend => Site.Score.Change(Lt, Current);
 
     public double? Value(string key) => key switch
     {

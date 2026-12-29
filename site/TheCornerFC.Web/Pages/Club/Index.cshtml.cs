@@ -100,7 +100,7 @@ public sealed class IndexModel(Database db) : ClubPageModel(db)
         var rows = C.Rows;
         var last = rows.TakeLast(10).ToList();
         Results = last.Select((r, k) => new ResultRow(r.Date, r.Gf, r.Ga, r.Opponent, C.Opponent(r.Opponent), r.Home == 2 ? "N" : r.Home != 0 ? "H" : "A",
-            r.League, site.CompLabel(r.League), r.Xgf, r.Xga, r.XgEst is not null and not 0, ClubPage.Move(rows, rows.Count - last.Count + k, C.Doc?.Start),
+            r.League, site.CompLabel(r.League), r.Xgf, r.Xga, r.XgEst is not null and not 0, ClubPage.Move(rows, rows.Count - last.Count + k, C.Doc?.Start) is { } mv ? Score.Step(r.Rank, mv) : null,
             $"{ClubPage.ShortDate(r.Date)} {(r.Home != 0 ? "v" : "@")} {C.Opponent(r.Opponent)}{(r.Home == 2 ? " (neutral)" : "")} · {site.CompLabel(r.League)}")).Reverse().ToList();
         return null;
     }

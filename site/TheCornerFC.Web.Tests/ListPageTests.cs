@@ -20,8 +20,8 @@ public class ListPageTests
         """;
     const string Nations = """
         {"latest_match":"2026-10-14","matches":49000,"from_api":12,"aliases":{},"nations":[
-          {"name":"Spain","flag":"es","confed":"UEFA","current":2100.4,"year_ago":2080,"played":700,"w":8,"d":2,"l":1,"last":{"date":"2026-10-14","opp":"Italy","gf":2,"ga":1,"comp":"Friendly"},"baseline":2060.2,"attack":2150.4,"defence":2050.4},
-          {"name":"Brazil","flag":"br","confed":"CONMEBOL","current":2050,"year_ago":null,"played":900,"w":6,"d":3,"l":2,"last":{"date":"2026-10-10","opp":"Chile","gf":1,"ga":1,"comp":"WCQ"}}]}
+          {"name":"Spain","flag":"es","confed":"UEFA","current":1400.4,"year_ago":1380,"played":700,"w":8,"d":2,"l":1,"last":{"date":"2026-10-14","opp":"Italy","gf":2,"ga":1,"comp":"Friendly"},"baseline":1360.2,"attack":1450.4,"defence":1350.4},
+          {"name":"Brazil","flag":"br","confed":"CONMEBOL","current":1350,"year_ago":null,"played":900,"w":6,"d":3,"l":2,"last":{"date":"2026-10-10","opp":"Chile","gf":1,"ga":1,"comp":"WCQ"}}]}
         """;
 
     const string ManagersJson = """
@@ -95,7 +95,7 @@ public class ListPageTests
         Assert.Contains("<title>Clubs · The Corner FC</title>", html);
         Assert.Contains("href=\"/club/157\" data-short=\"Bayern\">Bayern München</a>", html);
         Assert.Matches("class=\"club-logo crest crest-h\\d+ kit\" data-kit=\"dc052d,ffffff\" title=\"Bayern München\"", html);   // its kit colours
-        Assert.Contains("<span class=\"form-down\">-12</span>", html);
+        Assert.Contains("<span class=\"form-down\">-1.0</span>", html);
         Assert.Contains("<span class=\"flabel\">England</span>", html);
         Assert.DoesNotContain("id=\"tab-intro\"", html);                                     // no intro (owner, 2026-12-14)
         Assert.Contains("<p><a href=\"/methodology#terms\">How it works</a></p>", html);       // at the foot, under the key
@@ -118,7 +118,7 @@ public class ListPageTests
         Assert.True(At("Arsenal") < At("Manchester United") && At("Manchester United") < At("Bayern München"));   // defence 1116, 1050, 1047
         Assert.Contains("aria-pressed=\"true\" title=\"Rank by defence\">DEF</a>", html);
         Assert.Contains("href=\"/clubs\" aria-pressed=\"false\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);   // (the sort is dropped too)
-        Assert.Contains("<span class=\"rel-chip rel-2\">1116</span>", html);
+        Assert.Contains("<span class=\"rel-chip rel-2\">89.3</span>", html);
         var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
         Assert.DoesNotContain("Baseline</span>", head);
         Assert.Contains("1st of 2 in the Premier League by Defence", html);
@@ -189,9 +189,9 @@ public class ListPageTests
         var (_, html) = await Get("/nations");
         Assert.DoesNotContain("nations-view", html);
         Assert.DoesNotContain(">Baseline</a>", html);
-        Assert.Contains("<span class=\"rel-chip rel-1\">2150</span>", html);            // Spain's attack
-        Assert.Contains("<td class=\"num\">+100</td>", html);                           // style: attack minus defence
-        Assert.Contains("<td class=\"num\"><span class=\"form-up\">+20</span></td>", html);   // 1 yr: how it's playing now
+        Assert.Contains("<span class=\"rel-chip rel-1\">96.7</span>", html);            // Spain's attack
+        Assert.Contains("<td class=\"num\">+6.7</td>", html);                           // style: attack minus defence
+        Assert.Contains("<td class=\"num\"><span class=\"form-up\">+1.4</span></td>", html);   // 1 yr: how it's playing now
         Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no attack
         Assert.Contains("href=\"?sort=change\"", html);
         var (status, side) = await Get("/nations?sort=style");
@@ -217,28 +217,28 @@ public class ListPageTests
         Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a>", html);
         Assert.DoesNotContain("club-meta", html);                                              // the badge says the club
         Assert.Contains("href=\"/club/42\" title=\"Arsenal · Premier League\"", html);
-        Assert.Matches("<td class=\"num\"> *<span class=\"rel-chip rel-\\d\">1140</span>", html);
-        Assert.Contains("Career: 234 rated matches at 1 club, average club strength 1120", html);
+        Assert.Matches("<td class=\"num\"> *<span class=\"rel-chip rel-\\d\">91.2</span>", html);
+        Assert.Contains("Career: 234 rated matches at 1 club, average club strength 89.6", html);
         Assert.DoesNotContain("managers-career", html);                                        // no career until one is picked
         Assert.Contains("In charge since Dec 2019 · ", html);
         // one club: Club +/- is his Arsenal line in Career +/- (51 up, clubs at its level 10 up), not the raw +51
         var arteta = System.Net.WebUtility.HtmlDecode(html);
         arteta = arteta[arteta.IndexOf("Arsenal (Dec 2019 – now)")..arteta.IndexOf("</tr>", arteta.IndexOf("Arsenal (Dec 2019 – now)"))];
-        Assert.StartsWith("Arsenal (Dec 2019 – now)  +40\"><span class=\"form-up\">+40</span></td>", arteta);   // Career +/-
-        Assert.Contains("1100 → 1151</td>", arteta);
-        Assert.EndsWith("<td class=\"num\"><span class=\"form-up\">+40</span></td>\n                    ", arteta);   // Club +/-
-        Assert.DoesNotContain("<span class=\"form-up\">+51</span>", html);
+        Assert.StartsWith("Arsenal (Dec 2019 – now)  +3.2\"><span class=\"form-up\">+3.2</span></td>", arteta);   // Career +/-
+        Assert.Contains("88.0 → 92.0</td>", arteta);
+        Assert.EndsWith("<td class=\"num\"><span class=\"form-up\">+3.2</span></td>\n                    ", arteta);   // Club +/-
+        Assert.DoesNotContain("<span class=\"form-up\">+4.0</span>", html);
         Assert.Contains("Measured from Apr 2021", html);
-        Assert.Contains("165W 48D 59L in 272 matches · Club strength 1100 ", html);
-        Assert.Contains(" 1151 (+51) · Clubs that started at its level +10", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("165W 48D 59L in 272 matches · Club strength 88.0 ", html);
+        Assert.Contains(" 92.0 (+4.0) · Clubs that started at its level +0.8", System.Net.WebUtility.HtmlDecode(html));
         var decoded = System.Net.WebUtility.HtmlDecode(html);
         Assert.Contains("<td class=\"num\" title=\"Career +/- by club, adjusted for league movement\n" +
-            "Bayern München (Jul 2024 – now)  +35\nBurnley (Jul 2022 – May 2024)  +20\nAnderlecht (Aug 2020 – Jun 2022)  no data\"", decoded);
-        Assert.Contains("Manchester United (Nov 2024 – now)  −20", decoded);
+            "Bayern München (Jul 2024 – now)  +2.8\nBurnley (Jul 2022 – May 2024)  +1.6\nAnderlecht (Aug 2020 – Jun 2022)  no data\"", decoded);
+        Assert.Contains("Manchester United (Nov 2024 – now)  −1.6", decoded);
         Assert.Contains("id=\"manager-filters\" data-filter-menu", html);
         Assert.Contains("value=\"39\" class=\"filter-chip", html);
-        Assert.Contains("1050 → 1025", System.Net.WebUtility.HtmlDecode(html));
-        Assert.Contains("<span class=\"form-up\">+10</span>", html);                       // Newman: 25 down, but clubs at his level fell 35
+        Assert.Contains("84.0 → 82.0", System.Net.WebUtility.HtmlDecode(html));
+        Assert.Contains("<span class=\"form-up\">+0.8</span>", html);                       // Newman: 25 down, but clubs at his level fell 35
         Assert.DoesNotContain("tab-intro", html);                                              // no intro at the top
 
         (_, html) = await Get("/managers?c=78");
@@ -278,7 +278,7 @@ public class ListPageTests
         Assert.True(html.IndexOf("Bayern München") < html.IndexOf("Burnley") && html.IndexOf("Burnley") < html.IndexOf("Anderlecht"));
         Assert.Contains("Jul 2024 – now", html);
         Assert.Contains("Jul 2022 – May 2024", html);
-        Assert.Matches("<td class=\"num col-gap\"> *<span class=\"rel-chip rel-\\d\">880</span>", html);
+        Assert.Matches("<td class=\"num col-gap\"> *<span class=\"rel-chip rel-\\d\">70.4</span>", html);
         Assert.Contains("Added to his clubs in all", html);                                  // +35 and +20
         Assert.Contains("<td>Aug 2020 – Jun 2022</td>", html);                               // Anderlecht: listed, not rated
     }

@@ -27,7 +27,7 @@
                 @Th("xga90", "Expected goals conceded per 90 minutes over the club's last five league games, estimated from the shots it faced", "xGC/90")
             }
             @Th("form", "Last five league games, newest first: green won, grey drawn, red lost. Sorts by points from them", "Form", "lt-formcol")
-            @Th("current", "Current Strength: the club's current Elo rating", "Current")
+            @Th("current", "Current Strength: the club's rating now, out of 100", "Current")
         </tr></thead>
         <tbody>
             @foreach (var row in g.Rows)
@@ -41,7 +41,7 @@
                     <td class="lt-wide">@r.Gf</td><td class="lt-wide">@r.Ga</td><td class="lt-gd">@(r.Gd > 0 ? "+" : "")@r.Gd</td><td><b>@r.Points</b></td>
                     @if (Model.HasXg){<td title="@xgTip">@(r.Xg90 is { } x9 ? Js.ToFixed(x9, 2) : "")</td><td title="@xgTip">@(r.Xga90 is { } xa9 ? Js.ToFixed(xa9, 2) : "")</td>}
                     <td class="lt-formcol">@if (!string.IsNullOrEmpty(r.Form)){<span class="lt-form">@foreach (var c in r.Form){<i class="@(c == 'W' ? "res-w" : c == 'D' ? "res-d" : "res-l")">@c</i>}</span>}</td>
-                    <td class="lt-elo">@(row.Current is { } cur ? Js.RoundInt(cur).ToString() : "")</td></tr>
+                    <td class="lt-elo">@(row.Current is { } cur ? Score.Text(cur) : "")</td></tr>
             }
         </tbody>
     </table></div>

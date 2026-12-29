@@ -112,7 +112,7 @@ public class ListTests
         """));
 
     [Fact]
-    public void Works_the_gap_out_from_the_rounded_figures_as_the_table_shows_them() => Assert.Equal(1110 - 1092, Ranked[2].Trend);
+    public void Works_the_gap_out_from_the_rounded_figures_as_the_table_shows_them() => Assert.Equal(88.8 - 87.3, Ranked[2].Trend, 6);
 
     [Fact]
     public void Ranks_every_club_in_the_world_and_in_its_league_equal_ratings_sharing_a_place()

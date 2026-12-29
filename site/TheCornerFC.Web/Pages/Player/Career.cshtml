@@ -10,7 +10,7 @@
         foreach (var x in list)
         {
             <div class="spell"><a class="team-link" href="/club/@x.Team">@x.Name</a>
-                <span class="dim"> · club @(x.ClubRank?.ToString() ?? "–") · @(x.Minutes > 0 ? $"{Js.Num(x.Minutes)}′" : "no minutes here")@(x.Minutes > 0 ? $" · {x.Goals} G, {x.Assists} A" : "")</span></div>
+                <span class="dim"> · club @(x.ClubRank is { } cr ? Score.Text(cr) : "–") · @(x.Minutes > 0 ? $"{Js.Num(x.Minutes)}′" : "no minutes here")@(x.Minutes > 0 ? $" · {x.Goals} G, {x.Assists} A" : "")</span></div>
         }
     }
 }
@@ -22,7 +22,7 @@
 <div class="club-section@(Model.Points.Count == 0 ? " u-mt0" : "")"><div class="modal-section">Season by season</div>
     @if (Model.Rows.Count > 0)
     {
-        <table class="season-table"><thead><tr><th>Season</th><th>Clubs · club Elo · minutes · goals, assists</th><th class="num">Rank</th></tr></thead>
+        <table class="season-table"><thead><tr><th>Season</th><th>Clubs · club strength · minutes · goals, assists</th><th class="num">Rank</th></tr></thead>
             <tbody>
                 @foreach (var r in Model.Rows)
                 {

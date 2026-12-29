@@ -45,8 +45,8 @@ else
                     @await Html.PartialAsync("_MatchHead", new MatchHeadModel(r.Home, r.Away, "FT", r.Hg, r.Ag, null, null, r.HomeXg, r.AwayXg, null, null, new HtmlString(System.Net.WebUtility.HtmlEncode(r.Meta))))
                     @if (r.Lines is not null){<div class="market-line" title="Average player rank (0-100) by line">Starting XI @Lines(r.Lines)</div>}
                     <div class="club-card-extra">
-                        <span title="@(r.Attack is { } a && r.Defence is { } d ? $"Attack {Js.RoundInt(a)} · Defence {Js.RoundInt(d)} after the match" : null)">Elo <b>@Js.ToFixed(r.Rank, 1)</b></span>
-                        <span class="rank-move">@if (r.Move is { } mv){<span class="@(mv > 0 ? "form-up" : mv < 0 ? "form-down" : "")">@Move(mv)</span>}</span>
+                        <span title="@(r.Attack is { } a && r.Defence is { } d ? $"Attack {Score.Text(a)} · Defence {Score.Text(d)} after the match" : null)">Strength <b>@Score.Text(r.Rank)</b></span>
+                        <span class="rank-move">@if (r.Move is { } raw){var mv = Score.Step(r.Rank, raw);<span class="@(mv > 0 ? "form-up" : mv < 0 ? "form-down" : "")">@Move(mv)</span>}</span>
                     </div>
                 </div>
             }
@@ -55,7 +55,7 @@ else
         {
             <a class="show-all" href="?view=results&amp;all=1">Show all @Js.Num(Model.ResultCount)</a>
         }
-        <div class="page-note">Elo: the club's Elo rating after the match; the change is how far that match moved it.</div>
+        <div class="page-note">Strength: the club's rating out of 100 after the match; the change is how far that match moved it.</div>
     }
     else
     {

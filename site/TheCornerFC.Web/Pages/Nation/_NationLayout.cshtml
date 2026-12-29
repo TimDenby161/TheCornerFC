@@ -19,7 +19,7 @@
             </div>
             @if (d.N.Rated is { } r)
             {
-                <div class="pl-hero-rank rel-@r.Tier" title="National team Elo rating: world #@r.Rank of @r.Of@(r.Change is { } ch ? $" · {(ch >= 0 ? "+" : "")}{ch} on a year ago" : "")">
+                <div class="pl-hero-rank rel-@r.Tier" title="National team strength, out of 100: world #@r.Rank of @r.Of@(r.Change is { } ch ? $" · {Score.Signed(ch)} on a year ago" : "")">
                     <span class="val">@r.Current</span><span class="lbl"></span></div>
             }
         </div>

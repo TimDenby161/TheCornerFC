@@ -52,7 +52,7 @@ public static class MatchDetail
 
     static readonly Dictionary<string, (string Label, string Tip)> MarginLabels = new()
     {
-        ["strength"] = ("Strength gap", "Home minus away match strength (the blend of Current and Baseline Strength), 100 points = 1 goal"),
+        ["strength"] = ("Strength gap", "Home minus away match strength (the blend of Current and Baseline Strength), 8 points = 1 goal"),
         ["home_advantage"] = ("Home advantage", "The same for every club: 0.3 goals"),
         ["europe_home"] = ("European tie", "Extra home margin in UEFA club competitions"),
         ["home_edges"] = ("Clubs' home/away record", "The home side's own home edge plus the away side's own away weakness, from past results"),
@@ -62,17 +62,15 @@ public static class MatchDetail
     // National team matches: the national ranking's own strengths and home advantage
     static readonly Dictionary<string, (string Label, string Tip)> IntlMarginLabels = new()
     {
-        ["strength"] = ("Strength gap", "Home minus away Current Strength (the national team ranking), 100 points = 1 goal"),
+        ["strength"] = ("Strength gap", "Home minus away Current Strength (the national team ranking), about 7 points = 1 goal"),
         ["home_advantage"] = ("Home advantage", "The same for every national team: 0.5 goals. None at a neutral ground"),
     };
     static readonly Dictionary<string, string> SourceText = new()
     {
         ["prospective"] = "captured before kickoff", ["late_observation"] = "captured after kickoff", ["reconstruction"] = "reconstructed afterwards from pre-match data",
     };
-    static string Whole(double v) => Js.Num(Js.RoundInt(v));
-    static string? Pair(double? h, double? a, Func<double, string>? f = null)
+    static string? Pair(double? h, double? a, Func<double, string> f)
     {
-        f ??= Whole;
         return h is null && a is null ? null : $"{(h is { } x ? f(x) : "–")} · {(a is { } y ? f(y) : "–")}";
     }
     static double? At(double?[]? a, int i) => a is not null && i < a.Length ? a[i] : null;
@@ -96,15 +94,16 @@ public static class MatchDetail
         var b = new Builder();
         var notes = new List<string>();
         var intl = m.Intl is > 0;
+        string Shown(double v) => Score.Text(v, intl ? Score.Nation : Score.Club);
 
         if (x is not null)
         {
             var missing = (x.Fallback ?? []).Select((f, i) => f ? (i > 0 ? away : home) : null).Where(n => n is not null).ToList();
             b.Add("Strength", [
                 new("", $"{home} · {away}", Teams: true),
-                R("Current Strength", Pair(At(x.Current, 0), At(x.Current, 1)), "Elo rating now, from recent results"),
-                R("Baseline Strength", Pair(At(x.Baseline, 0), At(x.Baseline, 1)), "Long-term level (LT ALGO)"),
-                R("Used for this match", Pair(At(x.Match, 0), At(x.Match, 1)), "A blend of Current and Baseline Strength; matches further away lean more on Baseline"),
+                R("Current Strength", Pair(At(x.Current, 0), At(x.Current, 1), Shown), "The rating now, out of 100, from recent results"),
+                R("Baseline Strength", Pair(At(x.Baseline, 0), At(x.Baseline, 1), Shown), "Long-term level, out of 100"),
+                R("Used for this match", Pair(At(x.Match, 0), At(x.Match, 1), Shown), "A blend of Current and Baseline Strength; matches further away lean more on Baseline"),
                 x.Steps?.NowShare is { } share ? R("Blend", $"{Pct(share)}% Current · {100 - Pct(share)}% Baseline",
                     $"{Pct(x.Steps.Weights.Now[0])}% Current for a match today, sliding to {Pct(x.Steps.Weights.Now[1])}% for one a year or more away") : null,
             ], note: missing.Count > 0 ? $"No rating history yet for {string.Join(" or ", missing)}: the competition's starting strength was used." : null);
@@ -135,7 +134,7 @@ public static class MatchDetail
             xi && m.HomeRecentXi is { } hr && m.AwayRecentXi is { } ar ? R("Last 5 XIs", $"{Js.RoundInt(hr)} · {Js.RoundInt(ar)}") : null,
         };
         if (x?.Lines is { } lines)
-            lineRows.AddRange(new[] { "DEF", "MID", "FWD" }.Select((k, j) => R($"Model input, {k}", Pair(At(lines.ElementAtOrDefault(0), j + 1), At(lines.ElementAtOrDefault(1), j + 1)),
+            lineRows.AddRange(new[] { "DEF", "MID", "FWD" }.Select((k, j) => R($"Model input, {k}", Pair(At(lines.ElementAtOrDefault(0), j + 1), At(lines.ElementAtOrDefault(1), j + 1), v => Js.Num(Js.RoundInt(v))),
                 "The predicted XI's average rank in this line, as the model used it")));
         b.Add(finished ? "Line-ups" : "Predicted line-ups", lineRows);
 

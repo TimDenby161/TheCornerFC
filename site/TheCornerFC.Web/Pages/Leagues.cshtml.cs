@@ -23,7 +23,7 @@ public sealed class LeaguesModel(Database db) : PageModel
         return q.Count > 0 ? "?" + Markup.Query(q) : Request.Path.Value!;
     }
 
-    public sealed record Row(int Lid, string Name, string CountryKey, string Country, bool HasFlag, int Clubs, int Lt, int LtTier, int Trend, int Current, int CurrentTier);
+    public sealed record Row(int Lid, string Name, string CountryKey, string Country, bool HasFlag, int Clubs, string Lt, int LtTier, double Trend, string Current, int CurrentTier);
 
     public async Task OnGet()
     {
@@ -48,7 +48,7 @@ public sealed class LeaguesModel(Database db) : PageModel
         {
             var country = ClubTable.CountryDisplay(c.Country);
             return new Row(c.Lid, c.Name, c.Country, country, Names.FlagCodes.ContainsKey(country), c.Clubs,
-                Js.RoundInt(c.Lt), ltTier(c.Lt), c.Trend, Js.RoundInt(c.Current), currentTier(c.Current));
+                Score.Text(c.Lt), ltTier(c.Lt), c.Trend, Score.Text(c.Current), currentTier(c.Current));
         }).ToList();
     }
 }

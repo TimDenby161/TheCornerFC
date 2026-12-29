@@ -13,7 +13,7 @@ public sealed class CountryModel(Database db) : PageModel
     public string Name { get; private set; } = "";
     public string? Flag { get; private set; }
     public string Counts { get; private set; } = "";
-    public (int Value, int Tier)? Avg { get; private set; }
+    public (string Value, int Tier)? Avg { get; private set; }
     public List<Card> LeagueCards { get; private set; } = [];
     public List<Card> CupCards { get; private set; } = [];
     public List<Leagues.RatingRow> Rows { get; private set; } = [];
@@ -22,7 +22,7 @@ public sealed class CountryModel(Database db) : PageModel
     public bool ShowAll { get; private set; }
     public int Total { get; private set; }
 
-    public sealed record Card(int Lid, string Name, string Sub, (int Value, int Tier)? Avg);
+    public sealed record Card(int Lid, string Name, string Sub, (string Value, int Tier)? Avg);
 
     public async Task<IActionResult> OnGet(string name)
     {
@@ -53,12 +53,12 @@ public sealed class CountryModel(Database db) : PageModel
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         Card ToCard(int lid, string cname, List<Club>? clubs, double? average) => new(lid, cname,
             clubs is { Count: > 0 } ? $"{clubs.Count} clubs · top rated {site.TeamName(clubs[0].Team)}" : "",
-            average is { } a ? (Js.RoundInt(a), tier(a)) : null);
+            average is { } a ? (Score.Text(a), tier(a)) : null);
         Flag = Names.FlagCodes.GetValueOrDefault(Name);
         Total = list.Count;
         Counts = string.Join(" · ", new[] { (leagues.Count, "league"), (cups.Count, "cup"), (list.Count, "club") }
             .Where(x => x.Item1 > 0).Select(x => $"{x.Item1} {x.Item2}{(x.Item1 == 1 ? "" : "s")}"));
-        Avg = avg is { } v ? (Js.RoundInt(v), tier(v)) : null;
+        Avg = avg is { } v ? (Score.Text(v), tier(v)) : null;
         LeagueCards = leagues.Select(c => ToCard(c.Lid, c.Name, c.List, c.Avg)).ToList();
         CupCards = cups.Select(c => ToCard(c.Lid, c.Comp.Name, null, null)).ToList();
         Rows = ShowAll ? rows : rows.Take(Limit).ToList();

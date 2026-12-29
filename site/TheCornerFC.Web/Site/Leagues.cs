@@ -10,7 +10,7 @@ public static class Leagues
     public static List<Club> LeagueClubs(List<Club> all, int lid) => all.Where(r => r.InLeague && r.League == lid).OrderByDescending(r => r.Lt).ToList();
     public static double? AvgRating(List<Club> rows) => rows.Count > 0 ? rows.Sum(r => r.Lt) / rows.Count : null;
 
-    public sealed record Average(int Lid, string Name, string Country, int Clubs, double Lt, double Current, int Trend);
+    public sealed record Average(int Lid, string Name, string Country, int Clubs, double Lt, double Current, double Trend);
 
     // Every league with rated clubs this season, with the averages of their ratings
     public static List<Average> Averages(SiteDoc site, List<Club> all) =>
@@ -19,7 +19,7 @@ public static class Leagues
             var clubs = LeagueClubs(all, int.Parse(kv.Key));
             if (clubs.Count == 0) return [];
             double lt = clubs.Sum(c => c.Lt) / clubs.Count, current = clubs.Sum(c => c.Current) / clubs.Count;
-            return new[] { new Average(int.Parse(kv.Key), kv.Value.Name, kv.Value.Country, clubs.Count, lt, current, Js.RoundInt(current) - Js.RoundInt(lt)) };
+            return new[] { new Average(int.Parse(kv.Key), kv.Value.Name, kv.Value.Country, clubs.Count, lt, current, Score.Change(lt, current)) };
         }).ToList();
 
     // ---- Sortable tables: a column's first click sorts it best first (dir 1 = ascending), a
@@ -48,7 +48,7 @@ public static class Leagues
     // A row of the clubs table on league and country pages: a club's ratings with its Baseline rank
     // in the list (which stays whatever the table is sorted by)
     public sealed record RatingRow(int I, int Team, string Name, int? Pos, int Played, (int League, string Name)? Meta,
-        double Lt, int LtTier, double Current, int CurrentTier, int Trend, double? Form);
+        double Lt, int LtTier, double Current, int CurrentTier, double Trend, double? Form);
 
     public static Func<List<Club>, Func<Club, int?>?, Func<Club, (int, string)?>?, List<RatingRow>> RatingRows(List<Club> all, Func<int, string> name)
     {

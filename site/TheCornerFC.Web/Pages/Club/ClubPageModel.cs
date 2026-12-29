@@ -14,7 +14,7 @@ public abstract class ClubPageModel(Database db) : PageModel
     protected Visitor Visitor => TheCornerFC.Web.Site.Visitor.Of(HttpContext);
 
     public sealed record LeagueLink(int Id, string Name, string CountryKey, string Country);
-    public sealed record Rating(int Place, int? Form, int Lt, int LtTier, int Current, int CurrentTier);
+    public sealed record Rating(int Place, double? Form, string Lt, int LtTier, string Current, int CurrentTier);
     public sealed record FormDot(char C, string Title);
     public sealed record TableLine(int Team, bool Me, string Name, int Rank, int? Played, int? Gd, int? Points, string? Form, string Zone);
     public sealed record MiniTable(int League, string Title, List<TableLine> Rows);
@@ -52,8 +52,8 @@ public abstract class ClubPageModel(Database db) : PageModel
             League = new(r.League, site.LeagueShort(r.League) is { Length: > 0 } s ? s : site.CompLabel(r.League), comp.Country, ClubTable.CountryDisplay(comp.Country));
         Coach = c.Doc?.Coach?.Name;
         if (r is not null)
-            Ratings = new(c.All.Count(x => x.Current > r.Current) + 1, r.Form is { } f ? Js.RoundInt(f) : null,
-                Js.RoundInt(r.Lt), Clubs.Tiers(c.All, "lt")(r.Lt), Js.RoundInt(r.Current), Clubs.Tiers(c.All, "current")(r.Current));
+            Ratings = new(c.All.Count(x => x.Current > r.Current) + 1, r.Form is { } f ? Score.Step(r.Current, f) : null,
+                Score.Text(r.Lt), Clubs.Tiers(c.All, "lt")(r.Lt), Score.Text(r.Current), Clubs.Tiers(c.All, "current")(r.Current));
         // recent form: results in all competitions, newest first
         Form = c.Rows.TakeLast(40).Reverse().Select(m => new FormDot(ClubPage.Result(m.Gf, m.Ga),
             $"{ClubPage.ShortDate(m.Date)} · {m.Gf}–{m.Ga} {(m.Home != 0 ? "v" : "@")} {c.Opponent(m.Opponent)} · {site.CompLabel(m.League)}")).ToList();
@@ -83,8 +83,8 @@ public abstract class ClubPageModel(Database db) : PageModel
         {
             var max = Math.Max(1, c.All.Where(x => x.Attack is not null && x.Defence is not null).Select(x => Math.Abs(x.Attack!.Value - x.Defence!.Value) / 2).DefaultIfEmpty(0).Max());
             var lean = (att - dfn) / 2;
-            var k = Js.RoundInt(lean);
-            Style = (ClubPage.Pct(50 + 50 * Math.Max(-1, Math.Min(1, lean / max))), k == 0 ? "Balanced" : $"{(k > 0 ? "Attacking" : "Defensive")} +{Math.Abs(k)}");
+            var k = Score.Move(lean);
+            Style = (ClubPage.Pct(50 + 50 * Math.Max(-1, Math.Min(1, lean / max))), k == 0 ? "Balanced" : $"{(k > 0 ? "Attacking" : "Defensive")} +{Js.ToFixed(Math.Abs(k), 1)}");
         }
         return await Load() ?? Page();
     }
@@ -98,5 +98,4 @@ public abstract class ClubPageModel(Database db) : PageModel
     // the tab's own part; a result in place of the page where it has one
     protected abstract Task<IActionResult?> Load();
 
-    public static string Signed(int v) => $"{(v > 0 ? "+" : v < 0 ? "−" : "")}{Math.Abs(v)}";
 }

@@ -54,8 +54,9 @@ looks old means an update is overdue.</p>
 <h2 id="terms">What the numbers mean</h2>
 
 <h3>Club Current Strength</h3>
-<p>A club's level right now, on an Elo-style scale where <strong>100 points is worth about one goal
-a game</strong>. After every match, both clubs move by how much better or worse they did than
+<p>A club's level right now, as a score out of 100 where <strong>8 points is worth about one goal
+a game</strong>. (It is an Elo-style rating underneath, and every sum uses that; one point of the score is
+12.5 of the rating's.) After every match, both clubs move by how much better or worse they did than
 expected. When a match has xG, the "result" is mostly xG (70%) with a bit of the actual score (30%),
 because xG is less affected by luck; when it has shot counts but no xG, it is half the score and half
 an xG worked out from the shots. Big wins are capped so one freak score can't swing a rating. Clubs
@@ -70,7 +71,7 @@ shows whether a club is playing above or below its usual level.</p>
 <h3>Nation Strength</h3>
 <p>The Nations tab runs the club model over every men's full international since 1872, from the
 public <a href="https://github.com/martj42/international_results">international_results</a> dataset.
-The scale is the same (100 points is about one goal a game), but home advantage (half a goal) only
+It is a score out of 100 too, on its own scale (about 7 points is one goal a game), and home advantage (half a goal) only
 counts away from neutral grounds, big wins are capped at 8 goals rather than 3, and there's no xG.
 Nations are ranked by Current Strength, with its change over the last 12 months.
 Only FIFA members that have played in the last four years are listed.</p>

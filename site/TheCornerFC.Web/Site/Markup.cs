@@ -70,12 +70,12 @@ public static partial class Markup
             : $"<a class=\"nat-link\" href=\"{href}\">{E(leagueName)}</a>");
     }
 
-    // A signed change: green with a plus when up, red when down, a plain 0, nothing when unknown.
+    // A signed change in a score (Score), to one decimal: green with a plus when up, red when down, a plain 0, nothing when unknown.
     public static IHtmlContent Move(double? value) => new HtmlString(value switch
     {
         null => "",
-        > 0 => $"<span class=\"form-up\">+{value}</span>",
-        < 0 => $"<span class=\"form-down\">{value}</span>",
+        > 0 => $"<span class=\"form-up\">+{Js.ToFixed(value.Value, 1)}</span>",
+        < 0 => $"<span class=\"form-down\">{Js.ToFixed(value.Value, 1)}</span>",
         _ => "0",
     });
 

@@ -15,7 +15,7 @@ public abstract class LeaguePage(Database db) : PageModel
     public string CountryKey { get; private set; } = "";
     public string Country { get; private set; } = "";
     public string? Flag { get; private set; }
-    public (int Value, int Tier)? Avg { get; private set; }
+    public (string Value, int Tier)? Avg { get; private set; }
     public List<(string Key, string Label)> Tabs { get; private set; } = [];
     public string Tab { get; private set; } = "";
     protected Visitor Visitor => Site.Visitor.Of(HttpContext);
@@ -32,7 +32,7 @@ public abstract class LeaguePage(Database db) : PageModel
         CountryKey = l.Comp?.Country ?? "World";
         Country = ClubTable.CountryDisplay(CountryKey);
         Flag = Names.FlagCodes.GetValueOrDefault(Country);
-        Avg = avg is { } a ? (Js.RoundInt(a), Clubs.Tiers(l.All, "lt")(a)) : null;
+        Avg = avg is { } a ? (Score.Text(a), Clubs.Tiers(l.All, "lt")(a)) : null;
         // a cup without a table has no standings and nothing to project
         Tabs = new List<(string, string)> { ("table", "Standings"), ("clubs", "Strength ranking"), ("projected", "Projected table"), ("matches", "Matches") }
             .Where(t => (t.Item1 != "table" && t.Item1 != "projected") || l.Table.Count > 0).ToList();

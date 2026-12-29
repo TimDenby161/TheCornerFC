@@ -20,8 +20,8 @@ public sealed partial class NationsModel(Database db) : PageModel
     // each confederation by its part of the world, as the other lists' menus name them
     static readonly Dictionary<string, string> Parts = new() { ["UEFA"] = "Europe", ["CONMEBOL"] = "South America", ["CONCACAF"] = "North America", ["CAF"] = "Africa", ["AFC"] = "Asia", ["OFC"] = "Oceania" };
 
-    public sealed record Row(string Name, string? Page, string? Flag, string? Confed, int Current, int Tier, int? Change, string Tip,
-        int? Attack, int AttackTier, int? Defence, int DefenceTier, int? Style);
+    public sealed record Row(string Name, string? Page, string? Flag, string? Confed, string Current, int Tier, double? Change, string Tip,
+        string? Attack, int AttackTier, string? Defence, int DefenceTier, double? Style);
 
     public async Task OnGet()
     {
@@ -54,15 +54,15 @@ public sealed partial class NationsModel(Database db) : PageModel
             "style" => n.Attack - n.Defence,
             _ => n.Current,
         };
-        static int? R(double? x) => x is { } y ? Js.RoundInt(y) : null;
+        static string? R(double? x) => x is { } y ? Score.Text(y, Score.Nation) : null;
         Rows = d.Nations.Where(n => Confed == "all" || n.Confed == Confed)
             .OrderByDescending(n => Key(n) ?? double.NegativeInfinity).ThenByDescending(n => n.Current)
-            .Select(n => new Row(n.Name, PageName(n.Name), FlagRe().IsMatch(n.Flag) ? n.Flag : null, n.Confed, Js.RoundInt(n.Current), d.Tier(n.Current),
-                R(n.Current - n.YearAgo),
+            .Select(n => new Row(n.Name, PageName(n.Name), FlagRe().IsMatch(n.Flag) ? n.Flag : null, n.Confed, Score.Text(n.Current, Score.Nation), d.Tier(n.Current),
+                n.YearAgo is { } then ? Score.Change(then, n.Current, Score.Nation) : null,
                 $"World #{worldRank[n.Name]} · Last 12 months: {n.W}W {n.D}D {n.L}L · Last match: {n.Last.Gf}–{n.Last.Ga} v {n.Last.Opp} ({n.Last.Comp}, {NationsDoc.ShortDate(n.Last.Date)} {n.Last.Date[..4]}) · {n.Played} internationals rated",
                 R(n.Attack), n.Attack is { } a ? NationsDoc.TierAmong(a, attacks) : 1,
                 R(n.Defence), n.Defence is { } df ? NationsDoc.TierAmong(df, defences) : 1,
-                R(n.Attack - n.Defence)))
+                n.Attack is { } at && n.Defence is { } de ? Score.Change(de, at, Score.Nation) : null))
             .ToList();
     }
 

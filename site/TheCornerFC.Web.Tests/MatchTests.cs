@@ -222,7 +222,7 @@ public class MatchTests
     public void The_detail_sets_out_strengths_the_margin_goals_absences_line_ups_and_the_market()
     {
         var d = MatchDetail.Of(M, TheWhy, Version, "Arsenal", "Leeds");
-        Assert.Equal("1,094 · 1,025", Val(d, "Strength", "Current Strength"));
+        Assert.Equal("87.5 · 82.0", Val(d, "Strength", "Current Strength"));
         Assert.Equal("No rating history yet for Leeds: the competition's starting strength was used.", Sec(d, "Strength").Note);
         Assert.Equal([("Strength gap", "+0.7"), ("Home advantage", "+0.3"), ("Known absences", "≈0"), ("Total", "+1.0")], Sec(d, "Expected margin").Rows.Select(r => (r.Label, (string)r.Value)));
         Assert.Equal("goals, + favours home", Sec(d, "Expected margin").Unit);

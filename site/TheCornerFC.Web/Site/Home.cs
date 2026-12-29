@@ -30,17 +30,17 @@ public static class Home
     public static Task<LiveDoc?> LineupDoc(Database db) => Quiet(db.KeptDoc<LiveDoc>("lineups", TimeSpan.FromMinutes(5)));
     static List<Club> Strongest(List<Club> all) => all.OrderByDescending(x => x.Current).ToList();
 
-    public sealed record ClubRow(int Team, string Name, string Comp, int Current, int? Form);
+    public sealed record ClubRow(int Team, string Name, string Comp, string Current, double? Form);
     public static List<ClubRow> Clubs(SiteDoc site, List<Club> all) => Strongest(all).Take(Top)
-        .Select(x => new ClubRow(x.Team, site.TeamName(x.Team), site.CompLabel(x.League), Js.RoundInt(x.Current), x.Form is { } f ? Js.RoundInt(f) : null)).ToList();
+        .Select(x => new ClubRow(x.Team, site.TeamName(x.Team), site.CompLabel(x.League), Score.Text(x.Current), x.Form is { } f ? Score.Step(x.Current, f) : null)).ToList();
 
-    public sealed record LeagueRow(int Lid, string Name, string Sub, int Lt, int Tier);
+    public sealed record LeagueRow(int Lid, string Name, string Sub, string Lt, int Tier);
     public static List<LeagueRow> Leagues(SiteDoc site, List<Club> all)
     {
         var tier = Data.Clubs.Tiers(all, "lt");
         // (in the competitions' own order, as JavaScript lists a numbered object's keys, before sorting)
         return Site.Leagues.Averages(site, all).OrderBy(c => c.Lid).OrderByDescending(c => c.Lt).Take(Top)
-            .Select(c => new LeagueRow(c.Lid, c.Name, $"{ClubTable.CountryDisplay(c.Country)} · {c.Clubs} clubs", Js.RoundInt(c.Lt), tier(c.Lt))).ToList();
+            .Select(c => new LeagueRow(c.Lid, c.Name, $"{ClubTable.CountryDisplay(c.Country)} · {c.Clubs} clubs", Score.Text(c.Lt), tier(c.Lt))).ToList();
     }
 
     // The first of the Players list, as it opens
@@ -55,12 +55,12 @@ public static class Home
             p.Position is { Length: > 0 } pos ? PosLabel.GetValueOrDefault(pos) ?? pos : "", p.Seasons![0]!.Value)).ToList();
     }
 
-    public sealed record NationRow(string Name, string? Flag, string Confed, int Current, int Tier, int? Change);
+    public sealed record NationRow(string Name, string? Flag, string Confed, string Current, int Tier, double? Change);
     public static async Task<List<NationRow>?> Nations(Database db)
     {
         var d = await Quiet(db.KeptDoc<NationsDoc>("nations", TimeSpan.FromMinutes(5)));
         return d?.Nations.OrderByDescending(n => n.Current).Take(Top).Select(n => new NationRow(n.Name, Names.FlagCodes.GetValueOrDefault(n.Name), n.Confed ?? "",
-            Js.RoundInt(n.Current), d.Tier(n.Current), n.YearAgo is { } y ? Js.RoundInt(n.Current - y) : null)).ToList();
+            Score.Text(n.Current, Score.Nation), d.Tier(n.Current), n.YearAgo is { } y ? Score.Change(y, n.Current, Score.Nation) : null)).ToList();
     }
 
     // The last year of the Stats page, by its strongest true figures: how many matches were marked

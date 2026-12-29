@@ -8,10 +8,10 @@
     // badges come with the match card's script, step 6 of the rebuild.)
     var finished = ClubData.Finished.Contains(Model.Status) && Model.Hg is not null;
     var played = finished || (ClubData.Live.Contains(Model.Status) && Model.Hg is not null);
-    var rankTitle = finished ? "Strength going into this match (Elo)" : "Current Strength (Elo)";
+    var rankTitle = finished ? "Strength going into this match (out of 100)" : "Current Strength (out of 100)";
 }
 @functions {
-    void Rank(double? v, string title) { if (v is { } x && double.IsFinite(x)) { <span class="club-score" title="@title">@Js.Num(Js.RoundInt(x))</span> } }
+    void Rank(double? v, bool nation, string title) { if (v is { } x && double.IsFinite(x)) { <span class="club-score" title="@title">@Score.Text(x, nation ? Score.Nation : Score.Club)</span> } }
     // the starters the model named in this side's pre-match XI, for a finished match on Matches
     void Xi(int? hits) { if (hits is { } h) { <span class="@($"xi-score row-xi xi-score-{TheCornerFC.Web.Site.Cards.XiClass(h)}")" title="Starters the model predicted: @h of 11">@h/11</span> } }
     void SideOf(TheCornerFC.Web.Site.Cards.Side s, KitsDoc kits)
@@ -32,7 +32,7 @@
 <div class="match-teams">
     <div class="match-team">
         <div class="mt-name">@{ SideOf(Model.Home, kits); Xi(Model.XiHome); }</div>
-        <div class="score-badges">@{ Rank(Model.Home.Rank, rankTitle); }</div>
+        <div class="score-badges">@{ Rank(Model.Home.Rank, Model.Home.Nation, rankTitle); }</div>
     </div>
     <div class="match-score">
         @if (played)
@@ -53,6 +53,6 @@
     </div>
     <div class="match-team away">
         <div class="mt-name">@{ SideOf(Model.Away, kits); Xi(Model.XiAway); }</div>
-        <div class="score-badges">@{ Rank(Model.Away.Rank, rankTitle); }</div>
+        <div class="score-badges">@{ Rank(Model.Away.Rank, Model.Away.Nation, rankTitle); }</div>
     </div>
 </div>

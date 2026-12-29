@@ -12,7 +12,7 @@ public static class ShareCards
 {
     public const int W = 1200, H = 630;
     public sealed record MatchCard(string Home, string Away, string Line, int? Hg, int? Ag, int[]? Probs, bool Finished);
-    public sealed record ClubCard(string Name, string? Line, int Place, int Total, int Current, int? Form);
+    public sealed record ClubCard(string Name, string? Line, int Place, int Total, string Current, double? Form);
 
     static readonly SKColor Pitch = SKColor.Parse("#0e3b29"), Chalk = SKColor.Parse("#f4f1e8"),
         Soft = SKColor.Parse("#9fbfa9"), Panel = SKColor.Parse("#16533a");
@@ -116,8 +116,8 @@ public static class ShareCards
         (string Big, string Small)[] stats =
         [
             ($"#{k.Place:N0}", "in the world"),
-            (k.Current.ToString(), "Current strength"),
-            (k.Form is { } f ? (f > 0 ? $"+{f}" : f < 0 ? $"−{-f}" : "0") : "–", "Over the last 6 matches"),
+            (k.Current, "Strength out of 100"),
+            (k.Form is { } f ? Score.Signed(f) : "–", "Over the last 6 matches"),
         ];
         for (var i = 0; i < 3; i++)
         {
@@ -145,7 +145,7 @@ public static class ShareCards
         if (c?.Rank is not { } r) return null;
         var league = c.Site.CompLabel(r.League);
         return new ClubCard(c.Name, string.IsNullOrEmpty(league) ? null : league, c.All.Count(x => x.Current > r.Current) + 1, c.All.Count,
-            Js.RoundInt(r.Current), r.Form is { } f ? Js.RoundInt(f) : null);
+            Score.Text(r.Current), r.Form is { } f ? Score.Step(r.Current, f) : null);
     }
 
     public static void Map(WebApplication app)

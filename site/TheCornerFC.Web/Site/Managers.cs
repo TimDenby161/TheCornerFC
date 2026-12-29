@@ -60,11 +60,11 @@ public static class Managers
     public static readonly (string Key, string Label)[] Whos = [("", "Everyone"), ("club", "Club managers"),
         ("national", "National teams"), ("free", "Out of work")];
     public sealed record Row(int Place, int Coach, string Name, int Team, string Club, int? League, string LeagueName,
-        string Since, int Matches, string Record, int? Rating, int RatingTier, Strength? ClubStrength, int? Gain, string Tip, string GainTip,
-        string Status = "club", string TeamHref = "", string Meta = "", string? Nation = null, string? NationFlag = null, int? ClubGain = null);
+        string Since, int Matches, string Record, string? Rating, int RatingTier, Strength? ClubStrength, double? Gain, string Tip, string GainTip,
+        string Status = "club", string TeamHref = "", string Meta = "", string? Nation = null, string? NationFlag = null, double? ClubGain = null);
 
-    public sealed record CareerRow(int Team, string Club, string Dates, string Matches, int? Level, int LevelTier, int? Lift,
-        int? Score, int ScoreTier, bool Current);
+    public sealed record CareerRow(int Team, string Club, string Dates, string Matches, string? Level, int LevelTier, double? Lift,
+        string? Score, int ScoreTier, bool Current);
 
     // The leagues the ranked managers' clubs are in, the most managers first: (id, name, count)
     public static List<(int Id, string Name, int Count)> Leagues(ManagersDoc doc, SiteDoc site) =>
@@ -78,27 +78,25 @@ public static class Managers
     public static double? Gain(ManagersDoc.Manager m)
     {
         var lifts = m.Spells.Select(s => s.Lift).OfType<double>().ToList();
-        return lifts.Count > 0 ? lifts.Sum(l => (double)Js.RoundInt(l)) : null;
+        return lifts.Count > 0 ? Math.Round(lifts.Sum(l => Score.Move(l)), 1) : null;
     }
 
     public sealed record Strength(double Start, double Now)
     {
-        public double Change => Math.Round(Now - Start, 1);
-        public override string ToString() => $"{Start} → {Now}";
+        public double Change => Score.Change(Start, Now);
+        public override string ToString() => $"{Score.Text(Start)} → {Score.Text(Now)}";
     }
 
-    // Keep tenths if rounding would turn a gain or loss into a draw.
     // Club +/-: his current spell's line in his career (the publisher writes it as adjusted), rounded
     // as Career +/- rounds each line, so a manager who has run one club reads the same in both.
     // A doc from before adjusted existed falls back to the raw change.
     public static double? ClubGain(ManagersDoc.Manager m) =>
-        m.Status == "free" ? null : m.Adjusted is { } a ? Js.RoundInt(a) : ClubStrength(m)?.Change;
+        m.Status == "free" ? null : m.Adjusted is { } a ? Score.Move(a) : ClubStrength(m)?.Change;
 
     static Strength? ClubStrength(ManagersDoc.Manager m)
     {
         if (m.Start is not { } start || m.Now is not { } now) return null;
-        int before = Js.RoundInt(start), after = Js.RoundInt(now);
-        return before == after && start != now ? new(start, now) : new(before, after);
+        return new(start, now);
     }
 
     // The table: one league's managers or everyone's, by career rating (the ranking), by his
@@ -113,12 +111,12 @@ public static class Managers
         if (sort == "rating" && list.All(m => m.Rating is null)) sort = "adjusted";   // a doc from before career ratings
         Func<ManagersDoc.Manager, double?> key = sort switch { "adjusted" => ClubGain, "gain" => Gain, _ => m => m.Rating };
         var sorted = list.OrderBy(m => key(m) is null).ThenByDescending(m => key(m) ?? 0).ThenBy(m => m.Name, StringComparer.Ordinal);
-        static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        static string? R(double? v) => v is { } x ? Score.Text(x) : null;
         return sorted.Select((m, i) => new Row(i + 1, m.Coach, m.Name, m.Team, TeamName(m, site), m.League,
             m.League is { } lg ? site.LeagueShort(lg) : "", ShortMonth(m.Since), m.Matches, $"{m.W}W {m.D}D {m.L}L",
-            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), R(Gain(m)), Tip(m), GainTip(m, site), m.Status,
+            R(m.Rating), m.Rating is { } rt ? tier(rt) : 0, ClubStrength(m), Gain(m), Tip(m), GainTip(m, site), m.Status,
             TeamHref(site, m.Team, m.Status == "national" || site.NationPages?.ContainsKey(m.Team.ToString()) == true, TeamName(m, site)),
-            Meta(m, site), Nation(m) is { } n ? ClubTable.CountryDisplay(n) : null, NationFlag(Nation(m)), R(ClubGain(m)))).ToList();
+            Meta(m, site), Nation(m) is { } n ? ClubTable.CountryDisplay(n) : null, NationFlag(Nation(m)), ClubGain(m))).ToList();
     }
 
     sealed record KeptNation(int id, string name, string nation);
@@ -176,10 +174,10 @@ public static class Managers
         tier ??= _ => 0;
         var m = doc.Managers().FirstOrDefault(x => x.Coach == coach && coach != 0);
         if (m is null) return null;
-        static int? R(double? v) => v is { } x ? Js.RoundInt(x) : null;
+        static string? R(double? v) => v is { } x ? Score.Text(x) : null;
         var rows = m.Spells.Select(s => new CareerRow(s.Team, s.Club ?? site.TeamName(s.Team),
             SpellDates(s),
-            s.Matches is { } n ? n.ToString() : "", R(s.Level), s.Level is { } lv ? tier(lv) : 0, R(s.Lift),
+            s.Matches is { } n ? n.ToString() : "", R(s.Level), s.Level is { } lv ? tier(lv) : 0, s.Lift is { } l ? Score.Move(l) : null,
             R(s.Score), s.Score is { } sc ? tier(sc) : 0, s.To is null)).ToList();
         return (m, rows);
     }
@@ -191,24 +189,25 @@ public static class Managers
             ? $"Out of work since {ShortMonth(m.Last ?? "")} · after a year out his rating loses a tenth a year until he has a job"
             : $"In charge since {ShortMonth(m.Since)} · {m.W}W {m.D}D {m.L}L in {m.Matches} matches";
         if (ClubStrength(m) is { } strength)
-            tip += $" · Club strength {strength} ({strength.Change:+0.#;−0.#;0})";
+            tip += $" · Club strength {strength} ({Score.Signed(strength.Change)})";
         if (m.LeagueChange is { } lc)
         {
             tip += $" · Clubs that started at its level {Signed(lc)}";
-            if (ClubGain(m) is { } g) tip += $" · Club +/- {Signed(g)}";
+            if (ClubGain(m) is { } g) tip += $" · Club +/- {Score.Signed(g)}";
         }
         if (m.From is { } from)
             tip += $" · Measured from {ShortMonth(from)}, once the club's rating had settled";
         if (m.Rating is not null && m.Level is { } level)
         {
             var clubs = m.Spells.Count(s => s.Score is not null);
-            tip += $" · Career: {m.RatedMatches} rated matches at {clubs} {(clubs == 1 ? "club" : "clubs")}, average club strength {Js.RoundInt(level)}";
-            if (Gain(m) is { } gain) tip += $", {Signed(gain)} added to his clubs in all";
+            tip += $" · Career: {m.RatedMatches} rated matches at {clubs} {(clubs == 1 ? "club" : "clubs")}, average club strength {Score.Text(level)}";
+            if (Gain(m) is { } gain) tip += $", {Score.Signed(gain)} added to his clubs in all";
         }
         return tip;
     }
 
-    public static string Signed(double v) => Js.RoundInt(v) is var n && n > 0 ? $"+{n}" : n < 0 ? $"−{-n}" : "0";
+    // a move in the rating, as its score
+    public static string Signed(double v) => Score.Signed(Score.Move(v));
 
     static readonly string[] Months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     // "Jul 2024" for "2024-07-01"

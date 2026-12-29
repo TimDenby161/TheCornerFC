@@ -10,14 +10,14 @@
     </div>
     <div id="nations-body" data-column-tips data-fit-table="">
         @{
-            const string scale = "100 points is about one goal a game on a neutral ground.";
+            const string scale = "About 7 points is one goal a game on a neutral ground.";
             const string colours = "Colour: green is the top 5% of nations, amber the top 20%, orange the top half, red the rest.";
             (string Key, string Cls, string Tip, string Label)[] columns =
             [
-                ("attack", "", $"Attack: how many goals the nation is rated to score, on the same scale (higher scores more). Attack and Defence average to Current Strength; 200 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
+                ("attack", "", $"Attack: how many goals the nation is rated to score, on the same scale (higher scores more). Attack and Defence average to Current Strength; About 13 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
                 ("defence", "", $"Defence: how few goals the nation is rated to concede (higher concedes fewer). Attack and Defence average to Current Strength. {colours}", "Defence"),
-                ("style", "", "Style: Attack minus Defence. Positive: an attacking side, whose games have more goals than its level suggests; negative: a defensive one. +100 is about half a goal a game more in its matches.", "Style"),
-                ("current", "", $"Current Strength: the Elo rating now. {scale} {colours}", "Current"),
+                ("style", "", "Style: Attack minus Defence. Positive: an attacking side, whose games have more goals than its level suggests; negative: a defensive one. +7 is about half a goal a game more in its matches.", "Style"),
+                ("current", "", $"Current Strength: the rating now, out of 100. {scale} {colours}", "Current"),
                 ("change", "", "1 yr: how well it's playing at the minute, the change in Current Strength over the last 12 months. Green: up; red: down.", "1 yr"),
             ];
         }
@@ -53,12 +53,12 @@
     </div>
 </section>
 @functions {
-    static Microsoft.AspNetCore.Html.IHtmlContent Chip(int? value, int tier) => value is { } v
+    static Microsoft.AspNetCore.Html.IHtmlContent Chip(string? value, int tier) => value is { } v
         ? new Microsoft.AspNetCore.Html.HtmlString($"<span class=\"rel-chip rel-{tier}\">{v}</span>")
         : new Microsoft.AspNetCore.Html.HtmlString("<span class=\"u-muted\">–</span>");
     // Style without Move's colours: attacking isn't better than defending
-    static Microsoft.AspNetCore.Html.IHtmlContent Signed(int? value) => new Microsoft.AspNetCore.Html.HtmlString(
-        value switch { null => "<span class=\"u-muted\">–</span>", > 0 => $"+{value}", _ => $"{value}" });
+    static Microsoft.AspNetCore.Html.IHtmlContent Signed(double? value) => new Microsoft.AspNetCore.Html.HtmlString(
+        value switch { null => "<span class=\"u-muted\">–</span>", > 0 => $"+{Js.ToFixed(value.Value, 1)}", < 0 => Js.ToFixed(value.Value, 1), _ => "0" });
 }
 @section Scripts {
     <script src="/table.js" nonce="@HttpContext.Nonce()"></script>

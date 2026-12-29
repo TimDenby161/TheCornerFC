@@ -9,13 +9,13 @@ namespace TheCornerFC.Web.Site;
 public static class MatchPreview
 {
     // Where a club stands by Current Strength: among its league's clubs, else among every club
-    public sealed record Standing(int Current, int Place, int Of, string Among);
+    public sealed record Standing(double Current, int Place, int Of, string Among);
 
     public static Standing? StandingOf(int team, IReadOnlyList<Club> all, Func<int, string> leagueName)
     {
         var me = all.FirstOrDefault(c => c.Team == team);
         if (me is null) return null;
-        var current = Js.RoundInt(me.Current);
+        var current = me.Current;
         if (me.InLeague && me.League > 0)
         {
             var league = all.Where(c => c.League == me.League && c.InLeague).ToList();
@@ -50,11 +50,13 @@ public static class MatchPreview
 
         if (home is not null && away is not null)
         {
+            // (how close is judged on the ratings; what is written is the scores' own gap)
             var gap = home.Current - away.Current;
-            var lead = Math.Abs(gap) < 15 ? "barely anything between them" : gap > 0 ? $"{gap} points in {h}'s favour" : $"{-gap} points in {a}'s favour";
-            var second = home.Among == away.Among ? $"{a} {(away.Place == 1 ? "the strongest" : Nth(away.Place))} (rated {away.Current:N0})"
-                : $"{a} {Strongest(away)} (rated {away.Current:N0})";
-            lines.Add($"On current strength, {h} are {Strongest(home)} (rated {home.Current:N0}) and {second}: {lead}.");
+            var points = Js.ToFixed(Math.Abs(Score.Change(away.Current, home.Current)), 1);
+            var lead = Math.Abs(gap) < 15 ? "barely anything between them" : gap > 0 ? $"{points} points in {h}'s favour" : $"{points} points in {a}'s favour";
+            var second = home.Among == away.Among ? $"{a} {(away.Place == 1 ? "the strongest" : Nth(away.Place))} (rated {Score.Text(away.Current)})"
+                : $"{a} {Strongest(away)} (rated {Score.Text(away.Current)})";
+            lines.Add($"On current strength, {h} are {Strongest(home)} (rated {Score.Text(home.Current)}) and {second}: {lead}.");
         }
 
         if (v.Probs is { Length: 3 } p)

@@ -12,10 +12,10 @@
         @Th("club", "Club name", "Club")
         @if (table){@Th("pos", "Actual position in the competition's table", "Table", "num col-spare")}
         else{@Th("played", "Matches rated", "Pl", "num col-spare")}
-        @Th("lt", "Baseline Strength: long-term Elo", "<span class=\"th-full\">Baseline</span><span class=\"th-short\">Base</span>", "num")
+        @Th("lt", "Baseline Strength: the long-term level, out of 100", "<span class=\"th-full\">Baseline</span><span class=\"th-short\">Base</span>", "num")
         @Th("trend", "Current minus Baseline", "Gap", "num col-gap")
-        @Th("current", "Current Strength: Elo now", "Current", "num")
-        @Th("form", "Elo change over the last 6 matches", "Last 6", "num col-recent")
+        @Th("current", "Current Strength: the rating now, out of 100", "Current", "num")
+        @Th("form", "Change in Current Strength over the last 6 matches", "Last 6", "num col-recent")
     </tr></thead>
     <tbody>
         @foreach (var r in rows)
@@ -25,10 +25,10 @@
                 <td>@Markup.Crest(r.Team, r.Name, href: $"/club/{r.Team}", kit: kits.Kit(r.Team))</td>
                 <td><a class="team-link" href="/club/@r.Team">@r.Name</a>@if (r.Meta is { } meta){<text> </text><span class="club-meta"><a class="nat-link" href="@Menu.PageHref("league", meta.League.ToString())">@meta.Name</a></span>}</td>
                 <td class="num col-spare u-muted">@(table ? r.Pos?.ToString() ?? "" : r.Played.ToString())</td>
-                <td class="num"><span class="rel-chip rel-@r.LtTier">@Js.RoundInt(r.Lt)</span></td>
+                <td class="num"><span class="rel-chip rel-@r.LtTier">@Score.Text(r.Lt)</span></td>
                 <td class="num col-gap">@Markup.Move(r.Trend)</td>
-                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@Js.RoundInt(r.Current)</span></td>
-                <td class="num col-recent">@Markup.Move(r.Form is { } f ? Js.RoundInt(f) : null)</td>
+                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@Score.Text(r.Current)</span></td>
+                <td class="num col-recent">@Markup.Move(r.Form is { } f ? Score.Step(r.Current, f) : null)</td>
             </tr>
         }
     </tbody>

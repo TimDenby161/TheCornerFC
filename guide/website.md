@@ -20,12 +20,12 @@ The main lists:
   - Filters combine: the competition / country menu and search for both; for players also sliders (age, Ability, club world rank and minimum minutes) and position, club and nationality.
   - The address carries the view, through ordinary GET forms, so it can be bookmarked or shared: `/clubs?c=39&sort=...`, `/players?c=140&age=18-23&ab=70-&mins=900`. `c` is the menu filter (a league id, `c:<country>`, `r:<region>`, `e:<cup>` or `k:<cup>`), `ex` leaves competitions out, `q` is the search, and the players' ranges (`age`, `ab`, `crank`, `mins`) are `min-max` with either end left open.
 
-The site labels the club rank as an **Elo rating** (**Rating** = LT ALGO, **Form** = current rank, **Trend** = Form minus Rating, how far a club is playing above or below its long-term level). The numbers are the same as the club rank below, and on that scale 100 points is worth one goal a game.
+The site shows the club rank as a **score out of 100** with one decimal (owner, 2026-12-29): the rating ÷ 12.5 for clubs, leagues and managers, ÷ 15 for nations (`Site/Score.cs`), so a goal a game is 8 points between clubs and about 7 between nations. Only what a visitor reads goes through it: the sums, ranks, sorts, colours and exports keep the rating, on which 100 points is one goal a game. A change is worked out from the two scores as shown, so it adds up. **Baseline** = LT ALGO, **Current** = current rank, **Gap** = Current minus Baseline, how far a club is playing above or below its long-term level.
 
 **Club pages.** Club names link to `/club/<team_id>`. Under the name, key figures come straight from the `rankings` row, the club's own row and its league's table, with nothing new modelled:
 - **Standing:** world rank (place by Baseline Strength, as the Rankings are ordered), league table position, and place by strength among the league's clubs.
 - **Strength:** Current Strength, Baseline Strength and Current vs Baseline. The last is a gap in level, not movement.
-- **Recent movement:** the Elo change over the last 6 matches (the export's `form`, with the date it runs from, since six matches can reach back into last season), over the last 30 days, and the last match date. The movement is flagged as not recent after 45 days without a match.
+- **Recent movement:** the change over the last 6 matches (the export's `form`, with the date it runs from, since six matches can reach back into last season), over the last 30 days, and the last match date. The movement is flagged as not recent after 45 days without a match.
 - **Attack, defence, home & away:** each with its place among all clubs. Attack and defence average to Current Strength, so the lean is half their difference; home minus away gives the club's own home edge.
 - **Evidence:** reliability and matches rated.
 
@@ -34,7 +34,7 @@ The page has tabs:
 - **Predicted XI:** the XI from those start chances, with the squad's attack, defence and strength (also on the match cards)
 - **Formations:** the manager, and the formations used this season and since he took over
 - **Matches:** fixtures with projections, and every result with its rank change
-- **History:** Current Strength over time (6 months to all), Elo at the end of each season and season-by-season ranks
+- **History:** Current Strength over time (6 months to all), strength at the end of each season and season-by-season ranks
 
 Each tab has its own address (`/club/42/xi`, `/formations`, `/matches`, `/history`). Each club's history comes from the `clubs/<team_id>` row of `site.docs`, which `export_clubs` (`thecornerfc/publish/site_clubs.py`) writes for clubs active in the last 400 days and which is read only when the page opens. Each match carries the formation from its line-up (`fixture_formations`; only the leagues with match-by-match player data have line-ups).
 

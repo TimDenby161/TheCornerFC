@@ -84,6 +84,6 @@ public class ShareCardTests
         var bytes = ShareCards.Draw(new ShareCards.MatchCard("Wolverhampton Wanderers", "Brighton & Hove Albion", "Premier League · Sat 26 Oct", 3, 2, [40, 30, 30], true));
         using var image = SKBitmap.Decode(bytes);
         Assert.Equal(1200, image.Width);
-        Assert.NotNull(SKBitmap.Decode(ShareCards.Draw(new ShareCards.ClubCard("Barcelona", "La Liga", 1, 900, 1135, -22))));
+        Assert.NotNull(SKBitmap.Decode(ShareCards.Draw(new ShareCards.ClubCard("Barcelona", "La Liga", 1, 900, "90.8", -1.8))));
     }
 }

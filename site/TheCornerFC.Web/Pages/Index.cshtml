@@ -114,7 +114,7 @@
                     <ol class="home-top">
                         @foreach (var x in Model.Clubs)
                         {
-                            <li>@Markup.Crest(x.Team, x.Name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))<span class="lg-main"><a class="team-link" href="/club/@x.Team">@x.Name</a><span class="lg-sub">@x.Comp</span></span><b>@Js.Num(x.Current)</b><span class="home-form">@Markup.Move(x.Form)</span></li>
+                            <li>@Markup.Crest(x.Team, x.Name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))<span class="lg-main"><a class="team-link" href="/club/@x.Team">@x.Name</a><span class="lg-sub">@x.Comp</span></span><b>@x.Current</b><span class="home-form">@Markup.Move(x.Form)</span></li>
                         }
                     </ol>
                     <a class="home-board-more" href="/clubs">All @Js.Num(Model.ClubCount) clubs</a>
@@ -157,7 +157,7 @@
             @if (Model.Nations is { } nations)
             {
                 Slide("nations", "Nations", "Nations.", "Since 1872.", intro["nations"].Intro, "See the nations", "/nations", "Strongest national teams", "Rating",
-                    @<ol class="home-top">@foreach (var n in nations){<li><span class="home-flag-cell">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</span><span class="lg-main"><span class="team-link">@n.Name</span><span class="lg-sub">@n.Confed</span></span><span class="rel-chip rel-@n.Tier">@Js.Num(n.Current)</span><span class="home-form">@Markup.Move(n.Change)</span></li>}</ol>);
+                    @<ol class="home-top">@foreach (var n in nations){<li><span class="home-flag-cell">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</span><span class="lg-main"><span class="team-link">@n.Name</span><span class="lg-sub">@n.Confed</span></span><span class="rel-chip rel-@n.Tier">@n.Current</span><span class="home-form">@Markup.Move(n.Change)</span></li>}</ol>);
             }
         </div>
         <!-- which slide is up, and the way to another: the rule over the one that's up fills as its ten seconds pass -->

@@ -391,8 +391,8 @@
 			const s = ['th', 'st', 'nd', 'rd'], v = n % 100, i = (v - 20) % 10;
 			return n + (i >= 1 && i <= 3 ? s[i] : v >= 1 && v <= 3 ? s[v] : s[0]);
 		};
-		const move = (v) => (v == null ? '' : v > 0 ? `<span class="form-up">+${v}</span>` : v < 0 ? `<span class="form-down">${v}</span>` : '0');
-		const chip = (v, tier) => `<span class="rel-chip rel-${tier}">${v}</span>`;
+		const move = (v) => (v == null ? '' : v > 0 ? `<span class="form-up">+${v.toFixed(1)}</span>` : v < 0 ? `<span class="form-down">${v.toFixed(1)}</span>` : '0');
+		const chip = (v, tier) => `<span class="rel-chip rel-${tier}">${v.toFixed(1)}</span>`;
 		// Read once each time the list is drawn: its rows in the order the server drew them, the ones
 		// still to show (`order` from `next`) and whether their cells must be redrawn (`filled`)
 		function list() {

@@ -9,7 +9,7 @@ namespace TheCornerFC.Web.Site;
 public sealed record NationBase(SiteDoc Site, string Name, List<Player> List, Nation.Team? Team, Dictionary<int, Player> Known,
     bool Paywall, Nation.Spell? Spell, NationBase.Rating? Rated)
 {
-    public sealed record Rating(int Current, int Tier, int Rank, int Of, int? Change);
+    public sealed record Rating(string Current, int Tier, int Rank, int Of, double? Change);
 
     // every player that fits, 2,000 a request (the most site_players sends)
     static async Task<(List<Player> Players, bool Paywall)> EveryPlayer(Database db, SiteDoc site, string? token, Dictionary<string, object?> ask)
@@ -50,8 +50,8 @@ public sealed record NationBase(SiteDoc Site, string Name, List<Player> List, Na
         var known = new Dictionary<int, Player>();
         foreach (var p in list.Concat(squad)) known[p.Id] = p;
         Rating? rated = n is not null && ranking is not null
-            ? new(Js.RoundInt(n.Current), ranking.Tier(n.Current), ranking.Nations.Count(x => x.Current > n.Current) + 1, ranking.Nations.Count,
-                n.YearAgo is { } y ? Js.RoundInt(n.Current - y) : null)
+            ? new(Score.Text(n.Current, Score.Nation), ranking.Tier(n.Current), ranking.Nations.Count(x => x.Current > n.Current) + 1, ranking.Nations.Count,
+                n.YearAgo is { } y ? Score.Change(y, n.Current, Score.Nation) : null)
             : null;
         return new(site, name, list, team, known, paywall || list.Any(p => p.Locked), team is null ? null : Nation.SpellOf(team), rated);
     }
