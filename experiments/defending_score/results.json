@@ -1,0 +1,158 @@
+{
+ "generated_at": "2026-12-29T16:08:30.066898+00:00",
+ "code_sha256": "18ee7de5e0d99e932132f4130c4cc0a873586eed412207596553bf97d561810d",
+ "input_sha256": "a814f8612074fee4288b6ab60840565afc732791935cab311b8edce21e320473",
+ "weights": {
+  "CB": {
+   "tackling": 0.30611030042029475,
+   "reading": 0.10403300758909301,
+   "blocking": 0.2213056566021893,
+   "not_beaten": 0.35732021519032237,
+   "clean": 0.011230820198100662,
+   "strength": 0.0
+  },
+  "FB": {
+   "tackling": 0.5544016932837623,
+   "reading": 0.0,
+   "blocking": 0.023486566608806075,
+   "not_beaten": 0.4221117401074316,
+   "clean": 0.0,
+   "strength": 0.0
+  }
+ },
+ "evidence": {
+  "CB": {
+   "chances": {
+    "tackling": 2.31,
+    "reading": 0.87,
+    "blocking": 0.28,
+    "not_beaten": 3.05,
+    "clean": -1.08,
+    "strength": -0.09
+   },
+   "moves": {
+    "tackling": 3.62,
+    "reading": 0.17,
+    "blocking": 4.03,
+    "not_beaten": 3.03,
+    "clean": 1.8,
+    "strength": -3.51
+   },
+   "minutes": {
+    "tackling": 1.22,
+    "reading": 1.39,
+    "blocking": 0.86,
+    "not_beaten": 2.26,
+    "clean": -0.45,
+    "strength": 0.26
+   }
+  },
+  "FB": {
+   "chances": {
+    "tackling": 0.69,
+    "reading": -0.52,
+    "blocking": 1.04,
+    "not_beaten": 0.33,
+    "clean": -1.96,
+    "strength": 0.59
+   },
+   "moves": {
+    "tackling": 2.35,
+    "reading": 0.29,
+    "blocking": 0.31,
+    "not_beaten": 3.14,
+    "clean": -1.75,
+    "strength": -1.64
+   },
+   "minutes": {
+    "tackling": 1.06,
+    "reading": -0.22,
+    "blocking": -1.17,
+    "not_beaten": -0.35,
+    "clean": 2.53,
+    "strength": 0.41
+   }
+  }
+ },
+ "positions": {
+  "CB": {
+   "n": {
+    "chances": 17366,
+    "moves": 1057,
+    "minutes": 2059
+   },
+   "r_new": {
+    "chances": 0.008918140396081358,
+    "moves": 0.03496159101423052,
+    "minutes": 0.03642286922830124
+   },
+   "r_production": {
+    "chances": 0.013920096094049138,
+    "moves": 0.017913391329996156,
+    "minutes": 0.028138485774799757
+   },
+   "new": 2.288974562071243,
+   "new_ci95": [
+    0.3829621138493337,
+    4.18221584155419
+   ],
+   "production": 2.132501827126819,
+   "production_ci95": [
+    0.36046595162493206,
+    4.193284632110153
+   ],
+   "delta": 0.15647273494442393,
+   "delta_ci95": [
+    -1.585088587582868,
+    1.8238995647713518
+   ]
+  },
+  "FB": {
+   "n": {
+    "chances": 11751,
+    "moves": 919,
+    "minutes": 1875
+   },
+   "r_new": {
+    "chances": 0.009877864228869819,
+    "moves": 0.04396002519925806,
+    "minutes": 0.03763302554398103
+   },
+   "r_production": {
+    "chances": 0.0006099431722886137,
+    "moves": 0.05402369878412393,
+    "minutes": 0.026184668324591695
+   },
+   "new": 2.3284461661713927,
+   "new_ci95": [
+    -0.007148223185891257,
+    4.616781520750006
+   ],
+   "production": 1.6383339232835161,
+   "production_ci95": [
+    -0.538926345950078,
+    3.7143398478734455
+   ],
+   "delta": 0.6901122428878765,
+   "delta_ci95": [
+    -1.028583853359712,
+    2.3465743162391384
+   ]
+  }
+ },
+ "summary": {
+  "metric": "other",
+  "evaluation": "backtest",
+  "unseen": "partly",
+  "label": "Centre-backs, 2024-07 onwards: agreement with chances given up, the next club's level and the coach's minutes (sum of r x root n over the three, over root 3; sign turned so lower is better): the new defending score against production's",
+  "n": 20482,
+  "baseline": -2.132501827126819,
+  "after": -2.288974562071243,
+  "delta": -0.15647273494442393,
+  "interval": [
+   -1.8238995647713518,
+   1.585088587582868
+  ],
+  "passes": false
+ }
+}

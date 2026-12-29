@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Centre-backs, 2024-07 onwards: agreement with chances given up, the next club's level and the coach's minutes (sum of r x root n over the three, over root 3; sign turned so lower is better): the new defending score against production's",
+   "metric": "other",
+   "delta": -0.15647273494442393,
+   "n": 20482,
+   "baseline": -2.132501827126819,
+   "after": -2.288974562071243,
+   "interval": [
+    -1.8238995647713518,
+    1.585088587582868
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 7.34% better on 20,482 rows, 95% interval -1.8239 to +1.58509 (across zero).",
+   "source": "experiments/defending_score/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (7.34% better, interval across zero)."
+  }
+ ]
 }

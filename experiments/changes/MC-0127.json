@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Physical duels a defender wins over his next 20 league games, binomial deviance per player, four cut-offs from 2024-07 (4,528 rows): strength with his height against without",
+   "metric": "other",
+   "delta": -0.057670824769497475,
+   "n": 4528,
+   "baseline": 1.711169163907853,
+   "after": 1.6534983391383555,
+   "interval": [
+    -0.0888155266902943,
+    -0.028532237290897294
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 3.37% better on 4,528 rows, 95% interval -0.0888155 to -0.0285322 (clear of zero).",
+   "source": "experiments/strength_height/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
