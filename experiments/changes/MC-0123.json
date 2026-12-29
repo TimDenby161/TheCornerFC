@@ -1,0 +1,30 @@
+{
+ "id": "MC-0123",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "How much a player's club counts in his rank",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "The club's part of an outfield player's rank at half, three quarters and one and a quarter times its size, around a club level of 900; the stats part unchanged. Keepers unchanged.",
+  "why": "The owner asked: 32 of the world's top 50 players on 29 December play for four clubs. MC-0046, MC-0047 and MC-0060 to MC-0062 changed other parts of the formula, never the size of the club's part itself.",
+  "how": "experiments/club_weight/run.py: one player_club_strength chronological replay on club_level_speed's saved read-only extract, Ability recomputed per arm; a second look at players' first five appearances after changing clubs.",
+  "hypothesis": "A smaller club part makes Ability a better guide to an outfield player's next-match adjusted provider rating.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06 validation MSE; on 2024-07 onwards outfield rows: MSE at least 0.5% lower than production with the 95% UTC-week bootstrap interval below zero (DESIGN.md). Players who changed clubs, match results and positions reported only.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/club_weight",
+   "model_version": null
+  }
+ },
+ "events": []
+}
