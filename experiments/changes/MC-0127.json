@@ -1,0 +1,30 @@
+{
+ "id": "MC-0127",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Strength with a defender's height",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A defender's strength (physical duels won) is pulled towards the average for his position and height, not his position alone. Heights are from Wikidata (CC0).",
+  "why": "The owner asked for free data to make the defending traits better. On development cut-offs height adds to what past duels say.",
+  "how": "experiments/strength_height/run.py: duels won over the next 20 league games, with height against without, on saved extracts.",
+  "hypothesis": "Strength with height predicts the duels a defender goes on to win better than strength without.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Binomial deviance per player at least 2% lower on cut-offs from 2024-07 to 2026-01, with the 95% player bootstrap interval below zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/strength_height",
+   "model_version": null
+  }
+ },
+ "events": []
+}

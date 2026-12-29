@@ -1,0 +1,30 @@
+{
+ "id": "MC-0128",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "A defending score built from single traits",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Six defending traits added into one score, each weighted by its evidence with three judges before 2024-07: chances his side gives up, the level of his next club, and the minutes his coach gives him.",
+  "why": "The owner asked for a defending score built from tested skills, not one set by eye.",
+  "how": "experiments/defending_score/run.py: the new score against the player's own counts in production's defending skills, with the same three judges on 2024-07 onwards.",
+  "hypothesis": "The new score agrees with the three judges more than production's defending does.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Centre-backs, 2024-07 onwards: the three partial correlations x root n, added, above zero and above production's, both 95% club bootstrap intervals clear of zero (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/defending_score",
+   "model_version": null
+  }
+ },
+ "events": []
+}
