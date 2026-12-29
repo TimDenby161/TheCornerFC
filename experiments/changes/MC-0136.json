@@ -1,0 +1,30 @@
+{
+ "id": "MC-0136",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Seeing a breakout early, in Ability itself",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "From 270 minutes into a season, a correction to Ability learned from how far this season is above his past, his age, a step up in level, his last eight games and his stats.",
+  "why": "The owner wants the number right for players who come from nowhere, before others see them.",
+  "how": "experiments/early_breakouts/run.py: Ability rebuilt on the first of every other month on a saved read-only extract; fitted to July 2023, tested August 2024 to December 2025.",
+  "hypothesis": "Which early signs last can be learned, so Ability is closer to what a player does over the next year.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On the test dates, squared error at least 1% lower with the 95% player bootstrap interval below zero; also below zero on breakouts, and with rows weighted for who keeps playing (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/early_breakouts",
+   "model_version": null
+  }
+ },
+ "events": []
+}
