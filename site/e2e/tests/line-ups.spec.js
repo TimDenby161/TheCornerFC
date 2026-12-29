@@ -79,7 +79,7 @@ test('Scores: a score, then both line-ups under it, side by side', async ({ page
 	// put away and back: nothing lost
 	if (phone) {
 		await page.getByRole('button', { name: '← Scores' }).click();
-		await expect(page.locator('.btm-face')).toContainText('You 1–0');
+		await expect(page.locator('.btm-face .btm-duel-you')).toContainText('1–0');
 	} else await page.locator('.btm-match[data-fixture="11"] .btm-do-xi').click();
 	await expect(teams.first()).toBeHidden();
 	await expect(page.locator('.btm-do-xi').first()).toHaveText('Line-ups: 2 of 2 picked');

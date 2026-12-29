@@ -563,12 +563,12 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-duel-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
 .btm-duel-row > div { container-type: inline-size; display: grid; gap: 5px; padding: 10px 12px; border: 2px solid var(--text-primary); }
 .btm-duel-row span { font-size: 14px; line-height: 1.2; font-weight: 700; }
-.btm-duel-row i { font-style: normal; font-weight: 900; font-variant-numeric: tabular-nums; }
+.btm-duel-row i { font-style: normal; font-size: 18px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; }
 .btm-duel-row b { font-size: clamp(16px, 13cqi, 30px); line-height: 1; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
 .btm-duel-you { background: var(--text-primary); color: var(--page-plane); }
 .btm-duel-you .btm-pts { color: inherit; background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
-.btm-pays { display: flex; justify-content: center; gap: 4px 18px; flex-wrap: wrap; font-size: 14px; color: var(--text-secondary); }
-.btm-pays b { color: var(--good-text); font-size: 18px; font-weight: 900; }
+.btm-pays { display: flex; justify-content: center; align-items: baseline; gap: 2px 16px; flex-wrap: wrap; font-size: 15px; color: var(--text-secondary); }
+.btm-pays b { color: var(--good-text); font-size: 24px; line-height: 1.1; font-weight: 900; font-stretch: 75%; }
 /* a computer's round: every match a card */
 .btm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 26px 20px; margin: 14px 0; }
 #btm-try > .btm-pays { justify-content: flex-start; margin-top: 4px; }

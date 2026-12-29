@@ -230,7 +230,7 @@ function Preview() {
 // what a right one is worth. Before a pick is locked in the model shows only who it favours (the
 // try-it round) or nothing (signed in); its own score comes with the pick saved
 const resultOf = (h: number, a: number, home: string, away: string) => h > a ? `${home} win` : a > h ? `${away} win` : 'Draw';
-const Pays = () => <div className="btm-pays"><span><b>3</b> points for the exact score</span><span><b>1</b> for the right result</span></div>;
+const Pays = () => <div className="btm-pays"><b>Exact score = 3 points</b> <span>Right result = 1 point</span></div>;
 function Duel({ pick, chances, model, points = null, modelPoints = null, home, away, pays = true }: { pick: [number, number] | null; chances?: [number, number, number] | null;
 	model?: string | null; points?: number | null; modelPoints?: number | null; home: string; away: string; pays?: boolean }) {
 	const fav = favourite(chances);
@@ -238,10 +238,12 @@ function Duel({ pick, chances, model, points = null, modelPoints = null, home, a
 	const pts = (n: number | null) => n != null && <> <span className={`btm-pts p${n}`}>{pointsText(n)}</span></>;
 	return <div className="btm-duel">
 		<div className="btm-duel-row">
-			<div className="btm-duel-you"><span>You{pick && <>{' '}<i>{pick[0]}–{pick[1]}</i></>}{pts(points)}</span>{' '}
-				<b>{pick ? resultOf(pick[0], pick[1], home, away) : 'Your call'}</b></div>
-			<div className="btm-duel-model"><span>The Model{theirs?.length === 2 ? <>{' '}<i>{theirs[0]}–{theirs[1]}</i></> : fav && <>{' '}<i>{fav.pct}%</i></>}{pts(modelPoints)}</span>{' '}
-				<b>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Lock in to see'}</b></div>
+			<div className="btm-duel-you"><span>You say{pts(points)}</span>{' '}
+				<b>{pick ? resultOf(pick[0], pick[1], home, away) : 'Your call'}</b>{' '}
+				<i>{pick ? `${pick[0]}–${pick[1]}` : 'Set the score'}</i></div>
+			<div className="btm-duel-model"><span>Our computer says{pts(modelPoints)}</span>{' '}
+				<b>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Hidden'}</b>{' '}
+				<i>{theirs?.length === 2 ? `${theirs[0]}–${theirs[1]}` : fav ? `${fav.pct}% chance` : 'Lock in to see'}</i></div>
 		</div>
 		{pays && points == null && <Pays />}
 	</div>;
