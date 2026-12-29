@@ -1,0 +1,279 @@
+{
+ "generated_at": "2026-12-29T16:43:05.664089+00:00",
+ "code_sha256": "c3d466cf9f6fe0a244e7d4f114432efae09154cc37719092f0f4cd0c699c6f10",
+ "input_sha256": "6a1e2a4b75e40be67e4d00570d1a3d9653e693eb161ca75d9476d00637701368",
+ "weights": {
+  "ST": {
+   "shooting": 0.23757398657177384,
+   "creating": 0.034525661876682504,
+   "dribbling": 0.2653702100094002,
+   "wins_fouls": 0.13079452021459737,
+   "works_back": 0.0,
+   "keeps_ball": 0.08624135529418717,
+   "strength": 0.24549426603335892
+  },
+  "W": {
+   "shooting": 0.0737577269508405,
+   "creating": 0.2559241474382466,
+   "dribbling": 0.03910854524667127,
+   "wins_fouls": 0.11723167594981286,
+   "works_back": 0.13618042771830682,
+   "keeps_ball": 0.24064794808499843,
+   "strength": 0.13714952861112353
+  },
+  "CM": {
+   "shooting": 0.059375988315808835,
+   "creating": 0.1393443186995896,
+   "dribbling": 0.2777920189158657,
+   "wins_fouls": 0.061295996983935626,
+   "works_back": 0.19911505008630098,
+   "keeps_ball": 0.12525243392309615,
+   "strength": 0.137824193075403
+  }
+ },
+ "evidence": {
+  "ST": {
+   "chances": {
+    "shooting": -1.15,
+    "creating": -2.08,
+    "dribbling": 0.77,
+    "wins_fouls": 0.35,
+    "works_back": -0.45,
+    "keeps_ball": -0.9,
+    "strength": -0.04
+   },
+   "moves": {
+    "shooting": 4.33,
+    "creating": 0.42,
+    "dribbling": 4.54,
+    "wins_fouls": 1.28,
+    "works_back": -0.52,
+    "keeps_ball": 1.39,
+    "strength": 2.75
+   },
+   "minutes": {
+    "shooting": 2.8,
+    "creating": 2.53,
+    "dribbling": 1.38,
+    "wins_fouls": 1.66,
+    "works_back": -0.35,
+    "keeps_ball": 1.69,
+    "strength": 3.47
+   }
+  },
+  "W": {
+   "chances": {
+    "shooting": 1.82,
+    "creating": -1.13,
+    "dribbling": -0.3,
+    "wins_fouls": -0.74,
+    "works_back": 0.13,
+    "keeps_ball": -0.47,
+    "strength": -0.15
+   },
+   "moves": {
+    "shooting": -1.29,
+    "creating": 1.09,
+    "dribbling": 1.48,
+    "wins_fouls": 3.57,
+    "works_back": 0.63,
+    "keeps_ball": 1.18,
+    "strength": 0.06
+   },
+   "minutes": {
+    "shooting": 0.61,
+    "creating": 4.0,
+    "dribbling": -0.57,
+    "wins_fouls": -1.02,
+    "works_back": 1.35,
+    "keeps_ball": 3.03,
+    "strength": 2.22
+   }
+  },
+  "CM": {
+   "chances": {
+    "shooting": 0.29,
+    "creating": 0.44,
+    "dribbling": -0.63,
+    "wins_fouls": 0.65,
+    "works_back": -1.05,
+    "keeps_ball": 1.21,
+    "strength": -0.41
+   },
+   "moves": {
+    "shooting": 1.58,
+    "creating": 0.63,
+    "dribbling": 4.09,
+    "wins_fouls": 0.42,
+    "works_back": 2.91,
+    "keeps_ball": 0.03,
+    "strength": 1.75
+   },
+   "minutes": {
+    "shooting": -0.66,
+    "creating": 1.78,
+    "dribbling": 2.23,
+    "wins_fouls": 0.18,
+    "works_back": 2.2,
+    "keeps_ball": 1.32,
+    "strength": 1.47
+   }
+  }
+ },
+ "positions": {
+  "all": {
+   "new": 6.387054839393036,
+   "new_ci95": [
+    4.375000010274546,
+    8.364050956515198
+   ],
+   "production": 8.16082878220666,
+   "production_ci95": [
+    5.932616373048776,
+    10.250406221119754
+   ],
+   "delta": -1.7737739428136248,
+   "delta_ci95": [
+    -3.731696318639669,
+    0.24532845190012556
+   ],
+   "both": 8.300816712867803,
+   "both_delta": 0.13998793066114246,
+   "both_delta_ci95": [
+    -0.8373117474376229,
+    1.1472625510765933
+   ]
+  },
+  "ST": {
+   "new": 5.1037462159659785,
+   "new_ci95": [
+    3.0948897857905657,
+    7.0116919746088335
+   ],
+   "production": 6.690376683847221,
+   "production_ci95": [
+    4.4629168317367025,
+    8.839844473165934
+   ],
+   "delta": -1.5866304678812426,
+   "delta_ci95": [
+    -3.908282594413411,
+    0.7967264434145787
+   ],
+   "both": 6.796763545671656,
+   "both_delta": 0.10638686182443458,
+   "both_delta_ci95": [
+    -1.049330442244987,
+    1.257299912002647
+   ]
+  },
+  "W": {
+   "new": 1.98252327026929,
+   "new_ci95": [
+    -0.19047692310984216,
+    4.175316411403646
+   ],
+   "production": 4.278114031194794,
+   "production_ci95": [
+    1.8876819539117717,
+    6.405186436116381
+   ],
+   "delta": -2.2955907609255037,
+   "delta_ci95": [
+    -4.26774967137097,
+    -0.18717101448379705
+   ],
+   "both": 3.5840289204177456,
+   "both_delta": -0.6940851107770483,
+   "both_delta_ci95": [
+    -1.6869103306911317,
+    0.3432594128938328
+   ]
+  },
+  "CM": {
+   "new": 3.976434006322144,
+   "new_ci95": [
+    1.9787384064185858,
+    5.771836475170653
+   ],
+   "production": 3.1664793676103686,
+   "production_ci95": [
+    1.013105566701699,
+    5.140638814594475
+   ],
+   "delta": 0.8099546387117753,
+   "delta_ci95": [
+    -0.9970726876506765,
+    2.6873528500582005
+   ],
+   "both": 3.996643824914509,
+   "both_delta": 0.8301644573041402,
+   "both_delta_ci95": [
+    -0.10582441649080332,
+    1.778809096965041
+   ]
+  }
+ },
+ "judges": {
+  "chances_ST": {
+   "n": 17614,
+   "new": 0.01703335957152351,
+   "production": 0.010779815616960127
+  },
+  "chances_W": {
+   "n": 17833,
+   "new": -0.009184768081396915,
+   "production": -0.002086158180287208
+  },
+  "chances_CM": {
+   "n": 10839,
+   "new": 0.0036767156918269908,
+   "production": 0.004218504243691536
+  },
+  "moves_ST": {
+   "n": 839,
+   "new": 0.10856675447300236,
+   "production": 0.19194687492844947
+  },
+  "moves_W": {
+   "n": 1184,
+   "new": 0.04423632663048379,
+   "production": 0.11403011412339017
+  },
+  "moves_CM": {
+   "n": 693,
+   "new": 0.14138713010169354,
+   "production": 0.08887290890358467
+  },
+  "minutes_ST": {
+   "n": 1085,
+   "new": 0.10427133305316039,
+   "production": 0.13957666393785975
+  },
+  "minutes_W": {
+   "n": 1916,
+   "new": 0.07169460822902379,
+   "production": 0.08600906120942016
+  },
+  "minutes_CM": {
+   "n": 1233,
+   "new": 0.07924451666804255,
+   "production": 0.07705573179200133
+  }
+ },
+ "summary": {
+  "metric": "other",
+  "evaluation": "backtest",
+  "unseen": "partly",
+  "label": "Strikers, wide and central midfielders, 2024-07 onwards: agreement with chances made, the next club's level and the coach's minutes (sums of r x root n; sign turned so lower is better): the new attacking score against production's",
+  "n": 53236,
+  "baseline": -8.16082878220666,
+  "after": -6.387054839393036,
+  "delta": 1.7737739428136248,
+  "interval": [
+   -0.24532845190012556,
+   3.731696318639669
+  ],
+  "passes": false
+ }
+}

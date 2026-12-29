@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Strikers, wide and central midfielders, 2024-07 onwards: agreement with chances made, the next club's level and the coach's minutes (sums of r x root n; sign turned so lower is better): the new attacking score against production's",
+   "metric": "other",
+   "delta": 1.7737739428136248,
+   "n": 53236,
+   "baseline": -8.16082878220666,
+   "after": -6.387054839393036,
+   "interval": [
+    -0.24532845190012556,
+    3.731696318639669
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 21.74% worse on 53,236 rows, 95% interval -0.245328 to +3.7317 (across zero).",
+   "source": "experiments/attacking_score/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (21.74% worse, interval across zero)."
+  }
+ ]
 }
