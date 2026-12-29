@@ -206,7 +206,7 @@ public class ListPageTests
         Assert.DoesNotContain("nations-view", html);
         Assert.DoesNotContain(">Baseline</a>", html);
         Assert.Contains("<span class=\"rel-chip rel-1\">96.7</span>", html);            // Spain's attack
-        Assert.Contains("<td class=\"num\">+6.7</td>", html);                           // style: attack minus defence
+        Assert.Contains("<td class=\"num col-style\">+6.7</td>", html);                           // style: attack minus defence
         Assert.Contains("<td class=\"num\"><span class=\"form-up\">+1.4</span></td>", html);   // 1 yr: how it's playing now
         Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no attack
         Assert.Contains("href=\"?sort=change\"", html);
