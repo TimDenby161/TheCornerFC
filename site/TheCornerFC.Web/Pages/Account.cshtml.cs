@@ -47,6 +47,12 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
     // whether subscriptions can be bought yet: the server has payments' secrets
     Payments? P => Payments.From(settings, env);
     public bool Pay => P is not null;
+    // a creator's private free month (Site/FreeMonth.cs), in the address, then in the plans' form
+    public string? GiftCode => Request.HasFormContentType ? Request.Form["gift"].ToString() : Request.Query["gift"].ToString();
+    public string? Gift => giftSpent ? null : FreeMonth.Name(GiftCode, clock.GetUtcNow());
+    bool giftSpent; // the page then offers the plans as usual
+    public static readonly string GiftText = $"Your free month is ready: {FreeMonth.Days} days free, no card needed. Choose either plan to start it. If you don't add a card it simply ends and you pay nothing.";
+    public const string GiftSignIn = "This link gives you a free month. Create an account or sign in first, then open the link again to start it.";
     // what a subscription costs, VAT included (owner, 2026-11-02): the words on the buttons; the charge
     // itself is the price set in Stripe, and the two must be changed together. Until the founder's
     // price ends (Payments.FounderEnds) the founder's price is shown, with the standard one beside it.
@@ -272,7 +278,13 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
         {
             var kept = await payments.KeptFor(p, userId);
             if (kept is not null && kept.Status != "canceled") return await Fail("This account already has a subscription.", "subscribe");
-            var trial = kept is null;
+            var gift = Gift;
+            if (GiftCode is { Length: > 0 } && (gift is null || await FreeMonth.Used(payments, p, gift)))
+            {
+                giftSpent = true;
+                return await Fail("That free month link has already been used or has ended.", "subscribe");
+            }
+            var trial = kept is null || gift is not null;
             Dictionary<string, object?> Form(bool cardFree) => new()
             {
                 ["mode"] = "subscription",
@@ -286,8 +298,8 @@ public sealed class AccountModel(AuthClient auth, Database db, PaymentsClient pa
                 // cancels the subscription when the trial ends. Anyone who has subscribed before pays at once.
                 ["subscription_data"] = new
                 {
-                    metadata = new { user_id = userId, @ref = creator },
-                    trial_period_days = trial ? Payments.TrialDays : (int?)null,
+                    metadata = new { user_id = userId, @ref = creator, gift },
+                    trial_period_days = gift is not null ? FreeMonth.Days : trial ? Payments.TrialDays : (int?)null,
                     trial_settings = cardFree ? new { end_behavior = new { missing_payment_method = "cancel" } } : null,
                 },
                 ["payment_method_collection"] = cardFree ? "if_required" : "always",
