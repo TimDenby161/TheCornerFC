@@ -361,5 +361,40 @@ class ModelReportTests(unittest.TestCase):
         self.assertIsNone(models["fantasy"])
 
 
+LUCK = [("Hull City", 17, 17, 31.3, 23, 19.2), ("Leeds", 17, 14, 21.3, 22, 23.2), ("Fulham", 17, 27, 26.0, 15, 25.5)]
+
+
+class LuckTests(unittest.TestCase):
+    def test_the_clubs_are_only_read_and_the_luckiest_defence_is_first(self):
+        class Rows(Connection):
+            def fetchall(self):
+                return [*LUCK[::-1], ("New", 2, 0, 4.0, 1, 1.0)]
+
+        conn = Rows()
+        self.assertEqual(owner_report.luck_figures(conn), LUCK)      # too few games: left out
+        self.assertEqual(conn.statements[0][0], "SET TRANSACTION READ ONLY")
+        sql, params = conn.statements[1]
+        self.assertTrue(sql.strip().startswith("select"))
+        self.assertEqual(sql.count("%s"), len(params))
+
+    def test_the_email_names_both_ends_and_lists_every_club(self):
+        _, text = owner_report.compose(date(2026, 12, 29), FIGURES, None, luck=LUCK)
+        self.assertIn("Lucky at the back, likely to concede more: Hull City (17 from 31.3 xG), Leeds (14 from 21.3 xG)\n", text)
+        self.assertIn("Unlucky at the back, likely to concede fewer: Fulham (27 from 26.0 xG)\n", text)
+        self.assertIn("Lucky in front of goal, likely to score fewer: Hull City (23 from 19.2 xG)\n", text)
+        self.assertIn("Unlucky in front of goal, likely to score more: Fulham (15 from 25.5 xG), Leeds (22 from 23.2 xG)\n", text)
+        self.assertIn("Hull City (17 games): conceded 17, xG 31.3 (-14.3); scored 23, xG 19.2 (+3.8)", text)
+        html = owner_report.compose_html(text, None, luck=LUCK)
+        self.assertEqual(html.count("<tr>"), 4)
+        self.assertNotIn("(17 games)", html)                          # the table stands in for the rows
+        self.assertIn("Visits and page views are", html)
+
+    def test_unread_early_or_left_out(self):
+        say = lambda **k: owner_report.compose(date(2026, 12, 29), FIGURES, None, **k)[1]
+        self.assertIn("couldn't be read this morning.", say(luck=None).split(owner_report.LUCK_TITLE)[1])
+        self.assertIn("No club has played 5 games", say(luck=[]))
+        self.assertNotIn(owner_report.LUCK_TITLE, say())
+
+
 if __name__ == "__main__":
     unittest.main()

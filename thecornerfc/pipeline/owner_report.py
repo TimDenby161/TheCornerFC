@@ -3,7 +3,9 @@ in: how far the last 7 days' new accounts got (confirmed, played, joined a leagu
 in Beat the Model, the week's views of the pages that lead to an account (T-120), and the checkouts
 opened yesterday and in the last 7 days, finished or not (T-134); and how the models are doing
 (owner, 2026-12-21): the Scores model against the bookmakers by month, the predicted line-ups by
-week and the fantasy guesses by gameweek, with a line chart for each in the HTML part.
+week and the fantasy guesses by gameweek, with a line chart for each in the HTML part; and which
+Premier League clubs have been lucky or unlucky this season, goals against expected goals (owner,
+2026-12-29).
 
     python -m thecornerfc report            # read the figures and email them
     python -m thecornerfc report --dry-run  # read them and print the email, send nothing
@@ -540,7 +542,8 @@ def _plural(n, word):
 
 
 def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, models=None, planner=None,
-            sources=None, bots=None):
+            sources=None, bots=None, luck=()):
+    """luck: luck_figures' rows, None when they couldn't be read, () to leave the part out."""
     web, week = without_robots(web, week, bots)
     when = f"{day:%A} {day.day} {day:%B %Y}"
     visits_short = "visits unknown" if web is None else _plural(web["visits"], "visit")
@@ -573,6 +576,7 @@ def compose(day, figures, web, week=None, pages=None, carts=None, stripe=True, m
         "",
         *(_planner_lines(figures, planner) + [""] if "planner" in figures or planner is not None else []),
         *(model_lines(models) + [""] if models is not None else []),
+        *(luck_lines(luck) + [""] if luck != () else []),
         "Visits and page views are Cloudflare Web Analytics' figures (sampled), headless browsers'",
         "and bots' left out when Cloudflare says which they are. Your own visits count too. Your own accounts are left out of the account and subscriber figures.",
     ]
@@ -772,6 +776,92 @@ def model_lines(models):
     return ["How the models are doing"] + [line for _, head, detail in model_parts(models) for line in head + detail]
 
 
+# ---------------------------------------------------------------------------------------------
+# Lucky or unlucky (owner, 2026-12-29, after Hull): each Premier League club's goals this season
+# against its expected goals, conceded and scored, so a run that the chances don't support shows
+# before it ends. The xG is the site's own estimate from shots (site_clubs.XG_FROM_SHOTS), added up
+# in the database: 20 short rows come back.
+
+LUCK_TITLE = "Lucky or unlucky this season (Premier League)"
+LUCK_NAMED = 3           # clubs named at each end
+LUCK_MIN_GAMES = 5       # fewer than this says nothing yet
+_SHOT_XG = ("greatest(0, %s::float8 * {0}.shots_inside_box + %s::float8 * {0}.shots_outside_box"
+            " + %s::float8 * {0}.shots_on_goal + %s::float8 * coalesce({0}.blocked_shots, 0) + %s::float8)")
+_SHOTS_KNOWN = ("{0}.shots_inside_box is not null and {0}.shots_outside_box is not null"
+                " and {0}.shots_on_goal is not null")
+LUCK_SQL = f"""
+    select t.name, count(*),
+           sum(case when f.home_team_id = s.team_id then f.away_goals else f.home_goals end),
+           sum({_SHOT_XG.format('o')}),
+           sum(case when f.home_team_id = s.team_id then f.home_goals else f.away_goals end),
+           sum({_SHOT_XG.format('s')})
+    from fixtures f
+    join fixture_team_stats s on s.fixture_id = f.fixture_id
+    join fixture_team_stats o on o.fixture_id = f.fixture_id and o.team_id <> s.team_id
+    join teams t on t.team_id = s.team_id
+    where f.league_id = %s
+      and f.season = (select max(season) from league_seasons where league_id = %s and is_current)
+      and f.status_short = any(%s) and f.home_goals is not null and f.away_goals is not null
+      and {_SHOTS_KNOWN.format('s')} and {_SHOTS_KNOWN.format('o')}
+    group by t.team_id, t.name"""
+
+
+def luck_figures(conn):
+    """[(club, games, conceded, xG conceded, scored, xG scored)], the luckiest defence first."""
+    from .. import config
+    from ..publish.site_clubs import XG_FROM_SHOTS
+    with conn.transaction():
+        conn.execute("SET TRANSACTION READ ONLY")
+        rows = conn.execute(LUCK_SQL, [*XG_FROM_SHOTS, *XG_FROM_SHOTS, PREMIER_LEAGUE, PREMIER_LEAGUE,
+                                       list(config.FINISHED_STATUSES)]).fetchall()
+    rows = [(name, int(n), int(ga), float(xga), int(gf), float(xgf)) for name, n, ga, xga, gf, xgf in rows]
+    return sorted((r for r in rows if r[1] >= LUCK_MIN_GAMES), key=lambda r: (r[2] - r[3], r[0]))
+
+
+def luck_parts(luck):
+    """(headline lines, a line for each club), the luckiest defence first."""
+    if luck is None:
+        return ["The clubs' goals and xG couldn't be read this morning."], []
+    if not luck:
+        return [f"No club has played {LUCK_MIN_GAMES} games with shot counts yet."], []
+    said = lambda rows, goals, xg: ", ".join(f"{r[0]} ({r[goals]} from {r[xg]:.1f} xG)" for r in rows)
+    lucky = lambda rows, sign, goals, xg: [r for r in rows if sign * (r[goals] - r[xg]) > 0][:LUCK_NAMED]
+    attack = sorted(luck, key=lambda r: (r[5] - r[4], r[0]))
+    head = [f"{name}: {said(rows, goals, xg)}" for name, rows, goals, xg in (
+        ("Lucky at the back, likely to concede more", lucky(luck, -1, 2, 3), 2, 3),
+        ("Unlucky at the back, likely to concede fewer", lucky(luck[::-1], 1, 2, 3), 2, 3),
+        ("Lucky in front of goal, likely to score fewer", lucky(attack, 1, 4, 5), 4, 5),
+        ("Unlucky in front of goal, likely to score more", lucky(attack[::-1], -1, 4, 5), 4, 5)) if rows]
+    return head, [f"  {name} ({n} games): conceded {ga}, xG {xga:.1f} ({ga - xga:+.1f}); "
+                  f"scored {gf}, xG {xgf:.1f} ({gf - xgf:+.1f})" for name, n, ga, xga, gf, xgf in luck]
+
+
+def luck_lines(luck):
+    head, detail = luck_parts(luck)
+    return [LUCK_TITLE, *head, *detail]
+
+
+def luck_html(luck):
+    """The part as HTML: the headlines, then every club in a table, the luckiest defence first."""
+    head, _ = luck_parts(luck)
+    out = f'<h3 style="margin:18px 0 6px">{htmllib.escape(LUCK_TITLE)}</h3>'
+    out += "".join(f'<div style="margin-top:6px">{htmllib.escape(h)}</div>' for h in head)
+    if not luck:
+        return out
+    cell = lambda x, style="": f'<td style="padding:2px 8px 2px 0;font-size:12px;text-align:right;{style}">{x}</td>'
+    gap = lambda x, good: cell(f"{x:+.1f}", f"color:{GOOD if good else BAD}")
+    rows = "".join(f'<tr><td style="padding:2px 8px 2px 0;font-size:12px">{htmllib.escape(name)}</td>'
+                   f'{cell(ga)}{cell(f"{xga:.1f}")}{gap(ga - xga, ga <= xga)}'
+                   f'{cell(gf)}{cell(f"{xgf:.1f}")}{gap(gf - xgf, gf >= xgf)}</tr>'
+                   for name, _, ga, xga, gf, xgf in luck)
+    heads = "".join(f'<td style="padding-right:8px;font-size:11px;color:#888;text-align:right">{h}</td>'
+                    for h in ("Conceded", "xG", "Gap", "Scored", "xG", "Gap"))
+    return (out + '<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px">'
+            f'<tr><td style="font-size:11px;color:#888">Club</td>{heads}</tr>{rows}</table>'
+            f'<p style="margin:4px 0;{SMALL}">Green = luck has helped, red = it has hurt. xG is our estimate from shots. '
+            'Good or bad keeping and finishing can be a small part of a gap.</p>')
+
+
 def _month(m, short=False):
     d = date(int(m[:4]), int(m[5:7]), 1)
     return f"{d:%b}" if short else f"{d:%B %Y}"
@@ -858,7 +948,7 @@ def model_charts(models, images=None):
     return parts
 
 
-def compose_html(text, models, images=None):
+def compose_html(text, models, images=None, luck=()):
     """The email as HTML: the text's lines, with the models' part as each model's headline and
     its chart (the charts stand in for the text's rows of figures). The charts' PNGs are added to
     `images` as (cid, bytes)."""
@@ -871,8 +961,11 @@ def compose_html(text, models, images=None):
                 body += [f'<div style="margin-top:10px">{htmllib.escape(h)}</div>' for h in head]
                 body.append(charts.get(key, ""))
             skipping = True
+        elif line == LUCK_TITLE:
+            body.append(luck_html(luck))
+            skipping = True
         elif skipping:
-            skipping = bool(line)        # the models' part ends at its blank line
+            skipping = bool(line)        # the models' part, and the luck part, end at its blank line
             if not skipping:
                 body.append('<div style="height:8px"></div>')
         elif line in ("The way in", "The last 7 days, against the 7 before", "Where people came from (last 7 days)"):
@@ -918,7 +1011,13 @@ def run(dry_run=False):
         try:
             models = model_figures(conn)
         except Exception:   # the models' part is lost, not the email (the logs are public: no detail)
+            conn.rollback()
             models = {"scores": None, "lineups": None, "fantasy": None}
+        try:
+            luck = luck_figures(conn)
+        except Exception:   # this part is lost, not the email
+            conn.rollback()
+            luck = None
     finally:
         conn.close()
     web = visits(start, end, token=(os.getenv("CLOUDFLARE_ANALYTICS_TOKEN") or "").strip(),
@@ -939,9 +1038,9 @@ def run(dry_run=False):
     stripe_key = (os.getenv("STRIPE_REPORT_KEY") or "").strip()
     carts = checkouts(start, end, key=stripe_key, owners=owners)
     subject, text = compose(day, figures, web, week, pages, carts, stripe=bool(stripe_key), models=models,
-                            planner=planner, sources=sources, bots=bots)
+                            planner=planner, sources=sources, bots=bots, luck=luck)
     images = []
-    html = compose_html(text, models, images)
+    html = compose_html(text, models, images, luck)
     if dry_run:
         print(subject, text, sep="\n\n")
         return
