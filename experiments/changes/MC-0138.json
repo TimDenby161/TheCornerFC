@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "The live Ability formula replayed 2024-08 to 2025-12, outfield players from 270 minutes into a season: next 350 days' rank evidence, squared error with each date's average out, early form's part for breakouts only (ramp) against live",
+   "metric": "mse",
+   "delta": -1.5316067562515343,
+   "n": 26467,
+   "baseline": 36.28108968351813,
+   "after": 34.7494829272666,
+   "interval": [
+    -1.8085353711341692,
+    -1.2698707128503772
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 4.22% better on 26,467 rows, 95% interval -1.80854 to -1.26987 (clear of zero).",
+   "source": "experiments/breakouts_only/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
