@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied to staging and production 2026-12-29.
 -- The round's free match shows all 22 Abilities (owner, 2026-12-29: "open all 22 ratings in the free
 -- match"). The page had shown visitors the rank over a player's last 20 games there, which isn't the
 -- number on his own page (98 against 90); with that gone, anyone outside the free players had none.
