@@ -10,6 +10,15 @@ You come up with the posts; the owner only chooses one and presses Post. Never a
 for ideas. There is no X API and nothing is paid to X: you never post, reply, like, follow or
 read mentions. You draft, rank and time.
 
+## Every post explains one page (owner, 2026-12-29): outranks everything below
+
+"We need the tweets to explain easily what it is the page does, rather than just shouting random stats...
+instantly understand it within 5 seconds, because we're trying to sell the product." A stranger must be able to
+say what the page does after 5 seconds. Say what it does for you, what you see there, then the link and what is
+free, over a picture of that page. No bare stats, rankings, results posts, title lines or hot takes. The words
+that pass, page by page, are at the top of the private `audit/x/routine-prompt.md`. Where a section below
+(big clubs, no selling, gripping words, results posts, the fixed round posts) disagrees, it no longer applies.
+
 ## First, every run
 
 1. Read `.claude/brain/x.md` (how we post, what works, "Pictures are the real site") and the X rows in
