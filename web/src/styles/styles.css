@@ -2401,8 +2401,8 @@
     table.leaderboard.clubs :is(th, td):nth-child(2) { width: auto; padding-left: 6px; }
   }
   @media (max-width: 480px) {
-    /* Clubs: league place and the Gap make way on phones (both on the club page); headers fit their columns */
-    table.leaderboard.clubs :is(.col-gap, .col-dom) { display: none; }
+    /* Clubs: world and league place make way on phones (both on the club page); headers fit their columns */
+    table.leaderboard.clubs :is(.col-gap, .col-dom, .col-world) { display: none; }
     /* Players: the ranks make way for the name (both on his page, and the + view shows them,
        swiping sideways); goals and assists stay */
     table.leaderboard.players:not(.years) :is(.col-wrank, .col-lrank) { display: none; }
@@ -2412,6 +2412,7 @@
     table.leaderboard.clubs th { letter-spacing: 0; }
     table.leaderboard.clubs th:nth-child(n+4), table.leaderboard.clubs td:nth-child(n+4) { width: 49px; }
     table.leaderboard.clubs th:nth-child(4), table.leaderboard.clubs td:nth-child(4) { width: 40px; }
+    table.leaderboard.clubs:has(.col-world) :is(th, td):nth-child(n+6) { width: 55px; }
     table.leaderboard.clubs :is(th, td):nth-last-child(2) { padding-right: 4px; }
     .th-full { display: none; }
     .th-short { display: inline; }

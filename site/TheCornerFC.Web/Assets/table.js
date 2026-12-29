@@ -436,10 +436,8 @@
 			if (dom != null) cells[4].title = `${ordinal(dom)} of ${r[1]} in the ${r[0]} by ${MEASURE[view]}`;
 			else cells[4].removeAttribute('title');
 			while (cells.length > 5) cells[5].remove();
-			const [v, tier] = view === 'att' ? [r[14], r[15]] : [r[16], r[17]];
-			tr.insertAdjacentHTML('beforeend', view === 'ovr'
-				? `<td class="num">${chip(r[8], r[9])}</td><td class="num col-gap">${move(r[10])}</td><td class="num">${chip(r[11], r[12])}</td><td class="num col-recent">${move(r[13])}</td>`
-				: `<td class="num">${v != null ? chip(v, tier) : '<span class="u-muted">–</span>'}</td><td class="num">${chip(r[11], r[12])}</td>`);
+			const rated = (v, tier) => `<td class="num">${v != null ? chip(v, tier) : '<span class="u-muted">–</span>'}</td>`;
+			tr.insertAdjacentHTML('beforeend', rated(r[8], r[9]) + rated(r[10], r[11]) + rated(r[12], r[13]) + `<td class="num col-recent">${move(r[14])}</td>`);
 			return tr;
 		}
 		// (FIRST as ClubsModel.First)
@@ -457,6 +455,8 @@
 		function show(view) {
 			const d = list();
 			if (!d || d.trs.length !== d.r.length) return false;
+			// (sorted by Last 6 and back to the same view: the link loads it)
+			if (d.view === view && new URLSearchParams(location.search).has('sort')) return false;
 			if (d.view !== view) {
 				d.table.tHead.replaceChildren(d.heads[view]);
 				Object.assign(d, { view, order: d.o[view], filled: true, next: 0 });

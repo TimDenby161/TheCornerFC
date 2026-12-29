@@ -45,23 +45,23 @@ public static class Leagues
         })).Select(x => x.r).ToList();
     }
 
-    // A row of the clubs table on league and country pages: a club's ratings with its Baseline rank
-    // in the list (which stays whatever the table is sorted by)
+    // A row of the clubs table on league and country pages: a club's ratings with its rank by
+    // Current Strength in the list (which stays whatever the table is sorted by)
     public sealed record RatingRow(int I, int Team, string Name, int? Pos, int Played, (int League, string Name)? Meta,
-        double Lt, int LtTier, double Current, int CurrentTier, double Trend, double? Form);
+        double? Attack, int AttackTier, double? Defence, int DefenceTier, double Current, int CurrentTier, double? Form);
 
     public static Func<List<Club>, Func<Club, int?>?, Func<Club, (int, string)?>?, List<RatingRow>> RatingRows(List<Club> all, Func<int, string> name)
     {
-        var ltTier = Clubs.Tiers(all, "lt");
+        Func<double, int> attackTier = Clubs.Tiers(all, "attack"), defenceTier = Clubs.Tiers(all, "defence");
         var currentTier = Clubs.Tiers(all, "current");
-        return (rows, pos, meta) => rows.Select((r, i) => new RatingRow(i + 1, r.Team, name(r.Team), pos?.Invoke(r), r.Played, meta?.Invoke(r),
-            r.Lt, ltTier(r.Lt), r.Current, currentTier(r.Current), r.Trend, r.Form)).ToList();
+        return (rows, pos, meta) => rows.OrderByDescending(r => r.Current).Select((r, i) => new RatingRow(i + 1, r.Team, name(r.Team), pos?.Invoke(r), r.Played, meta?.Invoke(r),
+            r.Attack, r.Attack is { } a ? attackTier(a) : 0, r.Defence, r.Defence is { } d ? defenceTier(d) : 0, r.Current, currentTier(r.Current), r.Form)).ToList();
     }
 
     public static readonly IReadOnlyDictionary<string, Col<RatingRow>> StrengthCols = new Dictionary<string, Col<RatingRow>>
     {
         ["rank"] = new(1, r => r.I), ["club"] = new(1, r => r.Name), ["pos"] = new(1, r => r.Pos),
-        ["played"] = new(-1, r => r.Played), ["lt"] = new(-1, r => r.Lt), ["trend"] = new(-1, r => r.Trend),
+        ["played"] = new(-1, r => r.Played), ["attack"] = new(-1, r => r.Attack), ["defence"] = new(-1, r => r.Defence),
         ["current"] = new(-1, r => r.Current), ["form"] = new(-1, r => r.Form),
     };
 

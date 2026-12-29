@@ -1,19 +1,19 @@
 @model (List<Leagues.RatingRow> Rows, Leagues.Sort Sort, string Def, bool Table, KitsDoc Kits)
 @{
-    // The clubs table on league and country pages (ClubRatingTable.svelte): Baseline rank, the
+    // The clubs table on league and country pages (ClubRatingTable.svelte): rank by Current Strength, the
     // club, its place in the competition's table (or matches rated, where there is none), and its
-    // ratings. Headers sort it; # stays each club's Baseline Strength rank.
+    // ratings. Headers sort it; # stays each club's Current Strength rank.
     var (rows, sort, def, table, kits) = Model;
     IHtmlContent Th(string key, string title, string inner, string cls = "") => Markup.SortTh(Context.Request, key, sort, def, title, inner, cls);
 }
 <div class="table-scroll"><table class="leaderboard clubs">
     <thead><tr>
-        @Th("rank", "Baseline Strength rank", "#")<th></th>
+        @Th("rank", "Current Strength rank", "#")<th></th>
         @Th("club", "Club name", "Club")
         @if (table){@Th("pos", "Actual position in the competition's table", "Table", "num col-spare")}
         else{@Th("played", "Matches rated", "Pl", "num col-spare")}
-        @Th("lt", "Baseline Strength: the long-term level, out of 100", "<span class=\"th-full\">Baseline</span><span class=\"th-short\">Base</span>", "num")
-        @Th("trend", "Current minus Baseline", "Gap", "num col-gap")
+        @Th("attack", "Attack: how many goals the club is rated to score, out of 100", "Attack", "num")
+        @Th("defence", "Defence: how few goals the club is rated to concede, out of 100", "Defence", "num")
         @Th("current", "Current Strength: the rating now, out of 100", "Current", "num")
         @Th("form", "Change in Current Strength over the last 6 matches", "Last 6", "num col-recent")
     </tr></thead>
@@ -25,8 +25,8 @@
                 <td>@Markup.Crest(r.Team, r.Name, href: $"/club/{r.Team}", kit: kits.Kit(r.Team))</td>
                 <td><a class="team-link" href="/club/@r.Team">@r.Name</a>@if (r.Meta is { } meta){<text> </text><span class="club-meta"><a class="nat-link" href="@Menu.PageHref("league", meta.League.ToString())">@meta.Name</a></span>}</td>
                 <td class="num col-spare u-muted">@(table ? r.Pos?.ToString() ?? "" : r.Played.ToString())</td>
-                <td class="num"><span class="rel-chip rel-@r.LtTier">@Score.Text(r.Lt)</span></td>
-                <td class="num col-gap">@Markup.Move(r.Trend)</td>
+                <td class="num">@if (r.Attack is { } a){<span class="rel-chip rel-@r.AttackTier">@Score.Text(a)</span>}else{<span class="u-muted">–</span>}</td>
+                <td class="num">@if (r.Defence is { } d){<span class="rel-chip rel-@r.DefenceTier">@Score.Text(d)</span>}else{<span class="u-muted">–</span>}</td>
                 <td class="num"><span class="rel-chip rel-@r.CurrentTier">@Score.Text(r.Current)</span></td>
                 <td class="num col-recent">@Markup.Move(r.Form is { } f ? Score.Step(r.Current, f) : null)</td>
             </tr>

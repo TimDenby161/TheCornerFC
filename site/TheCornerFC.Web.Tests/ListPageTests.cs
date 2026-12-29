@@ -120,7 +120,8 @@ public class ListPageTests
         Assert.Contains("href=\"/clubs\" aria-pressed=\"false\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);   // (the sort is dropped too)
         Assert.Contains("<span class=\"rel-chip rel-2\">89.3</span>", html);
         var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
-        Assert.DoesNotContain("Baseline</span>", head);
+        Assert.DoesNotContain("Baseline", head);
+        Assert.Matches("aria-sort=\"descending\"[^>]*>\\s*<a href=\"[^\"]*\">Defence</a>", head);
         Assert.Contains("1st of 2 in the Premier League by Defence", html);
         // the switch changes the table in the browser: the other views' headings, and every view's data
         Assert.Matches("<template data-view-head=\"ovr\">\\s*<tr>", html);
@@ -134,7 +135,12 @@ public class ListPageTests
     {
         var (_, html) = await Get("/clubs?view=xyz");
         Assert.Contains("aria-pressed=\"true\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);
-        Assert.Contains("Baseline</span>", html);
+        // attack, defence, current and the last six, in that order; no Baseline or Gap (owner, 2026-12-29)
+        var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
+        int At(string label) => head.IndexOf($">{label}</a>", StringComparison.Ordinal);
+        Assert.True(At("Attack") > 0 && At("Attack") < At("Defence") && At("Defence") < At("Current") && At("Current") < At("Last 6"));
+        Assert.DoesNotContain("Baseline", head);
+        Assert.DoesNotContain(">Gap<", head);
     }
 
     [Fact]
