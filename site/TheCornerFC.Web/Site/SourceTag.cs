@@ -12,7 +12,11 @@ public static class SourceTag
 {
     public const string Cookie = "fc_src";
 
-    public static string? Clean(string? src) => CreatorRef.Clean(src);
+    // The line-up record's own ?src= (Pages/Lineups.cshtml.cs: live or reconstructed), not a posted link
+    static readonly string[] PageTabs = ["history", "live"];
+
+    public static string? Clean(string? src) =>
+        CreatorRef.Clean(src) is { } tag && !PageTabs.Contains(tag) ? tag : null;
 
     public static string? Kept(HttpRequest request) => Clean(request.Cookies[Cookie]);
 

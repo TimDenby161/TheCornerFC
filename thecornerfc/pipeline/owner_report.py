@@ -204,10 +204,11 @@ NOT_PEOPLE = ("headless", "bot", "crawler", "spider", "lighthouse", "puppeteer",
 # Where people came from (?src= on the owner's links, Site/SourceTag.cs), the last 7 days: the
 # accounts made (the owner's left out), the deadline-day list's sign-ups and the free trials started
 # by those accounts, each by the src the browser arrived with; none is "direct". Read only when
-# db/migrations/20261222_xi_email_and_sources.sql is applied.
+# db/migrations/20261222_xi_email_and_sources.sql is applied. "history" and "live" are the line-up
+# record's own tabs, counted by mistake until 2026-12-29.
 SOURCE_VISITS_SQL = """
 SELECT s.src, sum(s.visits)::bigint FROM public.site_src_visits s
-WHERE s.day >= %(week_start)s::date AND s.day < %(end)s::date GROUP BY 1
+WHERE s.day >= %(week_start)s::date AND s.day < %(end)s::date AND s.src NOT IN ('history', 'live') GROUP BY 1
 """
 SOURCE_ACCOUNTS_SQL = f"""
 SELECT coalesce(a.src, 'direct'), count(*),

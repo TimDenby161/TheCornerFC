@@ -41,6 +41,17 @@ public class SourceTagTests
         Assert.Single(site.Handler.Sent, x => x.RequestUri!.AbsolutePath == "/rest/v1/rpc/src_landing");
     }
 
+    [Theory]
+    [InlineData("history")]
+    [InlineData("live")]
+    public async Task The_line_up_records_own_tabs_are_not_a_landing(string tab)
+    {
+        using var site = new SiteFactory("production");
+        Assert.Null(SrcCookie(await Get(site, "/robots.txt?src=" + tab)));
+        Assert.DoesNotContain(site.Handler.Sent, x => x.RequestUri!.AbsolutePath == "/rest/v1/rpc/src_landing");
+        Assert.StartsWith("fc_src=x-post;", SrcCookie(await Get(site, "/robots.txt?src=x-post", "fc_src=" + tab)));
+    }
+
     [Fact]
     public async Task A_signed_in_visitor_claims_the_src_and_the_cookie_goes()
     {
