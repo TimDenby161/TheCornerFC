@@ -1,0 +1,30 @@
+{
+ "id": "MC-0130",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Attacking measured one trait at a time",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Nine separate attacking traits for strikers, wide and attacking midfielders, and central midfielders: shooting, creating, dribbling, winning fouls, working back, finishing, beating a man, keeping the ball and strength.",
+  "why": "The owner asked for the traits approach on attacking after defending (MC-0125).",
+  "how": "experiments/attacking_traits/run.py: each trait before a cut-off against the same trait over the next 20 league games, on saved read-only extracts; settings chosen on 2022-07 to 2024-01 cut-offs, tested on 2024-07 to 2026-01.",
+  "hypothesis": "Most attacking traits are the player's own: they repeat after a change of club and predict his next 20 games better than his last 20 do.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Each trait: rank correlation at least 0.30 among players who changed club with the 95% interval above 0.20, and lower deviance on the next 20 games than production's last-20 figure with the interval below zero (DESIGN.md). Summary: that deviance averaged over the nine.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/attacking_traits",
+   "model_version": null
+  }
+ },
+ "events": []
+}
