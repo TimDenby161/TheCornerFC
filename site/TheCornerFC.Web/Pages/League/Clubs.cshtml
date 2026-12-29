@@ -7,7 +7,7 @@
 @if (Model.Rows.Count > 0)
 {
     @await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", Model.L.Table.Count > 0, Model.Kits))
-    <div class="page-note">All out of 100. Attack: how well they score. Defence: how well they stop goals. Current: how good they are now, the two together. Last 6: how much Current has gone up or down over their last 6 matches.</div>
+    <div class="page-note">All out of 100; the greener, the stronger in this league. Attack: how well they score. Defence: how well they stop goals. Current: how good they are now, the two together. Last 6: how much Current has gone up or down over their last 6 matches.</div>
 }
 else
 {

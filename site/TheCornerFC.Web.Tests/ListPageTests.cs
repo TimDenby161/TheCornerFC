@@ -1,4 +1,5 @@
 using System.Net;
+using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Tests;
 
@@ -85,6 +86,15 @@ public class ListPageTests
         Assert.Equal(!paywall, html.Contains("Compare recent performance"));
         Assert.Equal(!paywall, html.Contains("sw-92"));
         Assert.Equal(!paywall, html.Contains("sw-51"));
+    }
+
+    [Fact]
+    public void Heat_shades_a_list_from_its_lowest_to_its_highest()
+    {
+        var heat = Leagues.Heat([1100, 1000, null, 1050]);
+        Assert.Equal((6, 3, 0, 0), (heat(1100), heat(1050), heat(1000), heat(null)));
+        Assert.Equal(0, Leagues.Heat([1000, 1000])(1000));   // nothing between them: plain
+        Assert.Equal(0, Leagues.Heat([])(1000));
     }
 
     [Fact]

@@ -16,7 +16,7 @@ public sealed class ClubsModel(Database db) : LeaguePage(db)
         Kits = await db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);     // (none before the first export that writes it)
         var pos = L.Table.GroupBy(r => r.Team).ToDictionary(g => g.Key, g => g.Last().Rank);
         Sort = Leagues.PickSort(Leagues.StrengthCols, "current", Request.Query["sort"].FirstOrDefault(), Request.Query.ContainsKey("rev"));
-        var rows = Leagues.RatingRows(L.All, L.Club)(Leagues.LeagueRanked(L.All, L.Id, L.Table, L.Fixtures),
+        var rows = Leagues.RatingRows(L.Club)(Leagues.LeagueRanked(L.All, L.Id, L.Table, L.Fixtures),
             L.Table.Count > 0 ? r => pos.TryGetValue(r.Team, out var p) ? p : null : null, null);
         Rows = Leagues.SortRows(rows, Sort, Leagues.StrengthCols);
         return null;

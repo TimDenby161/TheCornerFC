@@ -48,14 +48,25 @@ public static class Leagues
     // A row of the clubs table on league and country pages: a club's ratings with its rank by
     // Current Strength in the list (which stays whatever the table is sorted by)
     public sealed record RatingRow(int I, int Team, string Name, int? Pos, int Played, (int League, string Name)? Meta,
-        double? Attack, int AttackTier, double? Defence, int DefenceTier, double Current, int CurrentTier, double? Form);
+        double? Attack, int AttackHeat, double? Defence, int DefenceHeat, double Current, int CurrentHeat, double? Form);
 
-    public static Func<List<Club>, Func<Club, int?>?, Func<Club, (int, string)?>?, List<RatingRow>> RatingRows(List<Club> all, Func<int, string> name)
+    // Shaded against the clubs in the list, not the world: every Premier League club is in the
+    // world's top few per cent, so the world's colours made the whole table one green (owner, 2026-12-29)
+    public static Func<List<Club>, Func<Club, int?>?, Func<Club, (int, string)?>?, List<RatingRow>> RatingRows(Func<int, string> name) => (rows, pos, meta) =>
     {
-        Func<double, int> attackTier = Clubs.Tiers(all, "attack"), defenceTier = Clubs.Tiers(all, "defence");
-        var currentTier = Clubs.Tiers(all, "current");
-        return (rows, pos, meta) => rows.OrderByDescending(r => r.Current).Select((r, i) => new RatingRow(i + 1, r.Team, name(r.Team), pos?.Invoke(r), r.Played, meta?.Invoke(r),
-            r.Attack, r.Attack is { } a ? attackTier(a) : 0, r.Defence, r.Defence is { } d ? defenceTier(d) : 0, r.Current, currentTier(r.Current), r.Form)).ToList();
+        Func<double?, int> attack = Heat(rows.Select(r => r.Attack)), defence = Heat(rows.Select(r => r.Defence)), current = Heat(rows.Select(r => (double?)r.Current));
+        return rows.OrderByDescending(r => r.Current).Select((r, i) => new RatingRow(i + 1, r.Team, name(r.Team), pos?.Invoke(r), r.Played, meta?.Invoke(r),
+            r.Attack, attack(r.Attack), r.Defence, defence(r.Defence), r.Current, current(r.Current), r.Form)).ToList();
+    };
+
+    // A value's shade from 0 (the lowest in the list, plain) to 6 (the highest, solid green),
+    // by how far it is between the two
+    public static Func<double?, int> Heat(IEnumerable<double?> values)
+    {
+        var known = values.OfType<double>().ToList();
+        if (known.Count == 0) return _ => 0;
+        double low = known.Min(), high = known.Max();
+        return v => v is { } x && high > low ? (int)Math.Round(6 * Math.Clamp((x - low) / (high - low), 0, 1), MidpointRounding.AwayFromZero) : 0;
     }
 
     public static readonly IReadOnlyDictionary<string, Col<RatingRow>> StrengthCols = new Dictionary<string, Col<RatingRow>>

@@ -48,7 +48,7 @@ public sealed class CountryModel(Database db) : PageModel
         // sorted by Current Strength to start; # stays that rank
         Sort = Leagues.PickSort(Leagues.StrengthCols, "current", Request.Query["sort"].FirstOrDefault(), Request.Query.ContainsKey("rev"));
         ShowAll = Request.Query["all"] == "1";
-        var rows = Leagues.SortRows(Leagues.RatingRows(all, site.TeamName)(list, null,
+        var rows = Leagues.SortRows(Leagues.RatingRows(site.TeamName)(list, null,
             leagues.Count > 1 ? r => (r.League, site.LeagueShort(r.League)) : null), Sort, Leagues.StrengthCols);
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=60";
         Card ToCard(int lid, string cname, List<Club>? clubs, double? average) => new(lid, cname,

@@ -2,7 +2,7 @@
 @{
     // The clubs table on league and country pages (ClubRatingTable.svelte): rank by Current Strength, the
     // club, its place in the competition's table (or matches rated, where there is none), and its
-    // ratings. Headers sort it; # stays each club's Current Strength rank.
+    // ratings, each shaded against the clubs in the list. Headers sort it; # stays each club's Current Strength rank.
     var (rows, sort, def, table, kits) = Model;
     IHtmlContent Th(string key, string title, string inner, string cls = "") => Markup.SortTh(Context.Request, key, sort, def, title, inner, cls);
 }
@@ -25,9 +25,9 @@
                 <td>@Markup.Crest(r.Team, r.Name, href: $"/club/{r.Team}", kit: kits.Kit(r.Team))</td>
                 <td><a class="team-link" href="/club/@r.Team">@r.Name</a>@if (r.Meta is { } meta){<text> </text><span class="club-meta"><a class="nat-link" href="@Menu.PageHref("league", meta.League.ToString())">@meta.Name</a></span>}</td>
                 <td class="num col-spare u-muted">@(table ? r.Pos?.ToString() ?? "" : r.Played.ToString())</td>
-                <td class="num">@if (r.Attack is { } a){<span class="rel-chip rel-@r.AttackTier">@Score.Text(a)</span>}else{<span class="u-muted">–</span>}</td>
-                <td class="num">@if (r.Defence is { } d){<span class="rel-chip rel-@r.DefenceTier">@Score.Text(d)</span>}else{<span class="u-muted">–</span>}</td>
-                <td class="num"><span class="rel-chip rel-@r.CurrentTier">@Score.Text(r.Current)</span></td>
+                <td class="num">@if (r.Attack is { } a){<span class="rel-chip heat-@r.AttackHeat">@Score.Text(a)</span>}else{<span class="u-muted">–</span>}</td>
+                <td class="num">@if (r.Defence is { } d){<span class="rel-chip heat-@r.DefenceHeat">@Score.Text(d)</span>}else{<span class="u-muted">–</span>}</td>
+                <td class="num"><span class="rel-chip heat-main heat-@r.CurrentHeat">@Score.Text(r.Current)</span></td>
                 <td class="num col-recent">@Markup.Move(r.Form is { } f ? Score.Step(r.Current, f) : null)</td>
             </tr>
         }

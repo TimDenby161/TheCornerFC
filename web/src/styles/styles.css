@@ -674,6 +674,15 @@
   .rel-3 { background: color-mix(in srgb, var(--status-warning) 22%, transparent); color: var(--warn-text); }
   .rel-2 { background: color-mix(in srgb, var(--series-orange) 18%, transparent); color: var(--orange-text); }
   .rel-1 { background: color-mix(in srgb, var(--status-critical) 18%, transparent); color: var(--critical-text); }
+  /* A rating against the others in its list, 0 (lowest) to 6 (highest): the weaker
+     half plain, then greener. Current
+     (.heat-main) is the bold one, attack and defence sit behind it */
+  .rel-chip:is(.heat-0, .heat-1, .heat-2, .heat-3, .heat-4, .heat-5, .heat-6) { --heat: 0%; font-weight: 600;
+    color: var(--text-primary); background: color-mix(in srgb, var(--status-good) var(--heat), transparent); }
+  .rel-chip.heat-3 { --heat: 12%; } .rel-chip.heat-4 { --heat: 22%; } .rel-chip.heat-5 { --heat: 34%; } .rel-chip.heat-6 { --heat: 46%; }
+  .rel-chip.heat-main.heat-1 { --heat: 8%; } .rel-chip.heat-main.heat-2 { --heat: 18%; } .rel-chip.heat-main.heat-3 { --heat: 30%; }
+  .rel-chip.heat-main.heat-4 { --heat: 44%; } .rel-chip.heat-main.heat-5 { --heat: 58%; } .rel-chip.heat-main.heat-6 { --heat: 74%; }
+  .rel-chip.heat-main { font-weight: 900; }
   .table-search { width: 100%; padding: 9px 12px; border-radius: 0; border: 1px solid var(--text-muted);
     background: transparent; color: var(--text-primary); font-size: 14px; font-family: inherit; margin-bottom: 10px; }
 
