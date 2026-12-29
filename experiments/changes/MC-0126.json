@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Predicted players who started in the role group they were placed in, per team-match the rule changes, 2024-07 onwards (901 of 24,077 team-matches): defence_05 (chosen on 2023-07 to 2024-06) against production",
+   "metric": "other",
+   "delta": 0.2264,
+   "n": 901,
+   "baseline": 6.3441,
+   "after": 6.5705,
+   "interval": [
+    0.1607,
+    0.2934
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its rule: +0.23 players in the right role group (interval above zero) and 0.051 more correct starters (8.277 to 8.329, interval 0.020 to 0.083). Asking the same of every outfield slot put fewer players in the right place (-0.08).",
+   "source": "experiments/lineup_defenders/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "It passed its rule, and the owner asked for the fix and for it to go live if it passed."
+  }
+ ]
 }

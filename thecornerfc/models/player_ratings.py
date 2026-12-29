@@ -1775,6 +1775,7 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
                 predicted = _place_best(predicted, [x[4] for x in placed], roles_of, last_role_of) or predicted
             predicted = _swap_misfits(predicted, scored, roles_of, last_role_of)
             predicted = _with_striker(predicted, scored, roles_of, last_role_of)
+            predicted = _with_defenders(predicted, scored, roles_of, last_role_of)
     return candidates, scored, predicted
 
 
@@ -1869,6 +1870,86 @@ def _with_striker(predicted, scored, roles_of, last_role_of):
         out = max(options)[2]
     got = _place_strikers(out, slots, roles_of, last_role_of)
     return got[0] if got else predicted
+
+
+# MC-0129 (experiments/lineup_defenders, passed: +0.23 players in the right place and +0.05 correct
+# starters in the 4% of elevens it changes): a defensive slot goes only to someone who has started in
+# defence (wingers and wide midfielders too at wing-back), while the club has one with this chance
+DEFENDER_MIN_CHANCE = 0.05
+
+
+def _plays(p, pos, slot, roles_of, last_role_of):
+    """He plays the slot, from his starting roles in his window and his last start (or his listed
+    position, with none recorded). Only the striker and defensive slots ask anything."""
+    if slot == "ST":
+        return _is_striker(p, pos, roles_of, last_role_of)
+    want = role_group(slot)
+    if want not in ("CB", "FB", "WB"):
+        return True
+    roles = set(+roles_of(p))
+    last = last_role_of(p) if last_role_of else None
+    roles = roles | {last} if last else roles or {pos}
+    groups = {role_group(r) or r for r in roles}
+    return bool(groups & {"CB", "FB", "WB"}) or (want == "WB" and "W" in groups)
+
+
+def _place_in_position(eleven, slots, roles_of, last_role_of):
+    """(slots held by someone who doesn't play them, total fit, placed eleven), as _place_best but
+    with the first counted heavily against a placing; None if anyone is in a slot he doesn't fit."""
+    fit, bad, cost = [], [], []
+    for p, pos, s, m, _ in eleven:
+        played = +roles_of(p) or Counter({"GK" if pos == "GK" else pos: 1})
+        last = last_role_of(p) if last_role_of else None
+        if last:
+            played = played + Counter({last: sum(played.values())})
+        total = sum(played.values())
+        row = [sum(n * role_fit(r, slot) for r, n in played.items()) / total for slot in slots]
+        no = [not _plays(p, pos, slot, roles_of, last_role_of) for slot in slots]
+        fit.append(row)
+        bad.append(no)
+        cost.append([-(f + 1e-3 * m * f) + (100 if b else 0) for f, b in zip(row, no)])
+    col = _assign(cost)
+    if any(fit[i][j] <= 0 for i, j in enumerate(col)):
+        return None
+    return (sum(bad[i][j] for i, j in enumerate(col)), sum(fit[i][j] for i, j in enumerate(col)),
+            [(*x[:4], slots[j]) for x, j in zip(eleven, col)])
+
+
+def _with_defenders(predicted, scored, roles_of, last_role_of):
+    """The placed eleven with defenders in the defensive slots where the club has any (Merino, a
+    midfielder, was Arsenal's right-back with White next in line). The eleven are placed again
+    first; while someone is still in a slot he doesn't play, one of the two likeliest unpicked
+    players who play it comes in for the outfielder whose removal leaves the fewest such slots,
+    then the most chance and role fit. scored: most likely first."""
+    def wrong(eleven):
+        return [x[4] for x in eleven if not _plays(x[0], x[1], x[4], roles_of, last_role_of)]
+    start = len(wrong(predicted))
+    if not start:
+        return predicted
+    slots, best = [x[4] for x in predicted], (start, 0.0, predicted)
+    got = _place_in_position(predicted, slots, roles_of, last_role_of)
+    if got and got[0] < start:
+        best = got
+    while best[0]:
+        eleven = best[2]
+        picked, spare = {x[0] for x in eleven}, {}
+        for slot in set(wrong(eleven)):
+            able = [c for c in scored if c[0] not in picked and c[1] != "GK" and c[3] >= DEFENDER_MIN_CHANCE
+                    and _plays(c[0], c[1], slot, roles_of, last_role_of)]
+            spare.update({c[0]: c for c in able[:2]})
+        options = []
+        for c in sorted(spare.values(), key=lambda c: (-c[3], c[0])):
+            for i, x in enumerate(eleven):
+                if x[4] == "GK":
+                    continue
+                new = eleven[:i] + [(*c, x[4])] + eleven[i + 1:]
+                got = _place_in_position(new, slots, roles_of, last_role_of)
+                if got and got[0] < best[0]:
+                    options.append((-got[0], got[1] + sum(y[3] for y in new), -len(options), got))
+        if not options:
+            break
+        best = max(options, key=lambda o: o[:3])[3]
+    return best[2]
 
 
 def _drop_moved(minutes, last_team, opponent):

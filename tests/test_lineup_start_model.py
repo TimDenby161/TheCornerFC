@@ -135,11 +135,11 @@ class RepickTests(unittest.TestCase):
 
 
 class PickTests(unittest.TestCase):
-    def test_placing_into_the_formation_never_changes_who_is_picked(self):
+    def test_placing_never_changes_who_is_picked_when_no_spare_defender_could_start(self):
         roles = {1: "GK", 2: "CB", 3: "CB", 4: "LB", 5: "RB", 6: "CM", 7: "CM", 8: "LM", 9: "RM",
                  10: "ST", 11: "ST", 12: "ST", 13: "CB"}
         chance = Counter({p: 0.9 for p in roles})
-        chance[5], chance[12], chance[13] = 0.2, 0.8, 0.3   # the right-back is unlikely; a third striker likelier
+        chance[5], chance[12], chance[13] = 0.03, 0.8, 0.04   # the spare defenders are under DEFENDER_MIN_CHANCE
         raw = lambda p, _: ((0.0, 1000.0), "GK" if roles[p] == "GK" else pr.role_group(roles[p]), 0)
         roles_of = lambda p: Counter({roles[p]: 3})
         plain = pr._select_lineup(chance, set(), raw, K, None, roles_of)[2]
@@ -316,6 +316,37 @@ class StrikerTests(unittest.TestCase):
         placed = {x[0]: x[4] for x in pr._with_striker(predicted, predicted, roles.get, None)}
         self.assertEqual(placed[11], "ST")
         self.assertEqual(set(placed), set(roles))
+
+
+class DefenderTests(unittest.TestCase):
+    """MC-0129: no midfielder at right-back while a right-back is available (Merino and White,
+    Arsenal, 2026-12-29)."""
+    ROLES = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "DM", 6: "DM", 7: "CM", 8: "LW", 9: "AM",
+             10: "RW", 11: "ST", 12: "RB"}
+
+    def place(self, full_back_chance):
+        chance = Counter({p: 0.9 for p in self.ROLES})
+        chance[6], chance[12] = 0.44, full_back_chance
+        raw = lambda p, _: ((0.0, 1000.0), "GK" if p == 1 else pr.role_group(self.ROLES[p]), 0)
+        return {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1",
+                                                    lambda p: Counter({self.ROLES[p]: 3}), True)[2]}
+
+    def test_the_right_back_comes_in_for_the_least_needed_midfielder(self):
+        placed = self.place(0.42)
+        self.assertEqual(placed[12], "RB")
+        self.assertNotIn(6, placed)
+        self.assertEqual((placed[5], placed[7]), ("DM", "DM"))
+        self.assertEqual(len(placed), 11)
+
+    def test_a_right_back_with_almost_no_chance_changes_nothing(self):
+        placed = self.place(0.01)
+        self.assertNotIn(12, placed)
+        self.assertEqual(len(placed), 11)
+
+    def test_a_winger_may_hold_a_wing_back_slot_but_not_full_back(self):
+        roles = lambda p: Counter({"RM": 3})
+        self.assertTrue(pr._plays(1, "W", "RWB", roles, None))
+        self.assertFalse(pr._plays(1, "W", "RB", roles, None))
 
 
 class SlotFitTests(unittest.TestCase):

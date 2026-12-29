@@ -1,0 +1,30 @@
+{
+ "id": "MC-0129",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Only a defender is predicted in defence",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "The defensive slots of a predicted XI go only to players who have started in defence (or out wide, for a wing-back slot), while the club has one with at least a 5% chance of starting. The eleven are placed again first; if that isn't enough, the likeliest such player comes in for the least needed outfielder.",
+  "why": "The owner, 2026-12-29: Arsenal's predicted XI had Merino, a midfielder, at right-back while White, a right-back, was available.",
+  "how": "player_ratings._with_defenders in _pick_lineup (DEFENDER_MIN_CHANCE 0.05), so the nightly and the match-day re-pick both use it. tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0126: in the 4% of elevens it changes, about 0.23 more players in the right role group and 0.05 more correct starters.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: right positions and correct starters both up against the previous version's.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_defenders",
+   "model_version": null
+  }
+ },
+ "events": []
+}
