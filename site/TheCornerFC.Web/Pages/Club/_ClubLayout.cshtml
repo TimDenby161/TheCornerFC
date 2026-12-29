@@ -35,7 +35,7 @@
             @if (d.Ratings is { } r)
             {
                 <div class="hero-ranks">
-                    @if (r.Form is { } f) { HeroRank(Score.Signed(f), "Last 6", f > 0 ? 4 : f < 0 ? 1 : 0, "Change in Current Strength over the club's last 6 matches, in all competitions"); }
+                    @if (r.Form is { } f) { HeroRank(Score.Signed(f), "Form", f > 0 ? 4 : f < 0 ? 1 : 0, "Change in Current Strength over the club's last 6 matches, in all competitions"); }
                     @{ HeroRank(r.Lt, "Baseline", r.LtTier, "Baseline Strength: the long-term level, out of 100, from every match since 2020"); }
                     @{ HeroRank(r.Current, "Current", r.CurrentTier, "Current Strength: the rating after the latest match, out of 100, from recent results"); }
                 </div>

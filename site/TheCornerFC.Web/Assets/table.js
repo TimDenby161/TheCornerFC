@@ -378,13 +378,13 @@
 
 	// ---- Clubs: laying out every club at once takes the browser over a second, so the page opens
 	// with the first 100 in the table and the rest as text (#clubs-rest), built and drawn STEP at a time
-	// as the list's bottom scrolls near. The OVR / ATT / DEF switch changes the table in place,
+	// as the list's bottom scrolls near. The Attack, Defence and Current headings change the table in place,
 	// without loading the page again: the list carries every view's order, places and ratings
 	// (#clubs-views, ClubsModel.ViewsData, redrawn with the list by the live search) and the other
 	// views' headings, and a click redraws the first rows in the new order, their place and rating
-	// cells drawn here. Without this the buttons are links.
-	const viewSwitch = document.getElementById('clubs-view');
-	if (viewSwitch) {
+	// cells drawn here. Without this the headings are links.
+	const clubsWrap = document.querySelector('form[role="search"][action="/clubs"]') && document.getElementById('table-wrap');
+	if (clubsWrap) {
 		const VIEWS = ['ovr', 'att', 'def'], MEASURE = { ovr: 'Current Strength', att: 'Attack', def: 'Defence' };
 		const viewOf = (q) => (VIEWS.includes(q.get('view')) ? q.get('view') : 'ovr');
 		const ordinal = (n) => {
@@ -455,7 +455,7 @@
 		function show(view) {
 			const d = list();
 			if (!d || d.trs.length !== d.r.length) return false;
-			// (sorted by Last 6 and back to the same view: the link loads it)
+			// (sorted by Form and back to the same view: the link loads it)
 			if (d.view === view && new URLSearchParams(location.search).has('sort')) return false;
 			if (d.view !== view) {
 				d.table.tHead.replaceChildren(d.heads[view]);
@@ -465,7 +465,6 @@
 				d.table.closest('.table-scroll').scrollTop = 0;
 				more(d, FIRST);
 			}
-			for (const a of viewSwitch.querySelectorAll('a[href]')) a.setAttribute('aria-pressed', String(viewOf(new URL(a.href).searchParams) === view));
 			// the search, the menu and Exclude keep the view, and drop another view's sort, as the links do
 			for (const f of document.querySelectorAll('form[action="/clubs"]')) {
 				f.querySelectorAll('input[type="hidden"][name="sort"]').forEach((i) => i.remove());
@@ -478,14 +477,14 @@
 			}
 			return true;
 		}
-		viewSwitch.addEventListener('click', (e) => {
-			const a = e.target.closest('a[href]');
+		clubsWrap.addEventListener('click', (e) => {
+			const a = e.target.closest('thead a[href]');
 			if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			if (new URL(a.href).searchParams.has('sort')) return;     // Form: the page loads
 			const view = viewOf(new URL(a.href).searchParams);
 			if (!show(view)) return;
 			e.preventDefault();
 			history.pushState({ clubsView: true }, '', addressFor(view));
-			relink();
 		});
 		// Back and forward: the same list in another view changes in place; anything else loads
 		const rest = (q) => [...q].filter(([k, v]) => v && k !== 'view').map(([k, v]) => `${k}=${v}`).sort().join('&');
@@ -497,8 +496,7 @@
 			if (view === 'ovr') q.delete('view'); else q.set('view', view);
 			return address(q);
 		};
-		const relink = () => { for (const a of viewSwitch.querySelectorAll('a[href]')) a.setAttribute('href', addressFor(viewOf(new URL(a.href).searchParams))); };
-		listDrawn = () => { list(); relink(); };
+		listDrawn = () => { list(); };
 		addEventListener('popstate', () => {
 			const q = new URLSearchParams(location.search), form = document.querySelector('form[role="search"][action="/clubs"]');
 			const drawn = form ? new URLSearchParams(new FormData(form)) : null;

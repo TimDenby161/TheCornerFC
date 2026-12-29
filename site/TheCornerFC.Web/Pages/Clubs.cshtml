@@ -5,14 +5,14 @@
     ViewData["Title"] = $"{title} · The Corner FC";
     ViewData["Description"] = $"Strength ratings for {Js.Num(Model.Rows.Count)} clubs{(Model.Filter == "all" ? "" : $" ({Model.Menu.Name})")} out of 100: attack, defence, how good they are now and their last six matches.";
     // One table on every view (owner, 2026-12-29: Baseline beside Current was confusing): attack, defence,
-    // current and the last six. The view, or the Last 6 sort, only says which column ranks it.
+    // current and the last six. The view, or the Form sort, only says which column ranks it.
     var colours = Model.Shaded ? "Colour: the greener, the better among the clubs in this list." : "Colour: green is the top 5% of all clubs, amber the top 20%, orange the top half, red the rest.";
     (string Key, string? View, string Cls, string Tip, string Label)[] columns =
     [
         ("attack", "att", "", $"Attack: how many goals the club is rated to score, out of 100 (higher scores more). Attack and Defence average to Current Strength; 16 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
         ("defence", "def", "", $"Defence: how few goals the club is rated to concede, out of 100 (higher concedes fewer). Attack and Defence average to Current Strength; 16 points of the other side's attack over this defence is about one more goal against. {colours}", "Defence"),
         ("current", "ovr", "", $"Current Strength: the rating after the latest match, out of 100. 8 points is worth a goal a game. It rises when a club does better than expected against that opponent, and falls when it does worse. {colours}", "Current"),
-        ("form", null, "col-recent", "Last 6: how much the club's rating has gone up or down over its last 6 matches.", "Last 6"),
+        ("form", null, "col-recent", "Form: how much the club's rating has gone up or down over its last 6 matches.", "Form"),
     ];
     var showMeta = Model.Search != "" || Model.Wide;
     var measure = Model.View == "ovr" ? "Current Strength" : Model.Shown.Name;
@@ -30,7 +30,7 @@
             <th class="num col-dom" data-tip="In league: place by @by among the clubs in its league this season. TheCornerFC's ranking, not the league table (that's on the competition's page).">In lg</th>
             @foreach (var col in columns)
             {
-                // (Last 6 is the one sort that isn't a view; another view drops it)
+                // (Form is the one sort that isn't a view; another view drops it)
                 var on = view == Model.View && Model.Sort == "form" ? col.Key == "form" : col.View == view;
                 var q = Model.Choices("sort", "view");
                 if (col.View is null) q["sort"] = col.Key; else if (col.View != "ovr") q["view"] = col.View;
@@ -85,14 +85,6 @@
             @foreach (var (k, v) in Model.Choices("q")) { <input type="hidden" name="@k" value="@v" /> }
             <input type="search" name="q" id="table-search" class="table-search" placeholder="Search clubs, leagues or countries" aria-label="Search" value="@Model.Search" autocomplete="off" data-live-search="#table-wrap" />
         </form>
-        <div class="seg" id="clubs-view" role="group" aria-label="Rank clubs by">
-            @foreach (var v in ClubsModel.Views)
-            {
-                var q = Model.Choices("view", "sort");
-                if (v.Key != "ovr") q["view"] = v.Key;
-                <a role="button" class="seg-link" href="@Model.Address(q)" aria-pressed="@(Model.View == v.Key ? "true" : "false")" title="Rank by @v.Name.ToLowerInvariant()@(v.Key == "ovr" ? " (Current Strength)" : "")">@v.Label</a>
-            }
-        </div>
     </div>
     <div id="table-wrap" data-column-tips data-fit-table="@(showMeta ? "capped" : "")">
         @if (Model.Rows.Count > 0)

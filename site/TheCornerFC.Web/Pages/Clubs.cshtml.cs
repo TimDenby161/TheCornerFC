@@ -6,8 +6,8 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages;
 
 // Clubs: every club ranked by strength, filtered by competition, country or region, with Exclude
-// and a search. Attack, defence, current and the last six for each; the OVR / ATT / DEF switch or a
-// column's heading says which ranks them (`view`), World and In lg then counting on it.
+// and a search. Attack, defence, current and the last six for each; a column's
+// heading says which ranks them (`view`), World and In lg then counting on it.
 public sealed class ClubsModel(Database db) : PageModel
 {
     // the rows drawn in the table as the page opens; the rest wait as text, built and drawn as the list
@@ -83,7 +83,7 @@ public sealed class ClubsModel(Database db) : PageModel
         ViewsJson = rows.Count > 0 ? ViewsData(site, all, rows) : "";
     }
 
-    // Every view's order, places and ratings for the rows drawn, so the switch can change the table
+    // Every view's order, places and ratings for the rows drawn, so a heading can change the table
     // in the browser without loading the page again (table.js). `o`: for each view the rows, as
     // indexes into the drawn order, highest first as that view sorts them; `r`: for each drawn row
     // [league, clubs in it, world and league place by current, by attack, by defence, attack,

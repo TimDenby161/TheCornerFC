@@ -120,20 +120,20 @@ public class ListPageTests
     }
 
     [Fact]
-    public async Task Clubs_ranks_by_defence_on_the_switch_with_world_places_by_defence()
+    public async Task Clubs_ranks_by_defence_on_its_heading_with_world_places_by_defence()
     {
         var (status, html) = await Get("/clubs?view=def&sort=lt");
         Assert.Equal(HttpStatusCode.OK, status);
         int At(string club) => html.IndexOf($">{club}</a>", StringComparison.Ordinal);
         Assert.True(At("Arsenal") < At("Manchester United") && At("Manchester United") < At("Bayern München"));   // defence 1116, 1050, 1047
-        Assert.Contains("aria-pressed=\"true\" title=\"Rank by defence\">DEF</a>", html);
-        Assert.Contains("href=\"/clubs\" aria-pressed=\"false\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);   // (the sort is dropped too)
+        Assert.DoesNotContain(">DEF</a>", html);   // no switch: the headings sort (owner, 2026-12-29)
         Assert.Contains("<span class=\"rel-chip rel-2\">89.3</span>", html);
         var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
         Assert.DoesNotContain("Baseline", head);
+        Assert.Contains("<a href=\"/clubs\">Current</a>", head);   // (the sort is dropped too)
         Assert.Matches("aria-sort=\"descending\"[^>]*>\\s*<a href=\"[^\"]*\">Defence</a>", head);
         Assert.Contains("1st of 2 in the Premier League by Defence", html);
-        // the switch changes the table in the browser: the other views' headings, and every view's data
+        // a heading changes the table in the browser: the other views' headings, and every view's data
         Assert.Matches("<template data-view-head=\"ovr\">\\s*<tr>", html);
         Assert.Matches("<template data-view-head=\"att\">\\s*<tr>", html);
         Assert.DoesNotContain("<template data-view-head=\"def\">", html);
@@ -144,11 +144,11 @@ public class ListPageTests
     public async Task Clubs_ignores_an_unknown_view()
     {
         var (_, html) = await Get("/clubs?view=xyz");
-        Assert.Contains("aria-pressed=\"true\" title=\"Rank by overall (Current Strength)\">OVR</a>", html);
-        // attack, defence, current and the last six, in that order; no Baseline or Gap (owner, 2026-12-29)
+        // attack, defence, current and form, in that order; no Baseline or Gap (owner, 2026-12-29)
         var head = html[html.IndexOf("<thead>", StringComparison.Ordinal)..html.IndexOf("</thead>", StringComparison.Ordinal)];
+        Assert.Matches("aria-sort=\"descending\"[^>]*>\\s*<a href=\"[^\"]*\">Current</a>", head);
         int At(string label) => head.IndexOf($">{label}</a>", StringComparison.Ordinal);
-        Assert.True(At("Attack") > 0 && At("Attack") < At("Defence") && At("Defence") < At("Current") && At("Current") < At("Last 6"));
+        Assert.True(At("Attack") > 0 && At("Attack") < At("Defence") && At("Defence") < At("Current") && At("Current") < At("Form"));
         Assert.DoesNotContain("Baseline", head);
         Assert.DoesNotContain(">Gap<", head);
     }
