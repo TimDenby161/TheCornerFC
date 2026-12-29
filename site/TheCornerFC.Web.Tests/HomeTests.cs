@@ -4,85 +4,112 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Tests;
 
-// Home's Stats slide (web/src/lib/server/home.ts homeStats): its figures from the last year's stats,
-// worked out as JavaScript works them, a missing figure counting as nothing
+// Home (owner's design, 2026-12-29): the team on the pitch, the line-up record, the match to call,
+// the captain asked for by the browser, and where the bare address goes
 public class HomeTests
 {
-    static StatsDoc Read(string json) => JsonSerializer.Deserialize<StatsDoc>(json, Database.Json)!;
-
-    [Fact]
-    public void The_stats_slide_gives_the_last_years_strongest_figures()
-    {
-        var s = Home.StatsOf(Read("""
-            {"ranges":{"365d":{
-              "all":{"n":1234,"live":1000,"rated":1200,"correct":0.524,"exact":0.105,"home_rate":0.441,"goal_error":0.873,
-                "calibration":[[0,null,null],[50,0.15,0.12],[40,0.72,0.75],[10,0.85,null]]},
-              "39":{"n":300,"live":300,"rated":300},"140":{"n":200,"live":200,"rated":200}}}}
-            """))!;
-        Assert.Equal("1,234", s.Matches);
-        Assert.Equal([
-            ("60%", "", "of the results the model gave 70% or more came in"),   // (40 × 0.75 + 10 × 0) ÷ 50
-            ("52%", "", "right result, against 44% by picking the home team every time"),
-            ("1 in 10", "", "exact scores right"),
-            ("0.87", "", "goals off per team, on average"),
-            ("11.2", " pts", "between the chance it gave and how often it happened"), // (50 × 0.03 + 40 × 0.03 + 10 × 0.85) ÷ 100 points
-            ("2", "", "competitions marked"),
-        ], s.Nums);
-        Assert.Equal("1,000 recorded before kickoff, the rest reconstructed from pre-match data.", s.Note);
-    }
-
-    [Fact]
-    public void A_year_with_no_matches_has_no_stats_slide_and_missing_figures_are_left_out()
-    {
-        Assert.Null(Home.StatsOf(null));
-        Assert.Null(Home.StatsOf(Read("""{"ranges":{"365d":{"all":{"n":0,"live":0,"rated":0}}}}""")));
-        var s = Home.StatsOf(Read("""{"ranges":{"365d":{"all":{"n":5,"live":5,"rated":5,"correct":0.6}}}}"""))!;
-        Assert.Equal([("60%", "", "right result, against 0% by picking the home team every time")], s.Nums);
-        Assert.Equal("", s.Note);
-    }
-
-    // Home's sample for subscribers: what was shown before kick-off for a match now played
+    static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-29T18:00:00Z");
     static readonly SiteDoc Site = JsonSerializer.Deserialize<SiteDoc>("""
-        {"match_fields":["id","kickoff","league","home","away","status","hg","ag","p_home","p_draw","p_away","home_xg","away_xg","likely"],
-         "generated_at":"2026-11-14T06:00:00+00:00","competitions":{},"teams":{"1":"Alpha","2":"Beta","3":"Gamma"}}
+        {"match_fields":["id","kickoff","league","home","away","status","hg","ag","p_home","p_draw","p_away"],
+         "generated_at":"","competitions":{},"teams":{"1":"Everton","2":"Manchester City","3":"Leeds"}}
         """, Database.Json)!;
-    static List<Data.Match> Rows(string matches, string reasons = "{}") =>
-        ClubData.MatchRows(Site, JsonSerializer.Deserialize<MatchesAnswer>($$"""{"matches":{{matches}},"reasons":{{reasons}},"paywall":true}""", Database.Json)!);
+    static List<Match> Rows(string matches) => ClubData.MatchRows(Site, JsonSerializer.Deserialize<MatchesAnswer>($$"""{"matches":{{matches}},"reasons":{},"paywall":true}""", Database.Json)!);
+    static readonly string[] Roles = ["GK", "LB", "CB", "CB", "RB", "DM", "CM", "LW", "AM", "RW", "ST"];
+    static List<Lineups.XiRow> Eleven(double rank) => Roles.Select((r, i) => new Lineups.XiRow(i + 1, $"First{i} Last{i}", r, rank)).ToList();
 
     [Fact]
-    public void The_subscribers_sample_is_the_latest_played_match_with_a_projected_score_and_reasons_whatever_the_result()
+    public void The_stronger_side_of_the_free_match_stands_on_the_pitch_all_eleven_of_it()
     {
-        // Alpha's list: an older win the model called, then a newer defeat it didn't; Gamma's has the
-        // same newer match and one still to come
-        var alpha = Rows("""
-            [[10,"2026-11-01T15:00:00+00:00",39,1,2,"FT",3,0,0.7,0.2,0.1,2.44,0.61,"2-0"],
-             [11,"2026-11-08T15:00:00+00:00",39,1,3,"FT",0,2,0.62,0.22,0.16,2.06,0.94,"2-1"]]
-            """, """{"10":[["strength",1.2],["home_advantage",0.3]],"11":[["strength",0.8],["home_advantage",0.3],["absences",-0.2],["tendencies",0.1]]}""");
-        var gamma = Rows("""
-            [[11,"2026-11-08T15:00:00+00:00",39,1,3,"FT",0,2,0.62,0.22,0.16,2.06,0.94,"2-1"],
-             [12,"2026-11-22T15:00:00+00:00",39,3,2,"NS",null,null,0.5,0.25,0.25,null,null,null]]
-            """, """{"11":[["strength",0.8],["home_advantage",0.3],["absences",-0.2],["tendencies",0.1]]}""");
-        var s = Home.SampleOf(Site, new([alpha, gamma], true))!;
-        Assert.Equal((11, "Alpha", "Gamma", "0–2"), (s.Id, s.HomeName, s.AwayName, s.Score));
-        Assert.Equal((62, 22, 16), (s.H, s.D, s.A));
-        Assert.Equal(("2.1–0.9", "2–1"), (s.Goals, s.Likely));      // (each score with the same dash)
-        // the first three reasons, as a match card words them
-        Assert.Equal([new Cards.Reason("Alpha rated the stronger side", "0.8 goals"), new Cards.Reason("Home advantage for Alpha", "0.3 goals"),
-            new Cards.Reason("More of Alpha's regulars listed as missing", "0.2 goals")], s.Reasons);
+        PredictedLineups.MatchXi M(string at) => new(9, at, new(1, "Everton", Eleven(70)), new(2, "Manchester City", Eleven(90.4)), false);
+        var t = FrontPage.Of(M("2026-12-29T20:15:00Z"), Now, "Europe/London")!;
+        Assert.Equal(2, t.Id);
+        Assert.Equal("Man City’s team tonight, as we predict it. They haven’t announced it yet.", t.Say);
+        Assert.Equal(11, t.Players.Count);
+        Assert.All(t.Players, p => { Assert.Equal("90", p.Ability); Assert.InRange(p.X, -40, 40); Assert.InRange(p.Z, 14, 99); });
+        Assert.Equal(11, t.Players.Select(p => (p.X, p.Z)).Distinct().Count());
+        // team sheets come out about 75 minutes before: from then the page doesn't say they haven't
+        Assert.Equal("Man City’s team tonight, as we predict it.", FrontPage.Of(M("2026-12-29T19:10:00Z"), Now, "Europe/London")!.Say);
+        Assert.StartsWith("Man City’s team on Saturday,", FrontPage.Of(M("2027-01-02T15:00:00Z"), Now, "Europe/London")!.Say);
+        Assert.Null(FrontPage.Of(M("2026-12-29T20:15:00Z") with { Home = new(1, "Everton", null) }, Now, "Europe/London"));
     }
 
     [Fact]
-    public void A_match_without_reasons_or_a_projected_score_isnt_the_sample_and_none_leaves_it_out()
+    public void Every_shape_has_a_place_for_each_man_the_page_has_a_class_for()
     {
-        // the newest has one reason only, the one before it no projected goals: the third is the sample
-        var list = Rows("""
-            [[20,"2026-10-18T15:00:00+00:00",39,1,2,"FT",1,1,0.5,0.3,0.2,1.5,1.1,"1-1"],
-             [21,"2026-10-25T15:00:00+00:00",39,2,1,"FT",2,1,0.4,0.3,0.3,null,null,null],
-             [22,"2026-11-01T15:00:00+00:00",39,1,3,"FT",4,0,0.6,0.2,0.2,2.0,1.0,"2-1"],
-             [23,"2026-11-08T15:00:00+00:00",39,3,1,"PST",null,null,0.3,0.3,0.4,1.0,1.4,"1-1"]]
-            """, """{"20":[["strength",0.4],["home_advantage",0.3]],"21":[["strength",0.4],["home_advantage",0.3]],"22":[["strength",1.0]]}""");
-        Assert.Equal(20, Home.SampleOf(Site, new([list], true))!.Id);
-        Assert.Null(Home.SampleOf(Site, new([list.Where(m => m.Id != 20).ToList()], true)));
-        Assert.Null(Home.SampleOf(Site, new([], false)));
+        int[][] shapes = [[1, 4, 3, 3], [1, 4, 2, 3, 1], [1, 3, 4, 2, 1], [1, 5, 3, 2], [1, 3, 5, 2], [1, 4, 4, 2], [1, 4, 1, 2, 2, 1], [1, 5, 5]];
+        foreach (var shape in shapes)
+        {
+            var at = FrontPage.Places(shape);
+            Assert.Equal(shape, at.Select(l => l.Count));
+            Assert.All(at.SelectMany(l => l), p => { Assert.InRange(p.X, -40, 40); Assert.InRange(p.Z, 14, 99); });
+            Assert.All(at, l => Assert.Equal(l.Select(p => p.X).Order(), l.Select(p => p.X)));
+        }
+    }
+
+    [Fact]
+    public void The_last_marked_line_up_is_the_latest_whatever_its_score()
+    {
+        string[] fields = ["fixture", "kickoff", "league", "team", "opponent", "home", "correct", "missed"];
+        JsonElement[] Row(string at, int league, int team, int home, int right, int[] missed) =>
+            JsonSerializer.SerializeToElement(new object[] { 1, at, league, team, 9, home, right, missed }).EnumerateArray().ToArray();
+        var d = new LiveDoc(fields, [Row("2026-12-27T15:00:00Z", 39, 2, 1, 11, []), Row("2026-12-28T15:00:00Z", 39, 3, 0, 11, []),
+            Row("2026-12-28T15:00:00Z", 39, 1, 1, 7, [5]), Row("2026-12-28T20:00:00Z", 140, 2, 1, 10, [])], Players: new() { ["5"] = "Tyrick Mitchell" });
+        var m = FrontPage.Latest(d, Site, Now)!;
+        Assert.Equal(("Everton", 7), (m.Club, m.Correct));
+        Assert.Equal(["Mitchell"], m.Missed);
+        Assert.Null(FrontPage.Latest(new LiveDoc(fields, []), Site, Now));
+    }
+
+    [Fact]
+    public void The_match_to_call_is_the_free_one_else_the_next_with_the_models_chances()
+    {
+        var round = Rows("""
+            [[1,"2026-12-29T15:00:00+00:00",39,1,3,"FT",1,0,0.5,0.25,0.25],
+             [2,"2026-12-29T19:30:00+00:00",39,3,1,"NS",null,null,null,null,null],
+             [3,"2026-12-29T20:00:00+00:00",39,3,1,"NS",null,null,0.3,0.4,0.3],
+             [4,"2026-12-29T20:15:00+00:00",39,1,2,"NS",null,null,0.17,0.22,0.61]]
+            """);
+        var free = FrontPage.ToCall(round, 4, Site, Now)!;
+        Assert.Equal((4, ("away", 61)), (free.Id, free.Model));
+        var next = FrontPage.ToCall(round, null, Site, Now)!;
+        Assert.Equal((3, ("draw", 40)), (next.Id, next.Model));
+        Assert.Null(FrontPage.ToCall(round.Take(2), null, Site, Now));
+    }
+
+    [Fact]
+    public void Two_shirts_that_look_alike_are_told_apart()
+    {
+        var (a, l, e) = (Shirts.For("Arsenal", null), Shirts.For("Somewhere", ["e41e2c", "ffffff"]), Shirts.For("Somewhere", ["0237ab", "ffffff"]));
+        Assert.Equal("ffffff", Shirts.Apart(a, l).Fill);
+        Assert.Equal("0237ab", Shirts.Apart(a, e).Fill);
+        Assert.Equal("e10000", a.Fill);             // the checked home colours win over the feed's
+        Assert.DoesNotContain("style=", Shirts.BigText(a));
+    }
+
+    [Fact]
+    public async Task Home_draws_without_any_data_and_never_writes_a_fantasy_figure()
+    {
+        using var site = new SiteFactory("production", r => StubHandler.Json(r.RequestUri!.Query.Contains("p_key=site&")
+            ? """{"generated_at":"","competitions":{},"teams":{}}""" : "null"));
+        var r = await site.CreateClient(new() { AllowAutoRedirect = false, BaseAddress = new("https://thecornerfc.com") }).GetAsync("/");
+        var html = await r.Content.ReadAsStringAsync();
+        Assert.Equal(System.Net.HttpStatusCode.OK, r.StatusCode);
+        Assert.Contains("hm-pitch", html);
+        Assert.Contains("data-home-close", html);
+        Assert.DoesNotContain("hm-man ", html);
+        Assert.DoesNotContain("style=\"", html);
+        Assert.Matches("data-captain hidden></a>", html);
+    }
+
+    [Fact]
+    public void The_captain_is_the_most_expected_points_in_the_next_round()
+    {
+        using var doc = JsonDocument.Parse("""
+            {"gameweeks":[{"id":19,"first_kickoff":"2026-12-30T19:30:00Z"}],"fields":["name","team","position"],"cell_fields":["gw","opponent","home","xp","p_start"],
+             "teams":{"1":["Everton","EVE"],"2":["Manchester City","MCI"]},"players":[["Barry","1","F"],["Haaland","2","F"]],
+             "cells":[[[0,"2",true,4.1,0.9]],[[0,"1",false,6.25,0.9],[1,"1",true,9,0.9]]]}
+            """);
+        var a = JsonSerializer.SerializeToElement(FantasyPointsCache.Captain(doc.RootElement, null));
+        Assert.Equal(("Haaland", "6.3", false, "Everton"), (a.GetProperty("name").GetString(), a.GetProperty("points").GetString(), a.GetProperty("home").GetBoolean(), a.GetProperty("opponent").GetString()));
     }
 }

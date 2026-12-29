@@ -13,6 +13,9 @@ The site is the ASP.NET Core app in `site/` (C#, .NET 10, with React for the int
 
 ## What the pages show
 
+- **Home** (`/`, `Site/FrontPage.cs`, `Assets/home.css`): for someone new. The round's free match's stronger side standing on the pitch as predicted (between free matches, the last line-up marked), the week's line-up record (left out under 8 of 11), a match to call against the model (the pick starts a score in Beat the Model), the fantasy captain (asked for by the browser at `/fantasy/captain`, never in the page) and the membership. Its × opens Matches, and from then on, or once signed in, the bare address opens Matches on that device; the site's name in the menu still opens Home.
+- **Club shirts** are drawn by `Site/Shirts.cs`: the checked home colours in `Text/club-kits.txt` first, then the feed's.
+
 The main lists:
 - **Matches** (`/matches`): projected scores, win/draw/loss chances and results. Filter by competition and day.
 - **Clubs** (`/clubs`) and **Players** (`/players`), the old site's Rankings: club rankings with rating, form and trend, sorted by rating (reliability is kept in the database and isn't exported), and the player ranks. A club's or player's name opens its page.

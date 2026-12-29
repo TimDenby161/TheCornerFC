@@ -99,53 +99,27 @@ await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textCont
 check('Career chart drawn to its box', (await run(`document.querySelector('#pl-chart svg')?.getAttribute('viewBox')`)) !== '0 0 640 180' && (await run(`document.querySelectorAll('#pl-chart .season-dot').length`)) >= 2, await run(`document.querySelector('#pl-chart svg')?.getAttribute('viewBox')`));
 // Home, the text pages, and links shared from the old site
 await open('/');
-await until(`document.querySelectorAll('.home-turn-list button').length >= 6`);
-check('Home: a slide for each part of the site, the strongest clubs on the first', (await run(`document.querySelectorAll('.home-slide').length`)) >= 6 && (await run(`document.querySelectorAll('.home-slide .home-top')[0]?.children.length`)) === 7, `${await run(`document.querySelectorAll('.home-slide').length`)} slides`);
-// the players on the Line-ups slide's pitch: no box (with its tick or cross, up to 6px outside a corner) over another, none off the pitch
-await until(`document.querySelectorAll('.home-sample .pp-spot').length >= 11`);
-const crowded = await run(`(() => { const pitch = document.querySelector('.home-sample .pitch'); if (!pitch) return 'no pitch'; const f = pitch.getBoundingClientRect();
-	const b = [...pitch.querySelectorAll('.pp-spot')].map((s) => { const r = s.getBoundingClientRect(); return { n: s.querySelector('.pp-name').textContent, l: r.left, r: r.right + 6, t: r.top - 6, b: r.bottom + 6 }; });
-	const bad = b.filter((x) => x.l < f.left || x.r > f.right + 6).map((x) => x.n + ' off the pitch');
-	for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) if (Math.min(b[i].r, b[j].r) - Math.max(b[i].l, b[j].l) > 0.5 && Math.min(b[i].b, b[j].b) - Math.max(b[i].t, b[j].t) > 0.5) bad.push(b[i].n + ' over ' + b[j].n);
-	return bad.join(', '); })()`);
-check('Home: no player on the Line-ups pitch overlaps another', crowded === '', crowded);
-await run(`[...document.querySelectorAll('.home-turn-list button')].find((b) => b.textContent === 'Stats')?.click()`); await sleep(900);
-check('picking a slide brings it up, and only it can be reached', (await run(`document.querySelector('.home-turn-list button[aria-current]')?.textContent`)) === 'Stats' && (await run(`[...document.querySelectorAll('.home-slide')].filter((s) => !s.inert).length`)) === 1);
-// at a phone's or a tablet's width each slide is as tall as itself: no empty grass over or under the one that's up, and its rules stand over it
-await send('Emulation.setDeviceMetricsOverride', { width: 402, height: 874, deviceScaleFactor: 2, mobile: true });
-const fits = `(() => { const box = document.querySelector('.home-slides'), up = [...box.children].find((s) => !s.inert); return Math.abs(box.getBoundingClientRect().bottom - 4 - up.getBoundingClientRect().bottom) < 2 && document.querySelector('.home-turn').getBoundingClientRect().bottom <= up.getBoundingClientRect().top; })()`;
-const fitStats = await until(fits, 3000);
-await run(`[...document.querySelectorAll('.home-turn-list button')].find((b) => b.textContent === 'Players')?.click()`);
-await until(`document.querySelector('.home-turn-list button[aria-current]')?.textContent === 'Players'`);
-check('Home on a phone: the hero is as tall as the slide that\'s up, under its rules', fitStats && (await until(fits, 3000)));
-// ... and the way into a free account (Play free) stands under the slides whichever is up (here Players), not only on the first
-const joinUnder = await run(`(() => { const j = document.querySelector('.home-join'), box = document.querySelector('.home-slides'); if (!j) return 'no button'; document.querySelector('.home-hero').scrollIntoView(); /* the fantasy lead (2026-12-13) stands above the hero */ const r = j.getBoundingClientRect(); return { shown: getComputedStyle(j).display !== 'none' && r.height > 40, under: r.top >= box.getBoundingClientRect().bottom - 5, onSlide: [...document.querySelectorAll('.home-slide .home-actions .home-ghost')].filter((a) => getComputedStyle(a).display !== 'none').length }; })()`);
-check('Home on a phone: "Play free" under the slides, on every one, and no strip above the hero', joinUnder.shown && joinUnder.under && joinUnder.onSlide === 0 && (await run(`document.querySelector('.home-join')?.textContent`)) === 'Play free' && (await run(`document.querySelector('.home-join')?.getAttribute('href')`)) === '/beat-the-model', JSON.stringify(joinUnder));
-// ... and it doesn't move as the slides turn: on a phone each is as tall as the tallest
-const joinTop = `Math.round(document.querySelector('.home-join').getBoundingClientRect().top - document.querySelector('.home-hero').getBoundingClientRect().top)`;
-const joinAt = [await run(joinTop)];
-for (const name of ['Matches', 'Clubs']) {
-	await run(`[...document.querySelectorAll('.home-turn-list button')].find((b) => b.textContent === '${name}')?.click()`);
-	await until(`document.querySelector('.home-turn-list button[aria-current]')?.textContent === '${name}'`);
-	await sleep(700); joinAt.push(await run(joinTop));
+// the team on the pitch (a free match to come, or the last one marked): eleven, no name over another, none off the side, at a phone's and a computer's width
+const manned = `(() => { const b = [...document.querySelectorAll('.hm-man b')].map((e) => [e.textContent, e.getBoundingClientRect()]); const bad = b.length && b.length !== 11 ? [b.length + ' men'] : [];
+	b.forEach(([n, r], i) => { if (r.left < 0 || r.right > innerWidth) bad.push(n + ' off the side'); b.slice(i + 1).forEach(([m, q]) => { if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) bad.push(n + ' over ' + m); }); });
+	const main = document.querySelector('main'); if (main.scrollWidth > main.clientWidth + 1) bad.push('scrolls sideways'); return bad.join(', '); })()`;
+await until(`!!document.querySelector('.hm-pitch')`); await sleep(1600);
+check('Home on a computer: the team on the pitch, no name over another', (await run(manned)) === '', await run(manned));
+await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true }); await sleep(400);
+check('Home on a small phone: the same', (await run(manned)) === '', await run(manned));
+check('... with the way in always in reach', await run(`(() => { const r = document.querySelector('.hm-go .hm-cta').getBoundingClientRect(); return r.top > 0 && r.bottom <= innerHeight; })()`));
+if (await run(`!!document.querySelector('.hm-call')`)) {
+	await run(`document.querySelector('.hm-call input:not(.same)').click()`);
+	check('Home: a call against the model shows what the model says', await run(`getComputedStyle(document.querySelector('.hm-answer .no')).display !== 'none' && getComputedStyle(document.querySelector('.hm-answer .ask')).display === 'none'`));
 }
-check('Home on a phone: the button stays where it is from slide to slide', joinAt.every((y) => Math.abs(y - joinAt[0]) <= 1), joinAt.join(', '));
-await send('Emulation.setDeviceMetricsOverride', { width: 820, height: 1180, deviceScaleFactor: 2, mobile: true });
-check('Home on a tablet: the same', await until(fits, 3000));
 await send('Emulation.clearDeviceMetricsOverride');
-// under the hero, the subscription: a played match as subscribers saw it, what it adds, and the
-// way to the Subscribe box (the prices only where the checkout is on)
-const offer = await run(`(() => { const s = document.querySelector('.home-sub:not(.home-lead)'); if (!s) return null; const nums = [...s.querySelectorAll('.home-sub-nums dt')].map((d) => d.textContent);
-	return { nums, reasons: s.querySelectorAll('.home-sub-sample .why-list li').length, match: s.querySelector('.home-sub-sample .home-board-more')?.getAttribute('href') || '', adds: s.querySelectorAll('.home-sub-list li').length,
-		wide: s.scrollWidth <= s.clientWidth + 1, go: s.querySelector('.home-go')?.getAttribute('href') }; })()`);
-check('Home: the subscription under the hero, with a played match as subscribers saw it', !!offer && offer.adds === 7 && offer.go === '/account?view=subscribe' && offer.wide
-	&& (!offer.match || (offer.nums.length >= 2 && offer.nums.every((n) => /^\d+(\.\d)?–\d+(\.\d)?$/.test(n)) && offer.reasons >= 2 && /^\/match\/\d+$/.test(offer.match))), JSON.stringify(offer));
-await run(`document.querySelector('.home-sub:not(.home-lead) .home-go')?.click()`);
-check('... and its button opens the Subscribe box, with what a subscription adds', (await until(`document.querySelector('#account-title')?.textContent === 'Subscribe'`, 3000)) && (await run(`document.querySelectorAll('#account-body .sub-list li').length`)) === 7);
-if (await run(`!/coming soon/.test(document.querySelector('#account-body')?.textContent || '')`))
-	check('the Subscribe box: both plans, the year first with what it saves, and nothing to press before there is an account', (await run(`[...document.querySelectorAll('#account-body .account-plans .sub-plan')].map((p) => p.tagName + ':' + p.querySelector('.sub-plan-name').textContent.replace(/£[0-9]+/, '£')).join()`)) === 'DIV:YearlySave £,DIV:Monthly' && (await run(`document.querySelectorAll('.home-sub-price b').length`)) === 2);
-await run(`document.querySelector('#account-modal .modal-close')?.click()`); await until(`!document.querySelector('#account-modal')`, 2000);
-await run(`document.querySelector('.home-close .home-ghost')?.click()`); await until(`location.pathname === '/methodology' && !!document.querySelector('.stat-v')`);
+await run(`document.querySelector('.hm-top [data-home-close]').click()`); await until(`location.pathname === '/matches'`);
+check('Home: its × goes to the matches', (await run('location.pathname')) === '/matches');
+await open('/');
+check('... and the bare address opens there from then on', await until(`location.pathname === '/matches'`));
+await run(`localStorage.removeItem('fc.homeClosed')`);
+await open('/');
+await run(`document.querySelector('.site-links a[href="/methodology"]')?.click()`); await until(`location.pathname === '/methodology' && !!document.querySelector('.stat-v')`);
 check('How the models work: the text page with its live figures, and no menu', (await run('location.pathname')) === '/methodology' && (await run(`document.querySelectorAll('.stat-v').length`)) >= 4 && !(await run(`!!document.querySelector('nav.tabs')`)), `${await run(`document.querySelectorAll('.stat-v').length`)} figures`);
 await run(`document.querySelector('.back a')?.click()`); await until(`location.pathname === '/' && !!document.querySelector('nav.tabs')`);
 check('its way back loads the site afresh, in the site\'s own look', (await run('location.pathname')) === '/' && (await run(`getComputedStyle(document.querySelector('nav.tabs')).display`)) === 'flex');
@@ -524,10 +498,6 @@ check('/who-starts: sent on to Predicted line-ups', await until(`location.pathna
 await open('/predicted-lineups');
 await run(`document.querySelector('.plx-offer a.mt-btn')?.click()`);
 check('... and its button opens the Subscribe view', await until(`document.querySelector('#account-title')?.textContent === 'Subscribe' || location.search.includes('view=subscribe')`, 4000));
-// ... and the invitations to them on Home, Players, Matches and a Premier League card to come (T-105)
-await open('/');
-check('Home: the Play free band names all three, each linking to its page', await until(`!!document.querySelector('.home-play a[href="/transfer-planner"]') && !!document.querySelector('.home-play a[href="/beat-the-model"]') && !!document.querySelector('.home-play a[href="/fantasy-points"]')`));
-check('Home: the fantasy lead comes before the hero, with Predicted line-ups', await until(`(() => { const b = document.querySelector('.home-lead'), h = document.querySelector('.home-hero'); return !!b && !!h && !!(b.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && !!b.querySelector('a.home-go[href="/predicted-lineups"]'); })()`));
 // Players opens on its list: the choices that stood over it are in Filters (owner 2026-12-23)
 await open('/players');
 check('Players: nothing over the list but the menu, the search and the shortlist', await until(`!document.querySelector('.play-banner') && !!document.querySelector('.scout-find #shortlist:not([hidden])') && !!document.querySelector('#more-panel #scout-picks a')`));

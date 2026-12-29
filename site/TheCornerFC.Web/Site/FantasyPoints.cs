@@ -73,8 +73,32 @@ public sealed class FantasyPointsCache
         catch (JsonException) { return false; }
     }
 
+    // Home's captain: the player with the most expected points in the next round, asked for by the
+    // browser once Home is up (fantasy figures are never written into a page), with his club's shirt
+    public static object? Captain(JsonElement doc, KitsDoc? kits) =>
+        WhoStarts.Read(doc).Rows.FirstOrDefault(r => r.Points is > 0) is not { } top ? null : new
+        {
+            ok = true, name = top.Name, points = Js.ToFixed(top.Points!.Value, 1), home = top.Home, opponent = FrontPage.Brief(top.Opponent),
+            shirt = Shirts.BigText(Shirts.For(top.Team, top.TeamId is { } id ? kits?.Kit(id) : null)),
+        };
+
     public static void Map(WebApplication app)
     {
+        app.MapGet("/fantasy/captain", async (HttpContext c, Database db, FantasyPointsCache cache) =>
+        {
+            var (stamp, no) = await FantasyDoor.Open(c, db);
+            if (no is not null) return no;
+            try
+            {
+                var copy = await cache.For(stamp, () => db.SiteAskText("fantasy_points_doc", new { }, Visitor.Of(c).Token));
+                using var doc = JsonDocument.Parse(copy.Plain);
+                return Results.Json((doc.RootElement.TryGetProperty("doc", out var d) ? Captain(d, await db.KeptDocOrNull<KitsDoc>("kits")) : null) ?? new { ok = false }, Database.Json);
+            }
+            catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
+            {
+                return Results.Json(new { ok = false }, Database.Json);
+            }
+        });
         app.MapGet("/fantasy/points", async (HttpContext c, Database db, FantasyPointsCache cache) =>
         {
             var (stamp, no) = await FantasyDoor.Open(c, db);

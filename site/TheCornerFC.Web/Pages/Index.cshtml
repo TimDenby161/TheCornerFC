@@ -1,265 +1,119 @@
 @page
 @model IndexModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = "The Corner FC";
-    ViewData["Description"] = "Club strength ratings, projected scores and model win/draw/loss chances.";
-    var intro = TabInfo.All;
-    // The hero turns through a slide for each part of the site (home.js). A slide whose sample of the
-    // real thing couldn't be had is left out; the line-up slide joins once it arrives.
-    var slides = new List<(string Key, string Name)> { ("clubs", "Clubs") };
-    if (Model.Players is not null) slides.Add(("players", "Players"));
-    if (Model.Calls is not null) slides.Add(("matches", "Matches"));
-    if (Model.Stats is not null) slides.Add(("stats", "Stats"));
-    if (Model.Leagues.Count > 0) slides.Add(("leagues", "Leagues"));
-    if (Model.Nations is not null) slides.Add(("nations", "Nations"));
+    ViewData["Description"] = "Predicted line-ups, scores and fantasy points for every Premier League match, before kick-off.";
+    ViewData["BodyClass"] = "front";
     var visitor = Visitor.Of(HttpContext);
+    var trial = $"Get {TheCornerFC.Web.Site.Payments.TrialDays} days free";
+    Shirt ShirtOf(int id, string name) => Shirts.For(name, Model.Kits.Kit(id));
+}
+@section Head {
+    <link rel="stylesheet" href="/home.css" asp-append-version="true" />
+    <script src="/home-first.js" asp-append-version="true"></script>
 }
 @functions {
-    // a price with its figure large: "£4.99 a month" is the figure and the rest
+    void Cross()
+    {
+        <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M2 2L14 14M14 2L2 14" /></svg>
+    }
+    // the one button of the page: the free week, for anyone who hasn't subscribed
+    void Cta()
+    {
+        if (Model.Subscriber) { <a class="hm-cta" href="/matches">See the matches</a> }
+        else if (!Model.Pay) { <a class="hm-cta" href="@(Model.SignedIn ? "/matches" : "/account?view=signup")">@(Model.SignedIn ? "See the matches" : "Join free")</a> }
+        else { <a class="hm-cta" href="@Model.Join">Get @TheCornerFC.Web.Site.Payments.TrialDays days free<small>No card needed</small></a> }
+    }
+    // "£4.99 a month": the figure large, the rest under it
     void Price(string words)
     {
         var cut = words.IndexOf(' ');
-        <b>@(cut < 0 ? words : words[..cut])</b>@(cut < 0 ? "" : words[cut..])
-    }
-    void Slide(string key, string name, string first, string second, string lede, string go, string href, string head, string note, Func<object?, Microsoft.AspNetCore.Mvc.Razor.HelperResult> sample)
-    {
-        <div class="home-slide" role="group" aria-roledescription="slide" aria-label="@name" data-slide="@key" inert>
-            <div class="home-copy"><h2 class="home-title"><span>@first</span> <em>@second</em></h2><p class="home-lede">@lede</p>
-                <div class="home-actions"><a class="mt-btn home-go" href="@href">@go</a></div></div>
-            <div class="home-board"><p class="home-board-head"><span class="home-dot" aria-hidden="true"></span>@head<span class="home-board-key">@note</span></p>
-                <div class="home-sample">@sample(null)</div></div>
-        </div>
+        <div><b class="hm-big">@words[..cut]</b>@words[(cut + 1)..]</div>
     }
 }
 <section class="panel" data-tab="home" data-active="true">
-    @* The first screen says what the site does, in five seconds (owner, 2026-12-23): the four questions
-       it answers, each with a true figure and a way in. Fantasy figures are never written here (they
-       stay out of server-drawn pages): that line is words only. *@
-    <section class="home-lead" aria-labelledby="home-lead-title">
-        <div class="home-lead-say">
-            <h1 class="home-lead-title" id="home-lead-title">Football, <em>predicted.</em></h1>
-            <div class="home-actions">
-                <a class="mt-btn home-go" href="/predicted-lineups">See who starts</a>
-                @if (Model.Offer && Model.Pay){<a class="home-ghost" href="/account?view=subscribe">@AccountModel.TrialButton</a>}
-            </div>
-        </div>
-        <ul class="home-asks">
-            <li><a href="/predicted-lineups"><span class="home-ask">Who starts</span>
-                @if (Model.Record is { } rec){<span class="home-answer"><b>@rec.Average of 11</b> starters named right in the last @rec.Days days</span>}
-                else{<span class="home-answer"><b>Every eleven</b> before the team sheet</span>}</a></li>
-            @if (Model.Calls?.List is [{ } call, ..])
-            {
-                var home = call.H >= call.A;
-                <li><a href="/matches?d=@Model.Calls.Day"><span class="home-ask">Who wins</span>
-                    <span class="home-answer"><b>@(home ? call.H : call.A)%</b> @(home ? call.HomeName : call.AwayName) to beat @(home ? call.AwayName : call.HomeName)</span></a></li>
-            }
-            else
-            {
-                <li><a href="/matches"><span class="home-ask">Who wins</span><span class="home-answer"><b>Every match</b> win, draw and loss chances</span></a></li>
-            }
-            <li><a href="/transfer-planner"><span class="home-ask">Who to buy</span><span class="home-answer"><b>Fantasy picks</b> points for every player, all season</span></a></li>
-            <li><a href="/clubs"><span class="home-ask">Who's best</span><span class="home-answer"><b>@Js.Num(Model.ClubCount) clubs</b> and their players, on one scale</span></a></li>
-        </ul>
-    </section>
-    @* What a free account gives (T-105): the Transfer planner (free for signed-in accounts, owner
-       2026-12-13; on the front page, owner 2026-12-20), Beat the Model and Fantasy points. Each links
-       to its own page, which has the way in, so a visitor who signs up there lands where they can play. *@
-    <section class="home-play" aria-labelledby="home-play-title">
-        <div class="home-play-head">
-            <p class="home-sub-eye">Free to use</p>
-            <h2 class="home-play-title" id="home-play-title">Play along, <em>free.</em></h2>
-        </div>
-        <div class="home-play-items">
-            <a class="home-play-item" href="/transfer-planner">
-                <span class="home-play-name">Transfer planner</span>
-                <span class="home-play-text">Type your fantasy team ID: who to sell, who to buy and when, to the end of the season.</span>
-                <span class="mt-btn home-go">Plan your transfers</span>
-            </a>
-            <a class="home-play-item" href="/beat-the-model">
-                <span class="home-play-name">Beat the Model</span>
-                <span class="home-play-text">Call every Premier League score. 3 points for the exact score, 1 for the result. Can you do better than our model?</span>
-                <span class="mt-btn home-go">@(Model.SignedIn ? "Make your picks" : "Play free")</span>
-            </a>
-            <a class="home-play-item" href="/fantasy-points">
-                <span class="home-play-name">Fantasy points</span>
-                <span class="home-play-text">Every Premier League player's expected points for every round left. Find your captain and the best value.</span>
-                <span class="mt-btn home-go">See the points</span>
-            </a>
-        </div>
-    </section>
-    <div class="home-hero" role="region" aria-roledescription="carousel" aria-label="What's on the site">
-        <!-- the corner of a pitch: the touchline and goal line, the corner arc and the flag (the site's mark) -->
-        <svg class="home-pitch" viewBox="0 0 420 300" aria-hidden="true" focusable="false">
-            <g fill="none" stroke="currentColor" stroke-width="2"><path d="M-4000 110H372V4000" /><path d="M328 110a44 44 0 0 0 44 44" /></g>
-            <path d="M372 110V22" fill="none" stroke="#c9c8c2" stroke-width="3" stroke-linecap="round" />
-            <g class="home-flag"><path d="M371 24H326V56z" fill="#ffffff" /><path d="M371 24V56H326z" fill="#0b110e" /></g>
-        </svg>
-        <div class="home-slides">
-            <div class="home-slide" role="group" aria-roledescription="slide" aria-label="Clubs" data-slide="clubs">
-                <div class="home-copy">
-                    <h2 class="home-title"><span data-count-to="@Model.ClubCount">@Js.Num(Model.ClubCount)</span> clubs. <em>One&nbsp;scale.</em></h2>
-                    <p class="home-lede">One strength rating for every club, from the Premier League to the lower divisions, with ranks for players and national teams and the model's chances for the matches they play.</p>
-                    <div class="home-actions">
-                        <a class="mt-btn home-go" href="/clubs">See the ratings</a>
-                        @if (!Model.SignedIn){<a class="home-ghost" href="/account?view=subscribe">What subscribers get</a>}
-                    </div>
-                </div>
-                <div class="home-board">
-                    <p class="home-board-head"><span class="home-dot" aria-hidden="true"></span>Strongest clubs now<span class="home-board-key">Rating · last 6</span></p>
-                    <ol class="home-top">
-                        @foreach (var x in Model.Clubs)
-                        {
-                            <li>@Markup.Crest(x.Team, x.Name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))<span class="lg-main"><a class="team-link" href="/club/@x.Team">@x.Name</a><span class="lg-sub">@x.Comp</span></span><b>@x.Current</b><span class="home-form">@Markup.Move(x.Form)</span></li>
-                        }
-                    </ol>
-                    <a class="home-board-more" href="/clubs">All @Js.Num(Model.ClubCount) clubs</a>
-                </div>
-            </div>
-            @if (Model.Players is { } players)
-            {
-                Slide("players", "Players", "Players.", "0 to 100.", intro["players"].Intro, "See the players", "/players", "Highest-ranked players", "Position · rank", @<ol class="home-top">
-                    @foreach (var p in players)
-                    {
-                        <li>@if (p.Team is { } t && t != 0 && p.TeamName is not null){@Markup.Crest(t, p.TeamName, kit: kits.Kit(t))}else{<span class="club-logo"></span>}<span class="lg-main"><span class="home-who"><a class="team-link" href="/player/@p.Id">@p.Name</a>@if (!string.IsNullOrEmpty(p.Nat) && p.Flag is not null){<a class="pl-flag" href="@Menu.PageHref("nation", p.Nat)" title="@p.Nat" aria-label="@p.Nat national team"><img class="flag" src="https://flagcdn.com/w40/@(p.Flag).png" alt="" loading="lazy" /></a>}</span><span class="lg-sub">@(p.TeamName ?? "Club not known")@(p.League != "" ? $" · {p.League}" : "")</span></span><span class="home-pos">@p.Pos</span><span class="rel-chip rel-@ClubPage.RankTier(p.Rank)">@Js.RoundInt(p.Rank)</span></li>
-                    }
-                </ol>);
-            }
-            @if (Model.Calls is { } calls)
-            {
-                Slide("matches", "Matches", "Matches.", "Forecast.", intro["matches"].Intro, "See the matches", $"/matches?d={calls.Day}", "The model's chances", "", @<text>
-                    @foreach (var m in calls.List)
-                    {
-                        var at = DateTimeOffset.Parse(m.Kickoff);
-                        <div class="home-call"><span class="home-call-teams">@m.HomeName <i>v</i> @m.AwayName</span>
-                            <span class="home-call-when">@m.Comp · @Markup.LocalTime(at, "day", visitor), @Markup.LocalTime(at, "time", visitor)</span>
-                            <span class="home-call-bar" role="img" aria-label="@m.HomeName @(m.H)%, draw @(m.D)%, @m.AwayName @(m.A)%"><span class="prob-home sw-@m.H"></span><span class="prob-draw sw-@m.D"></span><span class="prob-away sw-@m.A"></span></span>
-                            <span class="home-call-key" aria-hidden="true"><span><b>@(m.H)%</b>@m.HomeName</span><span><b>@(m.D)%</b>Draw</span><span><b>@(m.A)%</b>@m.AwayName</span></span></div>
-                    }
-                </text>);
-            }
-            @if (Model.Stats is { } stats)
-            {
-                Slide("stats", "Stats", stats.Matches, "Matches.", "The last year's match predictions, each one marked against the real result, so you can see how often the model is right.", "See the record", "/stats", "The last 12 months", "", @<text>
-                    <dl class="home-nums">@foreach (var (n, unit, what) in stats.Nums){<div><dt>@n@if (unit != ""){<small>@unit</small>}</dt><dd>@what</dd></div>}</dl>
-                    @if (stats.Note != ""){<p class="home-nums-note">@stats.Note</p>}
-                </text>);
-            }
-            @if (Model.Leagues.Count > 0)
-            {
-                Slide("leagues", "Leagues", "Leagues.", "Compared.", intro["leagues"].Intro, "See the leagues", "/leagues", "Strongest leagues now", "Average rating",
-                    @<ol class="home-top">@foreach (var c in Model.Leagues){<li>@Markup.Crest(c.Lid, c.Name, league: true)<span class="lg-main"><a class="team-link" href="/league/@c.Lid">@c.Name</a><span class="lg-sub">@c.Sub</span></span><span class="rel-chip rel-@c.Tier">@c.Lt</span></li>}</ol>);
-            }
-            @if (Model.Nations is { } nations)
-            {
-                Slide("nations", "Nations", "Nations.", "Since 1872.", intro["nations"].Intro, "See the nations", "/nations", "Strongest national teams", "Rating",
-                    @<ol class="home-top">@foreach (var n in nations){<li><span class="home-flag-cell">@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</span><span class="lg-main"><span class="team-link">@n.Name</span><span class="lg-sub">@n.Confed</span></span><span class="rel-chip rel-@n.Tier">@n.Current</span><span class="home-form">@Markup.Move(n.Change)</span></li>}</ol>);
-            }
-        </div>
-        <!-- which slide is up, and the way to another: the rule over the one that's up fills as its ten seconds pass -->
-        <div class="home-turn" hidden="@(slides.Count > 1 ? null : "hidden")">
-            <div class="home-turn-list">
-                @for (var i = 0; i < slides.Count; i++){<button type="button" data-slide="@slides[i].Key" aria-current="@(i == 0 ? "true" : null)"><span>@slides[i].Name</span></button>}
-            </div>
-        </div>
-        <!-- on a phone or a tablet the way into a free account stands under the slides, there whichever one is up
-             (owner 2026-11-27, T-115: free users first). On a wide screen the strip above the hero says it, and
-             the subscription is on the first slide beside its button; on every screen it has its own band below -->
-        @if (!Model.SignedIn){<a class="mt-btn home-go home-join" href="/beat-the-model">Play free</a>}
-    </div>
-    @* The subscription, for anyone who doesn't have one: what it adds, shown on a match now played
-       (nothing of a match to come), what it costs and the way to it. The one boxed part of the page. *@
-    @if (Model.Offer)
-    {
-        <section class="home-sub" aria-labelledby="home-sub-title">
-            <div class="home-sub-copy">
-                <p class="home-sub-eye">For subscribers</p>
-                <h2 class="home-sub-title" id="home-sub-title">The whole prediction. <em>Before kick-off.</em></h2>
-                <p class="home-sub-lede">Everyone gets the model's chance of a win, a draw and a defeat for the week ahead. Subscribers get everything behind it, for every match: the predicted line-ups, the score and the reasons.</p>
-                @if (Model.Pay)
+    @Shirts.Defs
+    <a class="hm-skip" href="/matches" data-home-close aria-label="Skip to the matches" title="Skip to the matches"><span>@{ Cross(); }</span></a>
+    <nav class="hm-top" aria-label="Top">
+        <a class="hm-brand hm-big" href="/"><i aria-hidden="true"></i>The Corner FC</a>
+        <a href="/matches">Matches</a><a href="/predicted-lineups">Predicted line-ups</a><a class="hm-wide" href="/fantasy-points">Fantasy</a><a class="hm-wide" href="/beat-the-model">Beat the Model</a>
+        <a href="/account@(Model.SignedIn ? "" : "?view=signin")">@(Model.SignedIn ? "Profile" : "Sign in")</a>
+        @if (Model.Pay && !Model.Subscriber){<a class="hm-join" href="@Model.Join">@trial</a>}
+        <a class="hm-x" href="/matches" data-home-close aria-label="Skip to the matches" title="Skip to the matches">@{ Cross(); }</a>
+    </nav>
+
+    <section class="hm-pitch" aria-labelledby="hm-know">
+        <h2 class="hm-big" id="hm-know"><span>Know</span> <span>first.</span></h2>
+        <div class="hm-lead"><p>@(Model.Team?.Say ?? "Every Premier League team, predicted before it’s announced.")</p>@{ Cta(); }</div>
+        @if (Model.Team is { } team)
+        {
+            var shirt = ShirtOf(team.Id, team.Name);
+            <div class="hm-team" role="group" aria-label="@team.Name’s predicted team">
+                @foreach (var p in team.Players)
                 {
-                    <p class="home-sub-price">@{ Price(Model.Prices.Monthly); } <i>or</i> @{ Price(Model.Prices.Yearly); }</p>
-                    <p class="home-sub-note">The year works out at @Model.Prices.YearlyMonth, @Model.Prices.YearlySave less than paying by the month.@(Model.Prices.Note is { } note ? $" {note}" : "")</p>
-                    <p class="home-sub-note"><b>@AccountModel.Trial</b></p>
+                    <a class="hm-man hx-@(p.X < 0 ? $"m{-p.X}" : $"{p.X}") hz-@p.Z@(p.Missed ? " missed" : "")" href="/player/@p.Id">@Shirts.Big(shirt)<b>@p.Name@if (p.Ability is { } n){<text> <i>@n</i></text>}else if (p.Missed){<text> <i>missed</i></text>}</b></a>
                 }
-                <div class="home-actions">
-                    <a class="mt-btn home-go" href="/account?view=subscribe">@(Model.Pay ? AccountModel.TrialButton : "What subscribers get")</a>
-                    <a class="home-ghost" href="/predicted-lineups">This round's line-ups</a>
-                    <a class="home-ghost" href="/match/example" rel="nofollow">See an example match</a>
-                </div>
-                @if (Model.Pay){<p class="home-sub-small">@AccountModel.Promise</p>}
             </div>
-            @if (Model.Sample is { } s)
-            {
-                var at = DateTimeOffset.Parse(s.Kickoff);
-                <div class="home-sub-sample">
-                    <p class="home-board-head"><span class="home-dot" aria-hidden="true"></span>What subscribers saw before kick-off</p>
-                    <p class="home-call-teams">@s.HomeName <i>v</i> @s.AwayName</p>
-                    <p class="home-call-when">@s.Comp · @Markup.LocalTime(at, "day", visitor)</p>
-                    <p class="home-sub-tier">Free for everyone</p>
-                    <span class="home-call-bar" role="img" aria-label="@s.HomeName @(s.H)%, draw @(s.D)%, @s.AwayName @(s.A)%"><span class="prob-home sw-@s.H"></span><span class="prob-draw sw-@s.D"></span><span class="prob-away sw-@s.A"></span></span>
-                    <span class="home-call-key" aria-hidden="true"><span><b>@(s.H)%</b>@s.HomeName</span><span><b>@(s.D)%</b>Draw</span><span><b>@(s.A)%</b>@s.AwayName</span></span>
-                    <p class="home-sub-tier">Subscribers also saw</p>
-                    <dl class="home-sub-nums">
-                        <div><dt>@s.Goals</dt><dd>Projected score</dd></div>
-                        @if (s.Likely is { Length: > 0 } likely){<div><dt>@likely</dt><dd>Likeliest score</dd></div>}
-                        <div class="home-sub-final"><dt>@s.Score</dt><dd>How it finished</dd></div>
-                    </dl>
-                    <ul class="why-list">@foreach (var x in s.Reasons){<li><span>@x.Text</span><b>@x.Size</b></li>}</ul>
-                    <a class="home-board-more" href="/match/@s.Id">The whole match, line-ups too</a>
-                </div>
-            }
-            <ul class="home-sub-list">
-                @foreach (var (what, detail) in AccountModel.Benefits){<li><b>@what</b><span>@detail</span></li>}
-            </ul>
+        }
+    </section>
+
+    @if (Model.Record is { } rec && double.Parse(rec.Average, System.Globalization.CultureInfo.InvariantCulture) >= FrontPage.Worth)
+    {
+        <section class="hm-proof">
+            <div class="hm-in"><h2 class="hm-big">@rec.Average</h2>
+                <div><p class="hm-what">of 11 starters right, on average, across the Premier League @(rec.Days == PredictedLineups.RecordDays ? "this week" : $"in the last {rec.Days} days").</p>
+                    @if (Model.Marked is { } last)
+                    {
+                        <div class="hm-ticks" role="img" aria-label="@last.Correct of 11 right">@for (var i = 0; i < 11; i++){<i class="@(i < last.Correct ? null : "no")"></i>}</div>
+                        <p class="hm-last"><b>@last.Club, @DateTimeOffset.Parse(last.Kickoff).ToString("dddd", System.Globalization.CultureInfo.GetCultureInfo("en-GB")): @last.Correct of 11.</b>
+                            @if (last.Missed is [var one]){<br /><text>The one we missed was @one.</text>}
+                            else if (last.Missed.Count > 1){<br /><text>We missed @(string.Join(", ", last.Missed.Take(last.Missed.Count - 1))) and @last.Missed[^1].</text>}</p>
+                    }</div></div>
         </section>
     }
-    <!-- the four things a first visit asks, each a label, a one-line answer and the detail under it -->
-    <div class="home-brief">
-        <section class="home-brief-item">
-            <h3 class="home-brief-q">What it is</h3>
-            <p class="home-brief-a">Football ratings on one scale</p>
-            <p>Every club gets one strength number, updated after each match it plays. Around it: players ranked 0 to 100, national team ratings, and win, draw and loss chances for the matches coming up.</p>
+
+    @if (Model.Call is { } call)
+    {
+        var (home, away) = (ShirtOf(call.Home, call.HomeName), ShirtOf(call.Away, call.AwayName));
+        away = Shirts.Apart(home, away);
+        var (h, a) = (FrontPage.Brief(call.HomeName), FrontPage.Brief(call.AwayName));
+        var at = DateTimeOffset.Parse(call.Kickoff);
+        var said = call.Model.Pick switch { "home" => h, "away" => a, _ => "a draw" };
+        <fieldset class="hm-call@(home.Light ? " light" : "")" data-fixture="@call.Id">
+            <svg class="hm-halves" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100V100H0Z" fill="#@home.Fill" /><path class="hm-low" d="M100 22V100H0V74Z" fill="#@away.Fill" /><path class="hm-side" d="M62 0H100V100H34Z" fill="#@away.Fill" /></svg>
+            <legend><b class="hm-big">Your call.</b>@h v @a, @FrontPage.When(at, Model.Now, visitor.Zone.Tz) @Markup.LocalTime(at, "time", visitor)</legend>
+            @Shirts.Big(home, "one")@Shirts.Big(away, "two")
+            <div class="hm-picks">
+                @foreach (var (key, word) in new[] { ("home", h), ("draw", "Draw"), ("away", a) })
+                {
+                    <label><input type="radio" name="call" value="@key" class="@(key == call.Model.Pick ? "same" : null)" /><span>@word</span></label>
+                }
+            </div>
+            <p class="hm-answer" aria-live="polite"><span class="ask">Then see what our model says.</span><span class="yes">Our model agrees: @(call.Model.Pct)%. <a href="/beat-the-model">@(Model.SignedIn ? "Save it" : "Save it, free")</a></span><span class="no">Our model says @said, @(call.Model.Pct)%. <a href="/beat-the-model">@(Model.SignedIn ? "Take it on" : "Take it on, free")</a></span></p>
+        </fieldset>
+    }
+
+    <section class="hm-captain">
+        <div class="hm-in"><h2 class="hm-big">Captain<br />sorted.</h2><p>Points for every fantasy player, and the transfers to make.</p>
+            <div class="hm-shirt" data-captain-shirt></div>
+            <a class="hm-pick hm-big" href="/fantasy-points" data-captain hidden></a>
+            <a class="hm-more" href="/fantasy-points">See the points</a></div>
+    </section>
+
+    @if (Model.Pay && !Model.Subscriber)
+    {
+        <section class="hm-member">
+            <div class="hm-in">
+                <div class="hm-card" aria-hidden="true"><span>The Corner FC</span><b class="hm-big">@if (Model.Founder){<text>Founder<br />member</text>}else{<text>Member</text>}</b><em>2026/27</em></div>
+                <div><h2 class="hm-big">@(Model.Founder ? "Get in early." : "Get in.")</h2><p>Every team, every score and every player, before kick-off.</p>
+                    <div class="hm-prices">@{ Price(Model.Prices.Monthly); Price(Model.Prices.Yearly); }</div>
+                    @if (Model.Founder){<p class="hm-fine">Founder’s price until 31 January. Yours for as long as you stay.</p>}
+                    @{ Cta(); }</div>
+            </div>
         </section>
-        <section class="home-brief-item">
-            <h3 class="home-brief-q">Who it's for</h3>
-            <p class="home-brief-a">Fans who want more than the league table</p>
-            <ul>
-                <li>You follow a club and want to know where it really stands.</li>
-                <li>You argue about which league or player is better, and want a number.</li>
-                <li>You like a prediction that shows its reasons.</li>
-            </ul>
-            <p class="home-brief-note">The numbers are estimates, <a href="/terms#advice">not betting or fantasy advice</a>.</p>
-        </section>
-        <section class="home-brief-item">
-            <h3 class="home-brief-q">Why it matters</h3>
-            <p class="home-brief-a">A league table only compares clubs that play each other</p>
-            <p>One scale sets a lower-division side against a Champions League club: 100 points is about a goal a game. And every match prediction is marked against the real result, so you can see how often the model is right.</p>
-        </section>
-        <section class="home-brief-item home-brief-next">
-            <h3 class="home-brief-q">What to do next</h3>
-            <p class="home-brief-a">Start with your own club</p>
-            <ol class="home-steps">
-                <li><a href="/clubs">Find your club</a><span>Search for it in the table and open its page.</span></li>
-                <li><a href="/matches">See its next match</a><span>The model's chances, before kick-off.</span></li>
-                <li><a href="/stats">Check the record</a><span>How the predictions have done against results.</span></li>
-            </ol>
-        </section>
-    </div>
-    <partial name="_XiEmailBox" />
-    <div class="home-close">
-        <p class="home-close-line">Ratings you can check.</p>
-        <p class="home-close-sub">How the models work is written up in full, and the Stats page marks their match predictions against what happened.</p>
-        <div class="home-actions">
-            <a class="mt-btn home-go" href="/clubs">See the ratings</a>
-            <a class="home-ghost" href="/methodology">How the models work</a>
-        </div>
-    </div>
+    }
+    <div class="hm-go">@{ Cta(); }</div>
 </section>
 @section Scripts {
-    <script src="/home.js" nonce="@HttpContext.Nonce()"></script>
+    <script src="/home.js" asp-append-version="true" nonce="@HttpContext.Nonce()"></script>
 }

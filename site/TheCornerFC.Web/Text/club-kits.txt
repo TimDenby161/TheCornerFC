@@ -1,0 +1,143 @@
+# Home colours that win over the feed (Tim, 2026-12-29). The feed keeps one shirt colour from one match, so it gets odd kits and no stripes.
+# club | shirt | collar and cuffs | pattern (stripes, hoops, halves, sleeves, band = one down the middle, chest = one across, sash) | pattern colour
+# Traditional home colours, not this season's exact design. A club not here keeps the feed's colours.
+Arsenal|e10000|ffffff|sleeves|ffffff
+Arsenal U21|e10000|ffffff|sleeves|ffffff
+Aston Villa|670e36|95bfe5|sleeves|95bfe5
+Bournemouth|da1a20|111111|stripes|111111
+Brentford|e30613|111111|stripes|ffffff
+Brighton|0057b8|ffffff|stripes|ffffff
+Crystal Palace|1b458f|ffffff|stripes|c4122e
+Hull City|f5a12d|111111|stripes|111111
+Newcastle|ffffff|111111|stripes|111111
+Sunderland|ffffff|111111|stripes|eb172b
+Tottenham|ffffff|132257
+West Ham|7a263a|1bb1e7|sleeves|1bb1e7
+Wolves|fdb913|111111
+Blackburn|0067b1|ffffff|halves|ffffff
+Burnley|6c1d45|99d6ea|sleeves|99d6ea
+Lincoln|e2001a|111111|stripes|ffffff
+Norwich|fff200|00a650
+QPR|ffffff|1d5ba4|hoops|1d5ba4
+Sheffield Utd|ee2737|111111|stripes|ffffff
+Southampton|ffffff|111111|stripes|d71920
+Stoke City|ffffff|e03a3e|stripes|e03a3e
+West Brom|ffffff|122f67|stripes|122f67
+Bradford|7b1f2b|f9a51a|stripes|f9a51a
+Doncaster|ffffff|d71920|hoops|d71920
+Huddersfield|0e63ad|ffffff|stripes|ffffff
+Leicester|003090|ffffff
+Notts County|ffffff|111111|stripes|111111
+Reading|ffffff|004494|hoops|004494
+Sheffield Wednesday|0b56a4|ffffff|stripes|ffffff
+Colchester|0b56a4|ffffff|stripes|ffffff
+Exeter City|e2001a|111111|stripes|ffffff
+Grimsby|ffffff|111111|stripes|111111
+Celtic|ffffff|018749|hoops|018749
+Barcelona|004d98|edbb00|stripes|a50044
+Atletico Madrid|ffffff|272e61|stripes|cb3524
+Athletic Club|ffffff|111111|stripes|ee2523
+Real Betis|ffffff|0b9a50|stripes|0b9a50
+Real Sociedad|0067b1|ffffff|stripes|ffffff
+Alaves|0761af|ffffff|stripes|ffffff
+Espanyol|007fc8|ffffff|stripes|ffffff
+Deportivo La Coruna|0067b1|ffffff|stripes|ffffff
+Malaga|0099d8|ffffff|stripes|ffffff
+Levante|004a98|ffffff|stripes|a5123a
+Rayo Vallecano|ffffff|e53027|sash|e53027
+Inter|0068a8|ffffff|stripes|111111
+AC Milan|e30613|ffffff|stripes|111111
+Juventus|ffffff|111111|stripes|111111
+Napoli|12a0d7|ffffff
+Atalanta|1e71b8|ffffff|stripes|111111
+Bologna|a21c26|ffffff|stripes|1a2f48
+Como|1b4f9c|ffffff
+Udinese|ffffff|111111|stripes|111111
+Genoa|b8122b|ffffff|halves|10233f
+Cagliari|b8122b|ffffff|halves|10233f
+Lecce|ffdd00|d71920|stripes|d71920
+Sassuolo|00a752|ffffff|stripes|111111
+Bayer Leverkusen|e32221|111111
+1899 Hoffenheim|1961b5|ffffff
+SC Freiburg|d0021b|111111
+SC Paderborn 07|005ca9|111111
+Werder Bremen|1d9053|ffffff
+Paris Saint Germain|0b1f4b|ffffff|band|da291c
+Nice|d71920|ffffff|stripes|111111
+Angers|ffffff|111111|stripes|111111
+FC Porto|ffffff|00428c|stripes|00428c
+Sporting CP|ffffff|008057|hoops|008057
+SC Braga|dc0a15|ffffff|sleeves|ffffff
+Maritimo|00843d|ffffff|stripes|d71920
+Casa Pia|111111|ffffff
+Ajax|ffffff|d2122e|band|d2122e
+Feyenoord|e2001a|111111|halves|ffffff
+PSV Eindhoven|ffffff|ed1c24|stripes|ed1c24
+Sparta Rotterdam|ffffff|111111|stripes|d71920
+Heerenveen|0067b1|ffffff|stripes|ffffff
+Club Brugge KV|0078bf|ffffff|stripes|111111
+St. Truiden|ffd500|003da5
+Slavia Praha|d7141a|ffffff|halves|ffffff
+Olympiakos Piraeus|ffffff|d71920|stripes|d71920
+Panathinaikos|007a3d|ffffff
+Galatasaray|a90432|fdb912|halves|fdb912
+Fenerbahçe|ffed00|00205b|stripes|00205b
+Trabzonspor|6b1024|ffffff|stripes|3ba0d6
+Rapid Vienna|007a33|ffffff
+Lask Linz|ffffff|111111|stripes|111111
+Ferencvarosi TC|00843d|ffffff|stripes|ffffff
+FC Krasnodar|111111|00843d
+Al-Ittihad FC|ffd700|111111|stripes|111111
+Flamengo|c3281e|ffffff|hoops|111111
+Palmeiras|006437|ffffff
+Boca Juniors|0a2a6c|f3b229|chest|f3b229
+River Plate|ffffff|111111|sash|e2001a
+Cruzeiro|003da5|ffffff
+Corinthians|ffffff|111111
+Santos|ffffff|111111
+Vasco DA Gama|111111|ffffff|sash|ffffff
+Melbourne Victory|041e42|ffffff
+Wellington Phoenix|ffd200|111111|stripes|111111
+AL Masry|007a33|ffffff
+# National teams and clubs with nothing on file (for the Managers page)
+Rep. Of Ireland · National team|169b62|ffffff
+FYR Macedonia · National team|d20000|ffe600
+Dominican Republic · National team|002d62|ffffff
+Burundi · National team|ce1126|ffffff
+Chad · National team|002664|fecb00
+Chinese Taipei · National team|0033a0|ffffff
+Liberia · National team|bf0a30|ffffff
+Nepal · National team|dc143c|ffffff
+Pakistan · National team|01411c|ffffff
+Bangladesh · National team|006a4e|f42a41
+Sri Lanka · National team|0a3a8c|ffb700
+Bermuda · National team|cf142b|ffffff
+Barbados · National team|ffc726|00267f
+Bahamas · National team|ffc72c|00778b
+Papua New Guinea · National team|ce1126|111111
+Puerto Rico · National team|ffffff|ed1c24
+Somalia · National team|4189dd|ffffff
+Central African Republic · National team|003082|ffffff
+Afghanistan · National team|d32011|ffffff
+Cambodia · National team|032ea1|ffffff
+Myanmar · National team|d0021b|ffffff
+Laos · National team|ce1126|ffffff
+Maldives · National team|d21034|ffffff
+Bhutan · National team|ff8000|111111
+Brunei · National team|f7e017|111111
+Guyana · National team|ffd100|009e49
+Club Tijuana|c8102e|ffffff|halves|111111
+Carlisle|1f4fa3|ffffff
+Kilmarnock|ffffff|1f3f94|stripes|1f3f94
+Standard Liege|d5121e|ffffff
+Genk|1b4fa0|ffffff
+Al Ahly|c8102e|ffffff
+Al Ittihad|1a7a3c|ffffff
+Nacional|ffffff|111111|stripes|111111
+GIL Vicente|c8202f|1b3f8f
+Arouca|f6d21a|1b3f8f
+Boreham Wood|ffffff|111111
+Wealdstone|1c4aa0|ffffff
+Lommel United|1f8a45|ffffff
+Gateshead|ffffff|111111
+Ebbsfleet United|d8201f|ffffff
