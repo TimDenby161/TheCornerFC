@@ -180,6 +180,8 @@ public class PredictedLineupsTests
         PredictedLineups.MatchXi Round(int days, PredictedLineups.Answer a, Dictionary<int, TheCornerFC.Web.Data.Player> known) =>
             PredictedLineups.Round([M(1, day.AddDays(days).ToString("yyyy-MM-ddTHH:mm:ssZ"), days < 0 ? "FT" : "NS")], site, new Dictionary<int, PredictedLineups.Answer?> { [1] = a }, day, known).Single();
         Assert.Equal([70, null], Round(1, new(false, rows), players).Home.Xi!.Select(r => r.Rank));
+        // the round's free match: its answer gives the ones his page keeps for subscribers
+        Assert.Equal([70, 90], Round(1, new(false, rows, Ability: new() { ["8"] = 90 }), players).Home.Xi!.Select(r => r.Rank));
         Assert.Equal([null, null], Round(1, new(false, rows), []).Home.Xi!.Select(r => r.Rank));
         Assert.Equal([70, null], Round(-1, new(false, null, rows), players).Home.Started!.Select(r => r.Rank));
         Assert.Equal([7, 8], PredictedLineups.Pids([new(false, rows, rows), null]));

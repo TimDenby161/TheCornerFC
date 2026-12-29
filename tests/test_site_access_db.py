@@ -17,6 +17,7 @@ What they hold the database to, with the paywall on:
 """
 import json
 import os
+import re
 import unittest
 import uuid
 from pathlib import Path
@@ -193,6 +194,12 @@ class FreeLineupMigration(unittest.TestCase):
         migration = ROOT / "db/migrations/20261222_free_lineup_each_round.sql"
         self.assertIn(migration.read_text(), (ROOT / "db/schema.sql").read_text())
 
+    def test_free_match_abilities_in_schema_with_the_models_position_groups(self):
+        from thecornerfc.models.positions import GROUPS
+        sql = (ROOT / "db/migrations/20261229_free_lineup_abilities.sql").read_text()
+        self.assertIn(sql, (ROOT / "db/schema.sql").read_text())
+        self.assertEqual(dict(re.findall(r"\('(\w+)','(\w+)',(?:NULL|'\w+')\)", sql)), GROUPS)
+
 
 class LineupMigration(unittest.TestCase):
     def test_start_chances_in_schema(self):
@@ -363,6 +370,19 @@ class SiteAccess(unittest.TestCase):
                     # the ranks in a played match's line-ups stay the entitled's
                     played = self.ask(visitor, "SELECT public.site_lineups(202)::text")
                     self.assertEqual(played["actual"], {"10": [[2, "Two", "ST", 80.0 if visitor in ENTITLED else None]]})
+            # each starter's Ability in the position he is picked in, for the free match only and only
+            # where the visitor has no other way to it: his rank there when he plays there, else his Ability
+            self.conn.execute("UPDATE site.players SET plays = '{ST}', pos_ranks = '{\"ST\": 81.5, \"W\": 70}', data = '[1,\"One\",\"ST\",80.5]' "
+                              "WHERE player_id = 1")
+            self.conn.execute("UPDATE site.players SET plays = '{LB}', pos_ranks = '{\"FB\": 66, \"CB\": 60}', data = '[3,\"Three\",\"LB\",65.5]' "
+                              "WHERE player_id = 3")
+            for visitor in NOT_ENTITLED + ENTITLED:
+                for slot, his in (("GK", 65.5), ("LWB", 66), ("CB", 65.5)):
+                    with self.subTest(visitor=visitor, slot=slot):
+                        self.conn.execute("UPDATE public.predicted_lineups SET position = %s WHERE fixture_id = 201 AND player_id = 3", [slot])
+                        self.assertEqual(self.ask(visitor, "SELECT public.site_lineups(201)::text")["ability"],
+                                         None if visitor in ENTITLED else {"1": 81.5, "3": his})
+                self.assertIsNone(self.ask(visitor, "SELECT public.site_lineups(202)::text")["ability"])
             # the free match's own check is not callable from outside
             for visitor in ["signed_out", "free_account"]:
                 with self.subTest(visitor=visitor), self.assertRaises(self.psycopg.errors.InsufficientPrivilege):

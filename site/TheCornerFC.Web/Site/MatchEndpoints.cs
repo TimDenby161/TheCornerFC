@@ -9,7 +9,8 @@ namespace TheCornerFC.Web.Site;
 // its line-ups, its model detail and both clubs' expected squads, as JSON for the card's React part.
 public static partial class MatchEndpoints
 {
-    sealed record LineupsAnswer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi, Dictionary<string, JsonElement[][]>? Actual, Dictionary<string, JsonElement[][]>? Prematch);
+    sealed record LineupsAnswer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi, Dictionary<string, JsonElement[][]>? Actual, Dictionary<string, JsonElement[][]>? Prematch,
+        Dictionary<string, double?>? Ability = null);
 
     // One match by its id, as this visitor may see it (`Paywall`: the database held paid fields back)
     internal static async Task<(SiteDoc Site, Match M, bool Paywall)?> Base(Database db, string param, string? token)
@@ -111,11 +112,11 @@ public static partial class MatchEndpoints
     // A match to come: the model's predicted XI for each side as stored (predicted_lineups), each
     // starter with his rank in the position he is picked in, as his own page has it, not the rank
     // over his recent matches the stored line-up carries: one read for both elevens
-    static async Task<Dictionary<string, List<Lineups.XiRow>>> WithSlotRanks(Database db, SiteDoc site, string? token, Dictionary<string, JsonElement[][]>? xi)
+    static async Task<Dictionary<string, List<Lineups.XiRow>>> WithSlotRanks(Database db, SiteDoc site, string? token, Dictionary<string, JsonElement[][]>? xi, Dictionary<string, double?>? free)
     {
         var exact = (xi ?? []).ToDictionary(kv => kv.Key, kv => kv.Value.Select(Site.Lineups.ReadRow).ToList());
         var players = await PlayersOf(db, site, token, exact.Values.SelectMany(rows => rows.Select(r => r.Pid)));
-        return exact.ToDictionary(kv => kv.Key, kv => Site.Lineups.WithSlotRank(kv.Value, players));
+        return exact.ToDictionary(kv => kv.Key, kv => Site.Lineups.WithSlotRank(kv.Value, players, free));
     }
 
     // The players named, as this visitor may see them: one read
@@ -151,7 +152,7 @@ public static partial class MatchEndpoints
         try { fx = await db.AskAs<LineupsAnswer?>(token, "site_lineups", new { p_fixture = fixture }); }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException) { return null; }
         if (fx is null || fx.Locked == true || fx.Xi?.GetValueOrDefault(team.ToString()) is not { Length: > 0 } rows) return null;
-        var side = (await WithSlotRanks(db, site, token, new() { [team.ToString()] = rows }))[team.ToString()];
+        var side = (await WithSlotRanks(db, site, token, new() { [team.ToString()] = rows }, fx.Ability))[team.ToString()];
         return side.Select(r => new Lineups.Starter(r.Pid, r.Name, r.Role is { Length: > 0 } role ? role : "CM", r.Rank, Trend: r.Trend)).ToList();
     }
 
@@ -201,7 +202,7 @@ public static partial class MatchEndpoints
             exact = exact.ToDictionary(kv => kv.Key, kv => Now(kv.Value));
             prematch = prematch.ToDictionary(kv => kv.Key, kv => Now(kv.Value));
         }
-        else exact = await WithSlotRanks(db, site, token, fx?.Xi);
+        else exact = await WithSlotRanks(db, site, token, fx?.Xi, fx?.Ability);
 
         async Task<object> Side(int team, bool home)
         {

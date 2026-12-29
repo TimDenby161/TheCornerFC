@@ -17,9 +17,10 @@ public static class PredictedLineups
 
     // What site_lineups answers for a match: the predicted elevens by club, or locked; for a
     // finished match also the elevens that started (Actual) and the ones predicted before the team
-    // sheet (Prematch)
+    // sheet (Prematch). Ability: the round's free match's 22, for a visitor who doesn't subscribe
     public sealed record Answer(bool? Locked, Dictionary<string, JsonElement[][]>? Xi,
-        Dictionary<string, JsonElement[][]>? Actual = null, Dictionary<string, JsonElement[][]>? Prematch = null);
+        Dictionary<string, JsonElement[][]>? Actual = null, Dictionary<string, JsonElement[][]>? Prematch = null,
+        Dictionary<string, double?>? Ability = null);
 
     // Started: a finished match's eleven
     // that started, each marked predicted or not with the model's pick beside each miss; Hits: how
@@ -196,7 +197,7 @@ public static class PredictedLineups
                     return new(team, site.TeamName(team), null, Started: marked, Hits: hits);
                 }
                 var xi = XiOf(a, team);
-                return new(team, site.TeamName(team), xi is null ? null : Lineups.WithSlotRank(xi, players));
+                return new(team, site.TeamName(team), xi is null ? null : Lineups.WithSlotRank(xi, players, a?.Ability));
             }
             return new MatchXi(m.Id, m.Kickoff, SideOf(m.Home), SideOf(m.Away), started);
         })

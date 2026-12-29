@@ -104,8 +104,10 @@ public static class Lineups
             if (r is not null && Names.GroupOf.GetValueOrDefault(r) is { } g && (g == group || g == near)) return true;
         return false;
     }
-    public static List<XiRow> WithSlotRank(List<XiRow> rows, IReadOnlyDictionary<int, Data.Player> players) =>
-        rows.Select(r => r with { Rank = RankIn(players.GetValueOrDefault(r.Pid), r.Role), Trend = players.GetValueOrDefault(r.Pid)?.Trend }).ToList();
+    // free: the round's free match's Abilities, by player id, which its answer gives a visitor who
+    // doesn't subscribe (site_lineups' "ability"; null for every other match)
+    public static List<XiRow> WithSlotRank(List<XiRow> rows, IReadOnlyDictionary<int, Data.Player> players, IReadOnlyDictionary<string, double?>? free = null) =>
+        rows.Select(r => r with { Rank = RankIn(players.GetValueOrDefault(r.Pid), r.Role) ?? free?.GetValueOrDefault(r.Pid.ToString(System.Globalization.CultureInfo.InvariantCulture)), Trend = players.GetValueOrDefault(r.Pid)?.Trend }).ToList();
     // The average of an eleven's ranks to a whole number, those without one left out
     public static int? AverageRank(IEnumerable<double?> ranks)
     {
