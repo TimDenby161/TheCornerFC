@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "It passed its rule, and the owner asked for the fix and for it to go live if it passed."
+  },
+  {
+   "date": "2026-12-29",
+   "type": "released",
+   "as": "MC-0129",
+   "note": "Released at its tested setting (defence_05) as MC-0129, on main 2026-12-29."
   }
  ]
 }
