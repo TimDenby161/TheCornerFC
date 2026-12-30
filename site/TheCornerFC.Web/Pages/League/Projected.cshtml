@@ -1,86 +1,66 @@
 @page "/league/{id}/projected"
+@using TheCornerFC.Web.Pages.League
 @model TheCornerFC.Web.Pages.League.ProjectedModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = $"{Model.Label} projected table · The Corner FC";
     ViewData["Description"] = $"Where the model expects each {Model.Label} club to finish, and on how many points.";
+    var noted = false;
 }
-@functions {
-    void Legend()
+@if (Model.Tables.Count == 0)
+{
+    <section class="mz-sec"><p class="mz-card">@(Model.Headline ? "We’ll say where each club should finish once its matches are set." : "No matches left to play.")</p></section>
+}
+@foreach (var t in Model.Tables)
+{
+    foreach (var part in t.Parts)
     {
-        if (Model.L.Zones.Count > 0)
-        {
-            <div class="lt-legend">@foreach (var z in Model.L.Zones){<span><i class="@z.Cls"></i>@z.Text</span>}</div>
-        }
+        <section class="mz-sec">@if (part.Title != ""){<h2>@part.Title</h2>}
+            <div class="mz-card lg-rows">@foreach (var x in part.Clubs)
+            {
+                <a class="lg-b" href="/club/@x.Team"><i>@x.Place</i>@Shirts.Flat(x.Shirt)<span class="@LeaguePage.Narrow(x.Name)">@x.Name<span class="cb-ln"><i class="sw-@Model.Width(x.Points)"></i><i class="now sw-@Model.Width(x.Now)"></i></span></span><b class="mz-big">@x.Points</b>
+                    @if (x.Moved > 0){<span class="mv up" title="Up @x.Moved from today">▲@x.Moved</span>}else if (x.Moved < 0){<span class="mv dn" title="Down @(-x.Moved) from today">▼@(-x.Moved)</span>}else{<span class="mv">–</span>}</a>
+            }</div>
+            @if (!noted){noted = true;<p class="mz-note">Dark is points now. Light, and the number, is what we expect @(Model.End == "By May" ? "by May" : "at the end").@(Model.Started ? " The arrow is places up or down from today." : "")</p>}
+        </section>
     }
 }
 @if (Model.Headline)
 {
-    if (Model.HeadlineGroups.Count == 0)
+    <section class="mz-sec"><div class="cb-c"><p><b>🔒 How likely is it?</b>Every club’s chance of finishing in every place, with wins, draws, losses and goals.</p><a class="mz-btn" href="@Model.Join">@Model.Trial</a></div></section>
+}
+else if (Model.Groups.Count > 0)
+{
+    <section class="mz-sec lg-switch"><h2 id="likely">How likely is it?</h2><fieldset class="lg-v"><legend class="sr-only">What the table shows</legend>
+        <label><input type="radio" name="part" value="1" id="lg-p1" checked />Chances</label><label><input type="radio" name="part" value="2" id="lg-p2" />Wins and goals</label></fieldset></section>
+    foreach (var g in Model.Groups)
     {
-        <div class="empty-state">The projected table and each club's finishing chances are for subscribers. <partial name="_SubscriberLink" /></div>
-    }
-    else
-    {
-        foreach (var g in Model.HeadlineGroups)
-        {
-            @if (Model.Several){<div class="modal-section">@g.Name</div>}
-            <div class="table-scroll"><table class="league-table">
-                <thead><tr><th class="lt-pos">#</th><th></th><th class="lt-club">Club</th>
-                    <th class="lt-wide" title="Matches left to play">Left</th><th title="Projected points: points so far plus the points the model expects from the matches left">Pts</th></tr></thead>
+        <section class="mz-sec lg-tab">
+            @if (Model.Several){<h2>@g.Name</h2>}
+            <div class="mz-card lg-card"><table class="lg-t lg-ch">
+                <thead><tr><th class="n"><span class="sr-only">Place</span></th><th class="club">Club</th>
+                    <th class="q2" title="Matches left to play">Left</th><th class="q2" title="Expected wins">W</th><th class="q2" title="Expected draws">D</th><th class="q2" title="Expected losses">L</th>
+                    <th class="q2" title="Expected goal difference">+/−</th><th class="wide">Pts</th>
+                    <th class="q1" title="Chance of finishing first">1st</th>@foreach (var c in g.Cols){<th class="q1 zone"><span class="lg-k"><i class="@c.Cls"></i></span><span class="sr-only">@c.Text</span></th>}</tr></thead>
                 <tbody>
-                    @foreach (var x in g.Rows)
+                    @for (var i = 0; i < g.Played.Count; i++)
                     {
-                        <tr><td class="lt-pos @x.Zone">@x.X.Place</td>
-                            <td class="lt-badge">@Markup.Crest(x.X.Team, x.Name, href: $"/club/{x.X.Team}", kit: kits.Kit(x.X.Team))</td>
-                            <td class="lt-club"><a class="team-link" href="/club/@x.X.Team">@x.Name</a></td>
-                            <td class="lt-wide">@x.X.Left</td><td><b>@x.X.Points</b></td></tr>
+                        var x = g.Played[i];
+                        <tr class="@(i < g.Zones.Count ? g.Zones[i] : "")"><td class="n">@(i + 1)</td>
+                            <td class="club"><a href="/club/@x.Team">@Shirts.Flat(Model.ShirtOf(x.Team))<span class="@LeaguePage.Narrow(Model.Brief(x.Team))">@Model.Brief(x.Team)</span></a></td>
+                            <td class="q2">@x.Left</td><td class="q2">@Js.RoundInt(x.W)</td><td class="q2">@Js.RoundInt(x.D)</td><td class="q2">@Js.RoundInt(x.L)</td>
+                            <td class="q2">@(x.Gd >= 0.5 ? "+" : x.Gd <= -0.5 ? "−" : "")@Math.Abs(Js.RoundInt(x.Gd))</td><td class="wide">@Js.RoundInt(x.Pts)</td>
+                            <td class="q1@(x.Pos[0] <= 0 ? " dim" : "")">@Leagues.ChanceText(x.Pos[0])</td>
+                            @foreach (var c in g.Cols)
+                            {
+                                var p = c.Places.Sum(place => place < x.Pos.Length ? x.Pos[place] : 0);
+                                <td class="q1@(p <= 0 ? " dim" : "")">@Leagues.ChanceText(p)</td>
+                            }</tr>
                     }
                 </tbody>
             </table></div>
-        }
-        Legend();
-        <div class="page-note">Projected places and points. Projected wins, draws, losses and goal difference, and each club's chance of finishing in every place, are for subscribers. <partial name="_SubscriberLink" /></div>
+        </section>
     }
-}
-else if (Model.Left == 0)
-{
-    <div class="empty-state">No upcoming matches to project.</div>
-}
-else
-{
-    foreach (var g in Model.Groups)
-    {
-        @if (Model.Several){<div class="modal-section">@g.Name</div>}
-        <div class="table-scroll"><table class="league-table">
-            <thead><tr><th class="lt-pos">#</th><th></th><th class="lt-club">Club</th>
-                <th class="lt-wide" title="Matches left to play">Left</th><th class="lt-wdl" title="Projected wins">W</th><th class="lt-wdl" title="Projected draws">D</th><th class="lt-wdl" title="Projected losses">L</th>
-                <th class="lt-gd" title="Projected goal difference">GD</th><th title="Projected points: points so far plus the average over the simulated seasons">Pts</th>
-                <th class="lt-chance" title="Chance of finishing top">1st</th>@foreach (var c in g.Cols){<th title="@c.Text"><i class="lt-zone @c.Cls"></i></th>}</tr></thead>
-            <tbody>
-                @for (var i = 0; i < g.Played.Count; i++)
-                {
-                    var x = g.Played[i];
-                    var name = Model.L.Club(x.Team);
-                    <tr><td class="lt-pos @(i < g.Zones.Count ? g.Zones[i] : "")">@(i + 1)</td>
-                        <td class="lt-badge">@Markup.Crest(x.Team, name, href: $"/club/{x.Team}", kit: kits.Kit(x.Team))</td>
-                        <td class="lt-club"><a class="team-link" href="/club/@x.Team">@name</a></td>
-                        <td class="lt-wide">@x.Left</td><td class="lt-wdl">@Js.RoundInt(x.W)</td><td class="lt-wdl">@Js.RoundInt(x.D)</td><td class="lt-wdl">@Js.RoundInt(x.L)</td>
-                        <td class="lt-gd">@(x.Gd >= 0.5 ? "+" : "")@Js.RoundInt(x.Gd)</td><td><b>@Js.RoundInt(x.Pts)</b></td>
-                        <td class="lt-chance@(x.Pos[0] <= 0 ? " dim" : "")">@Leagues.ChanceText(x.Pos[0])</td>
-                        @foreach (var c in g.Cols)
-                        {
-                            var p = c.Places.Sum(place => place < x.Pos.Length ? x.Pos[place] : 0);
-                            <td class="@(p <= 0 ? "dim" : null)">@Leagues.ChanceText(p)</td>
-                        }</tr>
-                }
-            </tbody>
-        </table></div>
-    }
-    Legend();
-    <div class="page-note">The @Js.Num(Model.Left) scheduled matches left, played out @Js.Num(Projection.Sims) times from the model's predicted scores and home · draw · away chances, on top of the current table. Each simulated season also varies every club's true strength a little, since ratings are estimates and a club that is better or worse than rated is so all season. The figures are chances, not a forecast of one outcome. Level clubs are split by goal difference, then goals scored. Matches not yet scheduled (play-offs, split rounds) aren't included.</div>
+    <section class="mz-sec lg-under"><partial name="_Key" model="Model.L.Zones" />
+        <div class="mz-folds"><details class="mz-card"><summary>How we work it out</summary><p>The @Js.Num(Model.Left) matches left are played out @Js.Num(Projection.Sims) times from our predicted scores and chances, on top of the table today. Each time, every club’s true strength moves a little, because a rating is an estimate and a club can be better or worse than its rating all season. Level clubs are split by goal difference, then goals scored. Matches not yet set, such as play-offs, aren’t included.</p></details></div>
+    </section>
 }

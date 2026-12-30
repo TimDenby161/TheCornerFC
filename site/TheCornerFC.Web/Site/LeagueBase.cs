@@ -26,7 +26,7 @@ public sealed record LeagueBase(int Id, SiteDoc Site, List<Club> All, LeagueFile
         var lg = lgTask.Result;
         var comp = site.Comp(id);
         if (lg is null && comp is null) return null;
-        var table = lg is null ? [] : LeagueFiles.TableRows(lg);
+        var table = lg is null ? [] : Leagues.Once(LeagueFiles.TableRows(lg)).Select(r => r with { Description = Leagues.ZoneSay(r.Description) }).ToList();
         return new(id, site, Clubs.From(rankingsTask.Result), lg, comp, table, lg is null ? [] : LeagueFiles.FixtureRows(lg),
             Leagues.Zones(table.Select(r => r.Description)));
     }

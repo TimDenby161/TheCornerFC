@@ -1,0 +1,2 @@
+@model List<(string Text, string Cls)>
+@if (Model.Count > 0){<div class="lg-k">@foreach (var z in Model){<span><i class="@z.Cls"></i>@z.Text</span>}</div>}

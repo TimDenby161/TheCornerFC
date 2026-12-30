@@ -48,7 +48,7 @@ public static class Leagues
     // A row of the clubs table on league and country pages: a club's ratings with its rank by
     // Current Strength in the list (which stays whatever the table is sorted by)
     public sealed record RatingRow(int I, int Team, string Name, int? Pos, int Played, (int League, string Name)? Meta,
-        double? Attack, int AttackHeat, double? Defence, int DefenceHeat, double Current, int CurrentHeat, double? Form);
+        double? Attack, int AttackHeat, double? Defence, int DefenceHeat, double Current, int CurrentHeat, double? Form, double Long);
 
     // Shaded against the clubs in the list, not the world: every Premier League club is in the
     // world's top few per cent, so the world's colours made the whole table one green (owner, 2026-12-29)
@@ -56,7 +56,7 @@ public static class Leagues
     {
         Func<double?, int> attack = Heat(rows.Select(r => r.Attack)), defence = Heat(rows.Select(r => r.Defence)), current = Heat(rows.Select(r => (double?)r.Current));
         return rows.OrderByDescending(r => r.Current).Select((r, i) => new RatingRow(i + 1, r.Team, name(r.Team), pos?.Invoke(r), r.Played, meta?.Invoke(r),
-            r.Attack, attack(r.Attack), r.Defence, defence(r.Defence), r.Current, current(r.Current), r.Form)).ToList();
+            r.Attack, attack(r.Attack), r.Defence, defence(r.Defence), r.Current, current(r.Current), r.Form, r.Lt)).ToList();
     };
 
     // A value's shade from 0 (the lowest in the list, plain) to 6 (the highest, solid green),
@@ -73,7 +73,7 @@ public static class Leagues
     {
         ["rank"] = new(1, r => r.I), ["club"] = new(1, r => r.Name), ["pos"] = new(1, r => r.Pos),
         ["played"] = new(-1, r => r.Played), ["attack"] = new(-1, r => r.Attack), ["defence"] = new(-1, r => r.Defence),
-        ["current"] = new(-1, r => r.Current), ["form"] = new(-1, r => r.Form),
+        ["current"] = new(-1, r => r.Current), ["form"] = new(-1, r => r.Form), ["long"] = new(-1, r => r.Long),
     };
 
     // The clubs in a competition that have a rating: this season's league members plus anyone in
@@ -98,9 +98,42 @@ public static class Leagues
         foreach (var d in descriptions)
         {
             if (string.IsNullOrEmpty(d) || zones.Any(z => z.Item1 == d)) continue;
-            zones.Add((d, d.Contains("relegation", StringComparison.OrdinalIgnoreCase) ? (releg++ > 0 ? "zone-down2" : "zone-down") : $"zone-{Math.Min(next++, 4)}"));
+            zones.Add((d, d == Down ? "zone-down" : d.Contains("relegation", StringComparison.OrdinalIgnoreCase) ? (releg++ > 0 || descriptions.Contains(Down) ? "zone-down2" : "zone-down") : $"zone-{Math.Min(next++, 4)}"));
         }
         return zones;
+    }
+
+    // What a place brings, in plain words, from the feed's note on it: "Promotion - Champions League
+    // (League phase)" is "Champions League", "Relegation - Championship" is "Going down"
+    public const string Down = "Going down";
+    static readonly string[] Abroad = ["Champions League", "Europa League", "Conference League", "Libertadores", "Sudamericana", "Champions Cup"];
+    public static string? ZoneSay(string? note)
+    {
+        if (string.IsNullOrWhiteSpace(note)) return null;
+        var t = note.Trim();
+        bool Has(params string[] words) => words.Any(w => t.Contains(w, StringComparison.OrdinalIgnoreCase));
+        var playOff = Has("play off", "play-off", "playoff", "play out");
+        if (Has("relegation group")) return "Relegation group";
+        // ("Eredivisie (Relegation)" is the place that plays to stay up; the ones that go say so first)
+        if (Has("relegation", "play out")) return playOff || !t.StartsWith("Relegation", StringComparison.OrdinalIgnoreCase) ? "Relegation play-off" : Down;
+        if (Has("championship group", "championship round")) return "Title group";
+        if (Has("1/8-finals", "round of 16")) return "Last 16";
+        if (Has("1/16-finals")) return "Play-off round";
+        if (Has("quarter-finals")) return "Play-offs, quarter-finals";
+        if (Has("semi-finals")) return "Play-offs, semi-finals";
+        if (t.StartsWith("ECL", StringComparison.Ordinal)) return "Conference League qualifying";
+        if (Abroad.FirstOrDefault(a => Has(a)) is { } cup) return playOff || Has("qualif") ? $"{cup} qualifying" : cup;
+        if (Has("qualif")) return "European qualifying";
+        return playOff ? "Play-offs" : Has("promotion") ? "Going up" : t;
+    }
+
+    // The feed can send one table under two names (La Liga and "Primera División"): it is shown
+    // once, the copy that says the most about its places
+    public static List<TableRow> Once(List<TableRow> table)
+    {
+        var groups = table.GroupBy(r => r.Group ?? "").Select(g => (Same: string.Join(';', g.OrderBy(r => r.Team).Select(r => $"{r.Team}/{r.Played}/{r.Points}")),
+            Says: g.Select(r => r.Description).Distinct().Count(), Rows: g.ToList())).ToList();
+        return groups.GroupBy(g => g.Same).Select(s => s.MaxBy(g => g.Says).Rows).SelectMany(r => r).ToList();
     }
     public static string ZoneOf(List<(string Text, string Cls)> zones, string? description) =>
         description is null ? "" : zones.FirstOrDefault(z => z.Text == description).Cls ?? "";

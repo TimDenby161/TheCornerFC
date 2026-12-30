@@ -1,49 +1,53 @@
 @page "/league/{id}/table"
+@using TheCornerFC.Web.Pages.League
 @model TheCornerFC.Web.Pages.League.TableModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = $"{Model.Label} table · The Corner FC";
     ViewData["Description"] = $"The {Model.Label} table this season, with each club's form and current strength rating.";
     IHtmlContent Th(string key, string title, string inner, string cls = "") => Markup.SortTh(Request, key, Model.Sort, "rank", title, inner, cls);
+    // on a phone the columns come a part at a time: the part that holds the sorted column is open
+    var open = Model.Sort.Key switch { "gf" or "ga" or "xg90" or "xga90" => 2, "form" => 3, _ => 1 };
+    string[] parts = Model.Started ? ["Points", "Goals", "Last five"] : ["Points", "Goals"];
 }
+<section class="mz-sec lg-switch"><fieldset class="lg-v"><legend class="sr-only">What the table shows</legend>
+    @for (var i = 1; i <= parts.Length; i++){<label><input type="radio" name="part" value="@i" id="lg-p@(i)" checked="@(i == open)" />@parts[i - 1]</label>}
+</fieldset></section>
 @foreach (var g in Model.Groups)
 {
-    @if (Model.Several){<div class="modal-section">@g.Name</div>}
-    <div class="table-scroll"><table class="league-table">
-        <thead><tr>
-            @Th("rank", "Position", "#", "lt-pos")<th></th>
-            @Th("club", "Club name", "Club", "lt-club")
-            @Th("played", "Played", "P")
-            @Th("win", "Won", "W", "lt-wdl")@Th("draw", "Drawn", "D", "lt-wdl")@Th("lose", "Lost", "L", "lt-wdl")
-            @Th("gf", "Goals for", "GF", "lt-wide")@Th("ga", "Goals against", "GA", "lt-wide")
-            @Th("gd", "Goal difference", "GD", "lt-gd")@Th("points", "Points", "Pts")
-            @if (Model.HasXg)
-            {
-                @Th("xg90", "Expected goals per 90 minutes over the club's last five league games, estimated from its shots", "xG/90")
-                @Th("xga90", "Expected goals conceded per 90 minutes over the club's last five league games, estimated from the shots it faced", "xGC/90")
-            }
-            @Th("form", "Last five league games, newest first: green won, grey drawn, red lost. Sorts by points from them", "Form", "lt-formcol")
-            @Th("current", "Current Strength: the club's rating now, out of 100", "Current")
-        </tr></thead>
-        <tbody>
-            @foreach (var row in g.Rows)
-            {
-                var r = row.R;
-                var xgTip = r.XgGames > 0 ? $"Over the last {r.XgGames} league game{(r.XgGames == 1 ? "" : "s")} with shot counts" : null;
-                <tr><td class="lt-pos @row.Zone">@r.Rank</td>
-                    <td class="lt-badge">@Markup.Crest(r.Team, row.Name, href: $"/club/{r.Team}", kit: kits.Kit(r.Team))</td>
-                    <td class="lt-club"><a class="team-link" href="/club/@r.Team">@row.Name</a></td>
-                    <td>@r.Played</td><td class="lt-wdl">@r.Win</td><td class="lt-wdl">@r.Draw</td><td class="lt-wdl">@r.Lose</td>
-                    <td class="lt-wide">@r.Gf</td><td class="lt-wide">@r.Ga</td><td class="lt-gd">@(r.Gd > 0 ? "+" : "")@r.Gd</td><td><b>@r.Points</b></td>
-                    @if (Model.HasXg){<td title="@xgTip">@(r.Xg90 is { } x9 ? Js.ToFixed(x9, 2) : "")</td><td title="@xgTip">@(r.Xga90 is { } xa9 ? Js.ToFixed(xa9, 2) : "")</td>}
-                    <td class="lt-formcol">@if (!string.IsNullOrEmpty(r.Form)){<span class="lt-form">@foreach (var c in r.Form){<i class="@(c == 'W' ? "res-w" : c == 'D' ? "res-d" : "res-l")">@c</i>}</span>}</td>
-                    <td class="lt-elo">@(row.Current is { } cur ? Score.Text(cur) : "")</td></tr>
-            }
-        </tbody>
-    </table></div>
+    <section class="mz-sec lg-tab">
+        @if (Model.Several){<h2>@g.Name</h2>}
+        <div class="mz-card lg-card"><table class="lg-t">
+            <thead><tr>
+                @Th("rank", "Position", "<span class=\"sr-only\">Position</span>", "n")
+                @Th("club", "Club name", "Club", "club")
+                @Th("played", "Played", "P", "q1")@Th("win", "Won", "W", "q1")@Th("draw", "Drawn", "D", "q1")@Th("lose", "Lost", "L", "q1")
+                @Th("gf", "Goals for", "For", "q2")@Th("ga", "Goals against", "Agst", "q2")
+                @if (Model.HasXg)
+                {
+                    @Th("xg90", "The goals a match its chances deserved over the last five league games, our estimate from its shots", "Shots for", "q2")
+                    @Th("xga90", "The goals a match its opponents' chances deserved over the last five league games, our estimate from the shots it faced", "Shots agst", "q2")
+                }
+                @Th("gd", "Goal difference", "+/−", "q1")@Th("points", "Points", "Pts", "q1")
+                @Th("form", "Last five league games, newest first. Sorts by points from them", "Newest first", "q3")
+                @Th("current", "Strength: how good the club is now, out of 100", "Strength", "wide")
+            </tr></thead>
+            <tbody>
+                @foreach (var row in g.Rows)
+                {
+                    var r = row.R;
+                    <tr class="@row.Zone"><td class="n">@r.Rank</td>
+                        <td class="club"><a href="/club/@r.Team">@Shirts.Flat(row.Shirt)<span class="@LeaguePage.Narrow(row.Name)">@row.Name</span></a></td>
+                        <td class="q1">@r.Played</td><td class="q1">@r.Win</td><td class="q1">@r.Draw</td><td class="q1">@r.Lose</td>
+                        <td class="q2 mz-big">@r.Gf</td><td class="q2 mz-big">@r.Ga</td>
+                        @if (Model.HasXg){<td class="q2">@(r.Xg90 is { } x9 ? Js.ToFixed(x9, 1) : "–")</td><td class="q2">@(r.Xga90 is { } xa9 ? Js.ToFixed(xa9, 1) : "–")</td>}
+                        <td class="q1">@(r.Gd > 0 ? "+" : r.Gd < 0 ? "−" : "")@(r.Gd is { } gd ? Math.Abs(gd) : null)</td><td class="q1 mz-big">@r.Points</td>
+                        <td class="q3">@if (!string.IsNullOrEmpty(r.Form)){<span class="mz-form">@foreach (var c in r.Form){<i class="@c">@c</i>}</span>}</td>
+                        <td class="wide">@(row.Current is { } cur ? Score.Text(cur) : "")</td></tr>
+                }
+            </tbody>
+        </table></div>
+    </section>
 }
-@if (Model.L.Zones.Count > 0){<div class="lt-legend">@foreach (var z in Model.L.Zones){<span><i class="@z.Cls"></i>@z.Text</span>}</div>}
+<section class="mz-sec lg-under"><partial name="_Key" model="Model.L.Zones" />
+    @if (Model.HasXg){<p class="mz-note lg-shots">“Shots” is the goals a match their chances deserved, both ways, over the last five.</p>}
+</section>

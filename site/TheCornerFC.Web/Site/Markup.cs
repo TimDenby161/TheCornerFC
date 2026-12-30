@@ -91,14 +91,14 @@ public static partial class Markup
     // A column heading that sorts its table (SortTh.svelte): the first press sorts the column best
     // first, a second reverses it. The choice is in the address (?sort=points, &rev=1 reversed);
     // `def` is the table's own order, which is left out.
-    public static IHtmlContent SortTh(HttpRequest request, string key, Leagues.Sort sort, string def, string title, string inner, string cls = "")
+    public static IHtmlContent SortTh(HttpRequest request, string key, Leagues.Sort sort, string def, string title, string inner, string cls = "", string at = "")
     {
         var on = sort.Key == key;
         var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(request.QueryString.Value)
             .Where(kv => kv.Key is not "sort" and not "rev").ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
         if (on) { if (key != def) q["sort"] = key; if (!request.Query.ContainsKey("rev")) q["rev"] = "1"; }
         else if (key != def) q["sort"] = key;
-        var href = q.Count > 0 ? "?" + Query(q) : request.Path.Value!;
+        var href = (q.Count > 0 ? "?" + Query(q) : request.Path.Value!) + at;
         var aria = on ? $" aria-sort=\"{(sort.Dir > 0 ? "ascending" : "descending")}\"" : "";
         var dir = on ? $"<span class=\"sort-dir\">{(sort.Dir > 0 ? "▲" : "▼")}</span>" : "";
         return new HtmlString($"<th class=\"{cls} sortable{(on ? " active" : "")}\" title=\"{E(title)}. Click to sort.\"{aria}><a href=\"{E(href)}\">{inner}{dir}</a></th>");

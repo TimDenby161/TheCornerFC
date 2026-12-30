@@ -1,40 +1,52 @@
 @page "/league/{id}/matches"
+@using TheCornerFC.Web.Pages.League
 @model TheCornerFC.Web.Pages.League.MatchesModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = $"{Model.Label} matches · The Corner FC";
     ViewData["Description"] = $"{Model.Label} fixtures and results round by round, with the model's chances for the matches to come.";
     var visitor = TheCornerFC.Web.Site.Visitor.Of(HttpContext);
 }
+@functions {
+    static readonly string[] Sides = ["h", "d", "a"];
+    void Team(MatchesModel.Side t, bool link)
+    {
+        void In(){@Shirts.Flat(t.Shirt)<b class="@LeaguePage.Narrow(t.Name)">@t.Name</b>}
+        if (link){<a href="/club/@t.Id">@{ In(); }</a>}else{<span>@{ In(); }</span>}
+    }
+    void Card(MatchesModel.Row f, Visitor visitor)
+    {
+        <span class="cb-n">@{ Team(f.Home, !f.Page); }
+            <span class="lg-mid">
+                @if (f.Score is not null){<span class="mz-big lg-score">@f.Score</span><small>@(f.Live ? "Playing now" : f.Pens ?? "Full time")</small>}
+                else if (f.Off is not null){<small class="lg-off">@f.Off</small>}
+                else if (f.Chances is { } c){<span class="mz-big">@c[f.Pick]%</span><small>@(f.Pick == 1 ? "to draw" : $"{(f.Pick == 0 ? f.Home : f.Away).Name} to win")<br />@Markup.LocalTime(f.Kickoff, "time", visitor)</small>}
+                else{<span class="mz-big lg-time">@Markup.LocalTime(f.Kickoff, "time", visitor)</span>}
+            </span>
+            @{ Team(f.Away, !f.Page); }</span>
+        @if (f.Score is null && f.Off is null && f.Chances is { } p){<span class="lg-3" role="img" aria-label="@f.Home.Name @p[0]%, draw @p[1]%, @f.Away.Name @p[2]%">@for (var i = 0; i < 3; i++){<i class="sw-@p[i]@(i == f.Pick ? $" on {Sides[i]}" : "")">@p[i]%</i>}</span>}
+    }
+}
 @if (!Model.Any)
 {
-    <div class="empty-state">No fixtures yet this season.</div>
+    <section class="mz-sec"><p class="mz-card">No fixtures yet this season.</p></section>
 }
 else
 {
-    <div class="round-nav">
-        @if (Model.Prev is not null){<a role="button" class="filter-chip" href="@Model.Address(Model.Prev)" aria-label="Previous round">‹</a>}else{<button type="button" class="filter-chip" disabled aria-label="Previous round">‹</button>}
-        <form class="contents" method="get"><select id="round-select" name="round" aria-label="Round" data-submit-on-change>
+    <section class="mz-sec"><div class="lg-w round-nav">
+        @if (Model.Prev is not null){<a href="@Model.Address(Model.Prev)" aria-label="Previous round">‹</a>}else{<span></span>}
+        <form method="get"><select id="round-select" name="round" aria-label="Round" data-submit-on-change>
             @foreach (var r in Model.Rounds){<option value="@r.Key" selected="@(r.Key == Model.Round ? "selected" : null)">@r.Label</option>}
         </select></form>
-        @if (Model.Next is not null){<a role="button" class="filter-chip" href="@Model.Address(Model.Next)" aria-label="Next round">›</a>}else{<button type="button" class="filter-chip" disabled aria-label="Next round">›</button>}
-    </div>
+        @if (Model.Next is not null){<a href="@Model.Address(Model.Next)" aria-label="Next round">›</a>}else{<span></span>}
+    </div></section>
     foreach (var day in Model.Days)
     {
-        <div class="modal-section">@day.Name</div>
-        foreach (var f in day.Matches)
+        <section class="mz-sec"><h2>@day.Name</h2><div class="lg-ms">
+        @foreach (var f in day.Matches)
         {
-            <div class="lf-row">
-                <div class="lf-team lf-home@(f.Home.Won ? " lf-win" : "")"><a class="team-link" href="/club/@f.Home.Id">@f.Home.Name</a>@Markup.Crest(f.Home.Id, f.Home.Name, href: $"/club/{f.Home.Id}", kit: kits.Kit(f.Home.Id))</div>
-                <div class="lf-mid@(f.Live ? " lf-live" : "")">@if (f.Score is not null){<b>@f.Score</b>@if (f.Pens is not null){<span class="lf-note">@f.Pens</span>}}else if (f.Off is not null){<span class="lf-note">@f.Off</span>}else{@Markup.LocalTime(f.Kickoff, "time", visitor)}</div>
-                <div class="lf-team@(f.Away.Won ? " lf-win" : "")">@Markup.Crest(f.Away.Id, f.Away.Name, href: $"/club/{f.Away.Id}", kit: kits.Kit(f.Away.Id))<a class="team-link" href="/club/@f.Away.Id">@f.Away.Name</a></div>
-                @if (f.Xg is not null){<div class="lf-sub" title="The model's expected goals for each side">@f.Xg</div>}
-                @if (f.Probs is not null){<div class="lf-sub">@f.Probs</div>}
-            </div>
-        }
+            @if (f.Page){<a class="mz-card lg-m" href="/match/@f.Id">@{ Card(f, visitor); }</a>}
+            else{<div class="mz-card lg-m">@{ Card(f, visitor); }</div>}
+        }</div></section>
     }
+    @if (Model.Days.Any(d => d.Matches.Any(f => f.Score is null && f.Off is null && f.Chances is not null))){<section class="mz-sec lg-under"><p class="mz-note">The bar is home win, draw, away win.</p></section>}
 }

@@ -39,6 +39,41 @@ public class LeagueTests
             Leagues.Zones(["Promotion", null, "Relegation", "Promotion", "Relegation play-off"]));
     }
 
+    [Theory]
+    [InlineData("Promotion - Champions League (League phase)", "Champions League")]
+    [InlineData("Champions League league stage", "Champions League")]
+    [InlineData("Promotion - Europa League (Qualification)", "Europa League qualifying")]
+    [InlineData("Promotion - Eredivisie (Conference League - Play Offs)", "Conference League qualifying")]
+    [InlineData("ECL Playoffs", "Conference League qualifying")]
+    [InlineData(" Qualifying", "European qualifying")]
+    [InlineData("Promotion - Premier League", "Going up")]
+    [InlineData("Promotion - Championship (Play Offs: Semi-finals)", "Play-offs, semi-finals")]
+    [InlineData("Promotion - League One (Play Offs)", "Play-offs")]
+    [InlineData("Promotion - Champions League (Play Offs: 1/8-finals)", "Last 16")]
+    [InlineData("Relegation - Championship", "Going down")]
+    [InlineData("Relegation", "Going down")]
+    [InlineData("Relegation Playoffs", "Relegation play-off")]
+    [InlineData("Eredivisie (Relegation)", "Relegation play-off")]
+    [InlineData("Serie B (Play Out)", "Relegation play-off")]
+    [InlineData("Premiership (Relegation Group)", "Relegation group")]
+    [InlineData("Promotion - Premiership (Championship Group)", "Title group")]
+    [InlineData(null, null)]
+    public void Says_what_a_place_brings_in_plain_words(string? note, string? said) => Assert.Equal(said, Leagues.ZoneSay(note));
+
+    [Fact]
+    public void Going_down_is_the_stronger_red_whichever_note_comes_first() =>
+        Assert.Equal([("Relegation play-off", "zone-down2"), ("Going down", "zone-down")], Leagues.Zones(["Relegation play-off", "Going down"]));
+
+    [Fact]
+    public void Shows_one_table_the_feed_sends_under_two_names_once()
+    {
+        var twice = Table.Concat(Table.Select(r => r with { Group = "Primera División", Description = null })).ToList();
+        Assert.Equal(Table, Leagues.Once(twice));
+        // two real groups stay two
+        var two = Table.Concat(Table.Select(r => r with { Group = "B", Team = r.Team + 100 })).ToList();
+        Assert.Equal(6, Leagues.Once(two).Count);
+    }
+
     [Fact]
     public void Opens_on_the_round_with_the_next_fixture_else_the_last()
     {

@@ -5,10 +5,14 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages.League;
 
 // One round at a time, opening on the round with the next fixture
-public sealed class MatchesModel(Database db) : LeaguePage(db)
+public sealed class MatchesModel(Database db, TimeProvider clock, IConfiguration settings, SiteEnvironment env) : LeaguePage(db, settings, env)
 {
-    public sealed record Side(int Id, string Name, bool Won);
-    public sealed record Row(int Id, DateTimeOffset Kickoff, bool Live, string? Off, Side Home, Side Away, string? Score, string? Pens, string? Xg, string? Probs);
+    public sealed record Side(int Id, string Name, Shirt Shirt);
+    // Chances: ours of a home win, a draw and an away win; Pick: the likeliest of the three
+    public sealed record Row(int Id, DateTimeOffset Kickoff, bool Live, string? Off, Side Home, Side Away, string? Score, string? Pens, int[]? Chances, int Pick, bool Page);
+    // a match has a page of its own while the site keeps it: the days the export writes to
+    // site.matches (publish/site_matches.py), less a day at each end for the time of the export
+    const int Before = 20, After = 59;
 
     public bool Any { get; private set; }
     public string Round { get; private set; } = "";
@@ -29,17 +33,22 @@ public sealed class MatchesModel(Database db) : LeaguePage(db)
         Prev = i > 0 ? rounds[i - 1] : null;
         Next = i < rounds.Count - 1 ? rounds[i + 1] : null;
         var tz = Visitor.Zone.Tz;
+        var now = clock.GetUtcNow();
+        string today = Times.LocalDay(now, tz), tomorrow = Times.LocalDay(now.AddDays(1), tz);
+        string Day(string day, IEnumerable<Fixture> fs) => day == tomorrow ? "Tomorrow" : day != today ? Times.DayName(day)
+            : fs.All(f => TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.Parse(f.Kickoff), tz).Hour >= 17) ? "Tonight" : "Today";
         Days = L.Fixtures.Where(f => (f.Round ?? "") == Round)
             .GroupBy(f => Times.LocalDay(DateTimeOffset.Parse(f.Kickoff), tz))
-            .Select(g => (Times.DayName(g.Key), g.Select(f =>
+            .Select(g => (Day(g.Key, g), g.Select(f =>
             {
-                bool done = f.Hg is not null && (Leagues.Finished.Contains(f.Status) || Leagues.Live.Contains(f.Status)), over = done && Leagues.Finished.Contains(f.Status);
-                // before it is played: the model's expected goals and its home, draw and away chances
+                var done = f.Hg is not null && (Leagues.Finished.Contains(f.Status) || Leagues.Live.Contains(f.Status));
+                var chances = f.PHome is { } ph && f.PDraw is { } pd ? Cards.ShownProbs(ph, pd) : null;
+                var home = new Side(f.Home, Brief(f.Home), ShirtOf(f.Home));
                 return new Row(f.Id, DateTimeOffset.Parse(f.Kickoff), Leagues.Live.Contains(f.Status), Leagues.OffText(f.Status),
-                    new(f.Home, L.Club(f.Home), over && f.Hg > f.Ag), new(f.Away, L.Club(f.Away), over && f.Ag > f.Hg),
-                    done ? $"{f.Hg}–{f.Ag}" : null, done && f.PenH is not null ? $"{f.PenH}–{f.PenA} pens" : null,
-                    !done && f.PHome is not null && f.HomeXg is { } hx && f.AwayXg is { } ax ? $"{Js.ToFixed(hx, 1)}–{Js.ToFixed(ax, 1)}" : null,
-                    !done && f.PHome is { } ph && f.PDraw is { } pd && f.PAway is { } pa ? $"{Js.RoundInt(ph * 100)}% · {Js.RoundInt(pd * 100)}% · {Js.RoundInt(pa * 100)}%" : null);
+                    home, new(f.Away, Brief(f.Away), Shirts.Apart(home.Shirt, ShirtOf(f.Away))),
+                    done ? $"{f.Hg}–{f.Ag}" : null, done && f.PenH is not null ? $"{f.PenH}–{f.PenA} on penalties" : null,
+                    chances, chances is null ? 0 : Array.IndexOf(chances, chances.Max()),
+                    DateTimeOffset.Parse(f.Kickoff) is var at && at > now.AddDays(-Before) && at < now.AddDays(After));
             }).ToList())).ToList();
         return Task.FromResult<IActionResult?>(null);
     }

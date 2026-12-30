@@ -1,15 +1,54 @@
 @page "/league/{id}/clubs"
-@model TheCornerFC.Web.Pages.League.ClubsModel
+@using TheCornerFC.Web.Pages.League
+@model ClubsModel
 @{
     ViewData["Title"] = $"{Model.Label} strength ranking · The Corner FC";
     ViewData["Description"] = $"The {Model.Label}'s clubs ranked by strength rating, beside where each sits in the table.";
+    IHtmlContent Th(string key, string title, string inner, string cls = "") => Markup.SortTh(Request, key, Model.Sort, "current", title, inner, cls, "#more");
 }
-@if (Model.Rows.Count > 0)
+@functions {
+    void Lie(string title, List<ClubsModel.Club> clubs)
+    {
+        if (clubs.Count > 0){<div class="mz-card"><h3>@title</h3>@foreach (var c in clubs){<a href="/club/@c.Team">@Shirts.Flat(c.Shirt)<span class="@LeaguePage.Narrow(c.Name)">@c.Name<small>Table: @Markup.Ordinal(c.Place!.Value)</small></span><b class="mz-big">@Markup.Ordinal(c.Rank)</b></a>}</div>}
+    }
+    void Moved(string title, List<ClubsModel.Club> clubs)
+    {
+        if (clubs.Count > 0){<div class="mz-card"><h3>@title</h3>@foreach (var c in clubs){<a href="/club/@c.Team">@Shirts.Flat(c.Shirt)<span class="@LeaguePage.Narrow(c.Name)">@c.Name</span><b class="mz-big @(c.Move > 0 ? "up" : "dn")">@Score.Signed(c.Move!.Value)</b></a>}</div>}
+    }
+}
+@if (Model.Clubs.Count == 0)
 {
-    @await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", Model.L.Table.Count > 0, Model.Kits))
-    <div class="page-note">All out of 100; the greener, the stronger in this league. Attack: how well they score. Defence: how well they stop goals. Current: how good they are now, the two together. Form: how much Current has gone up or down over their last 6 matches.</div>
+    <section class="mz-sec"><p class="mz-card">We don’t rate any of these clubs yet.</p></section>
 }
 else
 {
-    <div class="empty-state">No ranked clubs.</div>
+    @if (Model.Better.Count + Model.Worse.Count > 0)
+    {
+        <section class="mz-sec"><h2>Does the table lie?</h2><div class="lg-2">@{ Lie("Better than it says", Model.Better); Lie("Worse than it says", Model.Worse); }</div>
+            <p class="mz-note">The big number is where our strength puts them.</p></section>
+    }
+    @if (Model.Up.Count + Model.Down.Count > 0)
+    {
+        <section class="mz-sec"><h2>Last six matches</h2><div class="lg-2">@{ Moved("On the up", Model.Up); Moved("Sliding", Model.Down); }</div></section>
+    }
+    <section class="mz-sec"><h2>Strongest now</h2>
+        <div class="mz-card lg-rows" id="strongest">@foreach (var c in Model.Clubs)
+        {
+            <a class="lg-b" href="/club/@c.Team"><i>@c.Rank</i>@Shirts.Flat(c.Shirt)<span class="@LeaguePage.Narrow(c.Name)">@c.Name<span class="cb-ln"><i class="now sw-@c.Width"></i></span></span><b class="mz-big">@Score.Text(c.Now)</b><span class="mv @(c.Move > 0 ? "up" : c.Move < 0 ? "dn" : "")">@(c.Move is { } mv ? Score.Signed(mv) : "")</span></a>
+        }</div>
+        <p class="mz-note">Strength today out of 100, and how much it moved over the last six matches.</p></section>
+    <section class="mz-sec"><div class="mz-folds"><details class="mz-card" id="more" open="@Model.Sorted"><summary>Attack, defence and the long run</summary>
+        <table class="lg-t lg-more"><thead><tr>
+            @Th("club", "Club name", "Club", "club")
+            @Th("attack", "How well they score, out of 100", "Attack")
+            @Th("defence", "How well they stop goals, out of 100", "Defence")
+            @Th("long", "Their usual strength over the years, out of 100", "Long run")
+            @Th("current", "How good they are now, out of 100", "Now")
+        </tr></thead><tbody>
+            @foreach (var r in Model.Rows)
+            {
+                <tr><td class="club"><a href="/club/@r.Team"><span class="@LeaguePage.Narrow(r.Name)">@r.Name</span></a></td><td>@(r.Attack is { } a ? Score.Text(a) : "–")</td><td>@(r.Defence is { } d ? Score.Text(d) : "–")</td><td>@Score.Text(r.Long)</td><td><b>@Score.Text(r.Current)</b></td></tr>
+            }
+        </tbody></table>
+        <p class="mz-note">All out of 100. Now is attack and defence together. Long run is how strong they usually are.</p></details></div></section>
 }
