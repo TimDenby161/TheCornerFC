@@ -631,21 +631,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-deck .btm-strip > li { flex: 1 1 30%; }
 .btm-deck .btm-strip.per-4 > li { flex-basis: 23%; }
 .btm-deck .btm-strip.per-5 > li { flex-basis: 18%; }
-@media (max-width: 640px) { body.app-page .panel[data-tab="btm"] > .xi-email { display: none; } }   /* one screen: the game has it. The box is on Home and Predicted line-ups */
-
-/* Transfer planner before a team is typed: what it answers, and the gameweek's best three */
-.mt-hook { margin: 4px 0 8px; font-size: clamp(48px, 14.5vw, 96px); line-height: 0.88; font-weight: 900; font-stretch: 62%; text-transform: uppercase; }
-.mt-hook em { display: block; font-style: normal; }
-@supports (-webkit-text-stroke: 1px black) {
-  .mt-hook em { color: var(--page-plane); -webkit-text-stroke: 0.036em var(--text-primary); paint-order: stroke fill; letter-spacing: 0.03em; }
-}
-.mt-hook-sub { margin: 0 0 14px; font-size: 16px; line-height: 1.4; color: var(--text-secondary); }
-.mt-top { margin: 0 0 16px; max-width: 560px; }
-.mt-top ol { list-style: none; margin: 6px 0 0; padding: 14px 8px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; color: var(--chalk); background: var(--pitch); }
-.mt-top li { display: grid; justify-items: center; gap: 4px; min-width: 0; text-align: center; }
-.mt-top .mt-shirt { width: 56px; height: auto; }
-.mt-top li span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; }
-.mt-top li b { font-size: 28px; line-height: 1; font-weight: 800; font-stretch: 76%; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { body.app-page .panel[data-tab="btm"] > .xi-email { display: none; } }
 
 /* Leagues: the flag straight after the name, and room for the move on a phone */
 table.leaderboard.clubs .club-cell.flag-after { display: flex; align-items: center; gap: 6px; }

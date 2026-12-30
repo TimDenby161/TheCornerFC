@@ -83,152 +83,162 @@ try {
 	// the old FPL page is now Fantasy points
 	await send('Page.navigate', { url: base + '/fpl' });
 	check('the old FPL address opens Fantasy points', await until(`location.pathname === '/fantasy-points'`), await run('location.pathname'));
-	check('Fantasy points: the table draws', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
+	const rows = `document.querySelectorAll('#fpl-list .fn-p').length`;
+	const chip = (label) => run(`[...document.querySelectorAll('#fpl-next .fn-chips button, .fx-sheet button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`);
+	const pts = `[...document.querySelectorAll('#fpl-list .fn-pts')].map((e) => +e.textContent)`;
+	check('Fantasy points: the list draws', await until(`${rows} === 30`), `${await run(rows)} rows`);
 	// (the C# site's menu, drawn by the server, has the group from the next page on)
 	// (the owner's browser remembers it is the owner's from My FPL team: Fantasy points never asks)
 	await send('Network.setCookie', { name: 'owner', value: '1', url: base }); await send('Page.reload');
 	check('menu has the Fantasy group, without FPL', await until(`(() => { const t = [...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent); return t.includes('Transfer planner') && t.includes('EFL Fantasy') && !t.join().includes('FPL'); })()`));
-	check('the table again', await until(`document.querySelectorAll('#fpl-list tbody tr').length === 30`));
-	check('no Model status card', !(await run(`!!document.querySelector('.fpl-verdict') || document.body.textContent.includes('Model status')`)));
-	check('first row', true, await text('#fpl-list tbody tr'));
-	check('club circle: the club\'s initials (Club K: CK) in its shirt colour', await run(`(() => { const c = document.querySelector('#fpl-list .fpl-club'); return !!c && /^C[A-Z]$/.test(c.textContent) && !document.querySelector('#fpl-list .person-chip'); })()`), await text('#fpl-list .fpl-club'));
-	check('position and price on the line under the name', await run(`(() => { const r = document.querySelector('#fpl-list tbody tr'); return !!r.querySelector('.fpl-match .fpl-meta') && !r.querySelector('.fpl-line .fpl-meta'); })()`), await text('#fpl-list tbody tr .fpl-match'));
-	check('My team without a count, no Targets', await run(`(() => { const t = [...document.querySelectorAll('#fpl-next .filter-chip')].map((b) => b.textContent); return t.includes('My team') && !t.some((x) => x.startsWith('Targets')); })()`));
-	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Season').click()`);
-	check('Season: a column for every gameweek to come', await until(`[...document.querySelectorAll('#fpl-list thead th')].filter((h) => /^GW\\d+$/.test(h.textContent)).length === ${GW.length}`));
+	check('the list again', await until(`${rows} === 30`));
+	// the best eleven: legal, three a club at most, the most points as captain, the total with his twice
+	check('best eleven: 11 players in four lines, one goalkeeper', await run(`(() => { const r = [...document.querySelectorAll('#fpl-eleven .fn-row')].map((x) => x.children.length); return r.length === 4 && r[3] === 1 && r[2] >= 3 && r[0] >= 1 && r[0] + r[1] + r[2] + r[3] === 11; })()`), await text('.fn-top h2'));
+	check('best eleven: three a club at most', await run(`(() => { const n = {}; for (const e of document.querySelectorAll('#fpl-eleven .fn-pl')) { const c = e.getAttribute('aria-label').split(',')[1].split(':')[0].trim(); n[c] = (n[c] || 0) + 1; } return Math.max(...Object.values(n)) <= 3; })()`));
+	check('best eleven: the total counts the captain twice', await run(`(() => { const x = [...document.querySelectorAll('#fpl-eleven .fn-pl > .fn-big')].map((e) => +e.textContent), sum = x.reduce((a, b) => a + b, 0) + Math.max(...x); return Math.abs(sum - +document.querySelector('.fn-top h2 small').textContent.match(/\\d+/)[0]) < 1.2; })()`));
+	check('the captain is picked first', (await text('.fn-who'))?.includes('Captain him'), await text('.fn-who'));
+	await run(`document.querySelectorAll('.fn-tags button')[1].click()`);
+	check('a hidden gem: under 5% of teams have him', await until(`/Only [0-4]\\.\\d% of teams/.test(document.querySelector('.fn-who').textContent)`), await text('.fn-who'));
+	await run(`document.querySelectorAll('.fn-tags button')[2].click()`);
+	check('a bargain: his price', await until(`/Just £\\d+\\.\\dm/.test(document.querySelector('.fn-who').textContent) && !!document.querySelector('#fpl-eleven .fn-pl[aria-pressed="true"]')`));
+	const gw = await text('.fn-top h2');
+	await click('.fn-top [aria-label="Next gameweek"]');
+	check('the next gameweek: another eleven', await until(`document.querySelector('.fn-top h2').textContent.includes('Gameweek 9')`) && gw.includes('Gameweek 8'));
+	await click('.fn-top [aria-label="Previous gameweek"]'); await sleep(200);
+
+	check('price and ownership on the line under the name', /£\d+\.\dm · [\d.]+%/.test(await text('#fpl-list .fn-n small')), await text('#fpl-list .fn-n small'));
+	await chip('Season');
+	check('Season: a figure for every gameweek to come', await until(`(document.querySelector('#fpl-list .fn-lr').click(), document.querySelectorAll('#fpl-list .fn-more .fn-weeks > span').length === ${GW.length})`));
 	check('Season: the blank and double gameweeks', await until(`/GW11[^G]*Double/.test(document.querySelector('.odd-weeks ul')?.textContent || '')`), await text('.odd-weeks ul'));
-	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Gameweek').click()`);
+	await chip('GW8');
 	await click('#fpl-myteam');
 	check('My team asks for the team ID', await until(`!!document.querySelector('#fpl-team-id #fpl-entry')`));
 	await setValue('#fpl-entry', '404', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
 	check('an unknown team ID says so', (await text('#fpl-next [role=alert]')) === 'No team with that ID.', await text('#fpl-next [role=alert]'));
 	await setValue('#fpl-entry', '42', 'input'); await run(`document.querySelector('#fpl-team-id').requestSubmit()`); await sleep(500);
-	check('a new team ID shows its squad and is kept', (await text('#fpl-team-line'))?.startsWith('Made Up XI: 15 of 15') && (await run(`localStorage.getItem('fpl-entry')`)) === '42', await text('#fpl-team-line'));
-	await run(`[...document.querySelectorAll('#fpl-team-line button')].find((b) => b.textContent === 'Change team ID').click()`);
+	check('a new team ID shows its squad and is kept', (await text('#fpl-team-line'))?.startsWith('Made Up XI: 15 of 15') && (await run(rows)) === 15 && (await run(`localStorage.getItem('fpl-entry')`)) === '42', await text('#fpl-team-line'));
+	await click('#fpl-team-line button');
 	check('Change team ID asks again', await until(`!!document.querySelector('#fpl-team-id')`));
 	await run(`[...document.querySelectorAll('#fpl-team-id button')].find((b) => b.textContent === 'Cancel').click()`); await sleep(200);
 	await click('#fpl-myteam'); await sleep(300);
-	check('My team off: the whole list again', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) === 30);
-	check('a known player is a link', (await run(`document.querySelectorAll('#fpl-list a.player-link').length`)) >= 0, `${await run(`document.querySelectorAll('#fpl-list a.player-link').length`)} links`);
-	check('Own column from the points document', /^\d+(\.\d)?%$|^–$/.test(await text('#fpl-list tbody tr td.fpl-own')), await text('#fpl-list thead tr'));
-	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Own').click()`); await sleep(300);
-	check('sorted by ownership', await run(`(() => { const v = [...document.querySelectorAll('#fpl-list tbody td.fpl-own')].map((td) => parseFloat(td.textContent) || -1); return v.every((x, i) => !i || v[i - 1] >= x); })()`));
-	await run(`[...document.querySelectorAll('#fpl-list thead .fpl-sort')].find((b) => b.textContent === 'Pts').click()`); await sleep(300);
-	await shot('fpl-gw');
-	await click('#fpl-list .fpl-pts'); await sleep(200);
-	check('points open their parts', (await run(`document.querySelectorAll('.fpl-part').length`)) > 3, await text('.fpl-parts'));
-	await run(`document.querySelector('#fpl-list tbody tr:not(.fpl-break) .fpl-match').click()`);
-	check('a tap on the row shuts them again', await until(`!document.querySelector('#fpl-list .fpl-parts')`));
-	await run(`document.querySelectorAll('#fpl-list tbody tr:not(.fpl-break) .fpl-match')[1].click()`);
-	check('a tap anywhere on another row opens its parts', await until(`document.querySelectorAll('#fpl-list tbody tr')[2]?.classList.contains('fpl-break')`));
-	check('no Mine or Target boxes', !(await run(`!!document.querySelector('#fpl-list input[type=checkbox]')`)));
+	check('My team off: the whole list again', (await run(rows)) === 30);
+	check('most points first', await run(`${pts}.every((x, i, a) => !i || a[i - 1] >= x)`));
+	await click('#fpl-sort'); await until(`!!document.querySelector('.fx-sheet')`);
+	await chip('Most owned');
+	check('ordered by ownership', await until(`(() => { const v = [...document.querySelectorAll('#fpl-list .fn-n small')].map((e) => parseFloat(e.textContent.split(' · ').pop())); return v.every((x, i) => !i || v[i - 1] >= x); })()`));
 	check('one handle: the maximum only', (await run(`document.querySelectorAll('#fpl-price input[type=range]').length`)) === 1);
 	await setValue('#fpl-price input', '20', 'input'); await sleep(300);
 	check('price slider, £0.1m a stop', (await text('#fpl-price .rng-val')) === 'Up to £6.0m', await text('#fpl-price .rng-val'));
 	await click('#fpl-price [aria-label="Maximum price: £0.1m more"]'); await sleep(200);
 	check('+ raises the maximum £0.1m', (await text('#fpl-price .rng-val')) === 'Up to £6.1m', await text('#fpl-price .rng-val'));
 	await click('#fpl-price [aria-label="Maximum price: £0.1m less"]'); await sleep(200);
-	await click('#fpl-price [aria-label="Maximum price: £0.1m less"]'); await sleep(200);
-	check('− lowers it £0.1m', (await text('#fpl-price .rng-val')) === 'Up to £5.9m', await text('#fpl-price .rng-val'));
-	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Next 5').click()`); await sleep(400);
-	check('Next 5: gameweek columns', (await run(`document.querySelectorAll('#fpl-list thead th').length`)) === 10, await text('#fpl-list thead tr'));
-	check('frozen column measured', (await run(`document.querySelector('.fpl-table.multi')?.style.getPropertyValue('--fz2')`))?.endsWith('px'));
-	const pickMetric = (label) => run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find(b => b.textContent === '${label}').click()`);
+	check('− lowers it £0.1m', (await text('#fpl-price .rng-val')) === 'Up to £6.0m', await text('#fpl-price .rng-val'));
+	check('the button says both', (await text('#fpl-sort')) === 'Most owned · ≤ £6.0m', await text('#fpl-sort'));
+	await setValue('#fpl-price input', '999', 'input'); await chip('Points'); await click('.fx-sheet-close'); await sleep(300);
+	await shot('fpl-gw');
+	await run(`document.querySelector('#fpl-list .fn-lr').click()`); await sleep(200);
+	if (!(await run(`!!document.querySelector('#fpl-list .fn-more')`))) await run(`document.querySelector('#fpl-list .fn-lr').click()`);
+	check('a tap opens where his points come from', await until(`document.querySelectorAll('.fn-part').length > 3`), await text('.fn-more'));
+	await run(`document.querySelectorAll('#fpl-list .fn-lr')[1].click()`);
+	check('a tap on another row opens his instead', await until(`document.querySelectorAll('#fpl-list .fn-more').length === 1 && document.querySelectorAll('#fpl-list .fn-p')[1].classList.contains('on')`));
+	await run(`document.querySelectorAll('#fpl-list .fn-lr')[1].click()`);
+	check('and again shuts it', await until(`!document.querySelector('#fpl-list .fn-more')`));
+	await chip('Next 5');
+	check('Next 5, wide: five weeks on each row', await until(`document.querySelectorAll('#fpl-list .fn-p:first-child .fn-weeks > span').length === 5`), await text('#fpl-list .fn-p'));
 	for (const [label, total, single, double] of [['Goals', '1.80', '0.30', '0.60'], ['Assists', '1.20', '0.20', '0.40']]) {
-		await pickMetric(label);
+		await click('#fpl-sort'); await until(`!!document.querySelector('.fx-sheet')`); await chip(label); await click('.fx-sheet-close');
 		check(`Next 5: ${label} totals and double gameweek`, await until(`
-			document.querySelector('#fpl-list .fpl-pts')?.textContent === '${total}' &&
-			document.querySelector('#fpl-list .fpl-gw')?.firstChild.textContent === '${single}' &&
-			document.querySelector('#fpl-list .fpl-gw.double')?.firstChild.textContent === '${double}' &&
-			!document.querySelector('#fpl-list .fpl-value')`));
+			document.querySelector('#fpl-list .fn-pts')?.textContent === '${total}' &&
+			document.querySelector('#fpl-list .fn-weeks b')?.textContent === '${single}' &&
+			document.querySelector('#fpl-list .fn-weeks .double b')?.textContent === '${double}'`));
 	}
-	await pickMetric('Points');
-	check('Next 5: back to points', await until(`!!document.querySelector('#fpl-list .fpl-pts') && document.querySelector('#fpl-list .fpl-pts').textContent !== '1.20'`));
+	await click('#fpl-sort'); await until(`!!document.querySelector('.fx-sheet')`); await chip('Points'); await click('.fx-sheet-close');
 	await shot('fpl-multi');
-	// a phone: the Own column is there in both views, and only the table scrolls sideways, not the page
-	await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);
-	check('phone, Next 5: Own shown, page not wider than the screen', (await run(`!!document.querySelector('#fpl-list td.fpl-own')?.offsetWidth && document.documentElement.scrollWidth <= 390`)), `${await run('document.documentElement.scrollWidth')}px`);
-	await run(`window.scrollTo(0, 0)`); await sleep(200);
-	if (shots) writeFileSync(`${shots}/fpl-phone-multi.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
-	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Gameweek').click()`); await sleep(400);
-	check('phone, Gameweek: Own shown, page not wider than the screen', (await run(`!!document.querySelector('#fpl-list td.fpl-own')?.offsetWidth && document.documentElement.scrollWidth <= 390`)), `${await run('document.documentElement.scrollWidth')}px`);
-	check('phone, Gameweek: the pager on the line with the view buttons', await run(`(() => { const r = (el) => el.getBoundingClientRect(), b = [...document.querySelectorAll('#fpl-next .filter-chip')].find((x) => x.textContent === 'Next 10'), p = document.querySelector('.fpl-pager'); return Math.abs((r(b).top + r(b).bottom) / 2 - (r(p).top + r(p).bottom) / 2) < 6; })()`));
-	await run(`window.scrollTo(0, 0)`); await sleep(200);   // from the top, as the page opens
-	if (shots) writeFileSync(`${shots}/fpl-phone-gw.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
-	if (shots) { const h = await run('document.documentElement.scrollHeight'); writeFileSync(`${shots}/fpl-phone-full.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, width: 390, height: h, scale: 1 } })).result.data, 'base64')); }
+	// a phone: the eleven on one screen, nothing scrolling; the list behind List, scrolling in itself
+	for (const [w, h] of [[390, 844], [390, 664], [375, 667]]) {
+		await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); await sleep(400);
+		check(`phone ${w}x${h}: the eleven and the player picked on one screen`, await run(`(() => { const s = document.querySelector('.fn-stage'), f = document.querySelector('.fn-foot').getBoundingClientRect(); return s.scrollHeight <= s.clientHeight && f.bottom <= innerHeight + 1 && document.scrollingElement.scrollHeight <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth && !document.querySelector('.fn-list').offsetHeight; })()`));
+	}
+	if (shots) writeFileSync(`${shots}/fpl-phone-team.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
+	await click('#fpl-aslist'); await sleep(300);
+	check('phone, List: the list alone, no wider than the screen', await run(`(() => { const l = document.querySelector('.fn-list'); return l.offsetHeight > 300 && l.scrollWidth <= l.clientWidth && !document.querySelector('.fn-stage').offsetHeight && document.documentElement.scrollWidth <= innerWidth; })()`));
+	if (shots) writeFileSync(`${shots}/fpl-phone-list.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
 	await send('Emulation.clearDeviceMetricsOverride'); await sleep(300);
-	await run(`[...document.querySelectorAll('#fpl-next .filter-chip')].find((b) => b.textContent === 'Next 5').click()`); await sleep(300);
 	await setValue('#fpl-q', 'club c', 'input'); await sleep(300);
-	check('search', (await run(`document.querySelectorAll('#fpl-list tbody tr').length`)) > 0 && (await run(`document.activeElement?.id !== 'nope'`)), `${await run(`document.querySelectorAll('#fpl-list tbody tr').length`)} rows`);
+	check('search', (await run(rows)) > 0 && (await run(rows)) < 30, `${await run(rows)} rows`);
 
 	// to the Transfer planner by the menu (no reload: the data is kept)
 	await run(`localStorage.setItem('mt-owner-view', 'corner')`);   // (it opens on the owner's own team unless they chose the other)
 	await run(`[...document.querySelectorAll('nav .menu-link')].find((a) => a.textContent === 'Transfer planner').click()`);
-	check('My team: plans', await until(`!!document.querySelector('.mt-plan .mt-wk')`, 20000), await text('.mt-title'));
-	check('starts at first gameweek', await run(`document.querySelector('.mt-weeks [aria-label="Previous gameweek"]').disabled && document.querySelector('.mt-week-back').hidden && document.querySelector('.mt-summary').textContent.includes('GW8')`));
-	check('line-up of 11 + 4', (await run(`document.querySelectorAll('.stats-card > .mt-pitch .mt-player').length`)) === 11 && (await run(`document.querySelectorAll('.stats-card > .mt-bench .mt-player').length`)) === 4);
-	check('chips', (await run(`document.querySelectorAll('.mt-chip').length`)) === 4, await run(`[...document.querySelectorAll('.mt-chip-head')].map((d) => d.textContent).join(' | ')`));
+	check('My team: plans', await until(`!!document.querySelector('.mt-plan .mt-wk')`, 20000), await text('.fn-sum'));
+	const tabTo = (name) => run(`[...document.querySelectorAll('.fn-tabs button')].find((b) => b.textContent.startsWith(${JSON.stringify(name)})).click()`);
+	const week = (n) => run(`[...document.querySelectorAll('.fn-wks button')].find((b) => b.textContent.startsWith('GW${n}')).click()`);
+	const shownWeek = `document.querySelector('.fn-wks [aria-pressed="true"]')?.textContent || ''`;
+	check('starts at first gameweek', await run(`(${shownWeek}).startsWith('GW8') && document.querySelectorAll('.fn-wks button').length === ${GW.length}`), await run(shownWeek));
+	check('line-up of 11 + 4, best moves counted', (await run(`document.querySelectorAll('.fn-pit .fn-pl').length`)) === 11 && (await run(`document.querySelectorAll('.fn-bench .fn-pl').length`)) === 4 && /\d+ moves? by GW\d+: \+\d+ points/.test(await text('.fn-sum')), await text('.fn-sum'));
+	await tabTo('Chips');
+	check('chips', await until(`document.querySelectorAll('.mt-chip').length === 4`), await run(`[...document.querySelectorAll('.mt-chip-head')].map((d) => d.textContent).join(' | ')`));
 	check('chips: ready ones first, used and later ones folded away', await run(`document.querySelector('.mt-chip').dataset.chip === 'freehit' && !document.querySelector('#mt-chips-used').open && document.querySelector('#mt-chips-used').textContent.includes('✓ Used GW4') && document.querySelector('#mt-chips-later').textContent.includes('Wildcard')`));
-	check('squad table', (await run(`document.querySelectorAll('.mt-squad tbody tr').length`)) === 15);
+	await tabTo('Transfers');
+	check('squad figures', await until(`document.querySelectorAll('#mt-squad .mt-squad tbody tr').length === 15`));
 	await shot('myteam');
-	const firstPitch = await text('.mt-preview .mt-pitch');
-	await click('.mt-weeks [aria-label="Next gameweek"]');
-	check('next week updates pitch and transfers without a lock', await until(`document.querySelector('.mt-summary').textContent.includes('GW9') && document.querySelector('.mt-preview + .stats-card').textContent.includes('GW9 transfers') && !document.querySelector('#mt-lock')`) && firstPitch !== await text('.mt-preview .mt-pitch'));
-	for (let i = 0; i < 20 && !(await run(`document.querySelector('.mt-weeks [aria-label="Next gameweek"]').disabled`)); i++) await click('.mt-weeks [aria-label="Next gameweek"]');
-	check('last planned week', await until(`document.querySelector('.mt-weeks [aria-label="Next gameweek"]').disabled && document.querySelector('.mt-summary').textContent.includes('GW17')`));
-	await click('.mt-weeks [aria-label="Previous gameweek"]');
-	check('previous gameweek', await until(`document.querySelector('.mt-summary').textContent.includes('GW16')`));
-	await click('.mt-week-back');
-	check('back to the first week', await until(`!!document.querySelector('#mt-lock') && document.querySelector('.mt-week-back').hidden`) && firstPitch === await text('.mt-preview .mt-pitch'));
+	const firstPitch = await text('.fn-pit');
+	await week(9);
+	check('next week updates pitch and transfers without a lock', await until(`(${shownWeek}).startsWith('GW9') && document.querySelector('.fn-panes').textContent.includes('GW9 moves') && !document.querySelector('#mt-lock')`) && firstPitch !== await text('.fn-pit'));
+	await week(17);
+	check('last planned week', await until(`(${shownWeek}).startsWith('GW17')`));
+	await week(8);
+	check('back to the first week', await until(`!!document.querySelector('#mt-lock')`) && firstPitch === await text('.fn-pit'));
+	await tabTo('My team').catch(() => {});
 	await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 1, mobile: true });
 	await send('Emulation.setTouchEmulationEnabled', { enabled: true });
-	await run(`document.querySelector('.mt-preview').scrollIntoView()`);
-	await until(`document.elementFromPoint(30, 220)?.closest('.mt-pitch') != null`);
-	check('formation fits a phone', await run(`[...document.querySelectorAll('.mt-preview .mt-row, .mt-m-bar')].every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= 375)`));
+	await run(`document.querySelector('.fn-tabs button').click()`);
+	await until(`document.elementFromPoint(30, 220)?.closest('.fn-stage') != null`);
+	check('formation fits a phone', await run(`[...document.querySelectorAll('.fn-row, .fn-bench, .fn-sum')].every(row => row.scrollWidth <= row.clientWidth && row.getBoundingClientRect().right <= 375)`));
 	// one screen: all fifteen in view, nothing scrolls as a page
-	check('phone: the whole squad on one screen', await run(`(() => { const ps = [...document.querySelectorAll('[data-pane=team] .mt-player')]; return ps.length === 15 && ps.every((e) => e.getBoundingClientRect().bottom <= innerHeight) && document.scrollingElement.scrollHeight <= innerHeight + 1; })()`));
+	check('phone: the whole squad on one screen', await run(`(() => { const ps = [...document.querySelectorAll('[data-pane=team] .fn-pl')]; return ps.length === 15 && ps.every((e) => e.getBoundingClientRect().bottom <= innerHeight) && document.scrollingElement.scrollHeight <= innerHeight + 1; })()`));
 	if (shots) writeFileSync(`${shots}/planner-phone.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64'));
 	for (const [from, to, gw] of [[285, 90, 9], [90, 285, 8]]) {
 		await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 240 }] });
 		await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to, y: 240 }] });
 		await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-		check(`swipe to GW${gw}`, await until(`document.querySelector('.mt-m-gw b').textContent === 'GW${gw}'`));
+		check(`swipe to GW${gw}`, await until(`(${shownWeek}).startsWith('GW${gw}')`));
 	}
-	// my own team: no recommended transfers until asked for; TheCorner FC's line-up can't be moved
-	await click('#mt-other-team'); await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.mt-m .mt-pitch')`, 20000);
-	check('my own team opens without recommended transfers', await run(`document.querySelector('.mt-pitch > .mt-rec').getAttribute('aria-checked') === 'false' && !document.querySelector('[data-pane=team] .mt-new')`));
-	await click('.mt-pitch > .mt-rec'); check('Recommended on: they show on the pitch', await until(`!!document.querySelector('[data-pane=team] .mt-new')`));
-	await click('.mt-pitch > .mt-rec'); await until(`!document.querySelector('[data-pane=team] .mt-new')`);
+	// my own team: the best moves shown at first, and one tap away from the team as it is
+	await click('#mt-other-team'); await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.fn-pit')`, 20000);
+	check('my own team opens with the best moves', await until(`document.querySelector('.fn-sum .mt-rec').getAttribute('aria-checked') === 'true' && !!document.querySelector('.fn-pit .fn-pl.new')`));
+	await click('.fn-sum .mt-rec'); check('Best moves off: the team as it is', await until(`!document.querySelector('.fn-pl.new') && document.querySelector('.fn-sum').textContent.includes('Your team as it is')`));
 	// a finger held on a bench player, then dragged onto a starter: the two swap (pointerDrag.ts)
 	const at = (sel) => run(`(() => { const r = document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-	const benchId = await run(`[...document.querySelectorAll('.mt-m .mt-bench .mt-player')][1].dataset.drop`);
+	const benchId = await run(`[...document.querySelectorAll('.fn-bench .fn-pl')][1].dataset.drop`);
 	await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: (await at(`[data-drop="${benchId}"]`))[0], y: (await at(`[data-drop="${benchId}"]`))[1] }] });
 	await sleep(300);
-	const lit = await run(`document.querySelectorAll('.mt-m .mt-player.mt-can').length`);
-	const target = await run(`document.querySelector('.mt-m .mt-pitch .mt-player.mt-can')?.dataset.drop || ''`);
+	const lit = await run(`document.querySelectorAll('.fn-pl.can').length`);
+	const target = await run(`document.querySelector('.fn-pit .fn-pl.can')?.dataset.drop || ''`);
 	if (target) { const [x, y] = await at(`[data-drop="${target}"]`); for (let i = 1; i <= 6; i++) await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + (6 - i) * 20 }] }); await sleep(100); }
 	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-	check('phone: drag a bench player onto a starter to swap', !!target && lit > 0 && await until(`!!document.querySelector('.mt-m .mt-pitch [data-drop="${benchId}"]') && !!document.querySelector('.mt-own')`), `${lit} places lit, onto ${target}`);
+	check('phone: drag a bench player onto a starter to swap', !!target && lit > 0 && await until(`!!document.querySelector('.fn-pit [data-drop="${benchId}"]') && !!document.querySelector('.mt-own')`), `${lit} places lit, onto ${target}`);
 	check('phone: the swap is kept in this browser', await run(`Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:')) && /saved on this device/i.test(document.querySelector('.mt-own').textContent)`));
 	await sleep(600);   // (the click a drag ends with is swallowed: pointerDrag.ts)
-	await click('.mt-own .show-all');
+	await click('.mt-own .fn-link');
 	check('the plan\'s line-up again: nothing kept', await until(`!Object.keys(localStorage).some((k) => k.startsWith('mt-lineup:v1:'))`));
 	// a quick tap opens his sheet
-	const [tx, ty] = await at('.mt-m .mt-pitch .mt-player');
+	const [tx, ty] = await at('.fn-pit .fn-pl');
 	await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: tx, y: ty }] });
 	await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 	check('phone: a tap opens the player\'s sheet', await until(`!!document.querySelector('.fx-sheet .mt-sh-weeks')`));
 	await click('.fx-sheet-close');
-	await click('#mt-own-team'); await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.mt-m .mt-pitch')`, 20000);
+	await click('#mt-own-team'); await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.fn-pit')`, 20000);
 	await send('Emulation.setTouchEmulationEnabled', { enabled: false });
 	await send('Emulation.clearDeviceMetricsOverride');
+	await tabTo('Chips'); await until(`!!document.querySelector('#mt-pin-freehit')`);
 	const fhWeek = await run(`document.querySelector('#mt-pin-freehit option:nth-child(3)')?.value || ''`);
 	await setValue('#mt-pin-freehit', fhWeek, 'change');
 	check('a picked chip week is kept, its squad in full', await until(`document.querySelector('#mt-pin-freehit')?.closest('.mt-chip')?.textContent.includes('PLANNED GW${fhWeek}') && document.querySelectorAll('.mt-chip .mt-details[open] .mt-player').length === 15`, 20000), `GW${fhWeek}`);
 	await setValue('#mt-pin-freehit', '', 'change');
-	check('back to the best week', await until(`!!document.querySelector('#mt-lock') && !document.querySelector('#mt-pin-freehit')?.closest('.mt-chip')?.textContent.includes('PLANNED')`, 20000));
-	await click('#mt-past'); check('past transfers: each scored', await until(`document.querySelectorAll('.mt-past-row').length === 3 && document.querySelector('#mt-past-sum').textContent.includes('2 of 3')`), await text('#mt-past-sum'));
-	await click('.mt-which button');
+	check('back to the best week', await until(`!document.querySelector('#mt-pin-freehit')?.closest('.mt-chip')?.textContent.includes('PLANNED')`, 20000));
+	await tabTo('Results'); check('past transfers: each scored', await until(`document.querySelectorAll('.mt-past-row').length === 3 && document.querySelector('#mt-past-sum').textContent.includes('2 of 3')`), await text('#mt-past-sum'));
+	await tabTo('Transfers'); await until(`!!document.querySelector('#mt-lock')`);
 	await click('#mt-lock'); check('lock in', await until(`!!document.querySelector('.mt-locked')`, 20000), `${await text('.mt-locked')} · ${posted.filter((p) => p.startsWith('/fantasy/lock')).join(' | ')}`);
 	check('made: TheCorner FC\'s transfers can\'t be changed until Undo', await run(`!document.querySelector('#mt-add') && !document.querySelector('.mt-swap-foot button')`));
 	await click('#mt-unlock'); check('undo', await until(`!!document.querySelector('#mt-lock')`, 20000));
@@ -240,17 +250,18 @@ try {
 	// (the dearest player, so there is money for someone else)
 	await run(`[...document.querySelectorAll('.fx-sheet .mt-pick')].sort((a, b) => { const v = (e) => +e.textContent.match(/£([\\d.]+)m/)[1]; return v(b) - v(a); })[0].click()`); await until(`!!document.querySelector('#mt-in-list .mt-pick')`);
 	const bought = await text('#mt-in-list .mt-pick b'); await click('#mt-in-list .mt-pick');
-	check('add a transfer: he joins the squad and is kept in this browser', await until(`document.querySelector('.mt-preview').textContent.includes(${JSON.stringify(bought)}) && Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:')) && !!document.querySelector('#mt-reset')`, 20000), bought);
+	check('add a transfer: he joins the squad and is kept in this browser', await until(`document.querySelector('[data-pane=team]').textContent.includes(${JSON.stringify(bought)}) && Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:')) && !!document.querySelector('#mt-reset')`, 20000), bought);
 	await click('#mt-reset'); check('back to the suggested plan', await until(`!document.querySelector('#mt-reset') && !Object.keys(localStorage).some((k) => k.startsWith('mt-moves:v1:'))`, 20000));
+	await tabTo('Chips'); await until(`!!document.querySelector('#mt-used-bboost')`);
 	await setValue('#mt-used-bboost', '8', 'change');
 	check('a chip marked used is remembered', await until(`document.querySelector('#mt-chips-used')?.textContent.includes('Bench Boost✓ Used GW8') && localStorage.getItem('mt-chips-used:v1:3996593:2026')?.includes('8')`, 20000));
 	await run(`[...document.querySelectorAll('#mt-chips-used .mt-used-row')].find((r) => r.textContent.includes('Bench Boost')).querySelector('button').click()`);
 	check('and can be undone', await until(`!!document.querySelector('#mt-used-bboost')`, 20000));
 	// across to my own team and back: the switch says which is shown
 	await click('#mt-other-team');
-	check('the switch: my own team, by name', await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#mt-other-team b').textContent === 'My Own XI' && document.querySelector('.mt-who-id').textContent.includes('42')`, 20000), await text('.mt-who'));
+	check('the switch: my own team, by name', await until(`document.querySelector('#mt-other-team')?.getAttribute('aria-pressed') === 'true' && document.querySelector('#mt-other-team').textContent === 'My Own XI' && !!document.querySelector('#mt-change-team')`, 20000), await text('.fn-who-bar'));
 	await click('#mt-own-team');
-	check("the switch: TheCorner FC's team", await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('#mt-lock')`, 20000));
+	check("the switch: TheCorner FC's team", await until(`document.querySelector('#mt-own-team')?.getAttribute('aria-pressed') === 'true' && !!document.querySelector('.fn-plan')`, 20000));
 
 	await click('nav a[href="/fantasy-record"]');
 	check('record shows saved bench and scored players', await until(`document.querySelectorAll('#fantasy-record td button').length === 300 && document.querySelector('#fantasy-record').textContent.includes('Bench alternatives')`));
@@ -278,9 +289,9 @@ try {
 	await send('Network.clearBrowserCookies');
 	await run(`localStorage.clear()`);
 	await send('Page.navigate', { url: base + '/fantasy-points' }); await sleep(1500);
-	check('signed out: the points table', (await run(`document.querySelectorAll('#points-body #fpl-list tbody tr').length`)) >= 10);
+	check('signed out: the points table', (await run(`document.querySelectorAll('#points-body #fpl-list .fn-p').length`)) >= 10);
 	await send('Page.navigate', { url: base + '/transfer-planner' }); await sleep(1500);
-	check('signed out: the planner asks for a team ID, over the best three', (await run(`document.querySelectorAll('#mt-top li').length`)) === 3 && !!(await run(`!!document.querySelector('#mt-team-id')`)), await text('#mt-top'));
+	check('signed out: the planner asks for a team ID, under an example move', (await run(`document.querySelectorAll('#mt-example .fn-side').length`)) === 2 && !!(await run(`!!document.querySelector('#mt-team-id')`)), await text('#mt-example'));
 	check('signed out: no EFL Fantasy in the menu', !(await run(`[...document.querySelectorAll('nav .menu-link')].map((a) => a.textContent).join()`)).includes('EFL Fantasy'));
 } catch (err) { out.push('FAIL threw: ' + err.message); }
 console.log(out.join('\n')); console.log(errors.length ? 'ERRORS:\n' + errors.join('\n') : 'no page errors');

@@ -775,14 +775,11 @@
   #fpl-body .stats-card, #efl-body .stats-card { margin-bottom: 12px; }
   .efl-club-logo { width: 28px; height: 28px; object-fit: contain; flex: none; }
   #fpl-body .stats-grid .stats-card { margin-bottom: 0; }
-  .fpl-text { font-size: 13px; line-height: 1.45; color: var(--text-secondary); margin: 6px 0 0; }
-  .fpl-checks { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: baseline; margin-top: 8px; font-size: 13px; line-height: 1.4; }
   .fpl-badge { font-size: 10px; font-weight: 800; letter-spacing: 0.04em; padding: 2px 7px; border: 1px solid currentColor; }
   .fpl-badge.pass { color: var(--good-text); } .fpl-badge.fail { color: var(--critical-text); }
   .fpl-scroll { overflow-x: auto; }
   .fpl-scroll .calib-table { min-width: 460px; }
   .calib-table tr.fpl-hl td { font-weight: 700; }
-  .fpl-list { margin: 6px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
   .fpl-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 6px; }
   .fpl-search { flex: 1 1 180px; min-width: 0; margin: 0; }
   .fpl-price { max-width: 480px; margin: 8px 0 6px; }
@@ -792,17 +789,12 @@
   /* My team's team ID box */
   .fpl-team-id { margin: 8px 0; }
   .fpl-team-id label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-  .fpl-team-id-row { display: flex; gap: 6px; align-items: center; }
-  .fpl-team-id-row .table-search { flex: 1; min-width: 0; margin: 0; }
-  .fpl-team-line .show-all { padding: 0; }
   /* the price slider's − and + either side of it: the most to pay, £0.1m a press */
   .fpl-price-row { display: flex; align-items: center; gap: 8px; }
   .fpl-price-row .age-slider { flex: 1; min-width: 0; }
   .fpl-price-row .age-slider input { pointer-events: auto; }   /* one handle: a tap on the track moves it there */
   .fpl-price-row .fpl-price-step { flex: none; width: 34px; min-width: 34px; min-height: 34px; padding: 0; font-size: 18px; line-height: 1; justify-content: center; }
   .fpl-price-row .fpl-price-step:disabled { opacity: 0.35; cursor: default; }
-  .fpl-mark { width: 1%; text-align: center !important; }
-  .fpl-mark input { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: var(--text-primary); cursor: pointer; }
   .fpl-table td { vertical-align: middle; }
   .fpl-table td:first-child { color: var(--text-muted); width: 24px; }
   .fpl-player { text-align: left !important; }
@@ -834,8 +826,6 @@
   .fpl-span { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fpl-filters > .fpl-span { margin-left: auto; }
   .fpl-table.multi { min-width: 640px; }
-  /* FPL ownership (the owner's FPL page): a short muted figure that never wraps */
-  .fpl-table td.fpl-own { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* Beat the Model (/beat-the-model) */
   .btm-list { display: grid; gap: 0; margin-top: 6px; }
   .btm-side { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
@@ -1021,8 +1011,6 @@
   @container (max-width: 479px) {
     .btm-table .btm-wide { display: none; }
   }
-  /* one gameweek fits the card at any width: the name gives way (ellipsis), then spacing tightens */
-  #fpl-next { container-type: inline-size; }
   .fpl-scroll .fpl-table:not(.multi) { min-width: 0; table-layout: auto; }
   .fpl-table:not(.multi) td, .fpl-table:not(.multi) th { white-space: nowrap; }
   .fpl-table:not(.multi) .fpl-player { max-width: 0; width: 100%; }
@@ -1035,7 +1023,6 @@
     .fpl-face, .fpl-face .player-photo { width: 28px; height: 28px; }
   }
   @container (max-width: 479px) {
-    .fpl-table td.fpl-own { font-size: 11px; }
     /* the gameweek pager stays on the line with the view buttons: no date, smaller arrows */
     .fpl-gw-day { display: none; }
     .fpl-pager { gap: 4px; }
@@ -1063,11 +1050,6 @@
     .fpl-scroll .fpl-table.multi { width: max-content; min-width: 100%; }
     .fpl-table.multi .fpl-name { max-width: 120px; }
   }
-  /* a phone: the rounds get the room (no rank or Pts/£m column, a shorter name), the club badge
-     stands in for the initials it used to cover, and a note says the table scrolls */
-  .fpl-swipe { display: none; }
-  .fpl-openable { cursor: pointer; }
-  @container (max-width: 639px) { .fpl-swipe { display: block; } }
   @container (max-width: 479px) {
     .fpl-table.multi thead th:first-child, .fpl-table.multi tbody tr:not(.fpl-break) td:first-child { display: none; }
     .fpl-table.multi .fpl-name { max-width: 104px; }
@@ -1081,12 +1063,6 @@
   .fpl-gw { font-variant-numeric: tabular-nums; white-space: nowrap; }
   .fpl-gw span { display: block; color: var(--text-muted); font-size: 10px; font-weight: 600; }
   .fpl-gw.double { background: color-mix(in srgb, var(--series-blue) 10%, transparent); }
-  /* My FPL team (renderMyTeam) */
-  #myteam-body .stats-card { margin-bottom: 12px; }
-  .mt-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-  .mt-title b { font-size: 18px; }
-  .mt-title span { color: var(--text-secondary); font-size: 13px; }
-  .mt-head .mt-title { align-items: center; }
   .mt-select { font: inherit; font-size: 16px; font-weight: 700; height: 30px; width: 60px; color: var(--text-primary);
     border: 1px solid var(--border); background: var(--surface-1); padding: 0 6px; }
   .mt-move { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 8px; align-items: center;
@@ -1117,28 +1093,7 @@
   .mt-c.v { background: var(--text-muted); }
   .mt-sub { margin-top: 10px; }
   .mt-bench { justify-content: flex-start; margin-top: 6px; }
-  .mt-weeks, .mt-summary { display: flex; align-items: center; gap: 4px; }
-  .mt-weeks button { flex: 1; min-width: 0; padding: 0; min-height: 44px; font: inherit; font-size: clamp(11px, 3vw, 15px);
-    font-weight: 700; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary); cursor: pointer; }
-  .mt-weeks button[aria-label] { flex: .75; font-size: 24px; }
-  .mt-weeks button:disabled { opacity: .4; cursor: default; }
-  .mt-weeks button:enabled:hover, .mt-weeks button:focus-visible { border-color: var(--blue-text); }
-  .mt-weeks button[aria-pressed=true] { background: var(--text-primary); color: var(--surface-1); }
-  .mt-summary { justify-content: space-between; flex-wrap: wrap; margin-top: 12px; font-variant-numeric: tabular-nums; }
-  .mt-summary span { color: var(--text-muted); font-size: 13px; }
-  .mt-preview .mt-pitch { position: relative; touch-action: pan-y pinch-zoom; padding: 15px 4px; gap: 14px;
-    background: repeating-linear-gradient(0deg, #ffffff08 0 10%, transparent 10% 20%), linear-gradient(115deg, #104d41, #167458 52%, #104d41); }
-  .mt-lines { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffffff45; stroke-width: 1.5; }
-  .mt-preview .mt-row { flex-wrap: nowrap; gap: clamp(3px, 1vw, 12px); justify-content: center; }
-  .mt-preview .mt-player { position: relative; flex: 0 1 114px; min-width: 0; padding: 0; border: none; background: transparent; gap: 0; }
   .mt-shirt { width: clamp(36px, 9vw, 47px); margin-bottom: 3px; font: bold 10px Arial, sans-serif; filter: drop-shadow(0 2px 2px #0004); }
-  .mt-preview .mt-player .mt-nm, .mt-preview .mt-player small { width: 100%; line-height: 1.6; font-size: clamp(11px, 2.8vw, 13px); }
-  .mt-preview .mt-player .mt-nm { background: #122639; color: white; padding: 0 2px; box-sizing: border-box; }
-  .mt-preview .mt-player small { background: #eef8f3; color: #243e40; }
-  .mt-preview .mt-player strong { color: #07563e; font-weight: 800; }
-  .mt-preview .mt-player .mt-c { position: absolute; top: -4px; right: 2%; width: 18px; line-height: 18px; font-size: 12px; background: #ffdc65; color: #122639; box-shadow: 0 1px 4px #0004; }
-  .mt-preview .mt-player .mt-c.v { background: white; }
-  .mt-preview .mt-player .bet-tag.warn { background: #ffebcf; color: #7f350c; box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere; margin: 2px 0 0; }
   .mt-details summary { cursor: pointer; font-size: 13px; color: var(--blue-text); padding: 8px 0; }
   .mt-details .mt-move { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); font-size: 13px; padding: 4px 0; }
   .tip-day { display: flex; align-items: center; gap: 6px; font-size: 22px; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; margin: 28px 0 2px;
@@ -2766,11 +2721,6 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .sp-deals button { border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: inherit; }
 .sp-deal button { flex: none; max-width: 45%; font-size: 13px; font-weight: 600; }
 .sp-deals > button { background: var(--text-primary); color: var(--surface-1); }
-
-.mt-weeks button[aria-label] { flex: 0 0 44px; align-self: stretch; }
-.mt-weeks .mt-week-now { flex: 1; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; }
-.mt-weeks .mt-week-back { flex: 0 0 auto; padding: 0 12px; font-size: 13px; }
-.mt-weeks .mt-week-back[hidden] { display: block; visibility: hidden; }
 #fantasy-record { max-width: 920px; margin-inline: auto; }
 #fantasy-record .fr-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 #fantasy-record .fr-tools input { flex: 1 1 150px; min-width: 0; }
@@ -3192,13 +3142,9 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
 .mt-sh-roles .filter-chip, .mt-sh-swaps .filter-chip { min-height: 40px; }
 .mt-sh-roles .filter-chip[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-primary); opacity: 1; }
 .mt-sh-swaps small { color: var(--text-muted); font-weight: 600; margin-left: 4px; }
-.mt-preview .mt-player.pdrag { cursor: grab; }
-.mt-preview .mt-player:focus-visible { outline: 2px solid #ffdc65; outline-offset: 2px; }
-.mt-player.mt-cant { opacity: .32; }
-.mt-player.mt-can .mt-nm { box-shadow: 0 0 0 2px #42d790; }
-.mt-player.mt-over, .mt-player[data-drop-over="true"] { outline: 0; background: transparent; transform: scale(1.06); }
+.mt-player[data-drop-over="true"] { outline: 0; background: transparent; transform: scale(1.06); }
 .mt-player[data-drop-over="true"] .mt-nm { box-shadow: 0 0 0 3px #ffdc65; }
-.mt-note, .mt-own { margin-top: 6px; }
+.mt-own { margin-top: 6px; }
 .mt-own .show-all { padding: 0; }
 @media (max-width: 640px) {
     .fx-seg { display: flex; flex: none; border: 1px solid var(--border); }
@@ -3212,61 +3158,11 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     @keyframes fx-sheet-up { from { transform: translateY(40%); opacity: .4; } to { transform: none; opacity: 1; } }
 
     /* the planner on a phone */
-    body.app-page #myteam-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-    .mt-m { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
-    .mt-m > .fx-pane { flex: 1 1 auto; min-height: 0; }
-    .mt-m-bar { flex: none; display: flex; align-items: center; gap: 2px; height: 42px; }
-    .mt-m-step { flex: none; width: 34px; height: 40px; padding: 0; border: 1px solid var(--border); background: transparent; color: var(--text-primary); font-size: 22px; line-height: 1; cursor: pointer; }
-    .mt-m-step:disabled { opacity: .3; }
-    .mt-m-gw { flex: none; min-width: 74px; display: flex; flex-direction: column; align-items: center; line-height: 1.1; padding: 0 2px; border: 0; background: none; color: var(--text-primary); font: inherit; cursor: pointer; }
-    .mt-m-gw:disabled { cursor: default; }
-    .mt-m-gw b { font-size: 18px; font-weight: 800; font-stretch: 76%; letter-spacing: .02em; }
-    .mt-m-gw small { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
-    .mt-m-stats { margin-left: auto; display: flex; gap: 10px; }
-    .mt-m-stats span { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
-    .mt-m-stats b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .mt-m-stats span:first-child b { font-size: 18px; color: var(--good-text); }
-    .mt-m-stats small { font-size: 9px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
-    .mt-m-team { display: flex; flex-direction: column; gap: 4px; }
-    .mt-m-team > .stats-note { flex: none; margin: 0; }
-    .mt-m-team > .mt-own { display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
-    .mt-m-team > .mt-own > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    .mt-m-team > .mt-own .show-all { flex: none; font-size: 12px; }
-    .mt-m .mt-pitch { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px 2px; gap: 0; justify-content: space-around; container-type: size; }
-    .mt-m .mt-pitch .mt-row { flex: 1 1 0; min-height: 0; align-items: center; gap: 3px; }
-    .mt-m .mt-player { flex: 0 1 76px; }
-    .mt-m .mt-pitch .mt-shirt { width: clamp(26px, 10.5cqh, 50px); margin-bottom: 2px; }
-    .mt-m .mt-player .mt-nm, .mt-m .mt-player small { font-size: 12px; line-height: 1.5; }
-    .mt-m .mt-player small { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mt-m .mt-player .bet-tag.warn { position: absolute; top: 0; left: 0; max-width: 60%; margin: 0; padding: 0 3px; font-size: 9px; line-height: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .mt-m .mt-player .mt-c { top: -2px; right: 6%; width: 17px; line-height: 17px; font-size: 11px; }
-    .mt-m-benchbar { flex: none; display: flex; align-items: center; justify-content: space-between; height: 22px; }
     .mt-m-show { display: inline-flex; border: 1px solid var(--border); background: none; padding: 0; font: inherit; cursor: pointer; }
     .mt-m-show span { padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--text-muted); }
     .mt-m-show span[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
-    .mt-m .mt-bench { flex: none; margin: 0; padding: 5px 2px; gap: 3px; justify-content: space-around; flex-wrap: nowrap;
-        background: color-mix(in srgb, var(--text-primary) 7%, transparent); border-top: 1px dashed var(--border); }
-    .mt-m .mt-bench .mt-shirt { width: 30px; }
-    .mt-m-scroll { overflow-y: auto; overscroll-behavior: contain; border-top: 2px solid var(--text-primary); padding: 8px 0 12px; }
 
     /* Fantasy points on a phone: the filters in three short rows, the list filling the rest and scrolling in its box */
-    body.app-page #points-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-    body.app-page #fpl-next { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px 0 0; }
-    body.app-page #fpl-next > .stats-label { display: none; }
-    body.app-page #fpl-next > .fpl-filters { flex: none; flex-wrap: nowrap; margin: 0 0 6px; gap: 4px; }
-    body.app-page #fpl-next > .fpl-filters .filter-chip { min-height: 34px; padding: 4px 8px; }
-    body.app-page #fpl-next > .fpl-filters:first-of-type .filter-chip:not([aria-label]) { padding: 4px 6px; }
-    body.app-page #fpl-next .fpl-search { flex: 1 1 60px; min-height: 34px; font-size: 16px; padding: 4px 8px; }
-    body.app-page #fpl-next .fpl-m-btn { flex: none; }
-    body.app-page #fpl-next .fpl-m-btn[aria-pressed="true"] { color: var(--text-primary); border-color: var(--text-primary); }
-    body.app-page #fpl-next > .fpl-filters:not(.fpl-m-find) .filter-chip { flex: 1 1 auto; padding-left: 4px; padding-right: 4px; }
-    body.app-page #fpl-next > .fpl-filters .fpl-pager .filter-chip { flex: none; }
-    body.app-page #fpl-list > .fpl-swipe { display: none; }
-    body.app-page #fpl-next > :is(.fpl-team-id, .fpl-team-line, .mt-warn) { flex: none; margin: 0 0 6px; }
-    body.app-page #fpl-list { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-    body.app-page #fpl-list > .fpl-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
-    body.app-page #fpl-list thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-1); }
-    body.app-page #fpl-list > :is(.fpl-swipe, .show-all) { flex: none; margin: 4px 0 0; }
 
     /* EFL Fantasy on a phone: the filters, then one part at a time */
     body.app-page #efl-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -3308,7 +3204,6 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     body.app-page #efl-body .efl-pane .fpl-filters .filter-chip { min-height: 34px; padding: 4px 7px; }
     body.app-page #efl-body .efl-pane .fpl-search { flex: 1 1 70px; min-height: 34px; font-size: 16px; padding: 4px 8px; }
     .fx-sheet .fpl-price { margin: 4px 0 8px; max-width: none; }
-    .fx-sheet .fx-sheet-done { width: 100%; }
     .fx-sheet small { background: none; width: auto; }
 }
 
@@ -3401,18 +3296,6 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
 }
 
 /* The transfer planner's team switch and tabs (PlannerParts.tsx) */
-.mt-who { flex: none; margin-bottom: 10px; }
-.mt-who-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--chip-bg); border-radius: 10px; }
-.mt-who-switch button { min-width: 0; min-height: 44px; padding: 4px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-secondary); font: inherit; text-align: left; cursor: pointer; }
-.mt-who-switch :is(small, b) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.25; }
-.mt-who-switch small { font-size: 11px; }
-.mt-who-switch b { font-size: 14px; }
-.mt-who-switch button[aria-pressed="true"] { background: var(--pitch); color: #fff; }
-.mt-who-switch button:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 1px; }
-.mt-who-line b { font-size: 16px; }
-.mt-who-id { display: flex; align-items: center; gap: 8px; margin-top: 4px; padding: 0 4px; font-size: 12px; color: var(--text-muted); }
-.mt-who:has(.mt-who-line) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.mt-who-id .show-all { padding: 0; min-height: 0; font-size: 12px; }
 [aria-busy="true"] > :is(.fx-pane, .stats-card) { opacity: .55; transition: opacity .15s .15s; }
 .mt-sum { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .mt-sum > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 2px; padding: 7px 3px; text-align: center; }
@@ -3466,7 +3349,7 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
 .mt-wk-pts { text-align: right; font-variant-numeric: tabular-nums; }
 .mt-wk-pts b { font-size: 16px; }
 .mt-wk-pts small { display: block; }
-.mt-wk-pts .mt-warn, .mt-who-id .mt-warn { color: var(--critical-text); }
+.mt-wk-pts .mt-warn { color: var(--critical-text); }
 .mt-wk-pts svg { display: block; width: 100%; height: 4px; margin-top: 3px; border-radius: 2px; fill: var(--series-aqua); }
 .mt-wk-pts svg .bg { fill: var(--gridline); }
 
@@ -3520,8 +3403,6 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
 .mt-pick:focus-visible { outline: 2px solid var(--series-blue); outline-offset: -2px; }
 .mt-pick-who > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 640px) {
-    .mt-who { margin-bottom: 6px; }
-    .mt-who-switch button { min-height: 40px; }
     .mt-squad td:first-child { width: 48%; }
     .mt-squad.weeks td:first-child { width: 34%; }
     .mt-squad.weeks .mt-shirt { display: none; }
@@ -3534,9 +3415,6 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
 .mt-rec[aria-checked="true"] i::after { transform: translateX(10px); }
 .mt-rec:focus-visible { outline: 2px solid var(--series-blue); outline-offset: 2px; }
 .mt-pitch > .mt-rec { position: absolute; top: 8px; right: 8px; z-index: 2; border-color: transparent; }
-.mt-which { display: flex; gap: 4px; padding: 3px; margin-bottom: 10px; border-radius: 10px; background: var(--chip-bg); }
-.mt-which button { flex: 1 1 0; min-height: 38px; border: 0; border-radius: 8px; background: none; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.mt-which button[aria-pressed="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: 0 1px 2px #0003; }
 .mt-loss { color: var(--critical-text); }
 .mt-past-wk { margin: 10px 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-variant-numeric: tabular-nums; }
 .mt-past-head { display: flex; align-items: baseline; gap: 8px; padding: 7px 12px; background: var(--chip-bg); font-size: 14px; }

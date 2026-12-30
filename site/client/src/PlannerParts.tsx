@@ -20,6 +20,8 @@ export const nextPts = (p: PlanPlayer, k: number, n = AHEAD) => p.xp.slice(k, k 
 const spanLabel = (ctx: Ctx, k: number) => `Next ${Math.min(AHEAD, ctx.weeks.length - k)}`;
 
 export function Shirt({ d, team, code }: { d: PredDoc; team: number | string; code: string }) {
+	// (the two fantasy pages carry every Premier League club's shirt, drawn once: FantasyShirts.cs)
+	if (document.getElementById(`fs-${team}`)) return <svg viewBox="0 0 48 42" className="mt-shirt" aria-label={d.teams[team]?.[0] || 'Club'} role="img"><use href={`#fs-${team}`} /></svg>;
 	const kit = kitColours(d.kits?.[team]);
 	return <svg viewBox="0 0 48 40" className="mt-shirt" aria-label={d.teams[team]?.[0] || 'Club'} role="img">
 		<path d="M16 2Q24 7 32 2L42 6L47 17L38 21L36 17V38H12V17L10 21L1 17L6 6Z"
@@ -31,27 +33,25 @@ export function Shirt({ d, team, code }: { d: PredDoc; team: number | string; co
 const Doubt = ({ h, p }: { h: Kit; p: PlanPlayer }) => h.tag(p) ? <>{' '}<span className="bet-tag warn">{h.tag(p)}</span></> : null;
 
 // ---- which team is on screen: always named, and for the owner one tap from the other
-export function TeamBar({ mine, corner, view, onView, entry, same, onChange }: {
+export function TeamBar({ mine, corner, view, onView, entry, same, onChange, next }: {
 	mine: string | null; corner?: string | null; view: 'mine' | 'corner'; onView?: (v: 'mine' | 'corner') => void;
-	entry: number | null; same?: boolean; onChange?: () => void;
+	entry: number | null; same?: boolean; onChange?: () => void; next?: ReactNode;
 }) {
-	const change = onChange && <button type="button" className="show-all" id="mt-change-team" onClick={onChange}>{same ? 'Enter my ID' : 'Change'}</button>;
-	return <div className="mt-who">
+	return <div className="fn-who-bar">
 		{onView
-			? <div className="mt-who-switch" role="group" aria-label="Team shown">
-				<button type="button" id="mt-other-team" aria-pressed={view === 'mine'} onClick={() => onView('mine')}><small>My team</small><b>{mine || 'Enter your team ID'}</b></button>
-				<button type="button" id="mt-own-team" aria-pressed={view === 'corner'} onClick={() => onView('corner')}><small>TheCorner FC's team</small><b>{corner || 'TheCorner FC'}</b></button>
+			? <div className="fn-seg" role="group" aria-label="Team shown">
+				<button type="button" id="mt-other-team" aria-pressed={view === 'mine'} onClick={() => onView('mine')}>{mine || 'My team'}</button>
+				<button type="button" id="mt-own-team" aria-pressed={view === 'corner'} onClick={() => onView('corner')}>{corner || 'TheCorner FC'}</button>
 			</div>
-			: <div className="mt-who-line"><b>{mine || 'Your team'}</b></div>}
-		{view === 'mine' && entry != null && <div className="mt-who-id">{same
-			? <span className="mt-warn" role="status">ID {entry} is TheCorner FC's team, not yours.</span>
-			: <span>Team ID {entry}</span>}{change}</div>}
+			: <b>{mine || 'Your team'}</b>}
+		{same ? <small className="fn-warn" role="status">ID {entry} is TheCorner FC's team, not yours.</small> : next && <small>{next}</small>}
+		{onChange && <button type="button" className="fn-link" id="mt-change-team" onClick={onChange}>{same ? 'Enter my ID' : 'Change'}</button>}
 	</div>;
 }
 
 // The suggested transfers on or off, on the pitch and over the week's transfers
 export const RecToggle = ({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) =>
-	<button type="button" className="mt-rec" role="switch" aria-checked={on} title={on ? 'Showing the recommended transfers' : 'Showing your team without recommended transfers'} onClick={() => onChange(!on)}><i aria-hidden="true" />Recommended</button>;
+	<button type="button" className="mt-rec" role="switch" aria-checked={on} title={on ? 'Showing our best moves' : 'Showing your team as it is'} onClick={() => onChange(!on)}><i aria-hidden="true" />Best moves</button>;
 
 // ---- a week's transfers
 function Side({ h, id, out, sell }: { h: Kit; id: number; out?: boolean; sell?: number }) {
@@ -76,7 +76,7 @@ export function Moves({ h, gainOf, sell, points, ft, own, made, fixed, toggle, o
 			<div><small>In the bank</small><b>{money(w.bank)}</b></div>
 			<div><small>GW{w.gw} xPts</small><b>{points.toFixed(1)}</b></div>
 		</div>
-		<div className="mt-moves-head"><span className="stats-label">{made ? 'Made in' : own ? 'Your' : 'Recommended'} GW{w.gw}{made ? '' : ' transfers'}{free ? ` · ${CHIP_NAMES[w.chip!]}` : ''}</span>{toggle}</div>
+		<div className="mt-moves-head"><span className="stats-label">{made ? 'Made in' : own ? 'Your' : 'Best'} GW{w.gw}{made ? '' : ' moves'}{free ? ` · ${CHIP_NAMES[w.chip!]}` : ''}</span>{toggle}</div>
 		{n ? w.moves.map((m) => {
 			const gain = gainOf(m);
 			return <div key={m.out} className="mt-swap">
@@ -184,25 +184,25 @@ export function Chips({ h, chips, advice, marked, next, pins, onPin, onUse, squa
 }
 
 // ---- the squad's figures for the week shown: minutes, ownership and points, or the fixtures ahead
-export function Squad({ h, starts, phone, onOpen }: { h: Kit; starts: number[]; phone: boolean; onOpen: (id: number) => void }) {
+export function Squad({ h, starts, onOpen }: { h: Kit; starts: number[]; onOpen: (id: number) => void }) {
 	const [view, setView] = useState<'stats' | 'weeks'>('stats');
 	const { k, ctx, week } = h, rows = [...week.squad].map(h.P).sort((x, y) => ORDER[x.pos] - ORDER[y.pos] || y.xp[k] - x.xp[k]);
-	const ahead = ctx.weeks.slice(k, k + AHEAD).map((g, i) => ({ gw: g.id, j: k + i })), stats = !phone || view === 'stats', weeks = !phone || view === 'weeks';
+	const ahead = ctx.weeks.slice(k, k + AHEAD).map((g, i) => ({ gw: g.id, j: k + i })), stats = view === 'stats', weeks = view === 'weeks';
 	const inn = new Set(week.moves.map((m) => m.in));
 	const heat = (x: number) => (x >= 6 ? ' h3' : x >= 4.5 ? ' h2' : x >= 3 ? ' h1' : '');
 	return <>
 		<div className="mt-moves-head"><span className="stats-label">Squad for GW{week.gw} · {money(rows.reduce((a, p) => a + p.price, 0))}</span>
-			{phone && <span className="mt-m-show" role="group" aria-label="Figures shown">
-				<button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>Stats</button><button type="button" aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Fixtures</button></span>}</div>
-		<table className={`mt-squad ${phone ? view : 'both'}`}>
+			<span className="mt-m-show" role="group" aria-label="Figures shown">
+				<button type="button" aria-pressed={view === 'stats'} onClick={() => setView('stats')}>Stats</button><button type="button" aria-pressed={view === 'weeks'} onClick={() => setView('weeks')}>Fixtures</button></span></div>
+		<table className={`mt-squad ${view}`}>
 			<thead><tr><th>Player</th>
-				{stats && <><th title="Expected minutes">Mins</th><th title="Owned by, of all managers">Own</th>{phone && <th>GW{week.gw}</th>}<th title={`Expected points, ${spanLabel(ctx, k).toLowerCase()} gameweeks`}>{spanLabel(ctx, k)}</th></>}
+				{stats && <><th title="Expected minutes">Mins</th><th title="Owned by, of all managers">Own</th><th>GW{week.gw}</th><th title={`Expected points, ${spanLabel(ctx, k).toLowerCase()} gameweeks`}>{spanLabel(ctx, k)}</th></>}
 				{weeks && ahead.map((g) => <th key={g.gw} className="wk">GW{g.gw}</th>)}</tr></thead>
 			<tbody>{rows.map((p, i) => <tr key={p.id} className={`${i && rows[i - 1].pos !== p.pos ? 'line' : ''}${starts.includes(p.id) ? '' : ' sub'}`} onClick={() => onOpen(p.id)}>
 				<td><div className="mt-sq-who"><Shirt d={h.d} team={p.team} code={h.code(p.team)} /><span><button type="button" onClick={(e) => { e.stopPropagation(); onOpen(p.id); }}>{h.nm(p)}</button><Doubt h={h} p={p} />{inn.has(p.id) && <>{' '}<span className="mt-new">IN</span></>}
 					<small>{FPL_POS[p.pos]} · {money(p.price)}{starts.includes(p.id) ? '' : ' · bench'}</small></span></div></td>
 				{stats && <><td>{p.missing || !p.fixtures[k].length ? '–' : Math.round(p.minutes[k])}</td><td>{ownedLabel(h.owned(p.id))}</td>
-					{phone && <td><b>{p.fixtures[k].length ? p.xp[k].toFixed(1) : '–'}</b><small>{h.fix(p, k)}</small></td>}<td><b>{nextPts(p, k).toFixed(1)}</b></td></>}
+					<td><b>{p.fixtures[k].length ? p.xp[k].toFixed(1) : '–'}</b><small>{h.fix(p, k)}</small></td><td><b>{nextPts(p, k).toFixed(1)}</b></td></>}
 				{weeks && ahead.map((g) => <td key={g.gw} className="wk"><span className={`mt-heat${heat(p.xp[g.j])}`}><b>{p.fixtures[g.j].length ? p.xp[g.j].toFixed(1) : '–'}</b><small>{h.fix(p, g.j)}</small></span></td>)}
 			</tr>)}</tbody>
 		</table>

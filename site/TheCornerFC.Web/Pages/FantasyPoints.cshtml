@@ -1,16 +1,18 @@
 @page "/fantasy-points"
 @model FantasyPointsModel
+@inject TheCornerFC.Web.Data.Database Db
 @using System.Text.Json
 @{
     ViewData["Title"] = "Fantasy points · The Corner FC";
     ViewData["AppPage"] = true;   // one screen on a phone
+    ViewData["BodyClass"] = "fn-body";
     // what anyone sees before the browser has asked for the points (FantasyPointsPage.tsx): the
     // points themselves are never written here
 }
+@section Head { <link rel="stylesheet" href="/fantasy.css" asp-append-version="true" /> }
 <section class="panel" data-tab="fantasypoints" data-active="true">
+    @await FantasyShirts.Defs(Db)
     <div data-island="fantasy-points"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = Visitor.Of(HttpContext).Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-        <div id="points-body"><div class="stats-card"><div class="stats-label">Expected points</div>
-            <div class="stats-note">Every Premier League player, for every round left this season. Loading…</div>
-        </div></div>
+        <div id="points-body"><div class="fn fn-wait"><p class="fn-big fn-hook">Every player.<em>Every point.</em></p><p>Loading…</p></div></div>
     </div>
 </section>

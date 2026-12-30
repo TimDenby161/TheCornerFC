@@ -1,4 +1,5 @@
 @page "/transfer-planner"
+@inject TheCornerFC.Web.Data.Database Db
 @using System.Text.Json
 @{
     // The transfer planner (MyTeamPage.tsx), free for anyone, signed in or not (owner's decisions 2026-12-13 and 2026-12-23).
@@ -6,15 +7,14 @@
     // through /fantasy/data) and the points (/fantasy/points). Drawn here is only what anyone sees first.
     ViewData["Title"] = "Transfer planner · The Corner FC";
     ViewData["AppPage"] = true;   // one screen on a phone
+    ViewData["BodyClass"] = "fn-body";
     ViewData["TabHead"] = TabHead.For("Transfer planner", "myteam");
     var visitor = Visitor.Of(HttpContext);
 }
+@section Head { <link rel="stylesheet" href="/fantasy.css" asp-append-version="true" /> }
 <section class="panel" data-tab="myteam" data-active="true">
+    @await FantasyShirts.Defs(Db)
     <div data-island="myteam"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { email = visitor.Email }, TheCornerFC.Web.Data.Database.Json).Replace("<", "\\u003c"))</script>
-        <div id="myteam-body"><div class="stats-card">
-            <h1 class="mt-hook">Who to buy. <em>Who to sell.</em></h1>
-            <p class="mt-hook-sub">Your best transfers, captain and chips, planned to the end of the season.</p>
-            <div class="stats-note">Loading…</div>
-        </div></div>
+        <div id="myteam-body"><div class="fn fn-wait"><p class="fn-big fn-hook">Who to buy.<em>Who to sell.</em></p><p>Loading…</p></div></div>
     </div>
 </section>

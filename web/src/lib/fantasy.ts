@@ -231,6 +231,71 @@ export function partLines(d: PredDoc, r: ListRow, labels: Record<string, string>
 	return (d.part_fields || []).map((k, j) => ({ label: names[k] || k, figure: stat[k] ?? '', value: r.cells.reduce((a, c) => a + (c.parts?.[j] || 0), 0) }))
 		.filter((x) => Math.abs(x.value) >= 0.005);
 }
+// The points bar on Fantasy points: a player's points in five coloured parts, which add up to them
+export const BAR_PARTS = [['play', 'Playing'], ['goals', 'Goals'], ['assists', 'Assists'], ['clean', 'Clean sheet'], ['rest', 'Bonus and the rest']] as const;
+const BAR_OF: Record<string, typeof BAR_PARTS[number][0]> = { appearance: 'play', goal: 'goals', penalty: 'goals', assist: 'assists', fpl_assist: 'assists', clean_sheet: 'clean' };
+export type BarPart = { key: typeof BAR_PARTS[number][0]; label: string; value: number };
+export function barParts(d: PredDoc, cells: Cell[]): BarPart[] {
+	const sum: Record<string, number> = {};
+	(d.part_fields ?? []).forEach((k, j) => { const to = BAR_OF[k] ?? 'rest'; sum[to] = (sum[to] ?? 0) + cells.reduce((a, c) => a + (c.parts?.[j] || 0), 0); });
+	return BAR_PARTS.map(([key, label]) => ({ key, label, value: sum[key] ?? 0 })).filter((x) => Math.abs(x.value) >= 0.05);
+}
+// His match in words: "Everton away", two of them joined; one a cup tie may move with its chance
+export const against = (d: PredDoc, cells: { opponent: number; home: boolean; chance?: number }[]) =>
+	cells.length ? cells.map((c) => `${teamOf(d, c.opponent)} ${c.home ? 'at home' : 'away'}${c.chance == null ? '' : ` (${Math.round(100 * c.chance)}%)`}`).join(', ') : 'No match';
+
+// The best eleven for a gameweek, whatever it costs: a legal formation, three a club at most, the
+// captain's points twice. Exact, club by club: for every number of goalkeepers, defenders, midfielders
+// and forwards picked so far (with the captain among them or not), only the best way there is kept.
+export type Eleven = { xi: ListRow[]; captain: ListRow; total: number };
+export function bestEleven(d: PredDoc, rows: FantasyPlayer[], gw: number, owned?: Record<string, number>): Eleven | null {
+	const most = [1, 5, 5, 3], least = [1, 3, 2, 1], clubs = new Map<number, ListRow[][]>();
+	for (const r of rows.map((p) => summed(p, p.cells.filter((c) => c.gw === gw), owned)).filter((x) => x.xp > 0).sort((x, y) => y.xp - x.xp)) {
+		const pos = 'GDMF'.indexOf(r.p.pos);
+		if (pos < 0) continue;
+		if (!clubs.has(r.p.team)) clubs.set(r.p.team, [[], [], [], []]);
+		clubs.get(r.p.team)![pos].push(r);
+	}
+	type Way = { n: number[]; xi: ListRow[]; captain: ListRow | null; total: number };
+	let ways = new Map<string, Way>([['', { n: [0, 0, 0, 0], xi: [], captain: null, total: 0 }]]);
+	for (const by of clubs.values()) {
+		// what the club can add: up to three, the best of each position
+		const adds: ListRow[][] = [];
+		for (let g = 0; g <= 1; g++) for (let f = 0; f <= 3 - g; f++) for (let m = 0; m <= 3 - g - f; m++) for (let k = 0; k <= 3 - g - f - m; k++)
+			if (g + f + m + k && [g, k, m, f].every((n, i) => by[i].length >= n)) adds.push([g, k, m, f].flatMap((n, i) => by[i].slice(0, n)));
+		const next = new Map(ways);
+		const keep = (w: Way) => { const key = `${w.n}|${!!w.captain}`, was = next.get(key); if (!was || w.total > was.total) next.set(key, w); };
+		for (const w of ways.values()) for (const add of adds) {
+			const n = w.n.map((x, i) => x + add.filter((r) => 'GDMF'[i] === r.p.pos).length);
+			if (n.some((x, i) => x > most[i]) || w.xi.length + add.length > 11) continue;
+			const xi = [...w.xi, ...add], total = w.total + add.reduce((a, r) => a + r.xp, 0);
+			keep({ n, xi, captain: w.captain, total });
+			if (!w.captain) { const captain = add.reduce((a, r) => (r.xp > a.xp ? r : a)); keep({ n, xi, captain, total: total + captain.xp }); }
+		}
+		ways = next;
+	}
+	const best = [...ways.values()].filter((w) => w.captain && w.xi.length === 11 && w.n.every((x, i) => x >= least[i])).sort((x, y) => y.total - x.total)[0];
+	return best ? { xi: best.xi.sort((x, y) => y.xp - x.xp), captain: best.captain!, total: best.total } : null;
+}
+// The best player few teams have, and the eleven's best value for his price
+export const hiddenGem = (d: PredDoc, rows: FantasyPlayer[], gw: number, owned?: Record<string, number>): ListRow | null =>
+	!owned ? null : rows.map((p) => summed(p, p.cells.filter((c) => c.gw === gw), owned)).filter((r) => r.owned >= 0 && r.owned < 5 && r.xp > 0).sort((a, b) => b.xp - a.xp)[0] ?? null;
+export const bargain = (e: Eleven, gem?: ListRow | null): ListRow | null =>
+	e.xi.filter((r) => r !== e.captain && r.price > 0 && r.p.player !== gem?.p.player).sort((a, b) => b.value - a.value)[0] ?? null;
+
+// A move to show before anyone has typed a team: of the players many teams have, all fit and playing,
+// the one a player of his position at his price or less would beat by most over the next weeks
+export type Example = { out: ListRow; in: ListRow; gain: number; weeks: number };
+export function exampleMove(d: PredDoc, rows: FantasyPlayer[], weeks = 6): Example | null {
+	const n = Math.min(weeks, d.gameweeks.length);
+	const all = rows.filter((p) => p.price && (!p.fpl_status || p.fpl_status === 'a')).map((p) => summed(p, p.cells.filter((c) => c.gw < n), d.owned)).filter((r) => r.minutes >= 45 * n);
+	let best: Example | null = null;
+	for (const out of all.filter((r) => r.owned >= 10)) for (const inn of all) {
+		if (inn.p.pos !== out.p.pos || inn.price > out.price || inn.p.team === out.p.team) continue;
+		if (!best || inn.xp - out.xp > best.gain) best = { out, in: inn, gain: inn.xp - out.xp, weeks: n };
+	}
+	return best && best.gain > 0 ? best : null;
+}
 // An ownership figure as the Own column shows it: whole numbers from 10%, a decimal below, – unknown
 export const ownedLabel = (pct: number) => (pct < 0 ? '–' : pct >= 10 ? `${Math.round(pct)}%` : `${pct.toFixed(1)}%`);
 export const signed = (v: number, places = 2) => `${v < 0 ? '−' : ''}${Math.abs(v).toFixed(places)}`;

@@ -5,12 +5,12 @@
 // for signed-in accounts): the team comes from /fantasy/team, the predictions from /fantasy/points,
 // and transfers they say they have made, or chips they have played, are kept in their browser
 // (ownPlan.ts) until the deadline shows them. The tabs' contents are in PlannerParts.tsx.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type TouchEvent } from 'react';
 import { shortName } from '../../../web/src/lib/club.ts';
-import { CHIP_NAMES, codeOf, predRows, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, ownedLabel, type Chip, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
+import { CHIP_NAMES, codeOf, exampleMove, predRows, entryOf, FPL_ENTRY_KEY, FPL_POS, FPL_STATUS, ourTeam, ownedLabel, type Chip, type Lock, type PredDoc, type TeamDoc } from '../../../web/src/lib/fantasy.ts';
 import * as Planner from '../../../web/src/lib/fplPlanner.js';
 import type { ChipAdvice, Move, Plan, PlanPlayer, Prep } from '../../../web/src/lib/fplPlanner.js';
-import { Pane, Segments, Sheet, usePhone } from './FantasyParts.tsx';
+import { Sheet, usePhone } from './FantasyParts.tsx';
 import { usePointerDrag } from './pointerDrag.ts';
 import { loadPicks, pickPoints, restorePick, savePicks, swap, type Pick } from './subs.ts';
 import { changeOwnWeek, changeWeek, chipKey, loadUsed, loadWeeks, saveUsed, saveWeeks, setMove, withUsed, type OwnWeeks, type UsedChips } from './ownPlan.ts';
@@ -39,7 +39,7 @@ export function MyTeamPage({ email }: { email: string | null }) {
 	const [other, setOtherState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) !== 'corner'; } catch { return true; } });
 	const setOther = (v: boolean) => { setOtherState(v); try { localStorage.setItem(VIEW_KEY, v ? 'mine' : 'corner'); } catch { /* kept for this visit */ } };
 	const [mine, setMine] = useState<string | null>(() => { const id = savedEntry(); return id ? `ID ${id}` : null; });   // my team's name, once it has loaded
-	const note = (text: string) => <div className="stats-card"><div className="stats-note">{text}</div></div>;
+	const note = (text: string) => <div className="fn fn-wait"><p>{text}</p></div>;
 	const corner = { name: t?.name ?? null, entry: t?.entry ?? null };
 	const onView = (v: 'mine' | 'corner') => setOther(v === 'mine');
 	return <div id="myteam-body">
@@ -47,23 +47,19 @@ export function MyTeamPage({ email }: { email: string | null }) {
 			: owner.status === 'idle' || owner.status === 'busy' ? note('Loading…')
 			: owner.status !== 'ok' ? <Visitor />
 			: other ? <Visitor onName={setMine} corner={corner} onView={onView} />
-			: <><TeamBar mine={mine} corner={corner.name} view="corner" onView={onView} entry={null} />
+			: <><TeamBar mine={mine} corner={corner.name} view="corner" onView={onView} entry={null} next={t && <Deadline t={t} />} />
 				{!t ? note('The team appears after the next FPL update.')
 					: !d ? note('No predictions for the coming gameweeks yet.')
 					: <Team key={t.entry} owner={owner} t={t} d={d} canLock />}</>}
 	</div>;
 }
 
-// Where the points can't be had without an account (the database decides): what the planner does, and a free account to get it
-function SignUp() {
-	return <div className="stats-card">
-		<div className="stats-label">Transfer planner</div>
-		<p className="fpl-text">Type your fantasy team ID and get the best transfers for every gameweek left, your line-up and captain,
-			and the week to play each chip, from our expected points for every Premier League player.</p>
-		<div className="mt-lock"><a role="button" className="mt-btn owner-signin" href="/account?view=signin">Sign up free</a></div>
-		<div className="stats-note">Free with an account. Already have one? The same button signs you in.</div>
-	</div>;
-}
+const Hook = ({ children }: { children?: ReactNode }) => <div className="fn fn-wait"><p className="fn-big fn-hook">Who to buy.<em>Who to sell.</em></p>{children}</div>;
+// Where the points can't be had without an account (the database decides): the way in
+const SignUp = () => <Hook><p>The best transfers, captain and chips for your fantasy team, to the end of the season.</p>
+	<a role="button" className="fn-btn owner-signin" href="/account?view=signin">Sign up free</a></Hook>;
+const Deadline = ({ t }: { t: TeamDoc }) => new Date(t.next_deadline) <= new Date() ? <>Deadline passed: new team soon</>
+	: <>Deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" /></>;
 
 // Any other visitor, signed in or not (owner's decision 2026-12-23): their team by the ID they type (kept in this browser, shared with
 // Fantasy points' My team), planned from the points every signed-in account gets. onView: the
@@ -86,7 +82,7 @@ function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; 
 	};
 	useEffect(() => { if (entry) void load(entry); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 	const t = useMemo(() => (team && d ? ourTeam(d, team) : null), [team, d]);
-	const bar = (onChange?: () => void) => <TeamBar mine={team?.name ?? null} corner={corner?.name} view="mine" onView={onView} entry={team ? entry : null}
+	const bar = (onChange?: () => void) => <TeamBar mine={team?.name ?? null} corner={corner?.name} view="mine" onView={onView} entry={team ? entry : null} next={t && <Deadline t={t} />}
 		same={corner?.entry != null && corner.entry === entry} onChange={onChange} />;
 	const save = (e: FormEvent) => {
 		e.preventDefault();
@@ -94,23 +90,19 @@ function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; 
 		if (id) void load(id); else setMsg("That isn't a team ID: it's a number, up to 8 digits.");
 	};
 	const top = onView ? bar() : null;
-	if (o.points === 'idle' || o.points === 'busy' || (busy && !team)) return <>{top}<div className="stats-card"><div className="stats-note">Loading…</div></div></>;
+	if (o.points === 'idle' || o.points === 'busy' || (busy && !team)) return <>{top}<Hook><p>Loading…</p></Hook></>;
 	if (o.points === 'no' && o.error === 'Sign in to see this') return <SignUp />;
-	if (o.points === 'no') return <div className="stats-card"><div className="stats-note mt-warn" role="alert">{o.error || "Couldn't load the predictions just now."}</div></div>;
-	if (!d) return <div className="stats-card"><div className="stats-note">No predictions for the coming gameweeks yet.</div></div>;
-	if (!t) return <>{top}<div className="stats-card">
-		<h1 className="mt-hook">Who to buy. <em>Who to sell.</em></h1>
-		<p className="mt-hook-sub">Your best transfers, captain and chips, planned to the end of the season.</p>
-		<TopPicks d={d} />
-		<form className="fpl-team-id" id="mt-team-id" onSubmit={save}>
-			<label htmlFor="mt-entry">Your fantasy team ID</label>
-			<div className="fpl-team-id-row">
-				<input id="mt-entry" className="table-search" inputMode="numeric" autoComplete="off" placeholder="e.g. 1234567" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} />
-				<button type="submit" className="filter-chip" disabled={busy}>Plan</button>
-			</div>
-			<div className="stats-note">It's the number after /entry/ in the address of your team's Points page. Kept in this browser only.</div>
+	if (o.points === 'no') return <Hook><p role="alert">{o.error || "Couldn't load the predictions just now."}</p></Hook>;
+	if (!d) return <Hook><p>No predictions for the coming gameweeks yet.</p></Hook>;
+	if (!t) return <>{top}<div className="fn fn-open">
+		<p className="fn-big fn-hook">Who to buy.<em>Who to sell.</em></p>
+		<ExampleCard d={d} />
+		<form className="fn-ask" id="mt-team-id" onSubmit={save}>
+			<label htmlFor="mt-entry">See the moves for your team</label>
+			<input id="mt-entry" inputMode="numeric" autoComplete="off" placeholder="Your fantasy team ID" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} />
+			<button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Finding your team…' : 'Show my best moves'}</button>
+			{msg ? <p className="fn-warn" role="alert">{msg}</p> : <p>The number in the address of your team's Points page. It stays on this device. Free.</p>}
 		</form>
-		{msg && <div className="stats-note mt-warn" role="alert">{msg}</div>}
 	</div></>;
 	return <>
 		{bar(() => { setTyped(String(entry ?? '')); setMsg(''); setTeam(null); })}
@@ -118,18 +110,20 @@ function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; 
 	</>;
 }
 
-// The coming gameweek's three highest expected scores: what the plan is made of, before a team is typed
-function TopPicks({ d }: { d: PredDoc }) {
-	const gw = d.gameweeks[0];
-	const top = useMemo(() => predRows(d).map((p) => ({ p, xp: p.cells.filter((c) => c.gw === 0).reduce((s, c) => s + c.xp, 0) }))
-		.sort((a, b) => b.xp - a.xp).slice(0, 3), [d]);
-	if (!gw || !top.length) return null;
-	return <div className="mt-top" id="mt-top"><div className="stats-label">Most points expected, GW{gw.id}</div>
-		<ol>{top.map(({ p, xp }) => <li key={p.player}><Shirt d={d} team={p.team} code={codeOf(d, p.team)} />
-			<span>{shortName(p.name)}</span><b>{xp.toFixed(1)}</b></li>)}</ol></div>;
+// Sell him, buy him, and what it adds: a move of the plan's, or the example before a team is typed
+type Man = { name: string; team: number | string; price: number };
+function SwapCard({ d, out, inn, gain, weeks }: { d: PredDoc; out: Man; inn: Man; gain: number | null; weeks: number }) {
+	const side = (p: Man, sell: boolean) => <span className={`fn-side ${sell ? 'o' : 'i'}`}><em>{sell ? 'Sell' : 'Buy'}</em><Shirt d={d} team={p.team} code={codeOf(d, p.team)} /><b>{p.name}</b><span>{money(p.price)}</span></span>;
+	return <span className="fn-swap">{side(out, true)}<span className="fn-arw">{gain == null ? '→' : `${gain >= 0 ? '+' : '−'}${Math.abs(gain).toFixed(1)}`}<small>in {weeks} weeks</small></span>{side(inn, false)}</span>;
+}
+function ExampleCard({ d }: { d: PredDoc }) {
+	const m = useMemo(() => exampleMove(d, predRows(d)), [d]);
+	if (!m) return null;
+	const man = (r: typeof m.out): Man => ({ name: shortName(r.p.name), team: r.p.team, price: r.p.price ?? 0 });
+	return <div className="fn-crd" id="mt-example"><SwapCard d={d} out={man(m.out)} inn={man(m.in)} gain={m.gain} weeks={m.weeks} /><p>An example. Every number is expected points</p></div>;
 }
 
-type Tab = 'team' | 'moves' | 'plan' | 'chips' | 'squad';
+type Tab = 'team' | 'moves' | 'chips' | 'results';
 type Open = { kind: 'player' | 'in'; id: number } | { kind: 'out' } | null;
 // canLock: TheCorner FC's team, whose transfers are saved to the owner's account; else in this browser
 function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; canLock: boolean }) {
@@ -162,13 +156,11 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 	const chipNow = chips.find((c) => c.played === t.next_event)?.name ?? null;
 	const [note, setNote] = useState('');                       // why a swap can't be made
 	const [tab, setTab] = useState<Tab>('team');
-	// the suggested transfers shown, or only the team's own: off at first on a visitor's own team (owner,
-	// 2026-12-23), on for TheCorner FC's, which follows them; the choice is kept in this browser
+	// the best moves shown, or only the team's own: shown at first, as the page promises them (owner's
+	// design, 2026-12-29); the choice is kept in this browser
 	const recKey = `mt-rec:${canLock ? 'corner' : 'mine'}`;
-	const [rec, setRecState] = useState(() => { const v = store()?.getItem(recKey); return v == null ? canLock : v === '1'; });
+	const [rec, setRecState] = useState(() => { const v = store()?.getItem(recKey); return v !== '0'; });
 	const setRec = (v: boolean) => { setRecState(v); try { store()?.setItem(recKey, v ? '1' : '0'); } catch { /* kept for this visit */ } };
-	const [past, setPast] = useState(false);                    // Transfers: past ones, not the gameweek's
-	const [show, setShow] = useState<'pts' | 'price'>('pts');   // what a player's token shows under his name
 	const phone = usePhone();
 	const dropRef = useRef<(id: string, target: string) => void>(() => {});
 	const canDragRef = useRef<(id: string) => boolean>(() => false);
@@ -240,16 +232,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 	const ftSelect = <label htmlFor="mt-ft" title="Worked out from your season so far. If the game shows a different number, change it here."><small>Free transfers</small>
 		<select id="mt-ft" className="mt-select" value={ftNow} onChange={(e) => { const n = +e.currentTarget.value; setFtPicked(n === ftFpl ? null : n); }}>
 			{[0, 1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>;
-	const waiting = r === null ? <div className="stats-card"><div className="stats-note">Planning…</div></div>
-		: !r ? <div className="stats-card"><div className="stats-note">Couldn't plan: the predictions don't cover the next gameweek yet.</div></div> : null;
-	if (phone) return <div className="mt-m mt-preview" aria-busy={working}>{waiting ?? planned(r as Result)}</div>;
-	return <>
-		<div className="stats-card mt-head">
-			<div className="mt-title"><b>GW{t.next_event}</b>{' '}
-				<span>Deadline <LocalTime iso={t.next_deadline} show="day" />, <LocalTime iso={t.next_deadline} show="time" />{passed ? ' · passed: the page catches up after the deadline' : ''}</span></div>
-		</div>
-		<div aria-busy={working}>{waiting ?? planned(r as Result)}</div>
-	</>;
+	return !r ? <div className="fn fn-wait"><p>{r === null ? 'Working out your best moves…' : "Couldn't plan: the predictions don't cover the next gameweek yet."}</p></div> : planned(r);
 
 	function planned(r: Result) {
 		const P = (id: number) => r.prep.ctx.players.get(id) as PlanPlayer;
@@ -338,45 +321,51 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			const target = weeks[k + delta];
 			if (target) selectGW(target.gw);
 		}
-		const value = (p: PlanPlayer) => show === 'price' ? <>{money(p.price)}</> : <>{fix(p, k)} <strong>{p.xp[k].toFixed(1)}</strong></>;
-		const card = (p: PlanPlayer) => {
+		const card = (p: PlanPlayer, onBench = false) => {
 			const role = p.id === lu.captain ? 'Captain' : p.id === lu.vice ? 'Vice-captain' : null;
-			const cls = `mt-player pdrag${lit ? (lit.has(p.id) ? ' mt-can' : p.id === +dragging! ? '' : ' mt-cant') : ''}${over === `p:${p.id}` ? ' mt-over' : ''}`;
+			const cls = `fn-pl pdrag${lit ? (lit.has(p.id) ? ' can' : p.id === +dragging! ? '' : ' cant') : ''}${over === `p:${p.id}` ? ' over' : ''}${inNow.has(p.id) ? ' new' : ''}`;
 			return <div key={p.id} className={cls} title={p.name} data-drop={`p:${p.id}`} role="button" tabIndex={0}
-				aria-label={`${p.name}${role ? `, ${role.toLowerCase()}` : ''}: ${p.xp[k].toFixed(1)} expected points`}
+				aria-label={`${p.name}${role ? `, ${role.toLowerCase()}` : ''}${inNow.has(p.id) ? ', new this week' : ''}: ${p.xp[k].toFixed(1)} expected points`}
 				{...dragProps(String(p.id))}
 				onClick={() => openPlayer(p.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(p.id); } }}>
-				<Shirt d={d} team={p.team} code={code(p.team)} />
-				{inNow.has(p.id) && <span className="mt-new" title="Transferred in this week">IN</span>}
-				{role && <b className={role === 'Captain' ? 'mt-c' : 'mt-c v'} title={role}>{role[0]}</b>}
-				<span className="mt-nm">{nm(p)}</span>
-				<small>{value(p)}</small>{doubt(p)}
+				{!onBench && <Shirt d={d} team={p.team} code={code(p.team)} />}
+				<b>{nm(p)}</b>
+				<span className="fn-big">{p.xp[k].toFixed(1)}</span>
+				{role && <em className={role === 'Captain' ? undefined : 'v'}>{role[0]}</em>}
+				{tag(p) && <span className="fn-doubt">{tag(p)}</span>}
 			</div>;
 		};
-		const pitch = <div className="mt-pitch"
-			onTouchStart={(e) => { dragged.current = false; touch.current = e.touches.length === 1 ? e.touches[0] : null; }}
-			onTouchCancel={() => { touch.current = null; }}
-			onTouchEnd={(e) => {
+		// a swipe across the team: the week before or after
+		const swipe = {
+			onTouchStart: (e: TouchEvent) => { dragged.current = false; touch.current = e.touches.length === 1 ? e.touches[0] : null; },
+			onTouchCancel: () => { touch.current = null; },
+			onTouchEnd: (e: TouchEvent) => {
 				const start = touch.current, end = e.changedTouches[0];
 				touch.current = null;
 				if (!start || dragged.current) return;
 				const dx = end.clientX - start.clientX;
 				if (Math.abs(dx) > 45 && Math.abs(dx) > 1.5 * Math.abs(end.clientY - start.clientY)) step(dx < 0 ? 1 : -1);
-			}}>
-			<svg className="mt-lines" viewBox="0 0 600 400" preserveAspectRatio="none" aria-hidden="true">
-				<rect x="12" y="6" width="576" height="388" />
-				<path d="M12 200H588M168 6V76H432V6M236 6V32H364V6M168 394V324H432V394M236 394V368H364V394" />
-				<circle cx="300" cy="200" r="54" />
-			</svg>
-			{toggle}
-			{['G', 'D', 'M', 'F'].map((pos) => <div key={pos} className="mt-row">{lu.xi.map(P).filter((p) => p.pos === pos).map(card)}</div>)}
+			}
+		};
+		const pitch = <div className="fn-pit">
+			{note && <p className="fn-toast" role="status">{note}</p>}
+			{['F', 'M', 'D', 'G'].map((pos) => <div key={pos} className="fn-row">{lu.xi.map(P).filter((p) => p.pos === pos).map((p) => card(p))}</div>)}
 		</div>;
-		const bench = <div className="mt-row mt-bench">{lu.bench.map(P).map(card)}</div>;
-		const penaltyNotes = lu.bench.map(P).filter(p => p.penalty[k] >= 0.15).map(p =>
-			<div key={p.id} className="stats-note mt-warn">Check {nm(p)} on the bench. Penalties already contribute {p.penalty[k].toFixed(2)} of his {p.xp[k].toFixed(2)} expected points.</div>);
-		const ownNote = mineUp && <div className="stats-note mt-own"><span>Your line-up for GW{week.gw}, saved on this device (the best: {week.lineup.points.toFixed(1)} xPts).</span>{' '}
-			<button type="button" className="show-all" onClick={() => setPick(null)}>Use the best</button></div>;
-		const noteLine = note && <div className="stats-note mt-warn mt-note" role="status">{note}</div>;
+		const bench = <div className="fn-bench"><b>Bench</b>{lu.bench.map(P).map((p) => card(p, true))}</div>;
+		// what the plan is worth over changing nothing, or that the line-up is the visitor's own
+		const moved = r.rec.weeks.filter((w) => w.moves.length), count = moved.reduce((a, w) => a + w.moves.length, 0), more = r.rec.total - r.rec.hold;
+		const sum = <div className="fn-sum">
+			{mineUp ? <span className="mt-own">Your own line-up, saved on this device{' '}<button type="button" className="fn-link" onClick={() => setPick(null)}>Use the best</button></span>
+				: <span>{!rec ? 'Your team as it is' : !count ? 'Your team is best left alone' : <>{count} {count === 1 ? 'move' : 'moves'} by GW{moved[moved.length - 1].gw}: <b>+{Math.round(more)} points</b></>}</span>}
+			{toggle}</div>;
+		// the week's moves: one in full, more as a line each
+		const ahead = Math.max(1, Math.min(Planner.LOOK, r.prep.ctx.H - k));
+		const man = (p: PlanPlayer, price = p.price): Man => ({ name: nm(p), team: p.team, price });
+		const swaps = week.moves.length === 1 ? <button type="button" className="fn-mv" aria-label={`GW${week.gw}: sell ${nm(P(week.moves[0].out))}, buy ${nm(P(week.moves[0].in))}. See the transfers`} onClick={() => setTab('moves')}>
+				<SwapCard d={d} out={man(P(week.moves[0].out), before(k).sell[week.moves[0].out])} inn={man(P(week.moves[0].in))} gain={gainOf(week.moves[0], k)} weeks={ahead} /></button>
+			: week.moves.length ? <button type="button" className="fn-mv" onClick={() => setTab('moves')}>{week.moves.slice(0, week.moves.length > 3 ? 2 : 3).map((m) => <span key={m.out} className="fn-mvl"><Shirt d={d} team={P(m.out).team} code="" /><s>{nm(P(m.out))}</s><i>→</i><Shirt d={d} team={P(m.in).team} code="" /><b>{nm(P(m.in))}</b></span>)}
+				{week.moves.length > 3 && <span className="fn-mvl">and {week.moves.length - 2} more ›</span>}</button>
+			: rec ? <p className="fn-mv fn-keep">{week.ft < Planner.MAX_FT ? 'No move this week: save the transfer' : 'No move this week'}</p> : null;
 
 		const planOwn = Object.entries(own).some(([, w]) => !w.made);
 		const transfers = <Moves h={h} gainOf={(m) => gainOf(m, k)} sell={before(k).sell} points={points} own={!rec || !!own[week.gw] || made} made={made} fixed={fixed} toggle={toggle} ft={k === 0 ? ftSelect : <><small>Free transfers</small><b>{week.ft}</b></>}
@@ -400,12 +389,6 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 		</Moves>;
 		// the coming week's, once made: judged on expected points until it starts, then on the game's
 		const coming = made && week.moves.length ? week.moves.map((m) => ({ out: nm(P(m.out)), in: nm(P(m.in)), outPts: P(m.out).xp[0], inPts: P(m.in).xp[0] })) : null;
-		const movesPane = <>
-			<div className="mt-which" role="group" aria-label="Transfers shown">
-				<button type="button" aria-pressed={!past} onClick={() => setPast(false)}>GW{week.gw}</button>
-				<button type="button" id="mt-past" aria-pressed={past} onClick={() => setPast(true)}>Past transfers</button></div>
-			{past ? <PastTransfers entry={t.entry} gw={t.next_event} coming={coming} /> : transfers}
-		</>;
 		const isOwn = (gw: number) => !!own[gw] || (gw === t.next_event && !!r.lock);
 		const foot = <div className="stats-note">
 			Expected points are {d.model}'s, as on Fantasy points. The plan searches the next {H} gameweeks for the transfers that add the most:
@@ -415,10 +398,10 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			and a free transfer still banked at the end is worth 1.5 points. Selling prices keep half of any rise, as the game does.
 			Later weeks are a sketch: each week the plan is worked out again with the latest predictions.
 			Squad, bank, free transfers and chips come from your team's page in the game{canLock ? ' (updated at 07:00, 13:00 and 19:00 UTC)' : ', read again after an hour'}. A guide, not advice.</div>;
-		const plan = <PlanList h={h} plan={r.rec} own={isOwn} foot={foot} onPick={(gw) => { setRec(true); setPast(false); selectGW(gw); if (phone) setTab('moves'); }} />;
+		const plan = <PlanList h={h} plan={r.rec} own={isOwn} foot={foot} onPick={(gw) => { setRec(true); selectGW(gw); }} />;
 		const chipsEl = <Chips h={h} chips={chips} advice={r.chips} marked={(c) => used[chipKey(c)] != null && t.chips.find((x) => chipKey(x) === chipKey(c))?.played == null}
 			next={t.next_event} pins={pins} onPin={pin} onUse={useChip} squadOf={chipSquad} swapsOf={chipSwaps} />;
-		const squad = <Squad h={h} starts={lu.xi} phone={phone} onOpen={openPlayer} />;
+		const squad = <Squad h={h} starts={lu.xi} onOpen={openPlayer} />;
 		const openId = sheet?.kind === 'player' && week.squad.includes(sheet.id) ? sheet.id : null;
 		const sheetEl = sheet?.kind === 'out' ? <OutSheet h={h} onPick={(id) => setSheet({ kind: 'in', id })} onClose={() => setSheet(null)} />
 			: sheet?.kind === 'in' && week.squad.includes(sheet.id) ? <InSheet key={sheet.id} h={h} out={sheet.id} onPick={(inn) => bring(sheet.id, inn)} onClose={() => setSheet(null)} />
@@ -428,71 +411,33 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 				onRole={(role) => setPick({ ...lu, ...(role === 'captain' ? { captain: openId, vice: lu.vice === openId ? lu.captain : lu.vice } : { vice: openId, captain: lu.captain === openId ? lu.vice : lu.captain }) })}
 				onClose={() => setSheet(null)} />;
 
-		if (phone) {
-			const tabs: [Tab, string][] = [['team', 'Team'], ['moves', week.moves.length ? `Transfers ${week.moves.length}` : 'Transfers'], ['plan', 'Plan'], ['chips', 'Chips'], ['squad', 'Squad']];
-			return <>
-				<div className="mt-m-bar">
-					<button type="button" className="mt-m-step" aria-label="Previous gameweek" disabled={!k} onClick={() => step(-1)}>‹</button>
-					<button type="button" className="mt-m-gw" onClick={() => selectGW(weeks[0].gw)} disabled={!k} title={k ? `Back to GW${weeks[0].gw}` : undefined}>
-						<b>GW{week.gw}</b>
-						<small>{k ? `Back to GW${weeks[0].gw}` : <><LocalTime iso={t.next_deadline} show="day" /> <LocalTime iso={t.next_deadline} show="time" /></>}</small></button>
-					<button type="button" className="mt-m-step" aria-label="Next gameweek" disabled={k === H - 1} onClick={() => step(1)}>›</button>
-					<div className="mt-m-stats" aria-live="polite">
-						<span><b>{points.toFixed(1)}</b><small>{week.hits ? `incl −${week.hits}` : 'xPts'}</small></span>
-						<span><b>{money(week.bank)}</b><small>bank</small></span>
-						<span><b>{week.ft}</b><small>free</small></span>
-					</div>
-				</div>
-				<Segments label="Planner" tabs={tabs} value={tab} onChange={setTab} />
-				<Pane name="team" on={tab === 'team'} className="mt-m-team">
-					{noteLine || ownNote || (passed && k === 0 ? <div className="stats-note mt-warn">Deadline passed: the page catches up after it.</div> : null)}
-					{pitch}
-					<div className="mt-m-benchbar"><span className="stats-label">Bench</span>
-						<button type="button" className="mt-m-show" onClick={() => setShow(show === 'pts' ? 'price' : 'pts')} aria-label={`Show ${show === 'pts' ? 'prices' : 'expected points'}`}>
-							<span aria-pressed={show === 'pts'}>xPts</span><span aria-pressed={show === 'price'}>£</span></button></div>
-					{bench}
-				</Pane>
-				<Pane name="moves" on={tab === 'moves'} className="mt-m-scroll">
-					{noteLine}
-					{movesPane}
-				</Pane>
-				<Pane name="plan" on={tab === 'plan'} className="mt-m-scroll">{plan}</Pane>
-				<Pane name="chips" on={tab === 'chips'} className="mt-m-scroll">{chipsEl}</Pane>
-				<Pane name="squad" on={tab === 'squad'} className="mt-m-scroll">{squad}</Pane>
-				{sheetEl}
-			</>;
-		}
-		return <>
-			<div className="stats-card mt-preview">
-				<div className="mt-weeks" role="group" aria-label="Choose gameweek">
-					<button type="button" aria-label="Previous gameweek" disabled={!k} onClick={() => step(-1)}>‹</button>
-					<b className="mt-week-now">GW{week.gw}</b>
-					<button type="button" aria-label="Next gameweek" disabled={k === H - 1} onClick={() => step(1)}>›</button>
-					<button type="button" className="mt-week-back" hidden={!k} onClick={() => selectGW(weeks[0].gw)}>Back to GW{weeks[0].gw}</button>
-				</div>
-				<div className="mt-summary" aria-live="polite">
-					<b>GW{week.gw} · {points.toFixed(1)} xPts{week.hits > 0 && ` after −${week.hits}`}</b>
-					<span>{week.ft} free · {week.moves.length} {made ? 'made' : 'planned'} · {money(week.bank)} left</span>
-				</div>
-				{pitch}
-				<div className="stats-label mt-sub">Bench, in order</div>
-				{bench}
-				{noteLine}
-				{ownNote}
-				{penaltyNotes}
-				<div className="stats-note">UPPERCASE home · lowercase away · xPts = expected points</div>
-			</div>
-			<div className="stats-card">{movesPane}</div>
-			{/* the plan */}
-			<div className="stats-card">{plan}</div>
-			{/* chips */}
-			<div className="stats-card">{chipsEl}</div>
-			{/* squad by week */}
-			<div className="stats-card">{squad}</div>
+		// a phone: one part at a time, by the tabs at its foot; wider: the team, and the other three beside it
+		const on: Tab = phone || tab !== 'team' ? tab : 'moves';
+		const tabs: [Tab, string][] = [['team', 'My team'], ['moves', week.moves.length ? `Transfers ${week.moves.length}` : 'Transfers'], ['chips', 'Chips'], ['results', 'Results']];
+		const pane = (name: Tab, body: ReactNode) => <div className="fn-pane" role="tabpanel" data-pane={name} hidden={on !== name}>{on === name && body}</div>;
+		return <div className="fn fn-plan" data-tab={on} aria-busy={working}>
+			<div className="fn-wks" role="group" aria-label="Choose gameweek">{weeks.map((w, i) => <button key={w.gw} type="button" ref={i === k ? inView : undefined} aria-pressed={i === k} aria-label={`Gameweek ${w.gw}: ${Math.round(i === k ? points : w.points)} points`} onClick={() => selectGW(w.gw)}>
+				GW{w.gw}<b className="fn-big">{Math.round(i === k ? points : w.points)}</b></button>)}</div>
+			<section className="fn-stage" data-pane="team" {...swipe} aria-label={`Your team for gameweek ${week.gw}`}>{sum}{swaps}{pitch}{bench}</section>
+			<section className="fn-panes">
+				{pane('moves', <>{note && <p className="fn-warn" role="status">{note}</p>}{transfers}
+					<h2 className="stats-label mt-sub">Every week</h2>{plan}
+					<details className="mt-details" id="mt-squad"><summary>Your squad's figures and fixtures</summary>{squad}</details></>)}
+				{pane('chips', chipsEl)}
+				{pane('results', <PastTransfers entry={t.entry} gw={t.next_event} coming={coming} />)}
+			</section>
+			<nav className="fn-tabs" role="tablist" aria-label="Planner">{tabs.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={on === key} onClick={() => setTab(key)}>{label}</button>)}</nav>
 			{sheetEl}
-		</>;
+		</div>;
 	}
 }
+// the chosen week's tile, brought into its strip's view without moving the page
+const inView = (el: HTMLButtonElement | null) => {
+	const strip = el?.parentElement;
+	if (!el || !strip) return;
+	const left = el.offsetLeft - strip.offsetLeft;
+	if (left < strip.scrollLeft || left + el.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = left - 8;
+};
 
 // A player's sheet (tapped on the pitch, bench or squad list): his next gameweeks and figures, a
 // transfer, the armband, and who he can swap with (the same as dragging him onto them)

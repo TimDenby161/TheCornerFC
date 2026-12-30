@@ -211,10 +211,20 @@ it needs no opt-in, and it never invites them to play the next round. See [accou
 ## Fantasy points (`/fantasy-points`)
 
 Every Premier League player's expected fantasy points for every round left this season (10 until 2026-12-23), with price,
-position and injury news: the owner's [FPL](fantasy-expected-points.md) table without the owner's
-Mine and Target ticks, and without the FPL name or logo. The data is the `fpl_predictions`
-document the export writes (`fpl_owner_docs`); the rest of that table stays owner-only.
+position and injury news, without the FPL name or logo. The data is the `fpl_predictions`
+document the export writes (`fpl_owner_docs`).
 
+- **Team** (owner's design, 2026-12-29): the round's best eleven in its clubs' shirts (`bestEleven`,
+  `web/src/lib/fantasy.ts`): any cost, a legal formation, three a club at most, the captain twice.
+  It is exact, not a search that stops early. Under it, the captain, a hidden gem (the best player under 5% of teams have) and a
+  bargain (the eleven's most points for the price), with where the points come from as one bar in five colours.
+- **List**: everyone, for one round or several added up; a tap opens a player's parts and weeks.
+  Price and order (points, minutes, goals, assists, most owned) are behind one button.
+- **The shirts** are written into the page by `Site/FantasyShirts.cs`: no fantasy figure is.
+- **Transfer planner** (`/transfer-planner`): before a team, an example move (`exampleMove`: a fit player
+  many teams have, and who'd beat him by most at his price). With one: a tile a gameweek, the week's moves, the
+  eleven and the bench; Transfers, Chips and Results behind the tabs. It opens with the best moves shown; a switch shows the team as it is.
+- Styles for both: `Assets/fantasy.css`. Checks: `node web/scripts/fantasy-check.mjs`.
 - **Asked for by the browser, never written into a page** (`site/client/src/FantasyPointsPage.tsx`).
 - **One copy on the server.** `/fantasy/points` (`site/TheCornerFC.Web/Site/FantasyPoints.cs`)
   checks each visitor with `fantasy_points_stamp()` (about 100 bytes: with their own token when

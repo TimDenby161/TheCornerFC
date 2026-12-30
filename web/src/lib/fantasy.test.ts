@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { eflBestTeam, eflClubList, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, oddWeeks, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
+import { against, bargain, barParts, bestEleven, exampleMove, hiddenGem, eflBestTeam, eflClubList, eflClubRows, eflList, eflNext, eflSpan, entryOf, fplList, oddWeeks, ourTeam, kitColours, fplSpan, ownedLabel, squadMarks, partLines, predRows, priceLabel, priceStops, statusTag, versus, FPL_PARTS,
 	type EflView, type FplView, type PredDoc, type TeamDoc } from './fantasy';
 
 // Three players over two gameweeks: [player, name, team, position, fpl_position, price, fpl_status, fpl_chance, availability]
@@ -166,4 +166,50 @@ test('blank and double gameweeks: confirmed from the matches, likely from the mo
 		{ gw: 33, blanks: [[30, 1]], doubles: [] }
 	]);
 	expect(versus({ ...doc, teams: { 20: ['Fulham', 'FUL'] } }, [{ opponent: 20, home: true, chance: 0.8 }])).toBe('v Fulham H (80%)');
+});
+
+describe('Fantasy points: the best eleven, the points bar and the example move', () => {
+	// two players a position a club, for five clubs; club 1's are the best, but only three may play
+	const spec: [number, number, string, number, number, number][] = [];   // player, team, position, points, price, owned
+	for (let t = 1; t <= 5; t++) [...'GDDDMMMMFF'].forEach((pos, i) => spec.push([t * 100 + i, t, pos, +(12 - 2 * t - i / 10).toFixed(2), 50 + i, t === 5 ? 2 : 20]));
+	const doc: PredDoc = {
+		model: 'm', gameweeks: [{ id: 8, first_kickoff: '' }, { id: 9, first_kickoff: '' }], teams: { 1: ['Arsenal', 'ARS'], 2: ['Fulham', 'FUL'] },
+		fields: ['player', 'name', 'team', 'position', 'price', 'fpl_status'], cell_fields: ['gw', 'opponent', 'home', 'xp', 'minutes', 'goals', 'assists', 'parts'],
+		part_fields: ['appearance', 'goal', 'penalty', 'card'], owned: Object.fromEntries(spec.map((s) => [s[0], s[5]])),
+		players: spec.map((s) => [s[0], `A. Man${s[0]}`, s[1], s[2], s[4], 'a']), cells: spec.map((s) => [0, 1].map((g) => [g, 2, g === 0, s[3], 90, 0, 0, [2, 1, 0.5, -0.4]]))
+	};
+	const rows = predRows(doc);
+	test('eleven: legal, three a club at most, the captain twice, and no better one', () => {
+		const e = bestEleven(doc, rows, 0, doc.owned)!;
+		const count = (f: (r: typeof e.xi[number]) => boolean) => e.xi.filter(f).length;
+		expect(e.xi).toHaveLength(11);
+		expect([1, 2, 3, 4, 5].map((t) => count((r) => r.p.team === t))).toEqual([3, 3, 3, 2, 0]);
+		expect(count((r) => r.p.pos === 'G')).toBe(1);
+		expect(count((r) => r.p.pos === 'D')).toBeGreaterThanOrEqual(3);
+		expect(e.captain.xp).toBe(Math.max(...e.xi.map((r) => r.xp)));
+		expect(e.total).toBeCloseTo(e.xi.reduce((a, r) => a + r.xp, 0) + e.captain.xp);
+		// (club by club the most it could be: 3 + 3 + 3 + 2 of their best points, the best twice)
+		expect(e.total).toBeLessThanOrEqual(3 * 10 + 3 * 8 + 3 * 6 + 2 * 4 + 10);
+		expect(bestEleven(doc, rows.slice(0, 9), 0)).toBeNull();
+	});
+	test('a gem few teams have, and the best value in the eleven', () => {
+		const e = bestEleven(doc, rows, 0, doc.owned)!, gem = hiddenGem(doc, rows, 0, doc.owned)!;
+		expect(gem.p.team).toBe(5);
+		expect(hiddenGem(doc, rows, 0)).toBeNull();
+		const b = bargain(e, gem)!;
+		expect(b).not.toBe(e.captain);
+		expect(e.xi.filter((r) => r !== e.captain).every((r) => r.value <= b.value)).toBe(true);
+	});
+	test('the bar: every part, goals with penalties, the small ones left out', () => {
+		expect(barParts(doc, rows[0].cells).map((x) => [x.key, +x.value.toFixed(2)])).toEqual([['play', 4], ['goals', 3], ['rest', -0.8]]);
+		expect(against(doc, rows[0].cells)).toBe('Fulham at home, Fulham away');
+		expect(against(doc, [])).toBe('No match');
+	});
+	test('the example: same position, no dearer, another club, the biggest gain', () => {
+		const m = exampleMove(doc, rows)!;
+		expect(m.out.p.pos).toBe(m.in.p.pos);
+		expect(m.in.price).toBeLessThanOrEqual(m.out.price);
+		expect([m.out.p.team, m.in.p.team, m.weeks]).toEqual([4, 1, 2]);
+		expect(m.gain).toBeGreaterThan(10);
+	});
 });
