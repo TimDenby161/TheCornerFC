@@ -555,9 +555,6 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-face-side .btm-step output { font-size: clamp(84px, 70cqi, 150px); line-height: .9; min-width: 0; font-weight: 900; font-stretch: 62%; color: inherit; }
 .btm-face-side .btm-step output.unset { opacity: .3; color: inherit; }
 .btm-face-side .btm-step button { width: 44px; height: 44px; flex: none; background: transparent; border: 2px solid currentColor; color: inherit; }
-.btm-face .btm-face-mid { position: absolute; z-index: 2; bottom: 10px; left: 50%; transform: translateX(-50%); padding: 2px 14px;
-  text-align: center; font-size: 40px; line-height: 1.2; font-stretch: 62%; font-weight: 900; background: var(--page-plane); color: var(--text-primary); }
-.btm-face .btm-face-teams:has(> .is-score) { min-height: 124px; }
 /* you, solid, against the model, in outline: as the headline has them */
 .btm-duel { display: grid; gap: 10px; }
 .btm-duel-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
@@ -579,11 +576,53 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
   .btm-face-side { padding-block: 10px 12px; }
   .btm-face-side .btm-step output { font-size: clamp(72px, 60cqi, 150px); }
 }
+/* a score typed on a wider screen, and one locked in or played: as large as the steppers' */
+.btm-face-side .btm-step input { flex: 1 1 0; width: 0; min-width: 0; height: 1em; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: center;
+  font: inherit; font-size: clamp(84px, 70cqi, 150px); line-height: 1; font-weight: 900; font-stretch: 62%; font-variant-numeric: tabular-nums; }
+.btm-face-side .btm-step input.two { font-size: clamp(40px, 42cqi, 100px); }
+.btm-face-side .btm-step input::placeholder { color: inherit; opacity: .3; }
+.btm-face-side .btm-step input:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.btm-face-fixed { flex: 1 1 auto; display: grid; place-content: center; font-size: clamp(72px, 60cqi, 150px); line-height: .9; font-weight: 900; font-stretch: 62%; }
 /* a computer's round: every match a card */
-.btm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 26px 20px; margin: 14px 0; }
-#btm-try > .btm-pays { justify-content: flex-start; margin-top: 4px; }
+.btm-cards { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 26px 20px; margin: 14px 0; }
+#btm-round > .btm-pays, #btm-try > .btm-pays { justify-content: flex-start; margin-top: 4px; }
 .btm-cards .btm-face { gap: 8px; }
 .btm-cards .btm-face .btm-face-teams { min-height: 200px; }
+/* signed in, a phone's Scores on one screen: the round's line holds the player's name, and a question
+   (the reminder, the line-ups offer) is one line under the strip, one at a time */
+.btm-mini .link-btn { max-width: 116px; min-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; position: relative; top: -1px; font-weight: 700; color: inherit; }
+@media (max-width: 640px) {
+  body.app-page #btm-round:has(> .btm-deck) { border-top: 0; padding-top: 0; margin-top: 0; }
+  body.app-page #btm-round > .fpl-filters { gap: 10px; }
+  body.app-page #btm-round .btm-mini { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.app-page #btm-round .btm-card { padding: 6px 0; }
+  body.app-page #btm-more { min-width: 0; margin-left: auto; font-size: 13px; }
+  body.app-page #btm-body:has(.btm-deck):has(> :is(#btm-name, #btm-join-league, #btm-draft)) > :is([role="tabpanel"], #btm-remind, #btm-email) { display: none; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) > :is(#btm-email, #btm-remind) { order: 1; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-lineups-offer, #btm-vs) { margin: 0; padding: 5px 0; border-top: 1px solid var(--gridline); }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-vs).stats-card { display: flex; align-items: center; gap: 8px; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-lineups-offer, #btm-vs:has(.btm-head)) > .stats-note:not(.mt-warn) { display: none; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind) > .stats-label { flex: 1 1 0; margin: 0; font-size: 12px; line-height: 1.2; text-transform: none; letter-spacing: 0; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-vs > .stats-label { display: none; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-vs > .btm-head { flex: 1 1 0; font-size: 13px; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-vs) > .btm-name { flex: none; flex-wrap: nowrap; margin: 0; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-vs) :is(.btm-save, .filter-chip) { min-height: 36px; margin: 0; padding: 0 9px; font-size: 12px; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-lineups-offer > .stats-label { display: none; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-lineups-offer .mt-lock { margin: 0; gap: 10px; flex-wrap: nowrap; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-lineups-offer a { min-height: 36px; padding-block: 0; display: inline-flex; align-items: center; font-size: 12px; line-height: 1.2; }
+  body.app-page #btm-body:has(#btm-round > .btm-deck):has(> :is(#btm-email, #btm-remind, #btm-vs)) #btm-lineups-offer,
+  body.app-page #btm-body:has(#btm-round > .btm-deck):has(> #btm-vs) > :is(#btm-email, #btm-remind) { display: none; }
+}
+/* ... and on a short one closer still, so three rows of matches and a question fit too */
+@media (max-width: 640px) and (max-height: 700px) {
+  body.app-page #btm-body:has(#btm-round > .btm-deck) > #btm-game, body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-comp { margin-block: 2px; }
+  body.app-page #btm-round .btm-deck, body.app-page #btm-round .btm-face { gap: 6px; }
+  body.app-page #btm-round .btm-card { padding: 4px 0; }
+  body.app-page #btm-round .btm-face-side { padding-block: 8px; gap: 4px; }
+  body.app-page #btm-round .btm-deck:has(.btm-strip > :nth-child(11)) :is(.btm-step output, .btm-face-fixed) { font-size: 64px; }
+  body.app-page #btm-round .btm-face-form > * { min-height: 44px; }
+  body.app-page #btm-round .btm-deck-nav .filter-chip { min-height: 36px; }
+}
 /* the round's matches fill their rows, however many there are */
 .btm-deck .btm-strip { display: flex; flex-wrap: wrap; }
 .btm-deck .btm-strip > li { flex: 1 1 30%; }

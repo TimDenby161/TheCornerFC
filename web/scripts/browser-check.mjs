@@ -446,7 +446,7 @@ check('/transfer-planner signed out: the team ID box, or the way in', await unti
 // there are none), asks only /btm/preview, keeps typed scores in the browser, and its button opens
 // Create an account
 await open('/beat-the-model');
-check('Beat the Model signed out: the fixtures to try, from /btm/preview only', await until(`!!document.querySelector('#btm-try .btm-list') && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/preview')) && !performance.getEntriesByType('resource').some((e) => ['/btm/round', '/btm/pick', '/btm/board'].some((x) => e.name.includes(x)))`));
+check('Beat the Model signed out: the fixtures to try, from /btm/preview only', await until(`!!document.querySelector('#btm-try .btm-face') && performance.getEntriesByType('resource').some((e) => e.name.includes('/btm/preview')) && !performance.getEntriesByType('resource').some((e) => ['/btm/round', '/btm/pick', '/btm/board'].some((x) => e.name.includes(x)))`));
 // the paid line-ups offer (owner 2026-12-20): signed out, under the round to try whenever the page
 // says subscribing can be bought, its button the Subscribe view; otherwise not there
 // (the island's data is gone once it has drawn, so the page is asked for again)
@@ -454,10 +454,10 @@ const btmOffer = await run(`fetch('/beat-the-model', { credentials: 'omit' }).th
 check(`Beat the Model signed out: the line-ups offer ${btmOffer ? 'under the round, opening Subscribe' : 'not shown without payments'}`, btmOffer
 	? await until(`!!document.querySelector('#btm-try + #btm-lineups-offer a[href="/account?view=subscribe"]') && !!document.querySelector('#btm-lineups-offer a[href="/predicted-lineups"]')`)
 	: await run(`!document.querySelector('#btm-lineups-offer')`));
-const tryRow = await run(`document.querySelector('#btm-try .btm-match')?.dataset.fixture || ''`);
+const tryRow = await run(`document.querySelector('#btm-try .btm-face')?.dataset.fixture || ''`);
 if (tryRow) {
-	await run(`(() => { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; for (const [i, v] of [[0, '2'], [1, '1']]) { const b = document.querySelectorAll('#btm-try .btm-match input')[i]; set.call(b, v); b.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
-	check('... a typed score is kept in this browser and the button counts it', await until(`(localStorage.getItem('btm-draft') || '').includes('"${tryRow}":[2,1]') && /Save my 1 pick/.test(document.querySelector('#btm-join a')?.textContent || '')`));
+	await run(`(async () => { for (const i of [1, 1, 3]) { document.querySelectorAll('#btm-try .btm-face .btm-step button')[i].click(); await new Promise((r) => setTimeout(r, 100)); } })()`);
+	check('... a score set is kept in this browser and the button counts it', await until(`(localStorage.getItem('btm-draft') || '').includes('"${tryRow}":[2,1]') && /Save my 1 pick/.test(document.querySelector('#btm-join a')?.textContent || '')`));
 	// the way in (T-132): the button stays in view once a score is typed, and opens the sign-up page
 	// itself (then=play), whose form carries the typed scores with the sign-up
 	check('... the save button stays in view once a score is typed', await run(`document.querySelector('#btm-join')?.classList.contains('btm-sticky') && getComputedStyle(document.querySelector('#btm-join')).position === 'sticky'`));

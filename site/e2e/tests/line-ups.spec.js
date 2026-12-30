@@ -48,6 +48,21 @@ const sideBySide = async (teams) => {
 	expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
 };
 
+test('Scores on a phone: the match, its button and the round fit one screen, the rest behind Table & share', async ({ page, faults }) => {
+	test.skip(page.viewportSize().width > 640, 'a phone');
+	await player(page);
+	await page.goto('/beat-the-model');
+	await page.getByRole('button', { name: 'Home Town United goals: one more' }).click();
+	await page.getByRole('button', { name: 'Lock in 1–0', exact: true }).click();
+	const body = page.locator('#btm-body');
+	await expect(body.locator('.btm-chip').first()).toContainText('1–0');
+	expect(await body.evaluate((d) => d.scrollHeight - d.clientHeight)).toBeLessThanOrEqual(0);
+	await page.getByRole('button', { name: 'Table & share' }).click();
+	await expect(page.locator('#btm-challenge')).toBeVisible();
+	await page.getByRole('button', { name: '← Scores' }).click();
+	await expect(body.locator('.btm-face')).toBeVisible();
+});
+
 test('Scores: a score, then both line-ups under it, side by side', async ({ page, faults }) => {
 	const saved = await player(page);
 	await page.goto('/beat-the-model');
@@ -56,11 +71,14 @@ test('Scores: a score, then both line-ups under it, side by side', async ({ page
 		await page.getByRole('button', { name: 'Home Town United goals: one more' }).click();
 		await page.getByRole('button', { name: 'Lock in and do the line-ups' }).click();
 	} else {
-		const row = page.locator('.btm-match[data-fixture="11"]');
+		const row = page.locator('.btm-face[data-fixture="11"]');
+		// the model's score is never there before the pick is
+		await expect(row.locator('.btm-duel-model')).toContainText('Lock in to see');
 		await row.locator('input').nth(0).fill('1');
 		await row.locator('input').nth(1).fill('0');
-		await row.getByRole('button', { name: 'Lock in', exact: true }).click();
-		await expect(row.locator('.btm-line')).toContainText('You 1–0');
+		await row.getByRole('button', { name: 'Lock in 1–0', exact: true }).click();
+		await expect(row.locator('.btm-duel-you')).toContainText('1–0');
+		await expect(row.locator('.btm-duel-model')).toContainText('1–1');
 		await row.locator('.btm-do-xi').click();
 	}
 	const teams = page.locator('.btm-xis[data-xis="11"] .xi-team');
@@ -80,7 +98,7 @@ test('Scores: a score, then both line-ups under it, side by side', async ({ page
 	if (phone) {
 		await page.getByRole('button', { name: '← Scores' }).click();
 		await expect(page.locator('.btm-face .btm-duel-you')).toContainText('1–0');
-	} else await page.locator('.btm-match[data-fixture="11"] .btm-do-xi').click();
+	} else await page.locator('.btm-face[data-fixture="11"] .btm-do-xi').click();
 	await expect(teams.first()).toBeHidden();
 	await expect(page.locator('.btm-do-xi').first()).toHaveText('Line-ups: 2 of 2 picked');
 	await page.locator('.btm-do-xi').first().click();

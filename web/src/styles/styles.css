@@ -838,27 +838,12 @@
   .fpl-table td.fpl-own { color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* Beat the Model (/beat-the-model) */
   .btm-list { display: grid; gap: 0; margin-top: 6px; }
-  /* each match: the two clubs either side of the score, then the pick boxes and the lines under them */
-  .btm-match { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px 8px;
-    padding: 12px 0; border-top: 1px solid var(--border); }
   .btm-side { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 600; }
   .btm-side > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .btm-side.away { flex-direction: row-reverse; text-align: right; }
-  .btm-mid { min-width: 44px; text-align: center; }
-  .btm-under { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .btm-boxes { display: flex; align-items: center; gap: 6px; }
-  .btm-boxes input { width: 44px; height: 44px; padding: 0; text-align: center; font: inherit; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums;
-    border: 1px solid var(--text-muted); border-radius: 0; background: var(--surface-1); color: var(--text-primary); }
-  .btm-score { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
-  .btm-score.btm-v { color: var(--text-muted); font-weight: 600; font-size: 14px; }
   .btm-when, .btm-line { color: var(--text-muted); font-size: 11px; text-align: center; font-variant-numeric: tabular-nums; }
   .btm-line { font-size: 12px; }
   .btm-line b { color: var(--text-primary); }
-  /* a match to try, signed out: the model's chances on one line under the boxes, its favourite in bold */
-  .btm-chances { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 6px;
-    color: var(--text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .btm-chances b { color: var(--text-primary); }
-  .btm-chances-who { text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; font-weight: 700; }
   .btm-pts { display: inline-block; min-width: 22px; padding: 0 4px; text-align: center; font-weight: 800; color: var(--text-muted);
     background: var(--chip-bg, rgba(127,127,127,0.18)); }
   .btm-pts.p1 { color: var(--text-primary); }
@@ -952,8 +937,6 @@
   .btm-xis { grid-column: 1 / -1; min-width: 0; }
   .btm-xis[hidden] { display: none; }
   .btm-do-xi { min-height: 44px; }
-  .btm-face .btm-do-xi { align-self: center; }
-  .btm-face-form .btm-do-xi { width: 100%; }
   .btm-xis-head { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
   @container (max-width: 639px) {
     .xi-teams.open { gap: 6px; }
@@ -2523,7 +2506,7 @@
    cards stay a plain line across the top; photos, crests and dots keep their own shapes. */
 :root { --radius-tag: 4px; --radius-control: 8px; --radius-box: 12px; }
 .filter-chip, .date-input, .nav-btn, .years-btn, .mt-btn, .google-btn, .home-ghost, .skip-link,
-nav.tabs .account-btn, .table-search, .mt-select, .xi-select, .efl-club, .round-nav select, .btm-boxes input,
+nav.tabs .account-btn, .table-search, .mt-select, .xi-select, .efl-club, .round-nav select, .btm-face .btm-step input,
 .xi-slot, .xi-ghost, .xi-sheet-off, .mt-player, .show-all, .menu-trigger, #more-filters, input[type="search"], input[type="text"],
 input[type="email"], input[type="password"], select, textarea { border-radius: var(--radius-control); }
 .status-tag, .squad-badge, .rating-badge, .bet-tag, .fpl-badge, .pos-share, .card-y, .card-r,
@@ -3351,24 +3334,20 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     border-top: 1px solid var(--gridline); border-bottom: 1px solid var(--gridline); padding: 10px 0; }
 .btm-face { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
 .btm-face > .btm-when { font-size: 12px; }
-.btm-face-teams { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.btm-face-teams { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px; }
 .btm-face-side { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; text-align: center; }
 .btm-face-side > span { font-size: 16px; font-weight: 800; font-stretch: 76%; line-height: 1.1; overflow-wrap: anywhere; }
-.btm-face-mid { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text-muted); }
-.btm-face-teams .btm-face-mid:not(:empty) { min-width: 40px; text-align: center; }
-.btm-face-form { display: flex; flex-direction: column; gap: 12px; }
-.btm-steps { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px; justify-items: center; }
-.btm-dash { font-size: 22px; color: var(--text-muted); }
+.btm-face-form { display: flex; gap: 6px; }
+.btm-face-form .btm-do-xi { flex: 1 1 0; min-width: 0; min-height: 48px; line-height: 1.2; }
 .btm-step { display: flex; align-items: center; gap: 6px; }
 .btm-step button { width: 46px; height: 46px; border: 1px solid var(--border); border-radius: 50%; background: var(--chip-bg); color: var(--text-primary);
     font: inherit; font-size: 24px; line-height: 1; cursor: pointer; touch-action: manipulation; padding: 0; }
 .btm-step button:disabled { opacity: .35; cursor: default; }
 .btm-step output { min-width: 40px; text-align: center; font-size: 34px; font-weight: 800; font-variant-numeric: tabular-nums; font-stretch: 76%; }
 .btm-step output.unset { color: var(--text-muted); opacity: .5; }
-.btm-lock { width: 100%; min-height: 48px; }
+.btm-lock { flex: 1.4 1 0; min-width: 0; min-height: 48px; padding-inline: 8px; }
 .btm-lock:disabled { opacity: .45; cursor: default; }
 .btm-face .btm-line { text-align: center; font-size: 14px; }
-.btm-face-note { text-align: center; }
 .btm-deck-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
 .btm-deck-nav .filter-chip { min-width: 52px; min-height: 40px; font-size: 14px; }
 .btm-mini { font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -3401,6 +3380,7 @@ html.pdrag-active, html.pdrag-active body { touch-action: none; overscroll-behav
     body.app-page #btm-name.stats-note { margin: 0; }
     /* a match's line-ups being done: the two pitches have the screen, with the way back over them */
     body.app-page #btm-body:has(.btm-xis-head) :is(#btm-name, #btm-game, #btm-comp, #btm-round > .fpl-filters) { display: none; }
+    body.app-page #btm-body:has(.btm-xis:not([hidden])) :is(#btm-lineups-offer, #btm-remind, #btm-email) { display: none; }
     body.app-page #btm-round .xi-teams.open .pitch.xi-pick-pitch { height: clamp(270px, calc(100dvh - 285px), 460px); }
     body.app-page #btm-name .filter-chip { min-height: 30px; padding: 2px 8px; }
 }
