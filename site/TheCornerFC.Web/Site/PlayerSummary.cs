@@ -6,9 +6,9 @@ namespace TheCornerFC.Web.Site;
 public static class PlayerSummary
 {
     static string Nth(int n) => (n % 100) is 11 or 12 or 13 ? $"{n}th" : (n % 10) switch { 1 => $"{n}st", 2 => $"{n}nd", 3 => $"{n}rd", _ => $"{n}th" };
-    static string The(string league) =>
-        System.Text.RegularExpressions.Regex.IsMatch(league, "^(La |LaLiga|Serie |Ligue |Liga )") ? league : $"the {league}";
-    static string Position(string? p) => p switch
+    public static string The(string league) =>
+        System.Text.RegularExpressions.Regex.IsMatch(league, "^(La |LaLiga|League (One|Two)|Serie |Ligue |Liga )") ? league : $"the {league}";
+    public static string Position(string? p) => p switch
     {
         "GK" or "G" or "Goalkeeper" => "goalkeeper", "CB" => "centre-back", "LB" or "RB" => "full-back", "LWB" or "RWB" => "wing-back",
         "DM" => "defensive midfielder", "CM" => "central midfielder", "AM" => "attacking midfielder", "LM" or "RM" => "wide midfielder",
@@ -39,8 +39,8 @@ public static class PlayerSummary
 
         if (!rankHidden && rank is { } r)
             lines.Add(leagueRank is { } lr && league is { Length: > 0 } lg
-                ? $"His Ability rank is {r}, the {Nth(lr.Place)} highest of {lr.Of:N0} players in {The(lg)}."
-                : $"His Ability rank is {r}.");
+                ? $"His Ability is {r} out of 100, the {(lr.Place == 1 ? "" : Nth(lr.Place) + " ")}highest of {lr.Of:N0} players in {The(lg)}."
+                : $"His Ability is {r} out of 100.");
         return lines;
     }
 }

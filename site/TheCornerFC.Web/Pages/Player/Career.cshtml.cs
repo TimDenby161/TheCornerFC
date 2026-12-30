@@ -4,33 +4,44 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.PlayerTabs;
 
-// Rank by season with his clubs, and the clubs his current rank is built on
-public sealed class CareerModel(Database db) : PlayerPageModel(db)
+// His league record since our first season of it, his Ability over the seasons and a row for each
+// with the shirt he wore. How strong his clubs were, and where he played, is in the working.
+public sealed class CareerModel(Database db, IConfiguration settings, SiteEnvironment env) : PlayerPageModel(db, settings, env)
 {
-    public sealed record SpellView(int Team, string Name, double? ClubRank, int Minutes, int Goals, int Assists);
-    public sealed record Row(int Y, string Label, int? Age, double Rank, bool Est, List<SpellView> Spells, List<PlayerPage.Share> Shares, string? RatedAs);
+    public sealed record SpellView(int Team, string Name, double? ClubRank, int Minutes);
+    public sealed record Row(int Y, string Label, int? Age, int? Ability, bool Est, PlayerView.Year? Played);
+    public sealed record Working(string Label, string Where, List<SpellView> Spells);
 
+    public PlayerPage.SeasonSum? Total { get; private set; }
+    public int Since { get; private set; }
     public List<Row> Rows { get; private set; } = [];
-    public List<PlayerPage.ChartPoint> Points { get; private set; } = [];
-    public List<SpellView> NowSpells { get; private set; } = [];
+    public List<(string, double)> Points { get; private set; } = [];
+    public List<Working> Full { get; private set; } = [];
 
     protected override Task<IActionResult?> Load()
     {
-        var seasons = Site.PlayerSeasons!;
-        List<SpellView> View(List<Spell> sp) => sp.Select(x => new SpellView(x.Team, Club(x.Team), x.ClubRank, x.Minutes ?? 0, x.Goals ?? 0, x.Assists ?? 0)).ToList();
-        Rows = seasons.Select((y, k) => (y, k)).SelectMany(t =>
+        var years = PlayerView.Years(Lines);
+        Total = PlayerPage.Sum(Lines);
+        if (years.Count > 0) Since = years[^1].Y;
+        var rated = Site.PlayerSeasons!;
+        var by = P.Locked ? null : P.Seasons;
+        // the seasons we rate, and any earlier one is only in the total
+        Rows = rated.Select((y, k) =>
         {
-            var v = P.Seasons is { } s && t.k < s.Length ? s[t.k] : null;
-            if (v is null) return [];
-            var pos = Doc?.Positions?.GetValueOrDefault(t.y.ToString()) is { } rows ? PlayerFiles.Roles(rows) : null;
-            var group = PlayerPage.SeasonGroup(pos);
-            return new[] { new Row(t.y, ClubPage.SeasonShort(t.y), P.Age is { } a ? a - (seasons[0] - t.y) : null, v.Value, P.Estimated?.Contains(t.k) == true,
-                View(PlayerFiles.Spells(Doc, t.y.ToString())), pos is not null ? PlayerPage.PositionShares(pos) : [], pos is not null && group is not null ? Names.GroupSingle[group] : null) };
-        }).ToList();
-        // the chart's points, oldest first
-        var points = Enumerable.Reverse(Rows).Select(r => new PlayerPage.ChartPoint(r.Label, $"{r.Y}/{(r.Y + 1).ToString()[2..]}", r.Rank, r.Est)).ToList();
-        Points = points.Count >= 2 ? points : [];
-        NowSpells = View(PlayerFiles.Spells(Doc, "now"));
+            int? ability = by is not null && k < by.Length && by[k] is { } v ? Js.RoundInt(v) : null;
+            return new Row(y, ClubPage.SeasonShort(y), P.Age is { } a ? a - (rated[0] - y) : null, ability, P.Estimated?.Contains(k) == true, years.FirstOrDefault(x => x.Y == y));
+        }).Where(r => r.Played is not null || r.Ability is not null).ToList();
+        Points = Enumerable.Reverse(Rows).Where(r => r.Ability is not null).Select(r => (r.Y == Year ? "Now" : r.Label, (double)r.Ability!.Value)).ToList();
+        List<SpellView> Spells(string key) => PlayerFiles.Spells(Doc, key).Select(x => new SpellView(x.Team, ClubBrief(x.Team), x.ClubRank, x.Minutes ?? 0)).ToList();
+        if (by is null) return Task.FromResult<IActionResult?>(null);
+        foreach (var r in Rows.Where(r => r.Ability is not null))
+        {
+            var pos = Doc?.Positions?.GetValueOrDefault(r.Y.ToString()) is { } rows ? PlayerFiles.Roles(rows) : null;
+            var where = pos is null ? "" : string.Join(", ", PlayerPage.PositionShares(pos).Select(s => $"{s.Label} {s.Pct}%"));
+            if (PlayerPage.SeasonGroup(pos) is { } g) where = $"{(where == "" ? "R" : where + ", r")}ated as a {Names.GroupSingle[g]}".Replace("as a a", "as an a");
+            if (Spells(r.Y.ToString()) is { Count: > 0 } sp) Full.Add(new(r.Label, where, sp));
+        }
+        if (Spells("now") is { Count: > 0 } last) Full.Insert(0, new("Now", "His last 20 matches, which his Ability today is built on", last));
         return Task.FromResult<IActionResult?>(null);
     }
 }

@@ -2,7 +2,7 @@
 
 `thecornerfc/publish/site_traits.py` scores each player on the qualities that matter in his position, shown as **What he's like** on his page to subscribers. It describes him. The ranks, line-ups and predictions don't read it.
 
-**The comparison.** His last 20 league appearances within 540 days (at least 900 minutes) against everyone who plays his position in his league with the same. Full-backs and wing-backs are one group. Where a league has fewer than 20 of a kind, defensive and central midfielders are put together, and so are attacking midfielders and wingers. Scores run from 0 to 100 (the share of the others below him). They are within a league: an 80 in League Two isn't an 80 in the Premier League. Skill scores (`guide/player-ranks.md`) are the ones adjusted across leagues.
+**The comparison.** His last 20 league appearances within 540 days (at least 900 minutes) against everyone who plays his position in his league with the same. Full-backs and wing-backs are one group. Where a league has fewer than 20 of a kind, defensive and central midfielders are put together, and so are attacking midfielders and wingers. Scores run from 0 to 100 (the share of the others below him). The page gives them as 1 to 99 with his place, strongest first, and says him in a sentence from his best two and his worst (`PlayerQualities.Say`). Tackling, interceptions and blocks are shown as often, sometimes or rarely, because the best defenders often do least of them. They are within a league: an 80 in League Two isn't an 80 in the Premier League. Skill scores (`guide/player-ranks.md`) are the ones adjusted across leagues.
 
 **Which are traits.** A quality is worth stating if it follows the player. Measured on seasons of 900+ minutes in the 13 leagues, 2020/21 to December 2026, each set against his position and league that season: the correlation with the same player's next season in the same position (range over the outfield positions the quality is shown for).
 
@@ -27,7 +27,7 @@
 | Goals prevented | expected goals faced less goals let in | 0.00 |
 | Distribution (keepers) | pass completion | 0.56 |
 
-Finishing, lasting the match, shot stopping and goals prevented carry a warning on the page. Penalties conceded (-0.02 to 0.04) and red cards (0.00 to 0.10) don't repeat, so there is no "errors" score.
+Finishing and lasting the match aren't shown, because they repeat too little. Shot stopping and goals prevented repeat little too, and are shown for keepers with a note saying so. Penalties conceded (-0.02 to 0.04) and red cards (0.00 to 0.10) don't repeat, so there is no "errors" score.
 
 **Lately.** His last 8 league appearances against up to 20 before them, per 90, over his own spread from match to match. A change of 2 standard errors is mentioned as possibly chance and 3 as clear. With each player's matches shuffled, 4% of comparisons pass 2 (7% in the real order) and 0.1 to 0.2% pass 3 (0.4% in the real order). His side's shots on target while he was on are given beside a change in his own chances.
 

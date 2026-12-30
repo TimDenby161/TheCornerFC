@@ -145,6 +145,7 @@ public class ClubPagesTests
     [Theory]
     [InlineData("ffffff", "111111", "111111")]    // white shirts: the trim
     [InlineData("0057b8", "ffffff", "0057b8")]
+    [InlineData("6cabdd", "111111", "2b6a9c")]
     public void The_header_is_a_colour_white_words_read_on(string fill, string trim, string expected)
     {
         Assert.Equal(expected, ClubView.Fill(new(fill, trim)));

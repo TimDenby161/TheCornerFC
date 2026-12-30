@@ -2,44 +2,39 @@
 @model TheCornerFC.Web.Pages.PlayerTabs.CareerModel
 @{
     ViewData["Title"] = $"{Model.P.Name} career · The Corner FC";
-    ViewData["Description"] = $"{Model.P.Name} season by season: his rank, clubs, minutes, goals and assists, and the positions he played.";
+    ViewData["Description"] = $"{Model.P.Name} season by season: his Ability, clubs, matches, goals and assists.";
+    string Did(TheCornerFC.Web.Data.SeasonLine c) => Model.Keeper ? PlayerView.Count(c.Apps, "match", "matches") : $"{PlayerView.Count(c.Goals ?? 0, "goal")}, {PlayerView.Count(c.Assists ?? 0, "assist")}";
 }
-@functions {
-    void SpellList(List<TheCornerFC.Web.Pages.PlayerTabs.CareerModel.SpellView> list)
-    {
-        foreach (var x in list)
-        {
-            <div class="spell"><a class="team-link" href="/club/@x.Team">@x.Name</a>
-                <span class="dim"> · club @(x.ClubRank is { } cr ? Score.Text(cr) : "–") · @(x.Minutes > 0 ? $"{Js.Num(x.Minutes)}′" : "no minutes here")@(x.Minutes > 0 ? $" · {x.Goals} G, {x.Assists} A" : "")</span></div>
-        }
-    }
-}
-@if (Model.Points.Count > 0)
+@if (Model.Total is { Apps: > 0 } all)
 {
-    <div class="chart-card"><div class="chart-head"><span class="chart-title">Season ranks</span></div>
-        @await Html.PartialAsync("_RankChart", new TheCornerFC.Web.Site.RankChartModel(Model.Points, Model.P.Name))</div>
+    var (n, what) = PlayerView.Big(all, Model.Kind);
+    <section class="mz-sec"><h2>Since @Model.Since</h2><div class="mz-card"><div class="pp-b"><b class="mz-big">@Js.Num(n)</b><div><b>@what</b>
+        <p>@if (Model.Keeper){<text>@Js.Num(all.Minutes ?? 0) minutes in goal</text>}else if (Model.Kind == PlayerView.Kind.Defence){<text>With @(PlayerView.Count(all.Goals ?? 0, "goal")) and @(PlayerView.Count(all.Assists ?? 0, "assist"))</text>}
+            else if (Model.Kind == PlayerView.Kind.Both){<text>@(PlayerView.Count(all.Goals ?? 0, "goal")) and @(PlayerView.Count(all.Assists ?? 0, "assist")) in @(PlayerView.Count(all.Apps.Value, "match", "matches"))</text>}
+            else{<text>In @(PlayerView.Count(all.Apps.Value, "match", "matches")), with @(PlayerView.Count(all.Assists ?? 0, "assist"))</text>}</p></div></div></div></section>
 }
-<div class="club-section@(Model.Points.Count == 0 ? " u-mt0" : "")"><div class="modal-section">Season by season</div>
-    @if (Model.Rows.Count > 0)
-    {
-        <table class="season-table"><thead><tr><th>Season</th><th>Clubs · club strength · minutes · goals, assists</th><th class="num">Rank</th></tr></thead>
-            <tbody>
-                @foreach (var r in Model.Rows)
-                {
-                    <tr><td class="num u-left">@r.Label<div class="dim">@(r.Age is { } a ? $"age {a}" : "")</div></td>
-                        <td>@if (r.Spells.Count > 0){ SpellList(r.Spells); }else{<span class="dim">@(r.Est ? "Estimated from his other seasons and age" : "")</span>}
-                            @if (r.Shares.Count > 0 || r.RatedAs is not null){<div class="pos-shares">@foreach (var s in r.Shares){<span class="pos-share@(s.Other ? " sub" : "")">@s.Label @s.Pct%</span>}@if (r.RatedAs is not null){<span class="rated-as">rated as @r.RatedAs</span>}</div>}</td>
-                        <td class="num">@if (r.Est){<span class="est"><span class="rel-chip rel-@ClubPage.RankTier(r.Rank)">@Js.RoundInt(r.Rank)</span></span>}else{<span class="rel-chip rel-@ClubPage.RankTier(r.Rank)">@Js.RoundInt(r.Rank)</span>}</td></tr>
-                }
-            </tbody></table>
-        <div class="page-note">A season's rank starts from his clubs' level (LT ALGO over his matches) and his stats against players in his position, then follows the typical age curve for his position from a level of his own: a season only moves off that curve as far as its minutes justify. Outlined ranks are estimated.</div>
-    }
-    else
-    {
-        <div class="pl-callout">His season ranks are for subscribers.</div>
-    }
-</div>
-@if (Model.NowSpells.Count > 0)
+@if (Model.Points.Count > 1)
 {
-    <div class="club-section"><div class="modal-section">His current rank is built on · last 20 appearances</div><div class="season-now">@{ SpellList(Model.NowSpells); }</div></div>
+    <section class="mz-sec"><h2>Better or worse?</h2><div class="mz-card">@ClubView.Line(Model.Points, 0, "", "Ability, season by season")<p class="mz-note">Ability out of 100, season by season.</p></div></section>
+}
+else if (Model.P.Locked)
+{
+    <section class="mz-sec"><h2>Better or worse?</h2><div class="cb-c pp-first"><p><b>🔒 Is he getting better?</b>His Ability in every season.</p><a class="mz-btn" href="@Model.Join">@Model.Trial("See it")</a></div></section>
+}
+@if (Model.Rows.Count > 0)
+{
+    <section class="mz-sec"><h2>Season by season</h2><div class="mz-card cb-ms">@foreach (var r in Model.Rows)
+    {
+        <div class="pp-c"><span>@r.Label<small>@(r.Age is { } a ? $"age {a}" : "")</small></span>
+            <div>@if (r.Played is { } y){foreach (var c in y.Clubs){<a href="/club/@c.Team">@Shirts.Flat(Model.ShirtOf(c.Team))<span>@Did(c)<small>@Model.ClubBrief(c.Team)@(Model.Keeper ? "" : $", {PlayerView.Count(c.Apps, "match", "matches")}")</small></span></a>}}
+                else{<p>No league we cover<small>His Ability is our estimate</small></p>}</div>
+            @if (r.Ability is { } ab){<b class="mz-big" title="His Ability that season@(r.Est ? ", our estimate" : "")">@ab</b>}else if (Model.P.Locked){<span class="cb-lock" role="img" aria-label="For subscribers">🔒</span>}else{<span>–</span>}</div>
+    }</div>
+    @if (Model.Points.Count > 0){<p class="mz-note">The last number is his Ability that season.</p>}</section>
+}
+@if (Model.Full.Count > 0)
+{
+    <section class="mz-sec mz-folds"><details class="mz-card"><summary>The full working</summary>
+        <div class="pp-work">@foreach (var w in Model.Full){<div><b>@w.Label</b><span>@foreach (var x in w.Spells){<text>@x.Name @(x.ClubRank is { } cr ? Score.Text(cr) : "–"), @(x.Minutes > 0 ? PlayerView.Count(x.Minutes, "minute") : "no minutes")<br /></text>}@if (w.Where != ""){<small>@w.Where</small>}</span></div>}</div>
+        <p class="mz-note">The number is how strong his club was, out of 100. A season’s Ability starts there, then moves with his stats against others in his position, his minutes and his age.</p></details></section>
 }

@@ -1,24 +1,24 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using TheCornerFC.Web.Data;
 using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.PlayerTabs;
 
-// His last league appearances, newest first
-public sealed class MatchesModel(Database db) : PlayerPageModel(db)
+// His last league appearances by month, newest first
+public sealed class MatchesModel(Database db, IConfiguration settings, SiteEnvironment env) : PlayerPageModel(db, settings, env)
 {
-    public sealed record Row(int Key, string Date, int Opp, string OppName, bool Home, string Res, int Gf, int Ga, string? Card, List<string> Bits);
-    public List<Row> Rows { get; private set; } = [];
+    public List<(string Month, List<(string Day, Appearance M)> List)> Months { get; private set; } = [];
 
     protected override Task<IActionResult?> Load()
     {
-        Rows = Apps.Select(m => new Row(m.Fixture, ClubPage.ShortDate(m.Date), m.Opponent, Club(m.Opponent), m.Home != 0,
-            char.ToLowerInvariant(ClubPage.Result(m.Gf, m.Ga)).ToString(), m.Gf, m.Ga, m.Red != 0 ? "red" : m.Yellow != 0 ? "yellow" : null,
-            new[]
-            {
-                $"{m.Minutes}′{(m.Started != 0 ? "" : " off the bench")}", m.Started != 0 && m.Role is { } r ? PlayerPage.PosWord.GetValueOrDefault(r) ?? r : "",
-                m.Goals > 0 ? $"{m.Goals} goal{(m.Goals > 1 ? "s" : "")}" : "", m.Assists > 0 ? $"{m.Assists} assist{(m.Assists > 1 ? "s" : "")}" : "",
-            }.Where(x => x != "").ToList())).ToList();
+        var british = CultureInfo.GetCultureInfo("en-GB");
+        var rows = Apps.Select(m => (At: DateTime.ParseExact(m.Date, "yyyy-MM-dd", CultureInfo.InvariantCulture), M: m)).ToList();
+        // the year only where it isn't the latest match's
+        Months = rows.GroupBy(x => (x.At.Year, x.At.Month)).Select(g =>
+            (g.First().At.ToString(g.Key.Year == rows[0].At.Year ? "MMMM" : "MMMM yyyy", british), g.Select(x => (x.At.ToString("ddd d", british), x.M)).ToList())).ToList();
         return Task.FromResult<IActionResult?>(null);
     }
+
+    public string About(Appearance m) => $"{(m.Home != 0 ? "Home" : "Away")}, {PlayerView.Count(m.Minutes, "minute")}{(m.Started == 0 ? ", off the bench" : "")}{(m.Red != 0 ? ", sent off" : m.Yellow != 0 ? ", booked" : "")}";
 }

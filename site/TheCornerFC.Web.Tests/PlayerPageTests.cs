@@ -58,23 +58,106 @@ public class PlayerPageTests
         var (status, html) = await Get("/player/129033");
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<title>Joško Gvardiol: rating, stats and position rank · The Corner FC</title>", html);
-        Assert.Contains("<span class=\"val\">93</span><span class=\"lbl\">Ability</span>", html);
-        Assert.Contains("of 600 in Premier League", html);
-        Assert.Contains("<span class=\"pos-chip-pos\">FB</span><span class=\"pos-chip-rank\">93</span>", html);
-        Assert.Contains("Only 459 minutes so far", html);
-        Assert.Contains(" kit\" data-kit=\"6cabdd,111111\" href=\"/club/50\"", html);      // his club's chip in its kit
+        Assert.Contains("<b class=\"mz-big\">93</b>Ability", html);
+        Assert.Contains("<b class=\"mz-big\">3rd</b>of 600 in the Premier League", html);
+        Assert.Contains("<b>Full-back</b><span class=\"mz-big\">93</span>", html);
+        Assert.Contains("<b>Centre-back</b><span class=\"mz-big\">90</span>", html);
+        Assert.Contains("0 clean sheets in 1", html);                                          // a defender is judged on them
+        Assert.Contains("aria-label=\"Ability, season by season: 24/25 96, 25/26 91, Now 93\"", html);
+        Assert.DoesNotContain("🔒", html);
     }
 
     [Fact]
-    public async Task The_career_tab_draws_the_chart_for_the_react_chart_to_take_over()
+    public async Task The_career_tab_has_his_total_the_line_and_a_row_a_season_with_the_shirt()
     {
         var (_, html) = await Get("/player/129033/career");
-        Assert.Contains("data-island=\"rank-chart\"><script type=\"application/json\">{\"points\":[{\"label\":\"24/25\"", html);
-        Assert.Contains("<svg viewBox=\"0 0 640 180\"", html);
-        // the React parts, at an address with the file's fingerprint, so a release reaches everyone at once
-        Assert.Matches("<script type=\"module\" src=\"/client/islands(-[A-Za-z0-9_-]+)?\\.js\"", html);
-        Assert.Matches("<link rel=\"stylesheet\" href=\"/styles/styles\\.[a-z0-9]+\\.css\"", html);
-        Assert.Contains("rated as full-back", html);
+        Assert.Contains("Since 2025", html);
+        Assert.Contains("<b class=\"mz-big\">36</b><div><b>league matches</b>", html);
+        Assert.Contains("Ability, season by season: 24/25 96, 25/26 91, Now 93", html);
+        Assert.Matches("26/27<small>age 24</small>[\\s\\S]*?1 goal, 3 assists<small>Man City, 6 matches</small>[\\s\\S]*?>93</b>", html);
+        Assert.Contains("No league we cover", html);                                           // 24/25: an Ability and no matches
+        Assert.Contains("rated as a full-back", html);
+    }
+
+    [Fact]
+    public async Task The_stats_tab_opens_on_the_latest_season_and_a_tap_picks_another()
+    {
+        var (_, html) = await Get("/player/129033/stats");
+        Assert.Contains("2026/27", html);
+        Assert.Contains("<b class=\"mz-big\">6</b><div><b>league matches</b>", html);
+        Assert.Contains("Each season in the league: 25/26 30, Now 6", html);
+        var (_, last) = await Get("/player/129033/stats?s=2025");
+        Assert.Contains("<b class=\"mz-big\">1,374</b>minutes", last);
+        Assert.Contains("<b class=\"mz-big\">3</b>yellow cards", last);
+    }
+
+    [Fact]
+    public async Task The_matches_tab_lists_them_by_month_his_goals_as_balls()
+    {
+        var (_, html) = await Get("/player/129033/matches");
+        Assert.Contains("<h2>October</h2>", html);
+        Assert.Contains("<span>Sun 4</span>", html);
+        Assert.Contains("Home, 90 minutes", html);
+        Assert.Contains("aria-label=\"1 goal\">⚽</span>", WebUtility.HtmlDecode(html));
+        Assert.Contains("2–1</span>", html);
+    }
+
+    [Fact]
+    public void What_he_is_judged_on_goes_by_where_he_plays()
+    {
+        Assert.Equal(PlayerView.Kind.Defence, PlayerView.KindOf("GK"));
+        Assert.Equal(PlayerView.Kind.Both, PlayerView.KindOf("CM"));
+        Assert.Equal(PlayerView.Kind.Goals, PlayerView.KindOf("RW"));
+        Assert.Equal("Centre-back", PlayerView.Place("CB"));
+        TheCornerFC.Web.Data.Appearance M(string date, int ga, int goals, int assists) => new(1, date, 39, 50, 42, 1, 2, ga, 1, 90, "ST", null, goals, assists, 0, 0);
+        var l = PlayerView.Season([M("2026-10-04", 0, 2, 0), M("2026-09-01", 1, 0, 1), M("2026-05-01", 0, 1, 0)], 2026, 2);
+        Assert.Equal(["2026-09-01", "2026-10-04"], l.Select(m => m.Date));                     // last season's isn't counted
+        Assert.Equal("Scored in 1 of 2", PlayerView.Title(l, PlayerView.Kind.Goals));
+        Assert.Equal("Goal or assist in 2 of 2", PlayerView.Title(l, PlayerView.Kind.Both));
+        Assert.Equal("1 clean sheet in 2", PlayerView.Title(l, PlayerView.Kind.Defence));
+        Assert.Equal("⚽⚽👟", PlayerView.Icons(2, 1));
+        Assert.Equal("⚽×4", PlayerView.Icons(4, 0));
+    }
+
+    [Fact]
+    public void A_season_at_two_clubs_lists_both_the_longer_first()
+    {
+        var y = PlayerView.Years([new(2026, 1, 39, 3, 3, 200, 1, 0, 0, 0), new(2026, 2, 140, 9, null, 800, 4, 2, 1, 0), new(2025, 1, 39, 30, 30, 2600, 10, 5, 1, 0)]);
+        Assert.Equal([2026, 2025], y.Select(x => x.Y));
+        Assert.Equal([2, 1], y[0].Clubs.Select(c => c.Team));
+        Assert.Equal((5, "league goals"), PlayerView.Big(y[0].Sum, PlayerView.Kind.Goals));
+        Assert.Equal((7, "goals and assists"), PlayerView.Big(y[0].Sum, PlayerView.Kind.Both));
+    }
+
+    // Everton (45) at home to Manchester City (50) next, and what the fantasy game has on him
+    const string Fantasy = """
+        {"ok":true,"updated_at":"1","doc":{"gameweeks":[{"id":9,"first_kickoff":"2030-10-26T16:30:00+00:00"}],"fields":["player","name","team","position","price"],
+         "cell_fields":["gw","opponent","home","xp","p_start","goals"],"teams":{"50":["Manchester City","MCI"],"45":["Everton","EVE"]},"owned":{"129033":7.42},
+         "players":[[129033,"J. Gvardiol","50","D",61],[2,"B. Other","45","F",55]],"cells":[[[0,"45",false,4.24,0.91,0.05]],[[0,"50",true,3,0.8,0.2]]]}}
+        """;
+    static async Task<string> Figures(int free)
+    {
+        using var site = new SiteFactory("production", r =>
+        {
+            var path = r.RequestUri!.AbsolutePath;
+            if (path.EndsWith("fantasy_points_stamp")) return StubHandler.Json("""{"ok":true,"updated_at":"1"}""");
+            if (path.EndsWith("fantasy_points_doc")) return StubHandler.Json(Fantasy);
+            if (path.EndsWith("site_free_xi")) return StubHandler.Json($"{{\"fixture\":{free}}}");
+            if (path.EndsWith("site_matches")) return StubHandler.Json("""{"paywall":true,"matches":[[77,"2030-10-26T16:30:00+00:00",39,45,50,"NS"]]}""");
+            return Answer(r);
+        });
+        return await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/player/129033/figures");
+    }
+
+    [Fact]
+    public async Task His_fantasy_figures_are_for_anyone_and_his_chance_of_starting_only_in_the_free_match()
+    {
+        Assert.Equal("""{"ok":true,"start":91,"scorer":"2nd","price":"£6.1m","points":"4.2","owned":"7.4%"}""", System.Text.RegularExpressions.Regex.Unescape(await Figures(77)));
+        var shut = await Figures(78);
+        Assert.Contains("\"points\":\"4.2\"", shut);
+        Assert.DoesNotContain("91", shut);
+        Assert.DoesNotContain("2nd", shut);
+        Assert.DoesNotContain("£6.1m", (await Get("/player/129033")).Item2);                       // never in the page itself
     }
 
     [Fact]
@@ -87,12 +170,12 @@ public class PlayerPageTests
     }
 
     [Fact]
-    public async Task The_overview_shows_penalties_only_where_there_are_some()
+    public async Task The_stats_tab_shows_penalties_only_where_there_are_some()
     {
-        Assert.DoesNotContain("pl-penalties", (await Get("/player/129033")).Item2);
+        Assert.DoesNotContain("pl-penalties", (await Get("/player/129033/stats")).Item2);
         using var site = new SiteFactory("production", r => r.RequestUri!.AbsolutePath.EndsWith("site_player_page")
             ? StubHandler.Json(Doc.Replace("\"injury\":null", "\"injury\":null,\"penalties\":{\"taken\":[[2026,2,1]]}")) : Answer(r));
-        var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/player/129033");
+        var html = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/player/129033/stats");
         Assert.Contains("Scored 2 of 3 taken, 2 of 3 this season.", html);
     }
 
@@ -127,7 +210,7 @@ public class PlayerPageTests
             "recent_apps":20,"recent_mins":1500,"recent_last":20261210,"pct_goals":0,"n_goals":212,"rate_goals":0,"pct_duels_pct":81,"n_duels_pct":193,"age_pct_duels_pct":88,"age_n_duels_pct":38,"pct_tackles":72,"n_tackles":193,"role_mins":1150
             """);
         var html = await Skills(row);
-        Assert.Contains("Recent performance · centre-back", html);
+        Assert.Contains("Recent matches, against every centre-back", html);
         Assert.Contains("1,500 minutes", html);
         Assert.Contains("10 Dec 2026", html);
         Assert.Contains("Duel win %", html);
@@ -153,9 +236,8 @@ public class PlayerPageTests
     {
         var row = SkillRow.Replace("\"finishing\":40.2", "\"q_duels\":81,\"q_security\":12,\"q_forward\":70,\"q_peers\":61,\"q_league\":39,\"q_wide\":0,\"d_reading\":-32");
         var html = await Skills(row);
-        Assert.Contains("What he's like · centre-back", html);
-        Assert.Contains("Among 61 others", html);
-        Assert.Contains("in Premier League among centre-backs", html);
+        Assert.Contains("Better than most centre-backs in the Premier League at winning duels. He gives the ball away a lot.", html);
+        Assert.Contains("<b>Strength</b><small>13th of 62</small>", html);
         Assert.Contains("sw-81", html);
         Assert.Contains("Down in his last 8 league games", html);
         Assert.Contains("Started in the last 12 months at left-back (75%), centre-back (25%), by minutes.", html);
@@ -167,7 +249,7 @@ public class PlayerPageTests
     public async Task The_overview_shows_his_skills_and_how_much_each_counts_in_his_position()
     {
         var html = await Skills(SkillRow);
-        Assert.Contains("Skills · as a centre-back", html);
+        Assert.Contains("Skills, as a centre-back", html);
         // the heaviest in a centre-back's mix first, with his score and its share; the rest weigh nothing
         Assert.Matches("<td title=\"How much he is on the ball: passes per 90, and pass accuracy\">Involvement</td>\\s*<td><span class=\"mc-progress\"><span class=\"mc-bar\"><span class=\"mc-fill sw-89\"></span></span><b>89</b></span></td>\\s*<td>–</td>\\s*<td>30%</td>", html);
         Assert.Matches("Ball-winning</td>\\s*<td>.*?<b>63</b></span></td>\\s*<td>–</td>\\s*<td>23%</td>", html);
@@ -188,27 +270,26 @@ public class PlayerPageTests
     }
 
     [Fact]
-    public async Task Outside_the_free_slice_the_mix_shows_without_his_scores()
+    public async Task Outside_the_free_slice_a_visitor_sees_what_is_locked_and_no_figure()
     {
         var html = await Skills(LockedRow);
-        Assert.Contains("Skills · as a centre-back", html);
-        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
-        Assert.DoesNotContain("mc-fill sw-", html);
-        Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
-        Assert.DoesNotContain("No skill scores yet", html);
+        Assert.Contains("How good is Gvardiol?", html);
+        Assert.Contains("What is he best at?", html);
+        Assert.DoesNotContain("pl-skills", html);
+        Assert.DoesNotContain("mz-pitch", html);
+        Assert.DoesNotContain("sw-", html);
+        Assert.DoesNotContain("season by season", html);
     }
 
     [Fact]
-    public async Task In_the_free_slice_his_rank_shows_but_his_skills_are_for_subscribers()
+    public async Task In_the_free_slice_his_ability_shows_but_his_qualities_are_for_subscribers()
     {
         // the database blanks a free-slice player's skill scores for a visitor who isn't entitled
         const string free = """{"total":1,"paywall":true,"rows":[[129033,"J. Gvardiol","D",92.6,50,39,"Croatia",24,[92.6,91.1,96.0],[],3,600,{"FB":92.6,"CB":90.1},[459,1,3],null]]}""";
         var html = await Skills(free);
-        Assert.Contains("<span class=\"val\">93</span><span class=\"lbl\">Ability</span>", html);
-        Assert.DoesNotContain("Skill scores are for subscribers", html);                      // no note (owner, 2026-12-14)
-        Assert.DoesNotContain("No skill scores yet", html);
-        Assert.Matches("Involvement</td>\\s*<td>–</td>\\s*<td>–</td>\\s*<td>30%</td>", html);
-        Assert.DoesNotContain("No skill scores yet", html);
+        Assert.Contains("<b class=\"mz-big\">93</b>Ability", html);
+        Assert.Contains("What is he best at?", html);
+        Assert.DoesNotContain("pl-skills", html);
     }
 
     [Fact]
@@ -216,7 +297,7 @@ public class PlayerPageTests
     {
         const string keeper = """{"total":1,"rows":[[129033,"J. Gvardiol","G",92.6,50,39,"Croatia",24,[92.6,91.1,96.0],[],3,600,{"GK":92.6},[459,0,0],{"shot_stopping":88.2,"goals_prevented":61.0,"distribution":40.4}]]}""";
         var html = await Skills(keeper);
-        Assert.Contains("Skills · as a goalkeeper", html);
+        Assert.Contains("Skills, as a goalkeeper", html);
         Assert.Matches("Shot-stopping</td>\\s*<td>.*?<b>88</b></span></td>\\s*<td>–</td>\\s*<td>50%</td>", html);
         Assert.Matches("Goals prevented</td>\\s*<td>.*?<b>61</b></span></td>\\s*<td>–</td>\\s*<td>–</td>", html);
         Assert.Matches("Distribution</td>\\s*<td>.*?<b>40</b></span></td>\\s*<td>–</td>\\s*<td>25%</td>", html);

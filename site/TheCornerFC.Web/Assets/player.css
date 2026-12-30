@@ -1,0 +1,77 @@
+/* A player's pages (owner's design, 2026-12-29), over match.css and club.css: his shirt and name in
+   his club's colour, his Ability in green, then white cards. */
+.sm .cb-name:has(.pp-ab) { grid-template-columns: auto 1fr auto; }
+.player-page .cb-name p a { text-decoration: underline; text-decoration-color: rgba(255,255,255,.4); text-underline-offset: 3px; }
+.mz-page .cb-name p.pp-nat { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
+.pp-nat .flag { width: 20px; height: auto; border-radius: 2px; }
+.pp-nat a + span { margin-left: -7px; } .pp-nat a + span::before { content: ", "; white-space: pre; }
+.mz-page .pp-ab { background: #62e08d; color: #08241a; }
+.sm .pp-ab { border-radius: 11px; padding: 7px 11px; text-align: center; font-size: 11.5px; font-weight: 700; }
+.sm .pp-ab b { display: block; font-size: 30px; }
+.mz-page .sm .pp-ab.no { background: rgba(0,0,0,.42); color: #fff; } .sm .pp-ab.no b { font-size: 21px; }
+.cb-f b.many { font-size: 29px; padding: 4px 0 3px; }
+.pp-lock { background: rgba(0,0,0,.42); }
+.mz-page .cb-t.four { grid-template-columns: repeat(4, 1fr); }
+.mz-page .cb-t.four a { font-size: 15px; }
+.pp-first { margin-top: 0; }
+
+.pp-st { text-align: center; margin-top: 10px; }
+.mz-page .pp-st a { display: inline-block; padding: 10px 4px 2px; font-size: 14.5px; } .pp-st a b { color: var(--mz-green); text-decoration: underline; text-underline-offset: 3px; }
+.pp-two { display: flex; justify-content: center; gap: 26px; text-align: center; font-size: 13.5px; font-weight: 600; color: var(--mz-dim); margin-top: 12px; }
+.pp-two[hidden] { display: none; }
+.pp-two b { display: block; font-size: 32px; color: var(--text-primary); margin-bottom: 3px; }
+.mz-page .pp-say { font-size: 17px; line-height: 1.35; font-weight: 600; margin-bottom: 12px; }
+.pp-ts { padding: 4px 14px; }
+.pp-t { display: grid; grid-template-columns: 1fr 52px; gap: 2px 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--mz-line); font-size: 16px; }
+.pp-t:first-child, .pp-c:first-child { border-top: 0; }
+.pp-t small { font-size: 13px; color: var(--mz-dim); margin-left: 7px; white-space: nowrap; }
+.pp-t > .mz-big { grid-row: 1 / 3; grid-column: 2; font-size: 34px; text-align: right; }
+.pp-t .mz-bar { height: 9px; margin: 0; }
+.pp-t.low .mz-bar i { background: var(--mz-grey); } .pp-t.low > .mz-big { color: var(--mz-dim); }
+.pp-how { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; text-align: center; font-size: 13px; color: var(--mz-dim); }
+.pp-how div { background: var(--mz-soft); border-radius: 12px; padding: 11px 6px; }
+.pp-how b { display: block; font-size: 16px; font-weight: 800; color: var(--text-primary); }
+.pp-fold { margin-top: 10px; padding: 0 14px; font-size: 14.5px; line-height: 1.4; }
+.pp-fold summary { padding: 13px 0; font-weight: 700; cursor: pointer; }
+.mz-page .pp-fold p { padding-bottom: 11px; }
+
+.pp-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px 4px; }
+.pp-g a { display: grid; justify-items: center; gap: 3px; font-size: 15px; font-weight: 700; line-height: 1.1; color: var(--mz-dim); }
+.pp-g .kf { width: 36px; } .pp-g .no .kf { opacity: .28; }
+.cb-p.pp-w .mz-man .mz-big { color: #7cf0a4; } .pp-w .q .kf { opacity: .4; } .cb-p.pp-w .mz-man.q .mz-big { color: #fff; }
+.mz-page .mz-btn.pp-ask { margin-top: 10px; }
+.pp-all { min-width: 0; } .pp-all table { max-width: 100%; } .mz-page .pp-all .page-note { font-size: 13.5px; line-height: 1.4; margin: 8px 0; }
+.pp-all .mc-scroll { overflow-x: auto; } .pp-all .page-note a { text-decoration: underline; }
+.pp-all h3 { font-size: 17px; margin: 18px 0 8px; } .pp-all .club-section { margin: 0; padding: 0; border: 0; background: none; }
+
+.pp-y { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; background: var(--mz-soft); border-radius: 12px; padding: 4px; }
+.pp-y a { min-height: 44px; display: grid; place-items: center; border-radius: 9px; font-size: 13.5px; font-weight: 800; }
+.mz-page .pp-y a[aria-current] { background: var(--text-primary); color: var(--page-plane); }
+.pp-b { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+.pp-b > .mz-big { font-size: 104px; color: var(--mz-green); }
+.pp-b div b { display: block; font-size: 20px; line-height: 1.15; }
+.mz-page .pp-b p { font-size: 14.5px; line-height: 1.35; color: var(--mz-dim); }
+.mz-page .pp-balls { font-size: 20px; letter-spacing: 2px; line-height: 1.35; margin-top: 10px; overflow-wrap: anywhere; }
+.pp-cs { margin-top: 10px; border-top: 1px solid var(--mz-line); padding-top: 4px; }
+.pp-cs a, .pp-c div a { display: flex; align-items: center; gap: 11px; padding: 6px 0; font-size: 16px; font-weight: 700; line-height: 1.2; }
+.pp-cs small, .pp-c small, .pp-work small { display: block; font-size: 12.5px; font-weight: 600; color: var(--mz-dim); }
+.pp-cs .kf, .pp-c .kf { width: 42px; }
+.pp-six { margin-top: 10px; }
+.pp-blue { --mz-fill: #1f63c4; }
+.cb-m.pp-m { grid-template-columns: 50px 38px 1fr auto 54px; gap: 9px; }
+.pp-m > span:first-child { font-size: 13px; white-space: nowrap; color: var(--mz-dim); }
+.pp-ic { font-size: 17px; white-space: nowrap; }
+.pp-m .cb-chip { font-size: 21px; text-align: center; padding: 6px 0; }
+.pp-c { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--mz-line); font-size: 16px; font-weight: 700; line-height: 1.2; }
+.pp-c > .mz-big { font-size: 32px; color: var(--mz-green); }
+.pp-work > div { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--mz-line); font-size: 15px; line-height: 1.35; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .pp-blue { --mz-fill: #7fb0ff; } }
+:root[data-theme="dark"] .pp-blue { --mz-fill: #7fb0ff; }
+
+@media (max-width: 350px) {
+  .pp-y a { font-size: 12px; font-stretch: 85%; }
+  .pp-b > .mz-big { font-size: 84px; } .pp-b { gap: 12px; }
+  .cb-m.pp-m { grid-template-columns: 43px 32px 1fr auto 44px; gap: 6px; } .cb-m.pp-m > span:first-child { font-size: 12px; }
+  .pp-g .kf { width: 32px; }
+}
+@media (min-width: 900px) { .mz-page .cb-t.four { grid-template-columns: repeat(4, 130px); } }

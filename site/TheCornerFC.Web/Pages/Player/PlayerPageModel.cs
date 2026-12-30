@@ -8,10 +8,8 @@ namespace TheCornerFC.Web.Pages.PlayerTabs;
 // A player's page (web/src/routes/(app)/player/[id]; this folder is Pages/Player): the header every
 // tab shares, then the tab. It starts from his row in the Players list and his own file, both as
 // this visitor may see them; a player who isn't in the current ranks has no page.
-public abstract class PlayerPageModel(Database db) : PageModel
+public abstract class PlayerPageModel(Database db, IConfiguration settings, SiteEnvironment env) : PageModel
 {
-    const int RecentDays = 45; // latest appearance older than this: not shown as recent form
-
     protected Database Db { get; } = db;
     protected Visitor Visitor => TheCornerFC.Web.Site.Visitor.Of(HttpContext);
     public int Id { get; private set; }
@@ -27,8 +25,6 @@ public abstract class PlayerPageModel(Database db) : PageModel
 
     public sealed record Link(int Id, string Name);
     public sealed record Nat(string Name, string? Flag);
-    public sealed record RecentApp(int Gf, int Ga, int Goals, int Assists, string Title);
-    public sealed record Recent(bool Stale, int? Days, string? LastDate, List<RecentApp> Apps);
 
     public Link? Team { get; private set; }
     public Link? League { get; private set; }
@@ -38,7 +34,20 @@ public abstract class PlayerPageModel(Database db) : PageModel
     public string Season { get; private set; } = "";
     public string SeasonName { get; private set; } = "";
     public (int Place, int Of)? LeagueRank { get; private set; }
-    public Recent RecentForm { get; private set; } = new(true, null, null, []);
+    // his place among every player we rate, only where his Ability shows
+    public int? World { get; private set; }
+    // the name on his shirt, his shirt, his place on the pitch in words, and what he is judged on
+    public string Brief { get; private set; } = "";
+    public Shirt Shirt { get; private set; } = null!;
+    public string Place { get; private set; } = "";
+    public PlayerView.Kind Kind { get; private set; }
+    public bool Keeper { get; private set; }
+    public bool Pay => Payments.From(settings, env) is not null;
+    public string Join => PredictedLineups.SubscribeLink(Request.Query);
+    public string Trial(string what) => Pay ? $"{what}: {Payments.TrialDays} days free" : "What members get";
+    KitsDoc? kits;
+    public Shirt ShirtOf(int team) => Shirts.For(Club(team), kits?.Kit(team));
+    public string ClubBrief(int team) => FrontPage.Brief(Club(team));
 
     // a club's name as his file has it (clubs the names row doesn't hold), else the site's
     public string Club(int t) => Doc?.Teams?.GetValueOrDefault(t.ToString()) ?? Site.TeamName(t);
@@ -54,7 +63,9 @@ public abstract class PlayerPageModel(Database db) : PageModel
         Site = await Db.KeptDoc<SiteDoc>("site");
         var answerTask = Db.AskAs<PlayersAnswer>(Visitor.Token, "site_players", new { p_ids = new[] { Id }, p_limit = 1 }, PlayerKeep);
         var docTask = DocOrNull();
-        await Task.WhenAll(answerTask, docTask);
+        var kitsTask = Db.KeptDocOrNull<KitsDoc>("kits");
+        await Task.WhenAll(answerTask, docTask, kitsTask);
+        kits = kitsTask.Result;
         var p = ClubData.Players(Site, answerTask.Result.Rows).FirstOrDefault();
         Paywall = answerTask.Result.Paywall == true;
         if (p is null) return NotFound();
@@ -69,8 +80,6 @@ public abstract class PlayerPageModel(Database db) : PageModel
         ViewData["Name"] = p.Name;
 
         var league = p.Team is not null && p.League is { } lg ? Site.LeagueShort(lg) : "";
-        var last = Apps.FirstOrDefault();
-        int? days = last is null ? null : (int)Math.Floor((DateTimeOffset.UtcNow - DateTimeOffset.Parse(last.Date + "T00:00:00Z")).TotalDays);
         Team = p.Team is { } t ? new(t, Club(t)) : null;
         League = league != "" && p.League is { } l2 ? new(l2, league) : null;
         Nationality = p.Nationality is { } n ? new(n, Names.FlagCodes.GetValueOrDefault(n) ?? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(n))) : null;
@@ -80,10 +89,12 @@ public abstract class PlayerPageModel(Database db) : PageModel
         SeasonName = $"{Year}/{(Year + 1).ToString()[2..]}";
         // his place by Ability among his league's players, counted by the export
         LeagueRank = p.LgN is > 0 && p.LgRank is { } lr ? (lr, p.LgN.Value) : null;
-        // Recent Performance: his latest league appearances, dated so old ones aren't read as form
-        RecentForm = new(days is null || days > RecentDays, days, last is null ? null : ClubPage.LongDate(last.Date),
-            Apps.Take(10).Select(m => new RecentApp(m.Gf, m.Ga, m.Goals, m.Assists,
-                $"{ClubPage.ShortDate(m.Date)} {(m.Home != 0 ? "v" : "@")} {Club(m.Opponent)} {m.Gf}–{m.Ga} · {m.Minutes}′{(m.Goals > 0 ? $" · {m.Goals} G" : "")}{(m.Assists > 0 ? $" · {m.Assists} A" : "")}")).ToList());
+        World = Rank is not null && !p.Locked ? p.World : null;
+        Brief = ClubPage.ShortName(p.Name);
+        Shirt = p.Team is { } mine ? ShirtOf(mine) : Shirts.For("", null);
+        Place = PlayerView.Place(p.Position);
+        Kind = PlayerView.KindOf(p.Position);
+        Keeper = p.Position is not null && Names.GroupOf.GetValueOrDefault(p.Position) == "GK";
         return await Load() ?? Page();
     }
 

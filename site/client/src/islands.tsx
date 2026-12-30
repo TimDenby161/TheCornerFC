@@ -5,7 +5,6 @@ import { draftOf, DRAFT_KEY } from '../../../web/src/lib/beatTheModel.ts';
 import { DualRange, PlayerRanges } from './DualRange.tsx';
 import { fitDrawnPitches } from './fit.ts';
 import { matchCards } from './MatchCards.tsx';
-import { RankChart } from './RankChart.tsx';
 import { WhoPicker } from './WhoPicker.tsx';
 
 // The page parts React takes over, by the name in their data-island. The server drew each one
@@ -14,7 +13,6 @@ import { WhoPicker } from './WhoPicker.tsx';
 // to a new choice (table.js), each part is handed its new props in an "island-props" event.
 // (each island takes its own props, from the page)
 const ISLANDS: Record<string, FunctionComponent<any>> = {
-	'rank-chart': RankChart,
 	'player-ranges': PlayerRanges,
 	'player-age': DualRange,
 	'who-picker': WhoPicker

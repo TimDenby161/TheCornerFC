@@ -1,31 +1,36 @@
 @page "/player/{id}/matches"
 @model TheCornerFC.Web.Pages.PlayerTabs.MatchesModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = $"{Model.P.Name} matches · The Corner FC";
-    ViewData["Description"] = $"{Model.P.Name}'s latest league appearances: minutes, position, goals and assists.";
+    ViewData["Description"] = $"{Model.P.Name}'s latest league appearances: minutes, goals and assists.";
+    var all = Model.Apps;
+    int goals = all.Sum(m => m.Goals), assists = all.Sum(m => m.Assists), good = all.Count(m => PlayerView.Good(m, Model.Kind)), let = all.Sum(m => m.Ga);
 }
-@if (Model.Rows.Count == 0)
+@functions {
+    void Tile(int n, string one, string many)
+    {
+        <div><b class="mz-big">@n</b>@(n == 1 ? one : many)</div>
+    }
+}
+@if (all.Count == 0)
 {
-    <div class="empty-state">No match-by-match data for him (only the leagues with per-match player stats have it).</div>
+    <section class="mz-sec"><p class="mz-card">We don’t have his matches one by one: his league doesn’t give them.</p></section>
 }
 else
 {
-    <div class="match-list">
-        @foreach (var m in Model.Rows)
+    <section class="mz-sec"><h2>His last @all.Count</h2><div class="cb-trio">
+        @{ if (Model.Kind == PlayerView.Kind.Defence) { Tile(good, "clean sheet", "clean sheets"); }
+           if (Model.Keeper) { Tile(let, "goal let in", "goals let in"); Tile(all.Count(m => m.Gf > m.Ga), "win", "wins"); }
+           else { Tile(goals, "goal", "goals"); Tile(assists, "assist", "assists"); }
+           if (Model.Kind == PlayerView.Kind.Goals) { Tile(good, "match scored in", "matches scored in"); }
+           if (Model.Kind == PlayerView.Kind.Both) { Tile(all.Count(m => m.Gf > m.Ga), "win", "wins"); } }
+    </div></section>
+    foreach (var (month, list) in Model.Months)
+    {
+        <section class="mz-sec"><h2>@month</h2><div class="mz-card cb-ms">@foreach (var (day, m) in list)
         {
-            <div class="match-row">
-                <div class="mr-date">@m.Date</div>
-                <div class="mr-opp">@Markup.Crest(m.Opp, m.OppName, href: $"/club/{m.Opp}", kit: kits.Kit(m.Opp))
-                    <span>@(m.Home ? "v" : "@") <a class="team-link" href="/club/@m.Opp">@m.OppName</a></span></div>
-                <div class="mr-res res-@m.Res">@m.Gf–@m.Ga</div>
-                <div class="mr-sub"><span>@string.Join(" · ", m.Bits)@if (m.Card is not null){@(m.Bits.Count > 0 ? " · " : "")<span class="card@(m.Card == "red" ? " red" : "")"></span>}</span></div>
-            </div>
-        }
-    </div>
-    <div class="page-note">His last @Model.Rows.Count league appearances.</div>
+            <a class="cb-m pp-m" href="/club/@m.Opponent"><span>@day</span>@Shirts.Flat(Model.ShirtOf(m.Opponent))<span>@Model.ClubBrief(m.Opponent)<small>@Model.About(m)</small></span><span class="pp-ic">@if (m.Goals + m.Assists > 0){<span role="img" aria-label="@PlayerView.Said(m, PlayerView.Kind.Both)">@PlayerView.Icons(m.Goals, m.Assists)</span>}</span><span class="mz-big cb-chip @(m.Gf > m.Ga ? "" : m.Gf == m.Ga ? "m" : "b")">@m.Gf–@m.Ga</span></a>
+        }</div></section>
+    }
+    <section class="mz-sec"><p class="mz-note">League matches. ⚽ goal, 👟 assist. His side’s goals first.</p></section>
 }

@@ -52,7 +52,7 @@ public class CrawlerTests
         var open = PlayerSummary.Lines("E. Haaland", "ST", 26, "Norway", "Manchester City", "Premier League", "2026/27", 980, 11, 9, 0, false, 97, (1, 508), false);
         Assert.Equal(["E. Haaland is a 26-year-old striker from Norway, playing for Manchester City in the Premier League.",
                       "In 2026/27 he has 980 league minutes in 11 appearances, 9 goals and 0 assists.",
-                      "His Ability rank is 97, the 1st highest of 508 players in the Premier League."], open);
+                      "His Ability is 97 out of 100, the highest of 508 players in the Premier League."], open);
         var hidden = PlayerSummary.Lines("A. Keeper", "GK", 18, null, "Elche", "La Liga", "2026/27", 0, null, null, null, true, 70, (40, 500), true);
         Assert.Equal(["A. Keeper is an 18-year-old goalkeeper, playing for Elche in La Liga.", "He has no league minutes yet in 2026/27."], hidden);
     }

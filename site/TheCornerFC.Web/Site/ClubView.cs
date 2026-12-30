@@ -14,10 +14,12 @@ public static class ClubView
     // darkened until they read
     public static string Fill(Shirt s)
     {
-        var hex = !s.Light ? s.Fill : KitsDoc.Contrast(s.Trim, "ffffff") >= 3 ? s.Trim : s.Fill;
-        for (var keep = 100; keep >= 20; keep -= 4)
+        // (a black or grey trim says nothing of the club: a coloured shirt is darkened instead)
+        static int Colour(string h) { var c = new[] { 0, 2, 4 }.Select(i => Convert.ToInt32(h.Substring(i, 2), 16)).ToArray(); return c.Max() - c.Min(); }
+        var hex = !s.Light ? s.Fill : KitsDoc.Contrast(s.Trim, "ffffff") >= 3 && (Colour(s.Trim) >= 50 || Colour(s.Fill) < 50) ? s.Trim : s.Fill;
+        for (var less = 0; less < 240; less += 5)
         {
-            var c = string.Concat(new[] { 0, 2, 4 }.Select(i => (Convert.ToInt32(hex.Substring(i, 2), 16) * keep / 100).ToString("x2", CultureInfo.InvariantCulture)));
+            var c = string.Concat(new[] { 0, 2, 4 }.Select(i => Math.Max(0, Convert.ToInt32(hex.Substring(i, 2), 16) - less).ToString("x2", CultureInfo.InvariantCulture)));
             if (KitsDoc.Contrast(c, "ffffff") >= 5.5) return c;
         }
         return "14523a";

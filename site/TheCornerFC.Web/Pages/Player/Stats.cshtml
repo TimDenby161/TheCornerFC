@@ -1,49 +1,54 @@
 @page "/player/{id}/stats"
 @model TheCornerFC.Web.Pages.PlayerTabs.StatsModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     ViewData["Title"] = $"{Model.P.Name} stats · The Corner FC";
     ViewData["Description"] = $"{Model.P.Name}'s league appearances, minutes, goals, assists and cards, season by season.";
 }
 @functions {
-    void Tile(string label, string? value, string sub = "")
+    void Tile(int? n, string one, string many)
     {
-        <div class="team-stat"><div class="team-stat-label">@label</div><div class="team-stat-value">@(value ?? "–")</div>@if (sub != ""){<div class="team-stat-sub">@sub</div>}</div>
+        <div><b class="mz-big">@(n is { } v ? Js.Num(v) : "–")</b>@(n == 1 ? one : many)</div>
     }
 }
-@if (!Model.Any)
+@if (Model.Years.Count == 0)
 {
-    <div class="empty-state">No season stats for him yet.</div>
+    <section class="mz-sec"><p class="mz-card">No season stats for him yet.</p></section>
 }
 else
 {
-    <div class="stats-controls">
-        <div class="chip-scroll">
-            @foreach (var y in Model.Years){<a role="button" class="filter-chip" href="@Model.Address(y.Y, Model.Per90)" aria-pressed="@(y.Y == Model.Shown ? "true" : "false")">@y.Label</a>}
+    var y = Model.Shown;
+    var s = y.Sum;
+    var (n, what) = PlayerView.Big(s, Model.Kind);
+    var clubs = string.Join(" and ", y.Clubs.Select(c => Model.ClubBrief(c.Team)));
+    var goals = Model.Kind == PlayerView.Kind.Goals ? s.Goals ?? 0 : y.Contributions;
+    <section class="mz-sec"><nav class="pp-y" aria-label="Which season">@foreach (var o in Model.Years){<a href="@Model.Address(o.Y)" aria-current="@(o.Y == y.Y ? "true" : null)">@o.Label</a>}</nav></section>
+    <section class="mz-sec"><h2>@y.Y/@((y.Y + 1).ToString()[2..])</h2>
+        <div class="mz-card"><div class="pp-b"><b class="mz-big">@n</b><div><b>@what</b>
+            <p>@if (Model.Kind == PlayerView.Kind.Defence){<text>For @clubs</text>}else if (goals > 0 && s.Minutes is > 0 and { } mins){<text>One every @Js.Num(Js.RoundInt((double)mins / goals)) minutes, for @clubs</text>}else{<text>For @clubs</text>}</p></div></div>
+            @if (Model.Kind != PlayerView.Kind.Defence && goals > 0){<p class="pp-balls" aria-hidden="true">@string.Concat(Enumerable.Repeat("⚽", s.Goals ?? 0))@(Model.Kind == PlayerView.Kind.Both ? string.Concat(Enumerable.Repeat("👟", s.Assists ?? 0)) : "")</p>}
+            @if (y.Clubs.Count > 1){<div class="pp-cs">@foreach (var c in y.Clubs){<a href="/club/@c.Team">@Shirts.Flat(Model.ShirtOf(c.Team))<span>@Model.ClubBrief(c.Team)<small>@PlayerView.Count(c.Apps, "match", "matches"), @(PlayerView.Count(c.Goals ?? 0, "goal")), @(PlayerView.Count(c.Assists ?? 0, "assist"))</small></span></a>}</div>}
         </div>
-        <div class="seg">
-            <a role="button" class="seg-link" href="@Model.Address(Model.Shown, false)" aria-pressed="@(!Model.Per90 ? "true" : "false")">Totals</a>
-            <a role="button" class="seg-link" href="@Model.Address(Model.Shown, true)" aria-pressed="@(Model.Per90 ? "true" : "false")">Per 90</a>
+        <div class="cb-trio pp-six">
+            @{ if (Model.Kind != PlayerView.Kind.Defence) { Tile(s.Apps, "match", "matches"); }
+               Tile(y.Clubs.Any(c => c.Starts is null) ? null : s.Starts, "started", "started"); Tile(s.Minutes, "minute", "minutes");
+               if (Model.Kind != PlayerView.Kind.Goals) { Tile(s.Goals, "goal", "goals"); }
+               Tile(s.Assists, "assist", "assists"); Tile(s.Yellow, "yellow card", "yellow cards"); 
+               if (Model.Kind != PlayerView.Kind.Both) { Tile(s.Red, "red card", "red cards"); } }
         </div>
-    </div>
-    <div class="season-clubs">
-        @foreach (var c in Model.ClubLines)
-        {
-            <div class="season-club">@Markup.Crest(c.Team, c.Name, href: $"/club/{c.Team}", kit: kits.Kit(c.Team))
-                <a class="team-link" href="/club/@c.Team">@c.Name</a><span class="dim"> · @c.Comp · @c.Apps apps · @(Js.Num(c.Minutes))′</span></div>
-        }
-    </div>
-    <div class="team-stats compact">
-        @{ Tile("Apps", Model.AppsTotal?.ToString(), Model.Started is { } st ? $"{st} started" : ""); }
-        @{ Tile("Minutes", Js.Num(Model.Minutes)); }
-        @{ Tile("Goals", Model.Goals); }
-        @{ Tile("Assists", Model.Assists); }
-        @{ Tile("Yellow cards", Model.Yellow); }
-        @{ Tile("Red cards", Model.Red); }
-    </div>
-    <div class="page-note">League matches only@(Model.Per90 ? $", per 90 minutes ({Js.Num(Model.Minutes)} minutes)" : "").@(Model.Partial ? " Leagues without match-by-match data give season totals only, so starts are missing there." : "")</div>
+        <p class="mz-note">League matches only.@(Model.Kind == PlayerView.Kind.Both && s.Red is > 0 ? $" Sent off {(s.Red == 1 ? "once" : $"{s.Red} times")}." : "")@(y.Clubs.Any(c => c.Starts is null) ? " His league doesn’t say who started." : "")</p></section>
+    @if (Model.Every.Count > 1)
+    {
+        <section class="mz-sec"><h2>@(Model.Kind == PlayerView.Kind.Goals ? "Goals a match" : "Goals and assists a match")</h2>
+            <div class="mz-card">@ClubView.Line(Model.Every, 2, "", "For every 90 minutes he played")<p class="mz-note">For every 90 minutes he played.</p></div></section>
+    }
+    @if (Model.Each.Count > 1)
+    {
+        <section class="mz-sec"><h2>@(Model.Kind switch { PlayerView.Kind.Goals => "Goals", PlayerView.Kind.Both => "Goals and assists", _ => "Matches" }) each season</h2>
+            <div class="mz-card pp-blue">@ClubView.Line(Model.Each, 0, "", "Each season in the league")@if (Model.Years[0].Y == Model.Year && Model.Years[0].Sum.Apps is { } so){<p class="mz-note">In the league. This season is only @(PlayerView.Count(so, "match", "matches")) in.</p>}</div></section>
+    }
+    @if (Model.Penalties.Count > 0)
+    {
+        <section class="mz-sec" id="pl-penalties"><h2>Penalties</h2><div class="mz-card">@foreach (var line in Model.Penalties){<p>@line</p>}
+            <p class="mz-note">In league matches, shoot-outs left out.</p></div></section>
+    }
 }

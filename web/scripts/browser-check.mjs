@@ -90,13 +90,14 @@ check('+ opens the other seasons', (await run(`document.querySelectorAll('table.
 // a player's row opens his page; its tabs and the Stats switches are links
 await open('/players?c=39');
 await until(`!!document.querySelector('table.players tbody tr td:nth-child(3)')`);
-await run(`document.querySelector('table.players tbody tr td:nth-child(3)')?.click()`); await until(`/^\\/player\\/\\d+$/.test(location.pathname) && !!document.querySelector('.page-tabs a')`);
+await run(`document.querySelector('table.players tbody tr td:nth-child(3)')?.click()`); await until(`/^\\/player\\/\\d+$/.test(location.pathname) && !!document.querySelector('.cb-t a')`);
 check('a Players row opens the player page', /^\/player\/\d+$/.test(await run('location.pathname')), await run('location.pathname'));
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Stats')?.click()`); await sleep(1200);
-await run(`[...document.querySelectorAll('.seg a')].find((a) => a.textContent === 'Per 90')?.click()`); await sleep(1200);
-check('Stats tab, per 90', /\/stats$/.test(await run('location.pathname')) && (await run('location.search')) === '?per90=1' && /per 90 minutes/.test(await run(`document.querySelector('#pl-tab .page-note')?.textContent`)), await run('location.href'));
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Career')?.click()`); await sleep(1200);
-check('Career chart drawn to its box', (await run(`document.querySelector('#pl-chart svg')?.getAttribute('viewBox')`)) !== '0 0 640 180' && (await run(`document.querySelectorAll('#pl-chart .season-dot').length`)) >= 2, await run(`document.querySelector('#pl-chart svg')?.getAttribute('viewBox')`));
+check('his shirt, name and four pages', (await run(`document.querySelectorAll('.player-page .cb-name .ks').length`)) === 1 && (await run(`document.querySelectorAll('.cb-t a').length`)) === 4);
+await run(`[...document.querySelectorAll('.cb-t a')].find((a) => a.textContent === 'Stats')?.click()`); await until(`document.querySelectorAll('.pp-y a').length > 1`);
+await run(`document.querySelectorAll('.pp-y a')[1]?.click()`); await until(`/^\\?s=\\d{4}$/.test(location.search) && !!document.querySelector('.pp-b .mz-big')`);
+check('Stats tab, a season picked', /\/stats$/.test(await run('location.pathname')) && /^\?s=\d{4}$/.test(await run('location.search')) && (await run(`document.querySelectorAll('.pp-y a')[1].getAttribute('aria-current')`)) === 'true', await run('location.href'));
+await run(`[...document.querySelectorAll('.cb-t a')].find((a) => a.textContent === 'Career')?.click()`); await until(`!!document.querySelector('.pp-c')`);
+check('Career: his seasons, each with the shirt he wore', (await run(`document.querySelectorAll('.pp-c .kf').length`)) >= 1 && (await run(`document.querySelectorAll('.pp-c').length`)) >= 2, `${await run(`document.querySelectorAll('.pp-c').length`)} seasons`);
 // Home, the text pages, and links shared from the old site
 await open('/');
 // the team on the pitch (a free match to come, or the last one marked): eleven, no name over another, none off the side, at a phone's and a computer's width

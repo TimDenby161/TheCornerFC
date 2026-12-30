@@ -1,206 +1,183 @@
 @page "/player/{id}"
 @model TheCornerFC.Web.Pages.PlayerTabs.IndexModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     var searched = Model.Doc?.FullName is { Length: > 0 } full ? full : Model.P.Name;
     ViewData["Title"] = $"{searched}: rating, stats and position rank · The Corner FC";
     var summary = PlayerSummary.Lines(searched, Model.P.Position, Model.P.Age, Model.Nationality?.Name, Model.Team?.Name, Model.League?.Name,
         Model.SeasonName, Model.Now?.Minutes, Model.Now?.Apps, Model.Now?.Goals, Model.Now?.Assists, Model.Keeper, Model.Rank, Model.LeagueRank, Model.P.Locked);
-    ViewData["Description"] = $"{searched}{(Model.Team is { } t ? $" ({t.Name})" : "")}: Ability rank, this season's minutes, goals and assists, recent appearances and positions.";
-    var now = Model.Now;
+    ViewData["Description"] = $"{searched}{(Model.Team is { } t ? $" ({t.Name})" : "")}: Ability, this season's minutes, goals and assists, recent matches and positions.";
     var ageBand = Model.P.Age is { } age ? $"Ages {age - 2}–{age + 2}" : "Age peers";
+    var visitor = TheCornerFC.Web.Site.Visitor.Of(HttpContext);
+    var b = $"/player/{Model.Id}";
 }
-<div class="player-summary">@foreach (var line in summary){<p>@line</p>}</div>
-@if (Model.Rank is { } ability && !Model.P.Locked)
+@if (Model.Next is { } next)
 {
-    <div class="profile-ability">
-        <b>Current Ability · @ability/100</b>
-        <span>Club strength sets a starting level. Performance, age and playing time across seasons move the estimate. Small differences can reflect the team a player represents.</span>
-    </div>
+    <section class="mz-sec"><h2>@(next.Live ? "Playing now" : "Next match")</h2>
+        <div class="mz-card" data-next><a class="cb-n" href="/match/@next.Id">
+            @{ var mine = (Model.Shirt, Model.ClubBrief(Model.Team!.Id)); var them = (next.Shirt, next.Name); var (h, a) = next.Home ? (mine, them) : (them, mine); }
+            <span>@Shirts.Big(h.Item1)<b>@h.Item2</b></span>
+            <span class="cb-mid">@if (next.Win is { } win){<span class="mz-big">@win%</span>}else if (next.Locked){<span class="cb-lock" role="img" aria-label="For subscribers">🔒</span>}<small>@if (next.Win is not null || next.Locked){<text>@mine.Item2 to win<br /></text>}@Markup.LocalTime(next.Kickoff, "day", visitor), @Markup.LocalTime(next.Kickoff, "time", visitor)</small></span>
+            <span>@Shirts.Big(a.Item1)<b>@a.Item2</b></span></a>
+            @if (Model.Status is { } st){<p class="pp-st"><span class="cb-chip @st.Cls">@st.Text</span></p>}
+            @if (Model.StartLocked){<p class="pp-st" data-start-lock><a href="@Model.Join">🔒 Will he start? <b>@Model.Trial("See it")</b></a></p>}
+            <div class="pp-two" data-chances hidden></div></div>
+        </section>
 }
-@if (!Model.P.Locked && Model.Site.FormDates is { } period)
-{
-    <div class="club-section pl-block" id="pl-form">
-        <div class="modal-section">Current form · @period</div>
-        @if (Model.P.Form is { } form)
-        {
-            <div class="profile-form">
-                <b>@Js.ToFixed(form.Score, 1)</b>
-                <strong class="@form.Colour">@form.Delta vs Ability @Js.ToFixed(form.Score - form.Change, 1)</strong>
-                <span>@form.Apps league games · @Js.Num(form.Minutes) minutes</span>
-            </div>
-            <p class="page-note">Compared with @form.Peers other players of similar Ability in his league and position group. We use the role weights below. More minutes give the performances more influence, up to six points either way.</p>
-        }
-        else
-        {
-            <p class="page-note">No reliable form rating for this period. We need 270 minutes in at least three matches, an appearance in the last 45 days of the period and enough peer data.</p>
-        }
-    </div>
-}
-@if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { Status = Model.Status, OppKit = kits.Kit(Model.Next.Opp) })}
-
-@if (Model.Chips.Count > 0)
-{
-    <div class="club-section pos-section">
-        <div class="pos-row">
-            @foreach (var c in Model.Chips)
-            {
-                <div class="pos-chip rel-@ClubPage.RankTier(c.Rank)@(c.Main ? " main" : "")" title="@c.Name: rank @Js.ToFixed(c.Rank, 1) · @(c.Pct > 0 ? $"{c.Pct}% of his starting minutes" : "no starts here")">
-                    <span class="pos-chip-pos">@c.Group</span><span class="pos-chip-rank">@Js.RoundInt(c.Rank)</span>
-                    <span class="pos-chip-pct">@(c.Pct > 0 ? $"{c.Pct}%" : "–")</span></div>
-            }
-        </div>
-        @if (Model.Plays is { } plays)
-        {
-            <p class="page-note">@plays A dash means no starts there: that rank is an estimate from his stats.</p>
-        }
-    </div>
-}
-
 @if (Model.Qualities is { } ql)
 {
-    <div class="club-section pl-block" id="pl-qualities">
-        <div class="modal-section">What he's like · @ql.GroupName</div>
-        <table class="profile-table">
-            <thead><tr><th>Quality</th><th>Among @ql.Peers others</th></tr></thead>
-            <tbody>
-            @foreach (var line in ql.Lines)
-            {
-                <tr><th scope="row">@line.Label <small>@line.Tip@(line.Chancy ? " · varies a lot by season" : "")</small></th>
-                    <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Mark"></span></span><b>@line.Mark</b></div><small>@line.Word</small></td></tr>
-            }
-            </tbody>
-        </table>
-        @if (ql.Forward is { } forward){<p class="page-note">@forward</p>}
-        @if (ql.Lately.Count > 0)
+    <section class="mz-sec" id="pl-qualities"><h2>What he’s like</h2>
+        <p class="pp-say">@ql.Say</p>
+        <div class="mz-card pp-ts">@foreach (var line in ql.Lines)
         {
-            <h3 class="profile-heading">Lately</h3>
-            @foreach (var change in ql.Lately){<p class="page-note">@change</p>}
-        }
-        <details class="page-note"><summary>How to read this</summary>
-            <p>100 is the most in @ql.League among @ql.Pool with 900 minutes or more in their last 20 league games, 50 the middle. It compares him with his own league, so an 80 in League Two isn't an 80 in the Premier League.</p>
-            <p>Our data has no pace, distance run, crosses, shot locations or errors leading to goals, so none of those is scored. Red cards and penalties conceded are left out: they hardly repeat from one season to the next.</p>
-        </details>
-    </div>
+            <div class="pp-t@(line.Mark < 50 ? " low" : "")" title="@line.Tip"><span><b>@line.Label</b><small>@Markup.Ordinal(line.Place) of @(ql.Peers + 1)</small></span><b class="mz-big">@Math.Clamp(line.Mark, 1, 99)</b><span class="mz-bar"><i class="sw-@Math.Max(line.Mark, 2)"></i></span></div>
+        }</div>
+        @if (ql.Often.Count > 0){<div class="pp-how">@foreach (var o in ql.Often){<div><b>@o.Word</b>@o.What</div>}</div>}
+        <details class="mz-card pp-fold"><summary>How we score this</summary>
+            @if (ql.Forward is { } forward){<p>@forward</p>}
+            @foreach (var change in ql.Lately){<p>@change</p>}
+            <p>99 is the best of the @ql.Pool in @PlayerSummary.The(ql.League) and 50 is the middle, over their last 20 league games (900 minutes or more). It’s against his own league, so an 80 in League Two isn’t an 80 in the Premier League.</p>
+            @if (Model.Keeper){<p>Shot stopping and goals prevented change a lot from one season to the next.</p>}
+            <p>Our data has no speed, distance run, crosses or shot positions, so none of those is scored.</p>
+        </details></section>
 }
-
-<div class="club-section pl-block">
-    <div class="modal-section">Current Season · @Model.SeasonName</div>
-    @if (now?.Minutes is > 0)
-    {
-        <div class="team-stats compact">
-            <div class="team-stat"><div class="team-stat-label">Minutes</div><div class="team-stat-value">@Js.Num(now.Minutes.Value)</div>@if (now.Apps is { } ap){<div class="team-stat-sub">@ap apps@(now.Starts is { } st ? $" · {st} started" : "")</div>}</div>
-            @if (!Model.Keeper)
-            {
-                <div class="team-stat"><div class="team-stat-label">Goals</div><div class="team-stat-value">@(now.Goals?.ToString() ?? "–")</div>@if (now.Goals is { } g){<div class="team-stat-sub">@Js.ToFixed(90.0 * g / now.Minutes.Value, 2) per 90</div>}</div>
-                <div class="team-stat"><div class="team-stat-label">Assists</div><div class="team-stat-value">@(now.Assists?.ToString() ?? "–")</div>@if (now.Assists is { } a){<div class="team-stat-sub">@Js.ToFixed(90.0 * a / now.Minutes.Value, 2) per 90</div>}</div>
-            }
-        </div>
-        @if (now.Minutes < 900){<div class="page-note">Only @Js.Num(now.Minutes.Value) minutes so far: this season moves his Ability only a little until he plays more.</div>}
-    }
-    else
-    {
-        <div class="pl-callout">No league minutes in @Model.SeasonName yet@(Model.Listed is not null ? $" · listed {Model.Listed}" : "").
-            @if (Model.Rank is { } rk){<text>His Ability of @rk comes from earlier seasons and his age curve, not from current form.</text>}</div>
-    }
-</div>
-
-@if (PlayerPage.Penalties(Model.Doc?.Penalties, Model.Year) is { Count: > 0 } penalties)
+else if (Model.QualitiesLocked)
 {
-    <div class="club-section pl-block" id="pl-penalties">
-        <div class="modal-section">Penalties</div>
-        @foreach (var line in penalties){<p>@line</p>}
-        <p class="page-note">In the league matches we have for him, shoot-outs left out. A few kicks say little about how good he is at them.</p>
-    </div>
+    <section class="mz-sec"><h2>What he’s like</h2><div class="cb-c pp-first"><p><b>🔒 What is he best at?</b>@(Model.Keeper ? "Saving and passing, scored" : Model.Kind == PlayerView.Kind.Defence ? "Strength, keeping the ball and more, each scored" : "Shooting, strength, dribbling and more, each scored") against everyone who plays his position in @(Model.League is { } ql2 ? PlayerSummary.The(ql2.Name) : "his league").</p><a class="mz-btn" href="@Model.Join">@Model.Trial("See it")</a></div></section>
 }
-
-@if (Model.Skills is { } sk)
+@if (Model.Season.Count > 0)
 {
-    @if (Model.Profile is { } profile)
-    {
-        <div class="club-section pl-block" id="pl-profile">
-            <div class="modal-section">Recent performance · @sk.GroupName</div>
-            <div class="profile-sample"><b>@Js.Num(profile.Minutes) minutes</b> · @profile.Apps league appearances
-                @if (profile.Last != ""){<span> · Last played @profile.Last</span>}</div>
-            <div class="profile-evidence">
-                <b>Evidence confidence · @profile.Confidence</b> @profile.Reason
-                @if (profile.RoleMinutes is { } roleMinutes)
+    <section class="mz-sec"><h2>@PlayerView.Title(Model.Season, Model.Kind) <a href="@b/matches">Matches →</a></h2>
+        <div class="mz-card"><div class="pp-g">@foreach (var m in Model.Season)
+        {
+            <a href="/club/@m.Opponent" class="@(PlayerView.Good(m, Model.Kind) ? null : "no")" aria-label="@Model.ClubBrief(m.Opponent): @PlayerView.Said(m, Model.Kind)">@Shirts.Flat(Model.ShirtOf(m.Opponent))<span aria-hidden="true">@(Model.Kind == PlayerView.Kind.Defence ? m.Ga.ToString() : PlayerView.Icons(m.Goals, Model.Kind == PlayerView.Kind.Both ? m.Assists : 0) is { Length: > 0 } ic ? ic : "–")</span></a>
+        }</div>
+        <p class="mz-note">@(Model.Season.Count < (Model.Now?.Apps ?? 0) ? Model.Season.Count == 1 ? "His last league match" : $"His last {Model.Season.Count} league matches" : "Every league match he’s played this season"), first to last, by who he played. @(Model.Kind switch { PlayerView.Kind.Goals => "Faded: no goal.", PlayerView.Kind.Both => "⚽ goal, 👟 assist. Faded: neither.", _ => "The number is the goals they let in. Faded: not a clean sheet." })</p></div></section>
+}
+else if (Model.Now is { } idle && idle.Minutes is not > 0)
+{
+    <section class="mz-sec"><h2>This season</h2><p class="mz-card">He hasn’t played in the league in @Model.SeasonName yet@(Model.Listed is not null ? $". He is listed as {Model.Listed}" : "").</p></section>
+}
+@if (Model.Ability.Count > 1)
+{
+    <section class="mz-sec"><h2>Better or worse? <a href="@b/career">Career →</a></h2>
+        <div class="mz-card">@ClubView.Line(Model.Ability, 0, "", "Ability, season by season")<p class="mz-note">Ability out of 100, season by season.</p></div></section>
+}
+@if (Model.Pitch.Count > 0)
+{
+    <section class="mz-sec"><h2>Where he’d play</h2>
+        <div class="mz-pitch cb-p roomy pp-w">@foreach (var row in Model.Pitch){<div class="mz-line">@foreach (var s in row){<div class="mz-man@(s.Good ? "" : " q")">@Shirts.Flat(Model.Shirt)<b>@s.Name</b><span class="mz-big">@s.Ability</span></div>}</div>}</div>
+        <p class="mz-note">How good we think he’d be in each place. @Model.Plays</p></section>
+}
+<section class="mz-sec" data-fantasy hidden><h2>In your fantasy team?</h2><div class="cb-trio"></div><a class="mz-btn ink pp-ask" href="/transfer-planner">Is he worth it for my team?</a></section>
+@if (Model.Numbers)
+{
+    <section class="mz-sec mz-folds"><details class="mz-card pp-all"><summary>All his numbers</summary>
+        @if (!Model.P.Locked && Model.Site.FormDates is { } period)
+        {
+            <div class="club-section pl-block" id="pl-form">
+                <h3>Form, @period</h3>
+                @if (Model.P.Form is { } form)
                 {
-                    <span>@Js.Num(roleMinutes) minutes from starts in this position group.</span>
+                    <div class="profile-form">
+                        <b>@Js.ToFixed(form.Score, 1)</b>
+                        <strong class="@form.Colour">@form.Delta vs Ability @Js.ToFixed(form.Score - form.Change, 1)</strong>
+                        <span>@form.Apps league games · @Js.Num(form.Minutes) minutes</span>
+                    </div>
+                    <p class="page-note">Compared with @form.Peers other players of similar Ability in his league and position group. We use the role weights below. More minutes give the performances more influence, up to six points either way.</p>
+                }
+                else
+                {
+                    <p class="page-note">No reliable form rating for this period. We need 270 minutes in at least three matches, an appearance in the last 45 days of the period and enough peer data.</p>
                 }
             </div>
-            @if (profile.Minutes < 900)
+        }
+        @if (Model.Skills is { } sk && (sk.Scored || Model.Profile is not null))
+        {
+            @if (Model.Profile is { } profile)
             {
-                <p class="page-note">Too few minutes for a position comparison. Players need 900 minutes in their last 20 league appearances within 540 days.</p>
-            }
-            else if (profile.Lines.Count == 0)
-            {
-                <p class="page-note">Too few comparable players or recorded actions to rank these measures.</p>
-            }
-            else
-            {
-                <p class="page-note">Each number is the percentage of other @sk.Group players with a lower rate. Compare all ages with players within two years of his age. Peer counts appear below each percentile. ↓ means lower is usually better.</p>
-                @foreach (var block in new[] { (Name: "Performance", Lines: profile.Performance), (Name: "Playing style", Lines: profile.Style) })
-                {
-                    if (!block.Lines.Any()) { continue; }
-                    <h3 class="profile-heading">@block.Name</h3>
-                    @if (block.Name == "Playing style")
-                    {
-                        <p class="page-note">These figures describe how often he performs each action. Team tactics and opportunities can drive the numbers.</p>
-                    }
-                    <table class="profile-table">
-                        <thead><tr><th>Per 90 unless %</th><th>All ages</th><th>@ageBand</th></tr></thead>
-                        <tbody>
-                        @foreach (var line in block.Lines)
+                <div class="club-section pl-block" id="pl-profile">
+                    <h3>Recent matches, against every @sk.GroupName</h3>
+                    <div class="profile-sample"><b>@Js.Num(profile.Minutes) minutes</b> · @profile.Apps league appearances
+                        @if (profile.Last != ""){<span> · Last played @profile.Last</span>}</div>
+                    <div class="profile-evidence">
+                        <b>Evidence confidence · @profile.Confidence</b> @profile.Reason
+                        @if (profile.RoleMinutes is { } roleMinutes)
                         {
-                            <tr><th scope="row">@line.Label @if (line.Rate is { } rate){<small>@Js.ToFixed(rate, 2)</small>}</th>
-                                <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Percentile"></span></span><b>@line.Percentile</b></div><small>@Js.Num(line.Peers) peers</small></td>
-                                <td>@if (line.AgePercentile is { } ap && line.AgePeers is { } peers)
-                                    {
-                                        <div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@ap"></span></span><b>@ap</b></div><small>@Js.Num(peers) peers</small>
-                                    }
-                                    else { <span title="Age missing or fewer than 20 qualifying players">–</span> }</td></tr>
+                            <span>@Js.Num(roleMinutes) minutes from starts in this position group.</span>
                         }
-                        </tbody>
-                    </table>
-                }
-                <details class="page-note"><summary>Which players and matches count?</summary>
-                    <p>Up to 20 league appearances in the past 540 days, across clubs and roles. Each player needs 900 minutes. We compare players by listed position group across all covered leagues, without adjusting for club, league or possession. Ties share a percentile.</p>
-                    <p>Each comparison needs at least 20 qualifying players including him. A dash means too few age peers or no age recorded. Pass completion needs 100 attempts@(Model.Keeper ? " and save percentage needs 30 shots on target faced." : ", duel win rate needs 50 duels and dribble success needs 20 attempts.") A missing event can mean no action or incomplete coverage. <a href="/player/@Model.Id/matches">See recent matches</a>.</p>
-                    <p>Confidence describes the sample. Stronger evidence requires at least 1,350 minutes, at least half from starts in this role and a recorded appearance in the past 45 days. One action can still have very few observations.</p>
-                    <p>After a change of club, pass completion and successful dribbles per 90 were more consistent than goals or assists in our study of 1,036 outfield players who stayed in the same role. A player's output can change with his team.</p>
-                </details>
+                    </div>
+                    @if (profile.Minutes < 900)
+                    {
+                        <p class="page-note">Too few minutes for a position comparison. Players need 900 minutes in their last 20 league appearances within 540 days.</p>
+                    }
+                    else if (profile.Lines.Count == 0)
+                    {
+                        <p class="page-note">Too few comparable players or recorded actions to rank these measures.</p>
+                    }
+                    else
+                    {
+                        <p class="page-note">Each number is the percentage of other @sk.Group players with a lower rate. Compare all ages with players within two years of his age. Peer counts appear below each percentile. ↓ means lower is usually better.</p>
+                        @foreach (var block in new[] { (Name: "Performance", Lines: profile.Performance), (Name: "Playing style", Lines: profile.Style) })
+                        {
+                            if (!block.Lines.Any()) { continue; }
+                            <h4 class="profile-heading">@block.Name</h4>
+                            @if (block.Name == "Playing style")
+                            {
+                                <p class="page-note">These figures describe how often he performs each action. Team tactics and opportunities can drive the numbers.</p>
+                            }
+                            <table class="profile-table">
+                                <thead><tr><th>Per 90 unless %</th><th>All ages</th><th>@ageBand</th></tr></thead>
+                                <tbody>
+                                @foreach (var line in block.Lines)
+                                {
+                                    <tr><th scope="row">@line.Label @if (line.Rate is { } rate){<small>@Js.ToFixed(rate, 2)</small>}</th>
+                                        <td><div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@line.Percentile"></span></span><b>@line.Percentile</b></div><small>@Js.Num(line.Peers) peers</small></td>
+                                        <td>@if (line.AgePercentile is { } ap && line.AgePeers is { } peers)
+                                            {
+                                                <div class="profile-meter"><span class="mc-bar"><span class="mc-fill sw-@ap"></span></span><b>@ap</b></div><small>@Js.Num(peers) peers</small>
+                                            }
+                                            else { <span title="Age missing or fewer than 20 qualifying players">–</span> }</td></tr>
+                                }
+                                </tbody>
+                            </table>
+                        }
+                        <details class="page-note"><summary>Which players and matches count?</summary>
+                            <p>Up to 20 league appearances in the past 540 days, across clubs and roles. Each player needs 900 minutes. We compare players by listed position group across all covered leagues, without adjusting for club, league or possession. Ties share a percentile.</p>
+                            <p>Each comparison needs at least 20 qualifying players including him. A dash means too few age peers or no age recorded. Pass completion needs 100 attempts@(Model.Keeper ? " and save percentage needs 30 shots on target faced." : ", duel win rate needs 50 duels and dribble success needs 20 attempts.") A missing event can mean no action or incomplete coverage. <a href="/player/@Model.Id/matches">See recent matches</a>.</p>
+                            <p>Confidence describes the sample. Stronger evidence requires at least 1,350 minutes, at least half from starts in this role and a recorded appearance in the past 45 days. One action can still have very few observations.</p>
+                            <p>After a change of club, pass completion and successful dribbles per 90 were more consistent than goals or assists in our study of 1,036 outfield players who stayed in the same role. A player's output can change with his team.</p>
+                        </details>
+                    }
+                </div>
             }
-        </div>
-    }
-    <div class="club-section pl-block" id="pl-skills">
-        <div class="modal-section">Skills · as @sk.AGroup</div>
-        <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows pl-skills">
-            <thead><tr><th>Skill</th><th>Adjusted percentile</th><th title="His place among every listed player scored on it">World</th><th>Role weight</th></tr></thead>
-            <tbody>@foreach (var l in sk.Lines)
-            {
-                <tr><td title="@l.Tip">@l.Label</td>
-                    <td>@if (l.Score is { } sc){<span class="mc-progress"><span class="mc-bar"><span class="mc-fill sw-@l.Bar"></span></span><b>@Js.ToFixed(sc, 0)</b></span>}else{<text>–</text>}</td>
-                    <td>@if (l.World is { } place){<a href="/players?sort=k_@l.Key">@place.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</a>}else{<text>–</text>}</td>
-                    <td>@(l.Weight > 0 ? $"{l.Weight}%" : "–")</td></tr>
-            }</tbody></table></div>
-        @if (!sk.Locked && !sk.Scored)
-        {
-            <div class="page-note">No skill scores yet: they need enough recent minutes in a league with match-by-match player data.</div>
+            <div class="club-section pl-block" id="pl-skills">
+                <h3>Skills, as @sk.AGroup</h3>
+                <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows pl-skills">
+                    <thead><tr><th>Skill</th><th>Adjusted percentile</th><th title="His place among every listed player scored on it">World</th><th>Role weight</th></tr></thead>
+                    <tbody>@foreach (var l in sk.Lines)
+                    {
+                        <tr><td title="@l.Tip">@l.Label</td>
+                            <td>@if (l.Score is { } sc){<span class="mc-progress"><span class="mc-bar"><span class="mc-fill sw-@l.Bar"></span></span><b>@Js.ToFixed(sc, 0)</b></span>}else{<text>–</text>}</td>
+                            <td>@if (l.World is { } place){<a href="/players?sort=k_@l.Key">@place.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)</a>}else{<text>–</text>}</td>
+                            <td>@(l.Weight > 0 ? $"{l.Weight}%" : "–")</td></tr>
+                    }</tbody></table></div>
+                @if (!sk.Locked && !sk.Scored)
+                {
+                    <div class="page-note">No skill scores yet: they need enough recent minutes in a league with match-by-match player data.</div>
+                }
+                <p class="page-note">Ability estimates his current level from club strength, age, playing time and performances over multiple seasons. The recent skill percentiles above are separate comparisons. They do not add up to Ability.</p>
+                @if (sk.Group == "GK")
+                {
+                    <p class="page-note">The keeper model weights save percentage at 50%, pass completion at 25% and goals conceded per 90 at 25%. Goals prevented compares team xG conceded with goals allowed. There is no post-shot xG, so the defence in front of him counts too. Shot-stopping and goals prevented barely repeat from one spell to the next: read them as how he has done, not how good he is.</p>
+                }
+                else
+                {
+                    <p class="page-note">The role weights describe the performance part of the model, with each skill counting by its share in @sk.AGroup's mix. Skill scores compare regulars across roles that use each skill, with adjustments for league, club level and minutes. Finishing is expected goals (his share of his side's xG, by shots on target) plus the part of his goals above them that repeats, which counts for more the more shots he has.</p>
+                }
+                <a class="page-note" href="/methodology#terms">How player ratings work</a>
+            </div>
         }
-        <p class="page-note">Ability estimates his current level from club strength, age, playing time and performances over multiple seasons. The recent skill percentiles above are separate comparisons. They do not add up to Ability.</p>
-        @if (sk.Group == "GK")
-        {
-            <p class="page-note">The keeper model weights save percentage at 50%, pass completion at 25% and goals conceded per 90 at 25%. Goals prevented compares team xG conceded with goals allowed. There is no post-shot xG, so the defence in front of him counts too. Shot-stopping and goals prevented barely repeat from one spell to the next: read them as how he has done, not how good he is.</p>
-        }
-        else
-        {
-            <p class="page-note">The role weights describe the performance part of the model, with each skill counting by its share in @sk.AGroup's mix. Skill scores compare regulars across roles that use each skill, with adjustments for league, club level and minutes. Finishing is expected goals (his share of his side's xG, by shots on target) plus the part of his goals above them that repeats, which counts for more the more shots he has.</p>
-        }
-        <a class="page-note" href="/methodology#terms">How player ratings work</a>
-    </div>
+    </details></section>
 }
+<section class="mz-sec player-summary">@foreach (var line in summary){<p class="mz-note">@line</p>}</section>
+@section Scripts { <script src="/player.js" asp-append-version="true" nonce="@HttpContext.Nonce()"></script> }

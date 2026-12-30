@@ -18,12 +18,23 @@ public class PlayerQualitiesTests
     public void A_left_back_who_gets_forward_reads_strongest_first_with_his_style()
     {
         var view = PlayerQualities.Of(Of("LB", """{"q_creating":94,"q_tackling":9,"q_lasts":29,"q_forward":87,"q_peers":89,"q_league":42,"q_wide":0}"""), Site, false)!;
-        Assert.Equal(["Creating chances", "Lasting the match", "Tackling"], view.Lines.Select(l => l.Label));
-        Assert.Equal(["Among the best", "Below average", "Weak"], view.Lines.Select(l => l.Word));
+        // tackling little isn't bad, so it is said and not scored; what doesn't repeat isn't shown
+        Assert.Equal([("Creating chances", 94, 6)], view.Lines.Select(l => (l.Label, l.Mark, l.Place)));
+        Assert.Equal([("Rarely", "tackles")], view.Often);
+        Assert.Equal("One of the best full-backs and wing-backs in League Two at making chances.", view.Say);
         Assert.StartsWith("More of an attacker", view.Forward);
         Assert.Contains("87% of full-backs and wing-backs", view.Forward);
         Assert.Equal(89, view.Peers);
         Assert.Empty(view.Lately);
+    }
+
+    [Fact]
+    public void He_is_said_in_a_sentence_from_his_best_two_and_his_worst()
+    {
+        string Say(string position, string q) => PlayerQualities.Of(Of(position, $"{{{q},\"q_peers\":24,\"q_league\":42}}"), Site, false)!.Say;
+        Assert.Equal("No other striker in League Two gets more chances or wins more of his duels. He rarely makes chances for others.", Say("ST", "\"q_threat\":100,\"q_duels\":100,\"q_creating\":8,\"q_finishing\":2"));
+        Assert.Equal("Better than most centre-backs in League Two at winning duels.", Say("CB", "\"q_duels\":70,\"q_discipline\":40"));
+        Assert.Equal("No better than most strikers in League Two at anything we score. He gives the ball away a lot.", Say("ST", "\"q_threat\":50,\"q_security\":10"));
     }
 
     [Fact]

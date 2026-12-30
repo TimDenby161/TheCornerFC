@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './visitor.js';
 
 // (`free`: the round's free match, the one match page open to everyone)
-for (const path of ['free', '/club/42', '/club/42/matches', '/club/42/xi', '/club/42/formations', '/club/42/history', '/', '/clubs', '/players', '/matches', '/stats', '/methodology', '/beat-the-model', '/fantasy-points', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
+for (const path of ['free', '/club/42', '/club/42/matches', '/club/42/xi', '/club/42/formations', '/club/42/history', '/player/1100', '/player/1100/stats', '/player/1100/matches', '/player/1100/career', '/', '/clubs', '/players', '/matches', '/stats', '/methodology', '/beat-the-model', '/fantasy-points', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
 	test(`${path} has no serious accessibility fault`, async ({ page }) => {
 		if (path === 'free') {
 			await page.goto('/predicted-lineups');
