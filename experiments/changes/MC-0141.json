@@ -1,0 +1,30 @@
+{
+ "id": "MC-0141",
+ "registration": {
+  "recorded": "2026-12-30",
+  "retrospective": false,
+  "date": "2026-12-30",
+  "title": "A breakout keeps last season's move until he has 270 minutes in the new one",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The early form move of MC-0139 no longer ends at a player's first match of a new season: last season's is kept in full until he has 270 league minutes, or 120 days have passed since his last match of the old season.",
+  "why": "Without it a breakout's rating dips for about three weeks each August; MC-0140 passed and the owner asked for it.",
+  "how": "player_ratings.early_form leaves the season under way out until he has the minutes; tests/test_early_form.py; guide/player-ranks.md.",
+  "hypothesis": "As MC-0140: the players moved in their first 270 minutes rated about 8% closer in squared error to their next 350 days' evidence.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "No rating changes on release, as the season is past August. In August and September 2027 no breakout's rating falls by his whole move at his first match, and by September 2028 those players' next-350-day evidence is closer to the kept rank than to the rank without it.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/new_season_breakouts",
+   "model_version": null
+  }
+ },
+ "events": []
+}

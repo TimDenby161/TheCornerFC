@@ -44,10 +44,15 @@ class EarlyForm(unittest.TestCase):
         late = matches(9, 2025, 1, 500)
         self.assertEqual(self.run_it(apps=self.apps + late, kicks=self.kicks | {500: START + timedelta(days=250)})[0], {})
 
-    def test_a_move_lasts_through_the_summer_and_ends_at_his_first_match(self):
+    def test_a_move_lasts_until_he_has_the_minutes_in_the_new_season(self):
         summer = self.run_it(apps=self.apps + matches(9, 2026, 1, 500), kicks=self.kicks | {500: START + timedelta(days=100)})[0]
         self.assertAlmostEqual(summer[1], self.run_it()[0][1], places=1)      # only his age has changed
-        self.assertNotIn(1, self.run_it(apps=self.apps + matches(1, 2026, 1, 500), kicks=self.kicks | {500: START + timedelta(days=100)})[0])
+        kicks = self.kicks | {500 + i: START + timedelta(days=100 + i) for i in range(3)}
+        for games, held in ((1, True), (2, True), (3, False)):                # 90, 180 and 270 quiet minutes
+            moves = self.run_it(apps=self.apps + matches(1, 2026, games, 500), kicks=kicks)[0]
+            self.assertEqual(moves.get(1) == self.run_it(apps=self.apps + matches(9, 2026, games, 500), kicks=kicks)[0][1], held)
+        late = {500: START + timedelta(days=200)}                             # too long after last season's last match
+        self.assertNotIn(1, self.run_it(apps=self.apps + matches(1, 2026, 1, 500), kicks=self.kicks | late)[0])
 
     def test_the_file_is_the_one_released(self):
         self.assertEqual(hashlib.sha256(pr.EARLY_FORM_FILE.read_bytes()).hexdigest(), pr.EARLY_FORM_SHA)

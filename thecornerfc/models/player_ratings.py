@@ -918,8 +918,9 @@ def load_early_form():
 
 def early_form(apps, kicks, team_rank, born, now, fit=None):
     """MC-0139: ({player: points to move his rank this season}, {player: role group}) for outfield
-    players with EARLY_FORM_MINUTES in the season they last played in (so a move lasts through the
-    summer, until his first match of the next season). apps: player_xg rows; kicks: {fixture: kickoff};
+    players with EARLY_FORM_MINUTES in the season they last played in. The season under way is left
+    out until he has them in it (MC-0141, from MC-0140), so last season's move lasts through the
+    summer and his first matches, until EARLY_FORM_SEEN days after last season's last one. apps: player_xg rows; kicks: {fixture: kickoff};
     now: {player: his season rank as it stands}. As tested in experiments/breakouts_only, so its
     averages, percentiles and age curve are that test's (the file's), not this run's."""
     fit = fit or load_early_form()
@@ -956,10 +957,15 @@ def early_form(apps, kicks, team_rank, born, now, fit=None):
     if not by:
         return {}, {}
     cut = max(kicks[r[0]] for rows in by.values() for r in rows)
+    newest = max(r[8] for rows in by.values() for r in rows)
     born, moves, groups = dict(born), {}, {}
     for player, rows in by.items():
         if player not in now or player not in born:
             continue
+        if sum(r[3] for r in rows if r[8] == newest) < EARLY_FORM_MINUTES:
+            rows = [r for r in rows if r[8] != newest]
+            if not rows:
+                continue
         rows.sort(key=lambda r: kicks[r[0]])
         season = rows[-1][8]
         if kicks[rows[-1][0]] < cut - timedelta(days=EARLY_FORM_SEEN):

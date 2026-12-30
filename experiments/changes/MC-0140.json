@@ -47,6 +47,12 @@
    "source": "experiments/new_season_breakouts/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-30",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "Passed its registered rule; the owner's request (2026-12-30)."
   }
  ]
 }
