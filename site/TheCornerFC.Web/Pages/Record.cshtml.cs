@@ -22,6 +22,11 @@ public sealed class RecordModel(Database db, TimeProvider clock) : PageModel
     public List<PredictionRecord.Row> Rows { get; private set; } = [];
     public Dictionary<string, string> Teams { get; private set; } = [];
     public SiteDoc Site { get; private set; } = null!;
+    public KitsDoc Kits { get; private set; } = new(null);
+    public int LastRight => Rows.Count(r => r.Right);
+    public string CompName => Comp == "all" ? "" : Site.CompLabel(int.Parse(Comp, CultureInfo.InvariantCulture));
+    public string MonthName => Months.FirstOrDefault(m => m.Key == Month).Name ?? "";
+    public Shirt ShirtOf(int team) => Shirts.For(TeamName(team), Kits.Kit(team));
     public int Pages => Math.Max(1, (Total + PredictionRecord.Page - 1) / PredictionRecord.Page);
 
     public string TeamName(int id) => Teams.GetValueOrDefault(id.ToString(CultureInfo.InvariantCulture)) ?? Site.TeamName(id);
@@ -40,6 +45,7 @@ public sealed class RecordModel(Database db, TimeProvider clock) : PageModel
     {
         ViewData["TabHead"] = TabHead.For("Prediction record", "record");
         if (!Visitor.Of(HttpContext).SignedIn) Response.Headers.CacheControl = "public, max-age=300";
+        var kitsTask = db.KeptDocOrNull<KitsDoc>("kits");
         Site = await db.KeptDoc<SiteDoc>("site");
         var q = Request.Query;
         var range = PredictionRecord.MonthRange(q["m"].ToString());
@@ -59,13 +65,14 @@ public sealed class RecordModel(Database db, TimeProvider clock) : PageModel
         // the competitions with matches in the month, the most first; one picked stays in the list
         var counts = d.Comps ?? [];
         Comps = counts.OrderByDescending(kv => kv.Value).ThenBy(kv => Site.LeagueName(int.Parse(kv.Key, CultureInfo.InvariantCulture)), StringComparer.Ordinal)
-            .Select(kv => (kv.Key, $"{Site.LeagueName(int.Parse(kv.Key, CultureInfo.InvariantCulture))} ({Js.Num(kv.Value)})")).ToList();
+            .Select(kv => (kv.Key, $"{Site.CompLabel(int.Parse(kv.Key, CultureInfo.InvariantCulture))} ({Js.Num(kv.Value)})")).ToList();
         Comp = league is { } picked ? picked.ToString(CultureInfo.InvariantCulture) : "all";
-        if (Comp != "all" && !counts.ContainsKey(Comp)) Comps.Add((Comp, $"{Site.LeagueName(league!.Value)} (0)"));
+        if (Comp != "all" && !counts.ContainsKey(Comp)) Comps.Add((Comp, $"{Site.CompLabel(league!.Value)} (0)"));
         Total = d.Total ?? 0;
         Right = d.Right ?? 0;
         LogLoss = d.LogLoss;
         Teams = d.Teams ?? [];
+        Kits = await kitsTask ?? new(null);
         Rows = (d.Rows ?? []).Select(PredictionRecord.Read).ToList();
         State = Total == 0 ? "empty" : "ok";
     }

@@ -741,13 +741,11 @@
   .calib-bar { display: inline-block; height: 6px; background: var(--series-blue); vertical-align: middle; }
   .gap-ok { color: var(--good-text); }
   .gap-off { color: var(--critical-text); }
-  /* Line-up record: the Stats tab's cards, tables and bars */
+  /* Line-up record: its folded cards, tables and bars */
   #lineup-body .stats-card + .stats-card { margin-top: 12px; }
   #lineup-body .stats-grid .stats-card { margin-top: 0; }
   #lineup-body .dist-label { width: 96px; font-weight: 600; }
   #lineup-body .dist-pct { width: 88px; }
-  #lineup-body .calib-table tr[data-league] { cursor: pointer; }
-  #lineup-body .calib-table tr[data-league]:hover td { background: var(--chip-bg); }
   .lr-sub { display: block; font-size: 11px; color: var(--text-muted); }
   #lineup-body .calib-table:not(.lr-list) td:not(:first-child) { white-space: nowrap; }
   .lr-list :is(td, th) { text-align: left; vertical-align: top; }
@@ -2192,10 +2190,10 @@
   .age-slider input:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--series-blue); outline-offset: 2px; }
   /* Wide screens: the panel becomes a column down the left of the page; the header drops the name row on this tab to fit a full league on one screen */
   @media (min-width: 1160px) {
-    section:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) { position: relative; }
-    body:is([data-tab="table"], [data-tab="matches"], [data-tab="stats"], [data-tab="lineups"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) main { padding-left: 250px; }
-    #table-side, #manager-side, #match-side, #stats-side, #lineup-side, #league-side, #nation-side, #bet-side { position: absolute; top: 0; bottom: 0; right: calc(100% + 24px); width: 210px; }
-    :is(#table-side, #manager-side, #match-side, #stats-side, #lineup-side, #league-side, #nation-side, #bet-side) .side-stick { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-right: 4px; }
+    section:is([data-tab="table"], [data-tab="matches"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) { position: relative; }
+    body:is([data-tab="table"], [data-tab="matches"], [data-tab="managers"], [data-tab="leagues"], [data-tab="nations"], [data-tab="bets"]) main { padding-left: 250px; }
+    #table-side, #manager-side, #match-side, #league-side, #nation-side, #bet-side { position: absolute; top: 0; bottom: 0; right: calc(100% + 24px); width: 210px; }
+    :is(#table-side, #manager-side, #match-side, #league-side, #nation-side, #bet-side) .side-stick { position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow-y: auto; padding-right: 4px; }
     /* the league menu already sticks in the side column; only the date bar pins to the top */
     .match-bar { display: contents; }
     [data-tab="matches"] .secondary-filters { position: sticky; top: 0; z-index: 5; background: var(--page-plane);
@@ -2212,7 +2210,7 @@
     table.leaderboard.clubs td { padding-top: 5px; padding-bottom: 5px; }
     table.leaderboard.clubs th, table.leaderboard.players th { padding-top: 4px; padding-bottom: 4px; }
     .pl-cell .player-photo { margin: -2px 0; }      /* 24px, over the row's 20px badge line */
-    body:is([data-tab="table"], [data-tab="stats"], [data-tab="lineups"], [data-tab="bets"]) main { padding-top: 8px; }
+    body:is([data-tab="table"], [data-tab="bets"]) main { padding-top: 8px; }
     .club-logo { width: 20px; height: 20px; }
   }
 

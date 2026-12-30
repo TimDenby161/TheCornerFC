@@ -3,24 +3,53 @@
 @{
     ViewData["Title"] = $"{(Model.Filter == "all" ? "Stats" : $"{Model.Menu.Name} stats")} · The Corner FC";
     ViewData["Description"] = "How accurate the model's match predictions have been, and how they compare with the bookmakers'.";
+    ViewData["BodyClass"] = "mz-body st-body";
     var s = Model.S;
     var keep = Model.Range != "30d" ? new Dictionary<string, string> { ["r"] = Model.Range } : new Dictionary<string, string>();
 }
-<section class="panel" data-tab="stats" data-active="true">
-    <div id="stats-side">
-        <div class="side-stick">@await Html.PartialAsync("_FilterMenu", (Model.Menu, "stats-filters", "/stats", keep, "c"))</div>
-    </div>
-    <div class="filter-row range-row" id="stats-ranges">
-        @foreach (var (key, label) in StatsFigures.Ranges){<a role="button" class="filter-chip" href="@Model.Address(key)" aria-pressed="@(Model.Range == key ? "true" : "false")">@label</a>}
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/stats.css" asp-append-version="true" /> }
+<section class="panel mz-page st" data-tab="stats" data-active="true">
+    @StatsView.Defs
+    <div class="st-pick">
+        @await Html.PartialAsync("_FilterMenu", (Model.Filter == "all" ? Model.Menu with { Name = "All competitions" } : Model.Menu, "stats-filters", "/stats", keep, "c"))
+        <nav class="st-per" id="stats-ranges" aria-label="Period">@foreach (var (key, label) in StatsFigures.Ranges){<a href="@Model.Address(key)" aria-current="@(Model.Range == key ? "true" : null)">@label</a>}</nav>
     </div>
     <div id="stats-body">
-        @if (s is null)
+    @if (s is null || Model.Top is not { } t)
+    {
+        <section class="mz-sec"><p class="mz-card">No finished matches with a prediction in this range.</p></section>
+    }
+    else
+    {
+        <div class="st-hero" id="stats-say"><div>
+            <p class="k">@t.Eye</p>
+            <p class="mz-big st-fig">@t.Figure</p>
+            <p class="st-what">@t.What</p>
+            @StatsView.Marks(Enumerable.Range(0, t.Of).Select(i => i < t.On).ToList(), t.Of > 72 ? 20 : 12, $"{t.On} of {t.Of} came in")
+            <p>@t.Marked@(t.More is { } more ? $" {more}" : "")</p>
+        </div></div>
+        @if (Model.Said is { } said)
         {
-            <div class="empty-state">No finished matches with a projection in this range.</div>
+            <section class="mz-sec"><h2>Does it happen as often as we say?</h2><div class="mz-card st-ten">
+                <div class="h"><span>We say</span><span></span><span>It does</span></div>
+                @foreach (var b in said.Rows){<div><b class="mz-big">@b.Say%</b>@StatsView.Dots(b.Share, 1)<b class="mz-big">@b.Does%</b></div>}
+                <p class="mz-note">@said.Note</p></div></section>
         }
-        else
+        <section class="mz-sec"><h2>Out of every 100 matches</h2><div class="mz-card">
+            <div class="st-w3">@foreach (var h in Model.Hundred.Boxes){<div class="@h.Cls">@StatsView.Dots(h.Share, 10)<b class="mz-big">@Js.RoundInt(100 * h.Share)</b>@h.Name</div>}</div>
+            <p class="mz-note">@Model.Hundred.Note</p></div></section>
+        @if (Model.MonthLine is { } line)
         {
-            @if (Model.Lead is { } lead){@await Html.PartialAsync("_Say", lead)}
+            <section class="mz-sec"><h2>Month by month</h2><div class="mz-card">@line<p class="mz-note">Results called right, @(Model.Accuracy!.Pick == "all" ? "every match" : Model.Accuracy.PickName).</p></div></section>
+        }
+        @if (Model.Exact is { } ex)
+        {
+            <section class="mz-sec"><h2>The exact score</h2><div class="mz-card st-exact"><b class="mz-big">1 in @ex.In</b><div>
+                <span class="st-balls" aria-hidden="true">@for (var i = 0; i < Math.Min(ex.In, 12); i++){<i>⚽</i>}</span>
+                <p class="mz-note">Score spot on. @ex.Out</p></div></div></section>
+        }
+        <section class="mz-sec"><a class="mz-btn ink" href="/record">See every call we’ve made</a></section>
+        <section class="mz-sec mz-folds"><details class="mz-card" id="stats-all"><summary>Every figure</summary>
             <div class="stats-grid">
                 @foreach (var (label, value, note) in s.Cards)
                 {
@@ -93,12 +122,14 @@
                     <div class="stats-note">Each result is rated 1 (terrible) to 5 (excellent) from five factors, weighted as shown. Tap a result's rating on the Matches page to see its breakdown.</div>
                 </div>
             }
-        }
-    </div>
+        </details>
+        </section>
+    }
     @if (Model.Accuracy is { } acc)
     {
-        <div id="accuracy" class="mc">@await Html.PartialAsync("_Accuracy", (acc, "/stats", "#accuracy", false))</div>
+        <section class="mz-sec mz-folds st-next"><details class="mz-card" id="accuracy"><summary>Month by month and league by league</summary><div class="mc">@await Html.PartialAsync("_Accuracy", (acc, "/stats", "#accuracy", false))</div></details></section>
     }
+    </div>
 </section>
 @section Scripts {
     <script src="/table.js" nonce="@HttpContext.Nonce()"></script>

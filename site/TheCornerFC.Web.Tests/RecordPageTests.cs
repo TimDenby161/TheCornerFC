@@ -55,7 +55,12 @@ public class RecordPageTests
         Assert.Contains("title=\"match-prediction 9afa9ed · fingerprint abc123\">3 h before</span>", html);
         Assert.Contains("2 days before", html);
         Assert.Contains("Page 1 of 3", html);
-        Assert.Contains("href=\"/record?p=2\">Older</a>", html);
+        // each call in the open too: what we said, and right or wrong in words
+        Assert.Matches("✓ Right<b>Arsenal 62%</b>", html);
+        Assert.Matches("✗ Wrong<b>Leeds 45%</b>", html);
+        Assert.Contains("of results called right, over 250 matches", html);
+        Assert.Contains("The last 2, newest first: 1 right.", html);
+        Assert.Contains("href=\"/record?p=2#find\">Older</a>", html);
         Assert.DoesNotContain(">Newer</a>", html);
     }
 
@@ -70,8 +75,8 @@ public class RecordPageTests
         Assert.Contains("\"p_leagues\":[39]", asked[0]);
         Assert.Contains("<option value=\"2026-10\" selected=\"selected\">", html);
         Assert.Contains("<option value=\"39\" selected=\"selected\">", html);
-        Assert.Contains("href=\"/record?m=2026-10&amp;c=39\">Newer</a>", html);
-        Assert.Contains("href=\"/record?m=2026-10&amp;c=39&amp;p=3\">Older</a>", html);
+        Assert.Contains("href=\"/record?m=2026-10&amp;c=39#find\">Newer</a>", html);
+        Assert.Contains("href=\"/record?m=2026-10&amp;c=39&amp;p=3#find\">Older</a>", html);
         // anything else in the address is the first page of everything
         var odd = await Client(site).GetStringAsync("/record?m=nope&c=x&p=-4");
         Assert.Contains("""{"p_limit":100,"p_offset":0}""", asked[^1]);

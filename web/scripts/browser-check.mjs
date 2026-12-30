@@ -342,7 +342,7 @@ check('its players under the coach, sorted by goals', (await run('location.searc
 await open('/stats');
 const matches30 = await run(`document.querySelector('#stats-say')?.textContent.trim() ?? null`);
 await run(`[...document.querySelectorAll('#stats-ranges a')].find((a) => a.textContent === '12 months')?.click()`); await sleep(1500);
-check('Stats: the range changes the figures', (await run('location.search')) === '?r=365d' && /%/.test(await run(`document.querySelector('#stats-say .say-line b')?.textContent`)) && (await run(`document.querySelector('#stats-say')?.textContent.trim()`)) !== matches30 && (await run(`document.querySelectorAll('#stats-body .calib-table').length`)) >= 2, await run(`document.querySelector('#stats-say .say-line')?.textContent`));
+check('Stats: the range changes the figures', (await run('location.search')) === '?r=365d' && /\d of \d|%/.test(await run(`document.querySelector('#stats-say .st-fig')?.textContent`)) && (await run(`document.querySelector('#stats-say')?.textContent.trim()`)) !== matches30 && (await run(`document.querySelectorAll('#stats-body .calib-table').length`)) >= 2, await run(`document.querySelector('#stats-say .st-fig')?.textContent`));
 await run(`document.querySelector('#stats-filters button[value="c:England"]')?.click()`); await sleep(1500);
 check('Stats: a country\'s competitions together, the range kept', (await run('location.search')).includes('r=365d') && decodeURIComponent(await run('location.search')).includes('c=c:England') && (await run(`document.querySelectorAll('#stats-body .stats-card').length`)) >= 6, decodeURIComponent(await run('location.search')));
 // Every change to the model, on How the models work (The Model, /model, retired 2026-12-14, sends
@@ -356,7 +356,7 @@ await open('/record');
 await until(`document.querySelector('#record-rows') || document.querySelector('#record-empty') || document.querySelector('#record-none')`);
 {
 	const listed = await run(`document.querySelectorAll('#record-rows tbody tr').length`);
-	check('The Prediction record lists the locked predictions, or says it is being prepared', listed > 0 ? (await run(`document.querySelectorAll('#record-tiles .stats-card').length`)) === 3 : await run(`!!document.querySelector('#record-empty')`), listed > 0 ? `${listed} matches` : 'being prepared');
+	check('The Prediction record lists the locked predictions, or says it is being prepared', listed > 0 ? (await run(`document.querySelectorAll('#record-tiles .stats-card').length`)) === 3 && (await run(`document.querySelectorAll('#record-calls .st-c').length`)) === listed : await run(`!!document.querySelector('#record-empty')`), listed > 0 ? `${listed} matches` : 'being prepared');
 	if (listed > 0) {
 		await run(`(() => { const s = document.querySelector('#record-pick select[name="m"]'); s.value = s.options[1].value; document.querySelector('#record-pick').submit(); })()`);
 		await until(`location.search.startsWith('?m=') && !!document.querySelector('#record-pick')`);
@@ -364,11 +364,11 @@ await until(`document.querySelector('#record-rows') || document.querySelector('#
 	}
 }
 await open('/lineups');
-check('the line-up record saved before kick-off', (await run(`document.querySelectorAll('#lineup-body .stats-card').length`)) >= 8 && /of 11/.test(await run(`document.querySelector('#lineup-say .say-line b')?.textContent`)), await run(`document.querySelector('#lineup-say .say-line')?.textContent`));
-await run(`[...document.querySelectorAll('#lineup-source a')].find((a) => a.textContent === 'Reconstructed history')?.click()`);
+check('the line-up record saved before kick-off', (await run(`document.querySelectorAll('#lineup-body .stats-card').length`)) >= 8 && /of 11/.test(await run(`document.querySelector('#lineup-say .st-fig')?.textContent`)), await run(`document.querySelector('#lineup-say .st-fig')?.textContent`));
+await run(`document.querySelector('#lineup-source')?.click()`);
 for (let i = 0; i < 30 && (await run('location.search')) !== '?src=history'; i++) await sleep(400);
 await sleep(1200);
-check('the reconstructed history, with more to list', (await run('location.search')) === '?src=history' && /Reconstructed, not a live record/.test(await run(`document.querySelector('#lineup-body')?.textContent`)) && (await run(`!!document.querySelector('#lineup-body .lr-more')`)), `${await run(`document.querySelector('#lineup-body .stats-value')?.textContent`)} line-ups`);
+check('the reconstructed history, with more to list', (await run('location.search')) === '?src=history' && /not a live record/.test(await run(`document.querySelector('#lineup-body')?.textContent`)) && (await run(`!!document.querySelector('#lineup-body .lr-more')`)), `${await run(`document.querySelector('#lineup-body .stats-value')?.textContent`)} line-ups`);
 
 // The Admin area (the two betting pages and the Model Change Tracker) is the administrator's: a
 // visitor who isn't signed in is sent to sign in from every address under /admin, the pages'

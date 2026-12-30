@@ -3,11 +3,18 @@
 @{
     ViewData["Title"] = "Line-up record · The Corner FC";
     ViewData["Description"] = "How often the line-ups the model predicted matched the team sheets: starters named, perfect XIs, by competition and club.";
+    ViewData["BodyClass"] = "mz-body st-body";
 }
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/stats.css" asp-append-version="true" /> }
 @functions {
     void Bar(LineupsModel.Bar b)
     {
         <div class="dist-row" title="@b.Tip"><span class="dist-label">@b.Label</span><span class="dist-bar-wrap"><span class="dist-bar c-blue sw-@b.Share"></span></span><span class="dist-pct">@b.Text@if (b.Dim != ""){<text> </text><span class="dim">(@b.Dim)</span>}</span></div>
+    }
+    // a club's shirt and name, how many of eleven we had, and who we missed
+    void Side(LineupsModel.Side s)
+    {
+        <div class="st-l"><p>@Shirts.Flat(s.Shirt)@s.Name<b class="mz-big">@s.Correct of 11</b></p>@StatsView.Shirts(s.Correct, 11)@if (s.Missed != ""){<small>We missed @s.Missed</small>}</div>
     }
     void ClubTable(List<LineupsModel.ClubRow> rows)
     {
@@ -28,37 +35,51 @@
         }
     }
 }
-<section class="panel" data-tab="lineups" data-active="true">
-    <div id="lineup-side">
-        <div class="side-stick">@if (Model.Menu is not null){@await Html.PartialAsync("_FilterMenu", (Model.Menu, "lineup-filters", "/lineups", Model.Keep(), "c"))}</div>
-    </div>
-    <div class="filter-row range-row" id="lineup-source">
-        <a role="button" class="filter-chip" href="@Model.Address(src: "live", c: "all")" aria-pressed="@(Model.Live ? "true" : "false")" title="Predictions saved before the team sheet came out">Saved before kick-off</a>
-        <a role="button" class="filter-chip" href="@Model.Address(src: "history", c: "all")" aria-pressed="@(!Model.Live ? "true" : "false")" title="The model re-run on every past match">Reconstructed history</a>
-    </div>
-    <div class="filter-row range-row" id="lineup-ranges">
-        @foreach (var (key, label) in LineupsModel.Ranges){<a role="button" class="filter-chip" href="@Model.Address(r: key)" aria-pressed="@(Model.Range == key ? "true" : "false")">@label</a>}
+<section class="panel mz-page st" data-tab="lineups" data-active="true">
+    @StatsView.Defs
+    <div class="st-pick">
+        @if (Model.Menu is not null){@await Html.PartialAsync("_FilterMenu", (Model.Filter == "all" ? Model.Menu with { Name = "All competitions" } : Model.Menu, "lineup-filters", "/lineups", Model.Keep(), "c"))}
+        <nav class="st-per" id="lineup-ranges" aria-label="Period">@foreach (var (key, label) in LineupsModel.Ranges){<a href="@Model.Address(r: key)" aria-current="@(Model.Range == key ? "true" : null)">@label</a>}</nav>
     </div>
     <div id="lineup-body">
-        @if (Model.State == "waiting")
+    @if (Model.State != "ok")
+    {
+        <section class="mz-sec"><p class="mz-card" id="lineup-none">@(Model.State switch
         {
-            <div class="empty-state">The @(Model.Live ? "line-up record" : "reconstructed history") is built by the nightly data run. Check back tomorrow.</div>
+            "waiting" => $"The {(Model.Live ? "line-up record" : "reconstructed history")} is built by the nightly data run. Check back tomorrow.",
+            "none" => "No scored line-ups in this range.",
+            _ => "No line-ups scored yet. Each needs a prediction saved before the team sheet came out, and the official XI afterwards.",
+        })</p></section>
+    }
+    else
+    {
+        <div class="st-hero" id="lineup-say"><div>
+            <p class="k">@(Model.Live ? "Named before the team sheet" : "Worked out again, not a live record")@(Model.When == "" ? "" : $", {Model.When}")</p>
+            <p class="mz-big st-fig">@Js.ToFixed(Model.Average, 1) of 11</p>
+            <p class="st-what">starters right, on average</p>
+            @StatsView.Shirts(Model.Average, 11)
+            @if (!Model.Live){<p>Today’s model run again on every past match, from what it could have known before kick-off. The record saved at the time is the one that counts.</p>}
+        </div></div>
+        <section class="mz-sec"><h2>@(Model.Count <= StatsView.Wall ? $"Every line-up{(Model.When == "" ? "" : $", {Model.When}")}" : "Out of every 100 line-ups")</h2><div class="mz-card">
+            <div class="st-wall@(Model.Count > StatsView.Wall ? " ten" : "")" role="img" aria-label="@Js.Num(Model.Count) line-ups: @string.Join(", ", Model.Key.Select(k => $"{Js.Num(k.N)} had {k.Name.ToLowerInvariant()}"))">@foreach (var k in Model.Wall){<i class="@(k == 11 ? "p" : k > 8 ? "g" : k > 6 ? "m" : "l")">@k</i>}</div>
+            <div class="st-key">@foreach (var k in Model.Key){<span><i class="@k.Cls"></i>@k.Name: <b>@Js.Num(k.N)</b></span>}</div>
+            <p class="mz-note">@(Model.Count <= StatsView.Wall ? "One square is one team. The number is how many starters we named." : $"The number is how many starters we named. The totals under it are all {Js.Num(Model.Count)} line-ups.") @Model.Sample</p></div></section>
+        @if (Model.Latest is { } last)
+        {
+            <section class="mz-sec"><h2>@last.Title</h2><div class="mz-card st-ls">@{ Side(last.Home); Side(last.Away); }<p class="mz-note">@last.Comp</p></div></section>
         }
-        else if (Model.State == "none")
+        <section class="mz-sec"><h2>Where on the pitch</h2><div class="mz-pitch st-pitch">@foreach (var (name, shirts, share) in Model.Places)
         {
-            <div class="empty-state">No scored line-ups in this range.</div>
-        }
-        else if (Model.State == "empty")
+            <div>@StatsView.Shirts(share, shirts, every: true, cls: $"n{shirts}")<p>@name: <b class="mz-big">@StatsView.InWords(share)</b></p></div>
+        }</div></section>
+        @if (Model.Leagues.Count > 1)
         {
-            <div class="empty-state">No line-ups scored yet. Each needs a prediction saved before the team sheet came out, and the official XI afterwards.</div>
-        }
-        else
-        {
-            @if (!Model.Live)
+            <section class="mz-sec"><h2>By league</h2><div class="mz-card st-ls">@foreach (var l in Model.Leagues)
             {
-                <div class="stats-card u-mb12"><div class="stats-note"><b>Reconstructed, not a live record.</b> Today's model re-run on every past match, picking from what it knew before kick-off: recent starts and minutes, formations, and the injury list. It can't know late team news, and older matches were never predicted this way at the time, so read it as how the current model does on past matches. The live record (Saved before kick-off) is the one that counts.</div></div>
-            }
-            @if (Model.Lead is { } lead){@await Html.PartialAsync("_Say", lead)}
+                <a class="st-l" href="@Model.Address(c: l.Id.ToString())"><p>@l.Name<b class="mz-big">@Js.ToFixed(l.Average, 1)</b></p>@StatsView.Shirts(l.Average, 11)@if (l.N < 10){<small>Only @l.N line-ups</small>}</a>
+            }<p class="mz-note">Starters right out of 11, in the leagues with the most line-ups.</p></div></section>
+        }
+        <section class="mz-sec mz-folds"><details class="mz-card" id="lineup-all" open="@Model.Listing"><summary>Every figure</summary>
             <div class="stats-grid">
                 @foreach (var (label, value, note) in Model.CardsShown){<div class="stats-card"><div class="stats-label">@label</div><div class="stats-value">@value</div><div class="stats-note">@note</div></div>}
             </div>
@@ -109,7 +130,7 @@
                         <tbody>@foreach (var v in Model.Versions){<tr><td>@v.Label <span class="lr-sub">@v.Name@(v.From != "" ? $" · from {v.From}" : "")</span></td><td>@v.N</td><td>@v.Named</td><td>@v.Perfect</td></tr>}</tbody></table>
                     <div class="stats-note">A new version starts whenever the line-up code changes, even if the name stays the same. Each keeps its own record.</div></div>
             }
-            <div class="stats-card"><div class="stats-label">Every line-up</div>
+            <div class="stats-card" id="lineup-list"><div class="stats-label">Every line-up</div>
                 <table class="calib-table lr-list"><thead><tr><th>Date</th><th>Line-up</th><th>Right</th><th>Missed</th></tr></thead>
                     <tbody>
                         @foreach (var r in Model.Rows)
@@ -119,9 +140,11 @@
                                 <td><span class="xi-score xi-score-@(r.Correct >= 9 ? "good" : r.Correct >= 7 ? "ok" : "poor")">@r.Correct/11</span></td><td>@(r.Missed != "" ? r.Missed : "–")</td></tr>
                         }
                     </tbody></table>
-                @if (Model.More is { } more){<a role="button" class="filter-chip lr-more" href="@Model.Address(n: more.N)">Show more (@Js.Num((long)more.Left) left)</a>}
+                @if (Model.More is { } more){<a role="button" class="filter-chip lr-more" href="@(Model.Address(n: more.N))#lineup-list">Show more (@Js.Num((long)more.Left) left)</a>}
                 <div class="stats-note">Newest first.@(Model.Live ? " A match's Line-ups on the Matches page shows the XIs side by side for the last three weeks." : "")@(Model.Excluded != 0 ? $" {Model.Excluded} line-ups aren't counted because no complete official XI was recorded." : "")</div></div>
-        }
+        </details></section>
+    }
+    <section class="mz-sec"><a class="mz-btn ink" id="lineup-source" href="@Model.Address(src: Model.Live ? "history" : "live", c: "all")">@(Model.Live ? "Try today’s model on past matches" : "Back to the record saved before kick-off")</a></section>
     </div>
 </section>
 @section Scripts {

@@ -22,7 +22,11 @@ public sealed class StatsModel(Database db) : PageModel
     public string Range { get; private set; } = "30d";
     public FilterMenuModel Menu { get; private set; } = null!;
     public View? S { get; private set; }
-    public SayModel? Lead { get; private set; }
+    public StatsView.Top? Top { get; private set; }
+    public (List<StatsView.Said> Rows, string Note)? Said { get; private set; }
+    public (List<StatsView.Hundred> Boxes, string Note) Hundred { get; private set; }
+    public (int In, string Out)? Exact { get; private set; }
+    public Microsoft.AspNetCore.Html.IHtmlContent? MonthLine { get; private set; }
     // accuracy month by month, reliability and the model against the bookmakers by competition, from
     // the same "stats" document (moved from the Model Change Tracker, owner's request 2026-12-21)
     public Research.Accuracy? Accuracy { get; private set; }
@@ -59,8 +63,16 @@ public sealed class StatsModel(Database db) : PageModel
         var s = all is null ? null : picked is not null
             ? StatsFigures.Merge(picked.Select(id => all.GetValueOrDefault(id.ToString())).Where(x => x is not null).Select(x => x!).ToList())
             : all.GetValueOrDefault("all");
-        if (s is not null) (S, Lead) = (ViewOf(s), Say.StatsOf(s));
         Accuracy = Research.AccuracyOf(doc, site, Filter);
+        if (s is null) return;
+        S = ViewOf(s);
+        Top = StatsView.TopOf(s, StatsFigures.Ranges.First(x => x.Key == Range).Label);
+        Said = StatsView.SaidOf(s);
+        Hundred = StatsView.HundredOf(s);
+        if (s.Exact is > 0.05 and { } ex)
+            Exact = (Js.RoundInt(1 / ex), s.GoalError is not { } off ? "" : off < 1 ? "We’re usually less than a goal out for each team." : $"We’re {Js.ToFixed(off, 1)} goals out for each team, on average.");
+        // (the last 12 months, whatever the range)
+        MonthLine = StatsView.MonthLine(doc.MonthsOf(Accuracy.Pick), doc.Ranges.GetValueOrDefault("365d")?.GetValueOrDefault(Accuracy.Pick)?.HomeRate);
     }
 
     static View ViewOf(StatsDoc.Stats s)
@@ -77,7 +89,8 @@ public sealed class StatsModel(Database db) : PageModel
         }
         return new(
             [
-                // (the matches and the right results are in the figure over these: Say.StatsOf)
+                ("Matches", Js.Num(s.N), s.Live == s.N ? "All saved before kick-off" : $"{Js.Num(s.Live)} saved before kick-off, the rest reconstructed"),
+                ("Right results", Pct(s.Correct ?? 0), $"Always picking the home team: {Pct(s.HomeRate ?? 0)}"),
                 ("Exact score", Pct(s.Exact ?? 0), "Most likely scoreline was spot on"),
                 ("Goal error", Js.ToFixed(s.GoalError ?? 0, 2), "Average goals off per team"),
                 ("Log loss", Js.ToFixed(s.LogLoss ?? 0, 3), "Lower is better. Guessing ≈ 1.07"),

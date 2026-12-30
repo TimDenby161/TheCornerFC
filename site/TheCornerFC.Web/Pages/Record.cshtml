@@ -1,37 +1,92 @@
 @page "/record"
 @model RecordModel
-@removeTagHelper *, Microsoft.AspNetCore.Mvc.TagHelpers
 @{
     ViewData["Title"] = "Prediction record · The Corner FC";
     ViewData["Description"] = "Every prediction The Corner FC's match model made, as it was locked before kick-off, beside the result: check every call.";
     var visitor = Visitor.Of(HttpContext);
+    ViewData["BodyClass"] = "mz-body st-body";
+    var first = Model.PageNo == 1;
     string[] said = ["Home", "Draw", "Away"];
 }
-<section class="panel mc" data-tab="record" data-active="true">
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/stats.css" asp-append-version="true" /> }
+@functions {
+    // one call: the two clubs and the score, then who we said and whether it came in
+    void Call(PredictionRecord.Row r, bool where = false)
+    {
+        var called = PredictionRecord.Called(r.Chances);
+        string Short(int id) => Names.ClubShort.GetValueOrDefault(id) ?? Model.TeamName(id);
+        <a class="st-c" href="/match/@r.Fixture"><span class="t"><span class="@(r.Outcome == 0 ? "w" : null)">@Shirts.Flat(Model.ShirtOf(r.Home))@Model.TeamName(r.Home)</span><span class="@(r.Outcome == 2 ? "w" : null)">@Shirts.Flat(Model.ShirtOf(r.Away))@Model.TeamName(r.Away)</span>
+            @if (where){<small>@Markup.LocalTime(r.Kickoff, "short", Visitor.Of(HttpContext)) · @Model.Site.CompLabel(r.League)</small>}</span>
+            <span class="mz-big s"><span>@r.Hg</span><span>@r.Ag</span></span>
+            <span class="o@(r.Right ? "" : " no")">@(r.Right ? "✓ Right" : "✗ Wrong")<b>@(called == 1 ? "Draw" : Short(called == 0 ? r.Home : r.Away)) @PredictionRecord.Pct(r.Chances[called])</b></span></a>
+    }
+    void Calls(string title, List<PredictionRecord.Row> rows, string note)
+    {
+        if (rows.Count > 1)
+        {
+            <section class="mz-sec"><h2>@title</h2><div class="mz-card st-cs">@foreach (var r in rows){ Call(r); }@if (note != ""){<p class="mz-note">@note</p>}</div></section>
+        }
+    }
+}
+<section class="panel mz-page st" data-tab="record" data-active="true">
+    @StatsView.Defs
     @if (Model.State == "waiting")
     {
-        <div class="empty-state" id="record-empty">The prediction record is being prepared. It is written by the nightly run.</div>
+        <section class="mz-sec"><p class="mz-card" id="record-empty">The prediction record is being prepared. It is written by the nightly run.</p></section>
     }
     else
     {
-        <form method="get" action="/record" class="mc-filters" id="record-pick">
-            <label>Month<select name="m"><option value="all" selected="@(Model.Month == "all")">All months</option>@foreach (var (key, name) in Model.Months){<option value="@key" selected="@(key == Model.Month)">@name</option>}</select></label>
-            <label>Competition<select name="c"><option value="all" selected="@(Model.Comp == "all")">All competitions</option>@foreach (var (key, name) in Model.Comps){<option value="@key" selected="@(key == Model.Comp)">@name</option>}</select></label>
-            <button type="submit" class="mt-btn">Show</button>
-        </form>
-
+        @if (Model.State == "ok")
+        {
+            var share = 100.0 * Model.Right / Model.Total;
+            var here = 100.0 * Model.LastRight / Model.Rows.Count;
+            <div class="st-hero" id="record-say"><div>
+                <p class="k">Saved before kick-off, never changed</p>
+                <p class="mz-big st-fig">@Js.RoundInt(share)%</p>
+                <p class="st-what">of results called right, over @Js.Num(Model.Total) @(Model.CompName == "" ? "" : $"{Model.CompName} ")@(Model.Total == 1 ? "match" : "matches")@(Model.MonthName == "" ? "" : $" in {Model.MonthName}")</p>
+                @StatsView.Marks(Model.Rows.Select(r => r.Right).ToList(), 20, $"{Model.LastRight} of these {Model.Rows.Count} calls were right", square: true)
+                <p>@(first ? $"The last {Model.Rows.Count}" : $"These {Model.Rows.Count}"), newest first: @Model.LastRight right.@(first && Model.Rows.Count >= 50 && here < share - 4 ? " A poor few days, and we show it anyway." : "")</p>
+            </div></div>
+            if (first)
+            {
+                Calls("The big games", StatsView.BigGames(Model.Rows), "");
+                Calls("Our best calls", StatsView.Best(Model.Rows), "Away wins we were surest of.");
+                Calls("Our worst", StatsView.Worst(Model.Rows), "We were sure, and we were wrong.");
+            }
+        }
+        <section class="mz-sec" id="find"><h2>Find a match</h2>
+            <form method="get" action="/record#find" class="st-find" id="record-pick">
+                <label><span class="sr-only">Competition</span><select name="c" data-submit-on-change><option value="all" selected="@(Model.Comp == "all")">All competitions</option>@foreach (var (key, name) in Model.Comps){<option value="@key" selected="@(key == Model.Comp)">@name</option>}</select></label>
+                <label><span class="sr-only">Month</span><select name="m" data-submit-on-change><option value="all" selected="@(Model.Month == "all")">All months</option>@foreach (var (key, name) in Model.Months){<option value="@key" selected="@(key == Model.Month)">@name</option>}</select></label>
+                <noscript><button type="submit" class="mz-btn ink">Show</button></noscript>
+            </form>
+            @if (Model.State == "empty")
+            {
+                <p class="mz-card" id="record-none">No finished matches with a saved prediction for this choice.</p>
+            }
+            else
+            {
+                <div class="mz-card st-cs" id="record-calls">@foreach (var r in Model.Rows.Take(10)){ Call(r, true); }
+                    @if (Model.Rows.Count > 10){<details class="st-more"><summary class="mz-btn ink">Show @(Model.Rows.Count - 10) more</summary>@foreach (var r in Model.Rows.Skip(10)){ Call(r, true); }</details>}</div>
+                @if (Model.Pages > 1)
+                {
+                    <nav class="st-pages" id="record-pages" aria-label="Pages">
+                        @if (Model.PageNo > 1){<a href="@(Model.Address(page: Model.PageNo - 1))#find">Newer</a>}else{<span></span>}
+                        <span>Page @Model.PageNo of @Model.Pages</span>
+                        @if (Model.PageNo < Model.Pages){<a href="@(Model.Address(page: Model.PageNo + 1))#find">Older</a>}else{<span></span>}
+                    </nav>
+                }
+            }
+        </section>
+        @if (Model.State == "ok")
+        {
+            <section class="mz-sec mz-folds"><details class="mz-card" id="record-all"><summary>The full table</summary><div class="mc">
         <div class="stats-grid" id="record-tiles">
             <div class="stats-card"><div class="stats-label">Matches</div><div class="stats-value">@Js.Num(Model.Total)</div><div class="stats-note">Finished, with a prediction stored before kick-off</div></div>
             <div class="stats-card"><div class="stats-label">Right results</div><div class="stats-value">@PredictionRecord.Share(Model.Right, Model.Total)</div><div class="stats-note">@Js.Num(Model.Right) where the outcome given the highest chance happened</div></div>
             <div class="stats-card"><div class="stats-label">Log loss</div><div class="stats-value">@(Model.LogLoss is { } ll ? Js.ToFixed(ll, 3) : "–")</div><div class="stats-note">Lower is better. Giving every match the usual home, draw and away rates scores about 1.07</div></div>
         </div>
 
-        @if (Model.State == "empty")
-        {
-            <div class="empty-state" id="record-none">No finished matches with a stored prediction for this choice.</div>
-        }
-        else
-        {
             <div class="mc-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table class="calib-table mc-rows record-table" id="record-rows">
                 <thead><tr><th>Kick-off</th><th>Match</th><th>Competition</th><th>Home</th><th>Draw</th><th>Away</th><th>Likely</th><th>Result</th><th>Log loss</th><th>Stored</th></tr></thead>
                 <tbody>@foreach (var r in Model.Rows)
@@ -51,15 +106,11 @@
                         <td><span title="@r.Version · fingerprint @r.Hash">@PredictionRecord.Before(r.Stored, r.Kickoff) before</span></td>
                     </tr>
                 }</tbody></table></div>
-            @if (Model.Pages > 1)
-            {
-                <nav class="filter-row" id="record-pages" aria-label="Pages">
-                    @if (Model.PageNo > 1){<a role="button" class="filter-chip" href="@Model.Address(page: Model.PageNo - 1)">Newer</a>}
-                    <span class="stats-note">Page @Model.PageNo of @Model.Pages</span>
-                    @if (Model.PageNo < Model.Pages){<a role="button" class="filter-chip" href="@Model.Address(page: Model.PageNo + 1)">Older</a>}
-                </nav>
-            }
             <p class="stats-note">The highest chance is in bold: green where it happened, red where it didn't. Results are after 90 minutes, as the model predicts them. Log loss is minus the log of the chance given to what happened. Stored is how long before kick-off the prediction was saved; hold a pointer over it for the model version and the snapshot's fingerprint. What the measures mean: <a href="/methodology">How the models work</a>.</p>
+            </div></details></section>
         }
     }
 </section>
+@section Scripts {
+    <script src="/table.js" nonce="@HttpContext.Nonce()"></script>
+}

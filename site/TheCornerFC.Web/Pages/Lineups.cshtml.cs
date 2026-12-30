@@ -37,7 +37,18 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
     public string Sample { get; private set; } = "";
     public List<Bar> Spread { get; private set; } = [];
     public string? TrendChart { get; private set; }
-    public SayModel? Lead { get; private set; }
+    // the average of eleven, what it covers, and the pictures under it (Site/StatsView.cs)
+    public double Average { get; private set; }
+    public string When { get; private set; } = "";
+    public List<int> Wall { get; private set; } = [];
+    public int Count { get; private set; }
+    public List<(string Name, int N, string Cls)> Key { get; private set; } = [];
+    public sealed record Side(string Name, Shirt Shirt, int Correct, string Missed);
+    public (string Title, string Comp, Side Home, Side Away)? Latest { get; private set; }
+    public List<(string Name, int Shirts, double Share)> Places { get; private set; } = [];
+    public sealed record League(int Id, string Name, double Average, int N);
+    public List<League> Leagues { get; private set; } = [];
+    public bool Listing { get; private set; }   // more line-ups asked for: the list is open
     public List<LineView> LinesShown { get; private set; } = [];
     public List<TimingView> Timing { get; private set; } = [];
     public List<CompView> Comps { get; private set; } = [];
@@ -126,12 +137,27 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         Menu = ClubTable.Menu(site, countries, Filter, value => Matchday.FilterComps(value, countries, intl) is { } ids ? ids.Sum(id => counts.GetValueOrDefault(id)) : total, Titles, intl);
         if (s.N == 0) { State = !Live && !s.Any ? "waiting" : s.Any ? "none" : "empty"; return; }
         State = "ok";
-        Lead = Say.RecordOf(s, Live, Range == "all" ? null : $"last {Ranges.First(x => x.Key == Range).Label}");
+        Listing = q.ContainsKey("n");
+        (Average, Count, Wall) = ((double)s.Correct / s.N, s.N, StatsView.WallOf(s.Counts));
+        When = Range == "all" ? "" : $"last {Ranges.First(x => x.Key == Range).Label}";
+        Key = [("All 11 right", s.Counts[11], "p"), ("9 or 10", s.Counts[9] + s.Counts[10], "g"), ("7 or 8", s.Counts[7] + s.Counts[8], "m"), ("6 or fewer", s.Counts.Take(7).Sum(), "l")];
         Step = s.Step;
 
         string Team(int id) => site.Teams.GetValueOrDefault(id.ToString()) ?? teams.GetValueOrDefault(id.ToString()) ?? $"Team {id}";
-        string Player(int id) => players.GetValueOrDefault(id.ToString()) ?? $"Player {id}";
+        // (some names are stored with their apostrophes written as HTML)
+        string Player(int id) => System.Net.WebUtility.HtmlDecode(players.GetValueOrDefault(id.ToString())) ?? $"Player {id}";
         string TeamHref(int id) => intlTeams.Contains(id) ? TheCornerFC.Web.Site.Menu.PageHref("nation", site.NationPages?.GetValueOrDefault(id.ToString()) ?? Team(id)) : $"/club/{id}";
+        if (StatsView.Latest(s.Rows) is { } last)
+        {
+            var kits = await db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
+            Side Of(LineupRecord.Row r) => new(Team(r.Team), Shirts.For(Team(r.Team), kits.Kit(r.Team) ?? NationKits.For(Team(r.Team))), r.Correct, string.Join(", ", r.Missed.Select(Player)));
+            Latest = (Names.GroupOrder.Contains(last.Home.League) && Filter == "all" ? "The latest big one" : "The latest one", site.CompLabel(last.Home.League), Of(last.Home), Of(last.Away));
+        }
+        // the front three, midfield three, back four and keeper, each as full as how often we named him
+        Places = new[] { (3, 3), (2, 3), (1, 4), (0, 1) }.Select(p => (Name: LineupRecord.Lines[p.Item1], Shirts: p.Item2, Starters: s.Lines.ElementAtOrDefault(2 * p.Item1), Hit: s.Lines.ElementAtOrDefault(2 * p.Item1 + 1)))
+            .Where(p => p.Starters > 0).Select(p => (p.Name, p.Shirts, p.Hit / p.Starters)).ToList();
+        // the competitions with the most line-ups, the best first
+        Leagues = s.Comps.OrderByDescending(g => g.N).Take(6).Select(g => new League(g.Key, site.CompLabel(g.Key), (double)g.Correct / g.N, g.N)).OrderByDescending(l => l.Average).ToList();
         var years = s.First![..4] != s.Last![..4];
         string DateOf(string day) => $"{int.Parse(day[8..])} {Months[int.Parse(day[5..7]) - 1]}{(years ? $" {day[..4]}" : "")}";
         var top = s.Counts.Max();
@@ -142,7 +168,8 @@ public sealed class LineupsModel(Database db, TimeProvider clock) : PageModel
         CardsShown =
         [
             ("Line-ups", Js.Num(s.N), $"From {Js.Num(s.Matches)} matches, {DateOf(s.First)} to {DateOf(s.Last)}"),
-            // (the average, the perfect elevens and the rest are in the figure over these: Say.RecordOf)
+            ("Starters named", LineupRecord.ShareText(s.Correct, 11.0 * s.N), $"{Js.Num(s.Correct)} of {Js.Num(11L * s.N)}"),
+            ("Perfect elevens", Js.Num(s.Perfect), $"{LineupRecord.ShareText(s.Perfect, s.N)} of line-ups"),
             ("Right position", LineupRecord.ShareText(s.RolesRight, s.RolesKnown), "Correct starters also put where they played"),
         ];
         Sample = s.N < 200 ? $"Very early: {Js.Num(s.N)} line-ups is too few to judge the model, so these figures will move a lot."
