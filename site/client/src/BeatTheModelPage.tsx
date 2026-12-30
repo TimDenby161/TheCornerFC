@@ -624,7 +624,7 @@ function EmailAsk({ prefs, setPrefs, n }: PrefsProps) {
 		: 'No emails. You can switch them on any time on your Account page.'}</div>;
 	if (!prefs || prefs.asked !== false) return null;
 	return <div className="stats-card" id="btm-email">
-		<div className="stats-label">An email before each round?</div>
+		<div className="stats-label">An email before each round? <span className="btm-unsub">Unsubscribe any time.</span></div>
 		<div className="stats-note">A reminder when a Premier League round is about to start, with how you did in the last one against the model. One a round, no other mail, unsubscribe in one click.</div>
 		<div className="btm-name">
 			<button type="button" className="mt-btn btm-save" onClick={() => void answer(true)}>Yes, email me</button>
@@ -651,7 +651,7 @@ function Remind({ prefs, setPrefs, moment, n }: PrefsProps & { moment: RemindMom
 		setPrefs({ asked: true, weekly: true });
 	};
 	return <div className="stats-card" id="btm-remind">
-		<div className="stats-label">{head}</div>
+		<div className="stats-label">{head} <span className="btm-unsub">Unsubscribe any time.</span></div>
 		<div className="stats-note">{note}</div>
 		<div className="btm-name">
 			<button type="button" className="mt-btn btm-save" id="btm-remind-yes" onClick={() => void yes()}>Yes, remind me</button>

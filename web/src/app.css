@@ -590,6 +590,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-cards .btm-face .btm-face-teams { min-height: 200px; }
 /* signed in, a phone's Scores on one screen: the round's line holds the player's name, and a question
    (the reminder, the line-ups offer) is one line under the strip, one at a time */
+.btm-unsub { display: none; }
 .btm-mini .link-btn { max-width: 116px; min-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; position: relative; top: -1px; font-weight: 700; color: inherit; }
 @media (max-width: 640px) {
   body.app-page #btm-round:has(> .btm-deck) { border-top: 0; padding-top: 0; margin-top: 0; }
@@ -603,6 +604,8 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
   body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-vs).stats-card { display: flex; align-items: center; gap: 8px; }
   body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-lineups-offer, #btm-vs:has(.btm-head)) > .stats-note:not(.mt-warn) { display: none; }
   body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind) > .stats-label { flex: 1 1 0; margin: 0; font-size: 12px; line-height: 1.2; text-transform: none; letter-spacing: 0; }
+  /* the note is hidden here, so how to stop the emails is said in the question */
+  body.app-page #btm-body:has(#btm-round > .btm-deck) .btm-unsub { display: inline; font-weight: 400; }
   body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-vs > .stats-label { display: none; }
   body.app-page #btm-body:has(#btm-round > .btm-deck) #btm-vs > .btm-head { flex: 1 1 0; font-size: 13px; }
   body.app-page #btm-body:has(#btm-round > .btm-deck) :is(#btm-email, #btm-remind, #btm-vs) > .btm-name { flex: none; flex-wrap: nowrap; margin: 0; }
