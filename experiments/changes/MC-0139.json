@@ -1,0 +1,30 @@
+{
+ "id": "MC-0139",
+ "registration": {
+  "recorded": "2026-12-30",
+  "retrospective": false,
+  "date": "2026-12-30",
+  "title": "Breakout players are rated on what their early form says",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "An outfield player well above his past this season has his Ability moved, up or down, by what his form so far says about the year ahead: nothing up to 2.5 points above his past, all of it from 7.5, from 270 league minutes. His projections and position ranks move with it. Nobody is raised past the best rank his line already had. Other players' ranks, match predictions and predicted XIs are unchanged.",
+  "why": "The owner wants players who come out of nowhere rated right early (2026-12-29, 2026-12-30); MC-0138 passed both ways round.",
+  "how": "player_ratings.early_form and apply_early_form, with the weights of MC-0138's forward fit in models/early_form.json (its hash is in the code); experiments/breakouts_only/release.py; tests/test_early_form.py; guide/player-ranks.md.",
+  "hypothesis": "As MC-0138: breakouts' ranks about 10% closer in squared error to their next 350 days' evidence, everyone else's no worse.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On the first nightly run of this version the players moved, and by how much, match release.py's replay. From December 2027, players 5 or more points above their past on the first run have next-350-day evidence closer to this rank than to the rank without the move.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/breakouts_only",
+   "model_version": null
+  }
+ },
+ "events": []
+}

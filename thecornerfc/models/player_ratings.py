@@ -71,6 +71,10 @@ and only leaves it where he has the minutes to (season_model)
                (retired_players, ingest.check_retired) get no current rank, so they leave the
                players list, and no estimated seasons after their last one
 
+    early form = (MC-0139, early_form) an outfield player well above his past this season is moved by
+               what his form so far says about the year ahead: nothing up to 2.5 points above it,
+               all of it from 7.5. His projections and position ranks move with it
+
     positions = how good he is, or would be, in each outfield position (player_position_ranks):
                a level per position, his seasons elsewhere counted by how well that position
                fits it (GROUP_FIT) and scored on its weights, less for one he rarely starts in
@@ -97,13 +101,14 @@ Team ratings per fixture and team
     actual        = average rank of this match's starting XI (finished matches)
 """
 import bisect
+import hashlib
 import io
 import json
 import logging
 import math
 import re
 from collections import Counter, defaultdict, deque
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 
 from . import availability
 from ..evidence import lineup_snapshots, player_history
@@ -891,6 +896,141 @@ def apply_caps(held, this_season, season_rows, projections, position_ranks):
     for p in set(held) & set(position_ranks):
         position_ranks[p] = {g: min(r, held[p]) for g, r in position_ranks[p].items()}
     return rows
+
+
+EARLY_FORM = True          # MC-0139 (the owner's request, from MC-0138): breakouts are moved by early_form
+EARLY_FORM_FILE = __import__("pathlib").Path(__file__).with_name("early_form.json")
+EARLY_FORM_SHA = "14f972669ff701dad78423d09a02dd21daa9a1977d2609ca9da9d34e4d7944b8"   # its bytes, so a refit is a new model version
+EARLY_FORM_MINUTES = 270   # league minutes in a season before it says anything
+EARLY_FORM_SEEN = 120      # days since his last match after which it stops
+EARLY_FORM_RAMP = (2.5, 7.5)   # points above his past where the move starts, and where it is whole
+EARLY_FORM_STATS = ("xg_fin", "goals", "assists", "shots_on", "key_passes", "dribbles_won", "passes", "pass_acc",
+                    "duels_pct", "tackles_int", "dribbled_past")
+
+
+def load_early_form():
+    """The averages, spreads and weights early_form uses (experiments/breakouts_only/release.py)."""
+    raw = EARLY_FORM_FILE.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != EARLY_FORM_SHA:
+        raise RuntimeError("early_form.json is not the file this model was released with")
+    return json.loads(raw)
+
+
+def early_form(apps, kicks, team_rank, born, now, fit=None):
+    """MC-0139: ({player: points to move his rank this season}, {player: role group}) for outfield
+    players with EARLY_FORM_MINUTES in the season they last played in (so a move lasts through the
+    summer, until his first match of the next season). apps: player_xg rows; kicks: {fixture: kickoff};
+    now: {player: his season rank as it stands}. As tested in experiments/breakouts_only, so its
+    averages, percentiles and age curve are that test's (the file's), not this run's."""
+    fit = fit or load_early_form()
+    norms, wide, ref = fit["norms"], fit["all_norms"], fit["percentiles"]
+    slope, start = fit["age_slope"]
+    peak = min(max(-start / slope if slope < 0 else 27, 22), 31)
+
+    def curve(age):                      # points below his peak at an age, flat outside 17 to 36
+        a = min(max(age, 17), 36)
+        return slope * (a * a - peak * peak) / 2 + start * (a - peak)
+
+    def blank():
+        return {"sums": dict.fromkeys(SUMS, 0.0), "roles": Counter(), "broad": Counter(), "club": [0.0, 0.0]}
+
+    def add(e, r):
+        _add_season(e, r)
+        lt = team_rank.get((r[0], r[1]))
+        if lt is not None:
+            e["club"][0] += lt * r[3]
+            e["club"][1] += r[3]
+
+    def evidence(e):                     # (rank these matches alone give him, club level, role group)
+        g = season_group(e)
+        if g == "GK" or g not in norms or not e["club"][1]:
+            return None
+        m, club = e["sums"]["minutes"], e["club"][0] / e["club"][1]
+        score = (_stat_score(e["sums"], g, norms) * m + MINUTES_PRIOR * SHRINK_MINUTES) / (m + SHRINK_MINUTES)
+        return final_rank(stretched_pct(score, ref[g]), club, g), club, g
+
+    leagues, by = set(config.MATCH_PLAYER_LEAGUES), defaultdict(list)
+    for r in apps:
+        if r[10] == "FT" and r[9] in leagues and r[3] and r[0] in kicks:
+            by[r[2]].append(r)
+    if not by:
+        return {}, {}
+    cut = max(kicks[r[0]] for rows in by.values() for r in rows)
+    born, moves, groups = dict(born), {}, {}
+    for player, rows in by.items():
+        if player not in now or player not in born:
+            continue
+        rows.sort(key=lambda r: kicks[r[0]])
+        season = rows[-1][8]
+        if kicks[rows[-1][0]] < cut - timedelta(days=EARLY_FORM_SEEN):
+            continue
+        age = (cut - datetime.combine(born[player], time(), timezone.utc)).days / 365.25
+        if not BIRTH_AGES[0] <= age <= BIRTH_AGES[1]:
+            continue
+        seasons = defaultdict(blank)
+        for r in rows:
+            add(seasons[r[8]], r)
+        this = seasons[season]
+        mins = this["sums"]["minutes"]
+        if mins < EARLY_FORM_MINUTES:
+            continue
+        ev = {y: v for y, e in seasons.items() for v in [evidence(e)] if v}
+        if season not in ev:
+            continue
+        rank, club, g = ev[season]
+        groups[player] = g
+        total, weight = PRIOR_LEVEL["OUT"] * PRIOR_MINUTES, PRIOR_MINUTES
+        for y, v in ev.items():          # his level from the seasons before
+            if y != season:
+                w = seasons[y]["sums"]["minutes"] * LEVEL_DECAY ** (season - y)
+                total += w * (v[0] - curve(age - (season - y)))
+                weight += w
+        gap = rank - total / weight - curve(age)
+        gate = min(max((gap - EARLY_FORM_RAMP[0]) / (EARLY_FORM_RAMP[1] - EARLY_FORM_RAMP[0]), 0), 1)
+        if not gate:
+            continue
+        last = blank()
+        for r in rows[-8:]:
+            add(last, r)
+        late = evidence(last)
+        up, young = gap / 10, max(22 - age, 0) / 3
+        stepped = float(season - 1 in ev and club >= ev[season - 1][1] + 40)
+        m = metrics(this["sums"])
+        r0 = (now[player] - 70) / 10
+        x = {"live": r0, "live_squared": r0 * r0, "age": (age - 25) / 5, "old": max(age - 29, 0) / 5,
+             "club": (club - 900) / 100, "above": up, "below": 0.0, "above_young": up * young,
+             "above_new_level": up * stepped, "young": young, "new_level": stepped,
+             "last_eight": min(max(late[0] - rank, -20), 20) / 10 if late else 0.0,
+             "starts": this["sums"].get("starts", 0) / sum(r[8] == season for r in rows),
+             "minutes": math.log(mins / 900),
+             "past_minutes": math.log1p(sum(seasons[y]["sums"]["minutes"] for y in ev if y != season) / 900),
+             "group_" + g: 1.0}
+        for k in EARLY_FORM_STATS:
+            mean, sd = wide[g][k]
+            x["stat_" + k] = min(max((m[k] - mean) / sd, -4), 4) if m[k] is not None else 0.0
+        moves[player] = gate * (fit["start"] + sum(fit["weights"][k] * v for k, v in x.items()))
+    return moves, groups
+
+
+def apply_early_form(moves, groups, this_season, season_rows, projections, position_ranks):
+    """His rank this season, projections and position ranks moved by early_form, none of them raised
+    past the best rank its line (SPREAD_GROUPS) had before: TOP_CAP and OWN_BEST_CAP still hold."""
+    top = defaultdict(float)
+    for p, y, r, _, _ in season_rows:
+        if y == this_season and p in groups:
+            line = SPREAD_GROUPS[groups[p]]
+            top[line] = max(top[line], r)
+
+    def moved(r, by, line):
+        return round(max(min(r + by, max(r, top.get(line, 100.0))), 0.0), 1)
+    rows = [(p, y, moved(r, moves[p], SPREAD_GROUPS[groups[p]]) if y == this_season and p in moves else r, m, t)
+            for p, y, r, m, t in season_rows]
+    for p in set(moves) & set(projections):
+        projections[p] = {y: moved(r, moves[p], SPREAD_GROUPS[groups[p]]) for y, r in projections[p].items()}
+    for p in set(moves) & set(position_ranks):
+        position_ranks[p] = {g: moved(r, moves[p], SPREAD_GROUPS[g]) for g, r in position_ranks[p].items()}
+    return rows
+
 
 def keeper_rank(pct, club, share=None):
     """Keepers: a keeper's rating percentile is mostly noise (season ratings repeat ~0.3, and
@@ -2300,6 +2440,13 @@ def compute_player_ratings(conn):
                                 keeper_share_markdown=False, unmatched=unmatched,
                                 spread_marks=current_spread_marks(conn) if SPREAD_SCALED else None)
     this_season = max(y for _, y, _, _, _ in season_rows)
+    if EARLY_FORM:                         # MC-0139: breakouts moved by what their form so far says
+        moves, groups = early_form(
+            appearances, {f[0]: f[1] for f in fixtures if not f[4]}, team_rank,
+            conn.execute("select player_id, birth_date from players where birth_date is not null").fetchall(),
+            {p: r for p, y, r, _, _ in season_rows if y == this_season})
+        season_rows = apply_early_form(moves, groups, this_season, season_rows, projections, position_ranks)
+        log.info("Player ratings: %d players moved by early form, %d of them up", len(moves), sum(v > 0 for v in moves.values()))
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):
         if player not in retired:

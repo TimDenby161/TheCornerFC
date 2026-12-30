@@ -47,6 +47,12 @@
    "source": "experiments/breakouts_only/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-30",
+   "type": "decision",
+   "reason": "Passed its registered rule both ways round; the owner's request (2026-12-30).",
+   "status": "Accepted"
   }
  ]
 }
