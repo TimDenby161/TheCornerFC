@@ -351,8 +351,8 @@ function InviteBanner() {
 	if (!code || !p?.ok) return null;
 	return <div className="stats-card" id="btm-invite">
 		<div className="stats-label">You're invited</div>
-		<div className="btm-head">Join “{p.name}” on Beat the Model</div>
-		<div className="stats-note">{players(p.members ?? 0)} so far. Type your scores below, then create a free account to join the league and save them.</div>
+		<div className="btm-head">Join “{p.name}”<span className="btm-invite-long"> on Beat the Model</span></div>
+		<div className="stats-note">{players(p.members ?? 0)} so far. <span className="btm-invite-long">Type your scores below, then create a free account to join the league and save them.</span><span className="btm-invite-short">Set a score, then sign up free to join.</span></div>
 	</div>;
 }
 

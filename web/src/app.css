@@ -572,6 +572,16 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-cards .btm-face .btm-face-teams { min-height: 200px; }
 /* signed in, a phone's Scores on one screen: the round's line holds the player's name, and a question
    (the reminder, the line-ups offer) is one line under the strip, one at a time */
+/* signed out, an invite on a phone is two lines, so the round and its sign-up button fit one screen */
+.btm-invite-short { display: none; }
+@media (max-width: 640px) {
+  body.app-page #btm-invite { margin: 0; padding: 5px 0; }
+  body.app-page #btm-invite > .stats-label, .btm-invite-long { display: none; }
+  .btm-invite-short { display: inline; }
+  body.app-page #btm-invite > .btm-head { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body.app-page #btm-invite > .stats-note { margin: 0; }
+}
+@media (max-width: 640px) and (max-height: 700px) { body.app-page #btm-invite { padding: 2px 0; } }
 .btm-unsub { display: none; }
 .btm-mini .link-btn { max-width: 116px; min-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; position: relative; top: -1px; font-weight: 700; color: inherit; }
 @media (max-width: 640px) {
