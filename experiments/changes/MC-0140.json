@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-30",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Outfield players with 1 to 269 minutes of a new season, August and September 2024 and 2025: next 350 days' rank evidence, squared error with each date's average out, last season's early form move kept (whole) against the live code",
+   "metric": "mse",
+   "delta": -1.1761989209256072,
+   "n": 14428,
+   "baseline": 47.85773990074309,
+   "after": 46.681540979817484,
+   "interval": [
+    -1.5118687364688685,
+    -0.8519245738834333
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 2.46% better on 14,428 rows, 95% interval -1.51187 to -0.851925 (clear of zero).",
+   "source": "experiments/new_season_breakouts/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
