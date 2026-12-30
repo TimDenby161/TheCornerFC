@@ -1,35 +1,49 @@
 @using TheCornerFC.Web.Pages.NationTabs
 @{
-    // The header every tab of a nation's page shares (the Svelte (app)/nation/[name] layout)
+    // The header every tab of a nation's page shares (owner's design, 2026-12-29): the shirt and name
+    // over the stadium in the country's colour, large on the Overview, small on the other tabs
     Layout = "_Layout";
     var d = (NationPageModel)ViewContext.ViewData.Model!;
     var b = Menu.PageHref("nation", d.N.Name);
     var rest = Uri.UnescapeDataString(Context.Request.Path.Value ?? "");
     var tab = rest.Length > $"/nation/{d.N.Name}".Length ? rest[($"/nation/{d.N.Name}".Length + 1)..].Split('/')[0] : "";
-    (string Key, string Label)[] tabs = [("", "Overview"), ("xi", "Predicted XI"), ("formations", "Formations"), ("players", "Players")];
-    var coach = d.N.Spell?.Coach;
+    (string Key, string Label)[] tabs = [("", "Overview"), ("xi", "Line-up"), ("formations", "Shapes"), ("players", "Players")];
+    var form = d.Latest.Take(6).ToList();
+    static char Of(TheCornerFC.Web.Site.Nation.NatMatch m) => m.Gf > m.Ga ? 'W' : m.Gf == m.Ga ? 'D' : 'L';
+    ViewData["BodyClass"] = "mz-body";
 }
-<section class="panel" data-tab="club" data-active="true">
-    <div id="club-body">
-        <div class="pl-hero">
-            @if (d.Flag is not null){<img class="country-flag-lg" src="https://flagcdn.com/w160/@(d.Flag).png" alt="" />}else{<span></span>}
-            <div class="pl-hero-main">
-                <h2>@d.N.Name</h2>
-                @if (coach is not null){<div class="pl-hero-club pl-hero-nat">@Markup.PersonChip(coach, "player-photo coach-photo")<span class="pl-meta" title="Head coach">@coach</span></div>}
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/club.css" asp-append-version="true" /><link rel="stylesheet" href="/league.css" asp-append-version="true" /><link rel="stylesheet" href="/nation.css" asp-append-version="true" /> }
+<section class="panel mz-page club-page league-page nation-page" data-tab="club" data-active="true">
+    @Shirts.Defs
+    @d.Worn
+    <div class="cb-h@(tab == "" ? "" : " sm")">
+        <svg class="cb-bg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="1" height="1" fill="#@ClubView.Fill(d.Shirt)" /></svg>
+        <div class="cb-in">
+            <div class="cb-name">@Shirts.Big(d.Shirt)
+                <div><h2 class="mz-big@(d.N.Name.Length > 16 ? " longest" : d.N.Name.Length > 10 ? " long" : "")">@d.N.Name</h2>
+                    @if (tab == "")
+                    {
+                        @if (d.N.Spell?.Coach is { Length: > 0 } coach){<p>@coach</p>}
+                        @if (form.Count > 0){<p class="mz-form" role="img" aria-label="Last @form.Count, newest first: @string.Join(", ", form.Select(m => Of(m) == 'W' ? "won" : Of(m) == 'D' ? "drew" : "lost"))">@foreach (var m in form){<i class="@Of(m)" title="@m.Gf–@m.Ga @m.Opp">@Of(m)</i>}</p>}
+                    }
+                </div>
             </div>
-            @if (d.N.Rated is { } r)
+            @if (tab == "" && (d.N.Rated is not null || d.Latest.Count > 0))
             {
-                <div class="pl-hero-rank rel-@r.Tier" title="National team strength, out of 100: world #@r.Rank of @r.Of@(r.Change is { } ch ? $" · {Score.Signed(ch)} on a year ago" : "")">
-                    <span class="val">@r.Current</span><span class="lbl"></span></div>
+                <div class="cb-f">
+                    @if (d.N.Rated is { } r){<a href="/nations"><b class="mz-big">@Markup.Ordinal(r.Rank)</b>best in the world</a>}
+                    @if (d.Latest.Count > 0){<div><b class="mz-big">@d.Won</b>won of @d.Latest.Count@d.Under</div>}
+                    @if (d.N.Rated is { } s){<div title="Strength out of 100@(s.Change is { } ch ? $", {Score.Signed(ch)} on a year ago" : "")"><b class="mz-big">@s.Current</b>strength</div>}
+                </div>
             }
         </div>
-        <nav class="page-tabs" aria-label="@d.N.Name's pages">
-            @foreach (var (key, label) in tabs)
-            {
-                <a href="@(key == "" ? b : $"{b}/{key}")" aria-current="@(tab == key ? "page" : null)">@label</a>
-            }
-        </nav>
-        <div id="nat-tab">@RenderBody()</div>
     </div>
+    <nav class="cb-t lg-tabs" aria-label="@d.N.Name's pages">
+        @foreach (var (key, label) in tabs)
+        {
+            <a href="@(key == "" ? b : $"{b}/{key}")" aria-current="@(tab == key ? "page" : null)">@label</a>
+        }
+    </nav>
+    <div id="nat-tab">@RenderBody()</div>
 </section>
 @section Scripts { @RenderSection("Scripts", required: false) }

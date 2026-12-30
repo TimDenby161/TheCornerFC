@@ -5,32 +5,21 @@
     ViewData["Title"] = $"{name} predicted XI · The Corner FC";
     ViewData["Description"] = $"The eleven {name}'s coach is most likely to start, read off his recent team sheets.";
 }
-@functions {
-    async Task Pitch()
-    {
-        <div class="club-section pp-section">@await Html.PartialAsync("_XiPitch", new TheCornerFC.Web.Site.Lineups.Pitch(Model.Spots, null))</div>
-    }
-}
-@if (Model.State == "none")
+@if (Model.Lines.Count == 0)
 {
-    <div class="empty-state">No line-ups for @name yet (they come from API-Football's international matches).</div>
-}
-else if (Model.State == "few")
-{
-    <div class="empty-state">Not enough line-ups to predict @name's XI yet.</div>
-}
-else if (Model.Outs.Count > 0)
-{
-    <div class="ov-top"><div class="ov-side">
-        <div class="next-card"><div class="next-top"><span class="next-label">Out injured</span></div>
-            @foreach (var o in Model.Outs)
-            {
-                <div class="nat-xi-row"><span class="nat-xi-who">@Markup.PersonChip(o.Name)@if (o.Link){<a class="player-link" href="/player/@o.Id">@o.Short</a>}else{<span title="@o.Name">@o.Short</span>}</span></div>
-            }
-        </div>
-    </div>@{ await Pitch(); }</div>
+    <section class="mz-sec"><p class="mz-card">@(Model.N.Team is null ? $"No line-ups for {name} yet." : $"Not enough line-ups to pick {name}’s eleven yet.")</p></section>
 }
 else
 {
-    await Pitch();
+    <section class="mz-sec"><h2>If they played now</h2>
+        <div class="mz-pitch cb-p" id="nat-xi">@foreach (var line in Model.Lines){<div class="mz-line@(line.Count > 4 ? " five" : "")">@foreach (var p in line){<a class="mz-man" href="@(Model.N.Known.ContainsKey(p.Pid) ? $"/player/{p.Pid}" : null)">@Model.Wears(p.Pid)<b>@p.Name</b>@Model.Ability(p.Pid)</a>}</div>}</div>
+        <p class="mz-note">Picked from who @(Model.Coach ?? "the coach") started in the last few matches. Each man is in his club’s shirt, and the number is his Ability.</p></section>
+}
+@if (Model.Outs.Count > 0)
+{
+    <section class="mz-sec"><h2>Who’s missing</h2><div class="mz-card lg-rows na-gone">@foreach (var o in Model.Outs){<a class="na-o" href="@(o.Link ? $"/player/{o.Id}" : null)">@Model.Wears(o.Id)<span>@o.Name</span><span class="cb-chip b">Out injured</span></a>}</div></section>
+}
+@if (Model.N.Paywall && Model.Lines.Count > 0)
+{
+    <section class="mz-sec"><div class="cb-c"><p><b>🔒 See every Ability</b>For every player in the world.</p><a class="mz-btn" href="@Model.Join">@Model.Trial</a></div></section>
 }

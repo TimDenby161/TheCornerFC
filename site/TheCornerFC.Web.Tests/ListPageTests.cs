@@ -181,9 +181,10 @@ public class ListPageTests
     {
         var (status, html) = await Get("/country/England");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains("<span class=\"pl-meta\">1 league · 1 cup · 2 clubs</span>", html);
-        Assert.Contains("2 clubs · top rated Arsenal", html);
-        Assert.Contains(" kit\" data-kit=\"ea0006,ffffff\" href=\"/club/42\"", html);     // its clubs' chips in their kit colours
+        Assert.Contains("1</b>league<", html);
+        Assert.Contains("2</b>clubs<", html);
+        Assert.Contains("2 clubs, best is Arsenal", html);
+        Assert.DoesNotContain("Too good for their league", html);     // one league: none above it
         Assert.Equal(HttpStatusCode.NotFound, (await Get("/country/Narnia")).Item1);
     }
 

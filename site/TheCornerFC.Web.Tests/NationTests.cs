@@ -96,6 +96,18 @@ public class NationTests
     }
 
     [Fact]
+    public void The_best_eleven_is_the_first_in_each_place_with_the_attack_at_the_top_and_the_right_wing_on_the_right()
+    {
+        var best = Nation.Best(Nation.OverviewPitch(List, Team));
+        Assert.Equal([11], best[0].Select(x => x.Man.P.Id));
+        Assert.Equal(("LW", "RW"), (best[1][0].Role, best[1][^1].Role));
+        Assert.Equal(["LB", "CB", "CB", "RB"], best[^2].Select(x => x.Role));
+        Assert.Equal("GK", Assert.Single(best[^1]).Role);
+        // no line-ups: only the places we rate somebody for
+        Assert.Equal([11, 60, 9], Nation.Best(Nation.OverviewPitch(List, null)).SelectMany(l => l).Select(x => x.Man.P.Id));
+    }
+
+    [Fact]
     public void Without_line_ups_the_overview_shows_the_top_three_in_a_fixed_set_of_positions()
     {
         var pitch = Nation.OverviewPitch(List, null);

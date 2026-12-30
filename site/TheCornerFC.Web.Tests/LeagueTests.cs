@@ -32,6 +32,16 @@ public class LeagueTests
     }
 
     [Fact]
+    public void A_club_is_too_good_for_its_league_when_it_beats_the_average_of_a_clearly_better_one()
+    {
+        static Club Of(int id, double now) => new(id, 0, now, now, now, 30, null, true, null, null, null, null);
+        // two leagues side by side at the bottom: their clubs are set against the league above, never each other
+        List<(List<Club>, double?)> leagues = [([Of(1, 1000)], 1000), ([Of(2, 1010), Of(3, 850)], 880), ([Of(4, 890), Of(5, 700)], 760), ([Of(6, 765)], 750), ([Of(7, 990)], null)];
+        Assert.Equal([2, 4], Leagues.TooGood(leagues, 3).Select(c => c.Team));
+        Assert.Equal([2], Leagues.TooGood(leagues, 1).Select(c => c.Team));
+    }
+
+    [Fact]
     public void Colours_the_zones_in_the_order_the_notes_first_appear_relegation_red()
     {
         Assert.Equal([("Champions League", "zone-0")], Leagues.Zones(Table.Select(r => r.Description)));

@@ -1,0 +1,19 @@
+@model (List<Leagues.RatingRow> Rows, Leagues.Sort Sort)
+@{
+    // Clubs' attack, defence and long run beside their strength now, under a list of them by strength;
+    // each column sorts (a league's Strength tab, a country's page)
+    IHtmlContent Th(string key, string title, string inner, string cls = "") => Markup.SortTh(Context.Request, key, Model.Sort, "current", title, inner, cls, "#more");
+}
+<table class="lg-t lg-more"><thead><tr>
+    @Th("club", "Club name", "Club", "club")
+    @Th("attack", "How well they score, out of 100", "Attack")
+    @Th("defence", "How well they stop goals, out of 100", "Defence")
+    @Th("long", "Their usual strength over the years, out of 100", "Long run")
+    @Th("current", "How good they are now, out of 100", "Now")
+</tr></thead><tbody>
+    @foreach (var r in Model.Rows)
+    {
+        <tr><td class="club"><a href="/club/@r.Team"><span class="@TheCornerFC.Web.Pages.League.LeaguePage.Narrow(r.Name)">@r.Name</span></a></td><td>@(r.Attack is { } a ? Score.Text(a) : "–")</td><td>@(r.Defence is { } d ? Score.Text(d) : "–")</td><td>@Score.Text(r.Long)</td><td><b>@Score.Text(r.Current)</b></td></tr>
+    }
+</tbody></table>
+<p class="mz-note">All out of 100. Now is attack and defence together. Long run is how strong they usually are.</p>

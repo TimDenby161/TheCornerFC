@@ -4,58 +4,53 @@
     var name = Model.N.Name;
     ViewData["Title"] = $"{name} · The Corner FC";
     ViewData["Description"] = $"{name}: the national team's rating, its best players by position and every ranked {name} player.";
-    var total = Model.N.List.Count;
+    var b = Menu.PageHref("nation", name);
+    var never = Model.CountedFrom is null ? "never picked by" : "not picked by";
 }
-@if (total == 0)
+@if (Model.Shape is { } shape && Model.Placed > 0)
 {
-    <div class="empty-state">No ranked players from @name.</div>
+    <section class="mz-sec"><h2>@(Model.Placed == 11 ? "Best eleven" : "Our best in each place")</h2>
+        <div class="mz-pitch cb-p" data-places>@foreach (var line in Model.Best)
+        {
+            <div class="mz-line@(line.Count > 4 ? " five" : "")">@foreach (var (role, man) in line){<button type="button" class="mz-man" data-place="@role" aria-pressed="@(role == Model.Open ? "true" : "false")">@Model.Wears(man.P.Id)<b>@ClubPage.ShortName(man.P.Name)</b>@Model.Ability(man.P.Id)</button>}</div>
+        }</div>
+        <div aria-live="polite">@foreach (var box in shape.Boxes.Where(x => x.Players.Count > 0))
+        {
+            <div class="mz-card cb-d" data-men="@box.Label" hidden="@(box.Label != Model.Open)"><h3>@ClubView.PlaceTitle(box.Label, box.N)</h3>
+                @foreach (var x in box.Players)
+                {
+                    var club = Model.ClubOf(x.P.Id);
+                    var tag = x.Unpicked ? $"{never} {Model.Coach ?? "the coach"}" : null;
+                    <a class="na-o" href="@(Model.N.Known.ContainsKey(x.P.Id) ? $"/player/{x.P.Id}" : null)">@Model.Wears(x.P.Id)<span>@ClubPage.ShortName(x.P.Name)<small>@(club is null ? "Club not known" : club)@(tag is null ? "" : $", {tag}")</small></span>@Model.Ability(x.P.Id)</a>
+                }
+            </div>
+        }</div>
+        <p class="mz-note">Our best in each place, in his club’s shirt. Tap a place to see everyone else.</p></section>
+}
+@if (Model.Stars.Count > 0)
+{
+    <section class="mz-sec"><h2>Star players</h2>
+        <div class="cb-five stars">@foreach (var p in Model.Stars){<a href="/player/@p.Id">@Model.Wears(p.Id)<b>@ClubPage.ShortName(p.Name)</b>@TheCornerFC.Web.Pages.NationTabs.IndexModel.Part(p)@Model.Ability(p.Id)@(p.Age is { } age ? $"age {age}" : "")</a>}</div></section>
+}
+@if (Model.Latest.Count > 0)
+{
+    var last = Model.Latest.Take(5).ToList();
+    <section class="mz-sec"><h2>Last @(last.Count == 5 ? "five" : last.Count.ToString()) <a href="@b/formations">Shapes →</a></h2>
+        <div class="cb-five na-last">@foreach (var m in last){<a href="@Menu.PageHref("nation", m.Opp)" title="@ClubPage.LongDate(m.Date)">@if (Names.FlagCodes.GetValueOrDefault(m.Opp) is { } flag){<img src="https://flagcdn.com/w80/@(flag).png" alt="" loading="lazy" />}else{<span class="na-no"></span>}<b class="@(m.Opp.Split(' ').Any(w => w.Length > 10) ? "lw" : null)">@m.Opp</b>@TheCornerFC.Web.Pages.NationTabs.IndexModel.Where(m.Venue)<span class="cb-chip @(m.Gf > m.Ga ? "" : m.Gf == m.Ga ? "m" : "b")">@m.Gf–@m.Ga</span></a>}</div></section>
+}
+@if (Model.Rows.Count > 0)
+{
+    <section class="mz-sec" id="everyone"><h2>Everyone we rate from @name</h2>
+        <div class="mz-card lg-rows">@{ var i = 0; }@foreach (var p in Model.Rows)
+        {
+            i++;
+            <a class="na-o" href="/player/@p.Id">@Model.Wears(p.Id)<span>@i. @ClubPage.ShortName(p.Name)<small>@(Model.ClubOf(p.Id) ?? "Club not known")@(p.Age is { } a ? $", {a}" : "")</small></span>@Model.Ability(p.Id)</a>
+        }</div>
+        <p class="mz-note">The number is his Ability, out of 100.</p>
+        @if (Model.Next is { } more){<a class="mz-btn ink cb-all" href="@more.Query#everyone">@more.Label</a>}</section>
 }
 else
 {
-    @if (Model.Shape is { } shape)
-    {
-        <div class="club-section"><div class="modal-section">@(shape.HasShape ? $"Best by current rank in their usual {shape.Formation}" : "Top 3 in each position by current rank")</div>
-            <div class="pp-section">
-                @Markup.PitchStart("dp-pitch", null)
-                    @foreach (var b in Model.Boxes)
-                    {
-                        if (b.Players.Count > 0)
-                        {
-                            <div class="dp-spot gr-@b.Row gc-@b.Col"><span class="dp-pos">@b.Label</span>
-                                @foreach (var p in b.Players)
-                                {
-                                    if (p.Link)
-                                    {
-                                        <a class="dp-row nat-row@(p.Unpicked ? " nat-unpicked" : "")" href="/player/@p.Id" title="@p.Tip"><span class="dp-name">@p.Name</span><span class="dp-rank @(p.Rank is { } rk ? $"t{ClubPage.RankTier(rk)}" : "")">@(p.Rank?.ToString() ?? "–")</span></a>
-                                    }
-                                    else
-                                    {
-                                        <span class="dp-row nat-row@(p.Unpicked ? " nat-unpicked" : "")" title="@p.Tip"><span class="dp-name">@p.Name</span><span class="dp-rank">–</span></span>
-                                    }
-                                }
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="dp-spot empty gr-@b.Row gc-@b.Col"><span class="dp-pos">@b.Label</span></div>
-                        }
-                    }
-                @Markup.PitchEnd
-                @if (shape.HasShape){<div class="page-note u-center">Plus everyone @(shape.Coach is { Length: > 0 } c ? c : "the current coach") has picked. <span class="nat-unpicked-key">Red</span>: not picked by him.</div>}
-            </div>
-        </div>
-    }
-    <div class="club-section"><div class="modal-section">All players</div>
-        <div>
-            @{ var i = 0; }
-            @foreach (var p in Model.Rows)
-            {
-                i++;
-                <div class="team-row"><span class="team-row-date">@i. @p.Position</span>
-                    <span class="team-row-opp"><a class="player-link" href="/player/@p.Id">@p.Name</a> <span class="club-sub u-inline">@if (p.Team is { } t && t != 0){<a class="team-link" href="/club/@t">@p.TeamName</a>}else{<span class="dim-text">club not known</span>}@(p.Age is { } a ? $" · {a}" : "")</span></span>
-                    <span class="team-row-res">@if (p.Rank is { } r){<span class="rel-chip rel-@ClubPage.RankTier(r)">@Js.RoundInt(r)</span>}else{<text>–</text>}</span></div>
-            }
-        </div>
-        @if (!Model.ShowAll && total > Model.Rows.Count){<a class="show-all" href="@Model.AllHref()">Show all @Js.Num(total)</a>}
-    </div>
+    <section class="mz-sec"><p class="mz-card">We don’t rate any players from @name yet.</p></section>
 }
+@section Scripts { <script src="/club.js" asp-append-version="true" nonce="@HttpContext.Nonce()"></script> }

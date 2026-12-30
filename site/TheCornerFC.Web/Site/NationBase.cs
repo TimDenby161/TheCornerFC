@@ -33,7 +33,7 @@ public sealed record NationBase(SiteDoc Site, string Name, List<Player> List, Na
     {
         if (string.IsNullOrEmpty(name) || name.Length > 60) return null;
         var siteTask = db.KeptDoc<SiteDoc>("site");
-        var rankingTask = OrNull(db.KeptDoc<NationsDoc>("nations", TimeSpan.FromMinutes(5)));
+        var rankingTask = Ranking(db);
         await Task.WhenAll(siteTask, rankingTask);
         var (site, ranking) = (siteTask.Result, rankingTask.Result);
         var (players, paywall) = await EveryPlayer(db, site, token, new() { ["p_nats"] = new[] { name } });
@@ -55,6 +55,9 @@ public sealed record NationBase(SiteDoc Site, string Name, List<Player> List, Na
             : null;
         return new(site, name, list, team, known, paywall || list.Any(p => p.Locked), team is null ? null : Nation.SpellOf(team), rated);
     }
+
+    // the national team ranking; null where it can't be read (a page does without it)
+    public static Task<NationsDoc?> Ranking(Database db) => OrNull(db.KeptDoc<NationsDoc>("nations", TimeSpan.FromMinutes(5)));
 
     static async Task<T?> OrNull<T>(Task<T> t) where T : class
     {

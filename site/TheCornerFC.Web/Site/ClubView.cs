@@ -61,21 +61,20 @@ public static class ClubView
         ["AM"] = "Attacking midfield", ["LW"] = "Left wing", ["RW"] = "Right wing", ["ST"] = "Striker",
     };
     static readonly string[] Counts = ["", "", ", two places", ", three places", ", four places", ", five places"];
+    public static string PlaceTitle(string role, int n) => PlaceNames.GetValueOrDefault(role, role) + Counts.ElementAtOrDefault(n);
     public static List<Place> Places(Depth.Result d, bool open) => d.Shown.Where(b => b.N > 0 && b.Ps.Count > 0).Select(b =>
     {
         var men = b.Ps.Select(x => (x.P, Share: Js.RoundInt(d.StartChance.GetValueOrDefault($"{b.Label}:{x.P.Id}")), Mins: (int)d.XMins.GetValueOrDefault($"{b.Label}:{x.P.Id}"))).Where(x => x.Share > 0);
         var list = open ? men.OrderByDescending(x => x.Share).Select(x => new Candidate(x.P.Id, ClubPage.ShortName(x.P.Name), x.Share, x.Mins))
             : men.Select(x => new Candidate(x.P.Id, ClubPage.ShortName(x.P.Name), null, null)).OrderBy(x => x.Name, StringComparer.Create(CultureInfo.GetCultureInfo("en-GB"), true));
-        return new Place(b.Label, PlaceNames.GetValueOrDefault(b.Label, b.Label) + Counts.ElementAtOrDefault(b.N), list.ToList());
+        return new Place(b.Label, PlaceTitle(b.Label, b.N), list.ToList());
     }).Where(p => p.Men.Count > 0).ToList();
 
-    // An eleven as lines on the pitch, attack at the top, each man where a watcher sees him
-    public static List<List<Lineups.XiRow>> AttackFirst(IEnumerable<Lineups.XiRow> xi)
-    {
-        var lines = PredictedLineups.Lines(xi.ToList());
-        lines.Reverse();
-        return lines;
-    }
+    // An eleven as lines on the pitch, attack at the top. (PredictedLineups.Lines has the keeper at
+    // the top and the team playing down the page, its right on the watcher's left: turned round, both
+    // ways change, so a right winger is on the right)
+    public static List<List<Lineups.XiRow>> AttackFirst(IEnumerable<Lineups.XiRow> xi) => TurnRound(PredictedLineups.Lines(xi.ToList()));
+    public static List<List<T>> TurnRound<T>(List<List<T>> lines) => lines.Select(l => l.AsEnumerable().Reverse().ToList()).Reverse().ToList();
 
     // ---- How often each shape was used, and how it went
     public static int Won(int w, int n) => n == 0 ? 0 : Js.RoundInt(100.0 * w / n);

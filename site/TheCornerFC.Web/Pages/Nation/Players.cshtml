@@ -1,54 +1,57 @@
 @page "/nation/{name}/players"
 @model TheCornerFC.Web.Pages.NationTabs.PlayersModel
-@inject Database Db
-@{
-    // each club's kit colours for its chip (kits.json, kept by the server)
-    var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
-}
 @{
     var name = Model.N.Name;
     ViewData["Title"] = $"{name} players · The Corner FC";
     ViewData["Description"] = $"Everyone who has played for {name} under the current head coach: appearances, minutes, goals, assists and cards.";
-    (string Key, string Label, string Tip)[] cols =
+    (string Key, string Label, string Tip, string Cls)[] cols =
     [
-        ("apps", "Apps", "Matches played, starting or from the bench."), ("minutes", "Mins", "Minutes played (where API-Football has the player's stat line)."),
-        ("goals", "G", "Goals."), ("assists", "A", "Assists."), ("cards", "Cards", "Yellow and red cards."), ("last", "Last", "Date of his latest appearance."),
+        ("apps", "Matches", "Matches played, starting or from the bench", ""), ("minutes", "Minutes", "Minutes played, where we know them", ""),
+        ("goals", "Goals", "Goals", "wide"), ("assists", "Assists", "Assists", "wide"), ("cards", "Cards", "Yellow and red cards", ""), ("last", "Last", "Date of his latest match", ""),
     ];
 }
-@if (!Model.Any)
+@functions {
+    static string Mins(TheCornerFC.Web.Site.Nation.NatPlayer p) => p.NoMins == p.Apps ? "–" : $"{Js.Num(p.Minutes)}{(p.NoMins > 0 ? "*" : "")}";
+    void Man(PlayersModel.Board b, TheCornerFC.Web.Site.Nation.NatPlayer p, int n)
+    {
+        var detail = b.Key == "m" ? (p.NoMins == p.Apps ? null : $"{Js.Num(p.Minutes)} minutes") : PlayersModel.Matches(p.Apps);
+        <a class="na-o" href="@(Model.N.Known.ContainsKey(p.Id) ? $"/player/{p.Id}" : null)">@Model.Wears(p.Id)<span>@ClubPage.ShortName(p.Name)<small>@string.Join(", ", new[] { Model.ClubOf(p.Id), detail }.Where(x => x is not null))</small></span><span class="mz-big">@n</span></a>
+    }
+}
+@if (Model.Boards.Count == 0)
 {
-    <div class="empty-state">No line-ups for @name yet (they come from API-Football's international matches).</div>
+    <section class="mz-sec"><p class="mz-card">No line-ups for @name yet.</p></section>
 }
 else
 {
-    <div class="modal-section nat-spell">@Model.Heading</div>
-    <div class="table-scroll"><table class="leaderboard nat-players">
-        <thead><tr><th>#</th><th>Player</th><th title="His most common starting role in these matches (else his club position).">Pos</th>
-            @foreach (var (key, label, tip) in cols)
+    <section class="mz-sec na-switch"><fieldset class="lg-v"><legend class="sr-only">What to count</legend>@foreach (var b in Model.Boards){<label>@b.Label<input type="radio" name="count" id="na-@b.Key" checked="@(b == Model.Boards[0])" /></label>}</fieldset></section>
+    @foreach (var b in Model.Boards)
+    {
+        var (top, n) = b.Men[0];
+        <section class="mz-sec na-count na-@b.Key"><h2 class="sr-only">@b.Label</h2>
+            <a class="mz-card na-top" href="@(Model.N.Known.ContainsKey(top.Id) ? $"/player/{top.Id}" : null)">@Model.Wears(top.Id)<b class="mz-big">@n</b><span><b>@ClubPage.ShortName(top.Name)</b>@(b.Key == "m" ? $"match{(n == 1 ? "" : "es")}{Model.Under}" : $"{b.Word}{(n == 1 ? "" : "s")} in {PlayersModel.Matches(top.Apps)}{Model.Under}")</span></a>
+            @if (b.Men.Count > 1)
+            {
+                <div class="mz-card lg-rows">@foreach (var (p, k) in b.Men.Skip(1).Take(PlayersModel.Few)) { Man(b, p, k); }
+                    @if (b.Men.Count > PlayersModel.Few + 1){<details class="na-rest"><summary class="mz-btn ink">Show all @b.Men.Count</summary>@foreach (var (p, k) in b.Men.Skip(PlayersModel.Few + 1)) { Man(b, p, k); }</details>}</div>
+            }
+        </section>
+    }
+    <section class="mz-sec"><div class="mz-folds"><details class="mz-card" id="more" open="@Model.Sorted"><summary>Minutes, cards and last match</summary>
+        <table class="lg-t lg-more"><thead><tr><th class="club">Player</th>
+            @foreach (var (key, label, tip, cls) in cols)
             {
                 var on = Model.Sort == key;
-                <th class="num sortable@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" title="@tip Click to sort."><a href="@(key == "minutes" ? Menu.PageHref("nation", Model.N.Name) + "/players" : $"?sort={key}")">@label</a></th>
+                <th class="@cls sortable@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" title="@tip. Click to sort."><a href="?sort=@key#more">@label@if (on){<span class="sort-dir">▼</span>}</a></th>
             }
-        </tr></thead>
-        <tbody>
-            @{ var i = 0; }
-            @foreach (var r in Model.Rows)
+        </tr></thead><tbody>
+            @foreach (var p in Model.Rows)
             {
-                var p = r.P;
-                i++;
-                <tr>
-                    <td>@i</td>
-                    <td><div class="club-cell">@Markup.PersonChip(p.Name)@if (r.Link){<a class="player-link" href="/player/@p.Id">@r.Short</a>}else{<span title="@p.Name">@r.Short</span>}
-                        @if (r.Team is { } t && t != 0 && r.TeamName is not null){<a class="pl-badge-link nat-badge" href="/club/@t" title="@r.TeamName" aria-label="@r.TeamName">@Markup.Crest(t, r.TeamName, kit: kits.Kit(t))</a>}</div></td>
-                    <td>@p.Role</td>
-                    <td class="num">@p.Apps</td>
-                    <td class="num" title="@(p.NoMins > 0 ? $"Minutes not known for {p.NoMins} of his matches" : null)">@(p.NoMins == p.Apps ? "–" : $"{p.Minutes}{(p.NoMins > 0 ? "*" : "")}")</td>
-                    <td class="num">@(p.Goals > 0 ? p.Goals.ToString() : "")</td><td class="num">@(p.Assists > 0 ? p.Assists.ToString() : "")</td>
-                    <td class="num">@if (p.Y > 0){<span class="card-y" title="Yellow cards">@p.Y</span>}@if (p.R > 0){<span class="card-r" title="Red cards">@p.R</span>}</td>
-                    <td class="num">@r.LastText</td>
-                </tr>
+                var short_ = ClubPage.ShortName(p.Name);
+                <tr><td class="club"><a href="@(Model.N.Known.ContainsKey(p.Id) ? $"/player/{p.Id}" : null)"><span class="@TheCornerFC.Web.Pages.League.LeaguePage.Narrow(short_)">@short_</span></a></td>
+                    <td>@p.Apps</td><td title="@(p.NoMins > 0 ? $"Minutes not known for {p.NoMins} of his matches" : null)">@Mins(p)</td><td class="wide">@p.Goals</td><td class="wide">@p.Assists</td>
+                    <td>@if (p.Y > 0){<span class="card-y" title="Yellow cards">@p.Y</span>}@if (p.R > 0){<span class="card-r" title="Red cards">@p.R</span>}@if (p.Cards == 0){<text>–</text>}</td><td class="na-day">@Model.Day(p.Last)</td></tr>
             }
-        </tbody>
-    </table></div>
-    <div class="page-note">@Model.Rows.Count players in @Model.Matches matches, from API-Football's line-ups and player stats. Click a heading to sort.@(Model.AnyNoMins ? " * Includes starts with no stat line, whose minutes aren't known." : "")</div>
+        </tbody></table>
+        <p class="mz-note">@Model.Rows.Count players in @PlayersModel.Matches(Model.Latest.Count)@(Model.Under).@(Model.CountedFrom is { } from ? $" Counted from {from}, the first match we have line-ups for." : "")@(Model.AnyNoMins ? " * Some of his minutes aren’t known." : "")</p></details></div></section>
 }

@@ -73,12 +73,6 @@ public static class Nation
 
     public static readonly string[] RoleOrder = ["GK", "RB", "RWB", "CB", "LB", "LWB", "DM", "RM", "CM", "LM", "AM", "RW", "ST", "LW"];
     public static int Order(string? r) { var i = Array.IndexOf(RoleOrder, r ?? ""); return i == -1 ? 99 : i + 1; }
-    // Each role's cell on the overview pitch (row, column; column 1 is the right: attacking down the page)
-    static readonly Dictionary<string, (int Row, int Col)> RoleCell = new()
-    {
-        ["GK"] = (1, 2), ["RB"] = (2, 1), ["CB"] = (2, 2), ["LB"] = (2, 3), ["RWB"] = (3, 1), ["DM"] = (3, 2), ["LWB"] = (3, 3),
-        ["RM"] = (4, 1), ["CM"] = (4, 2), ["LM"] = (4, 3), ["RW"] = (5, 1), ["AM"] = (5, 2), ["LW"] = (5, 3), ["ST"] = (6, 2),
-    };
     // A player's main position -> the roles he fits, nearest first (the first the shape has is his)
     static readonly Dictionary<string, string[]> PosFit = new()
     {
@@ -177,17 +171,18 @@ public static class Nation
     // export's order (by current rank; a hidden rank keeps its place).
     public sealed record Shown(int Id, string Name, double? Rank, double? Ord, string? Position, int? Team, bool Listed);
     public sealed record BoxPlayer(Shown P, bool Unpicked);
-    public sealed record Box(string Label, int Row, int Col, List<BoxPlayer> Players);
+    // N: how many of his eleven play there
+    public sealed record Box(string Label, int N, List<BoxPlayer> Players);
     public sealed record Overview(string? Formation, string? Coach, bool HasShape, List<Box> Boxes);
 
-    static readonly (string Role, int Max, int Row, int Col)[] FixedLayout =
-        [("GK", 3, 1, 2), ("RB", 3, 2, 1), ("CB", 3, 2, 2), ("LB", 3, 2, 3), ("DM", 3, 3, 2), ("CM", 3, 4, 2), ("RW", 3, 5, 1), ("AM", 3, 5, 2), ("LW", 3, 5, 3), ("ST", 3, 6, 2)];
+    static readonly (string Role, int N, int Max)[] FixedLayout =
+        [("GK", 1, 3), ("RB", 1, 3), ("CB", 2, 3), ("LB", 1, 3), ("DM", 1, 3), ("CM", 1, 3), ("RW", 1, 3), ("AM", 1, 3), ("LW", 1, 3), ("ST", 1, 3)];
 
     public static Overview OverviewPitch(List<Player> list, Team? team)
     {
         var shape = team?.Matches.Count > 0 ? ShapeOf(team) : null;
         var layout = shape is not null
-            ? shape.Need.OrderBy(x => Array.IndexOf(RoleOrder, x.Role)).Select(x => (x.Role, Max: 3 * x.N, RoleCell[x.Role].Row, RoleCell[x.Role].Col)).ToArray()
+            ? shape.Need.OrderBy(x => Array.IndexOf(RoleOrder, x.Role)).Select(x => (x.Role, x.N, Max: 3 * x.N)).ToArray()
             : FixedLayout;
         var roles = layout.Select(l => l.Role).ToHashSet();
         string? SlotOf(string? pos) => string.IsNullOrEmpty(pos) ? null : (PosFit.GetValueOrDefault(pos) ?? [pos]).FirstOrDefault(roles.Contains);
@@ -232,8 +227,17 @@ public static class Nation
             var ps = top.Select(p => new BoxPlayer(Listed(p), shape is not null && !picked.ContainsKey(p.Id)))
                 .Concat(extra.Select(p => new BoxPlayer(p, false))).ToList();
             var sorted = ps.Select((x, i) => (x, i)).OrderBy(t => t.x.P, Comparer<Shown>.Create(ByOrd)).ThenBy(t => t.i).Select(t => t.x).ToList();
-            return new Box(l.Role, l.Row, l.Col, sorted);
+            return new Box(l.Role, l.N, sorted);
         }).ToList());
+    }
+
+    // The best eleven as lines on the pitch, attack at the top: the first of each place, as many as
+    // the shape has there. Fewer than eleven where we rate nobody for a place
+    public static List<List<(string Role, BoxPlayer Man)>> Best(Overview o)
+    {
+        var men = o.Boxes.SelectMany(b => b.Players.Take(b.N).Select(p => (b.Label, Man: p))).ToDictionary(x => x.Man.P.Id);
+        return ClubView.AttackFirst(men.Values.Select(x => new Lineups.XiRow(x.Man.P.Id, x.Man.P.Name, x.Label, x.Man.P.Rank)))
+            .Select(line => line.Select(r => men[r.Pid]).ToList()).ToList();
     }
 
     // ---- Players: everyone who has played under the current coach

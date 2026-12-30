@@ -311,7 +311,7 @@ await open('/league/39/table');
 await run(`document.querySelector('.lg-h p a')?.click()`);
 for (let i = 0; i < 20 && !/^\/country\//.test(await run('location.pathname')); i++) await sleep(300);
 await sleep(600);
-check('its country\'s page: leagues, cups and clubs', (await run('location.pathname')) === '/country/England' && (await run(`document.querySelectorAll('.lg-card').length`)) >= 6 && (await run(`document.querySelectorAll('#country-clubs tbody tr').length`)) === 50);
+check('its country\'s page: leagues, strongest clubs, cups and national team', (await run('location.pathname')) === '/country/England' && (await run(`document.querySelectorAll('#country-leagues .na-l').length`)) >= 4 && (await run(`document.querySelectorAll('#strongest .lg-b').length`)) === 10 && (await run(`document.querySelectorAll('#country-cups .na-c').length`)) >= 3 && (await run(`document.querySelector('.na-team')?.getAttribute('href')`)) === '/nation/England');
 
 // Nations: the ranking, a nation's page and its tabs
 await open('/nations');
@@ -326,21 +326,27 @@ check('Leagues: one continent', (await run('location.search')) === '?c=Europe' &
 await open('/managers');
 const managerRows = `document.querySelectorAll('#managers-body tbody tr').length`;
 check('the manager ranking', await until(`${managerRows} > 10`), `${await run(managerRows)} managers`);
-await run(`(() => { const s = document.querySelector('#managers-body select[name="c"]'); s.value = '39'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-const onePl = `location.search === '?c=39' && (() => { const lg = document.querySelector('#managers-body select[name="c"]').selectedOptions[0].textContent.replace(/ \\(\\d+\\)$/, ''), rows = [...document.querySelectorAll('#managers-body tbody tr')]; return rows.length > 3 && rows.every((r) => r.cells[2].textContent.includes(lg)); })()`;
+await run(`document.querySelector('#manager-filters button[value="39"]')?.click()`);
+const onePl = `location.search === '?c=39' && (() => { const rows = [...document.querySelectorAll('#managers-body tbody tr')]; return rows.length > 3 && rows.every((r) => r.innerHTML.includes('Premier League')); })()`;
 check('one league\'s managers, chosen from the menu', await until(onePl), await run('location.search'));
 await run(`[...document.querySelectorAll('#managers-body th a')].find((a) => a.textContent === 'Career +/-')?.click()`);
 check('... sorted by career +/-, still that league', await until(`location.search === '?c=39&sort=gain' && document.querySelector('#managers-body th.active')?.textContent.trim() === 'Career +/-'`), await run('location.search'));
 await open('/nation/England');
-check('a nation\'s best players on a pitch, and every ranked player under it', (await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)) > 20 && (await run(`document.querySelectorAll('#nat-tab .team-row').length`)) === 100, `${await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)} on the pitch`);
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Predicted XI')?.click()`); await sleep(1800);
-check('its predicted XI', (await run('location.pathname')) === '/nation/England/xi' && (await run(`document.querySelectorAll('#nat-tab .xi-spot').length`)) === 11);
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Formations')?.click()`); await sleep(1800);
-await run(`document.querySelector('#nat-tab details.nat-match summary')?.click()`); await sleep(300);
-check('formations, and a match opens to its starting XI', (await run(`document.querySelectorAll('#nat-tab .fm-card').length`)) >= 1 && (await run(`document.querySelectorAll('#nat-tab details[open] .nat-xi > span').length`)) === 11);
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Players')?.click()`); await sleep(1800);
-await run(`[...document.querySelectorAll('#nat-tab th.sortable a')].find((a) => a.textContent === 'G')?.click()`); await sleep(1500);
-check('its players under the coach, sorted by goals', (await run('location.search')) === '?sort=goals' && Number(await run(`document.querySelector('#nat-tab tbody tr td:nth-child(6)')?.textContent`)) >= 3, `top scorer ${await run(`document.querySelector('#nat-tab tbody tr td:nth-child(6)')?.textContent`)}`);
+const tab = (name) => run(`[...document.querySelectorAll('.lg-tabs a')].find((a) => a.textContent === '${name}')?.click()`);
+await run(`document.querySelector('#nat-tab button[data-place="GK"]')?.click()`);
+check('a nation\'s best eleven, a tap on a place showing who else plays there, and the ten best under it', (await run(`document.querySelectorAll('#nat-tab button.mz-man').length`)) === 11 && (await run(`[...document.querySelectorAll('#nat-tab .cb-d')].filter((d) => !d.hidden).map((d) => d.dataset.men).join()`)) === 'GK' && (await run(`document.querySelectorAll('#everyone .na-o').length`)) === 10);
+await tab('Line-up');
+check('its line-up', await until(`location.pathname === '/nation/England/xi' && document.querySelectorAll('#nat-xi .mz-man').length === 11`));
+await tab('Shapes');
+check('shapes under the coach', await until(`location.pathname === '/nation/England/formations' && document.querySelectorAll('#nat-tab .cb-s').length >= 1`));
+await run(`document.querySelector('#nat-matches summary')?.click()`);
+check('... and a match opens to the eleven that started', await until(`document.querySelectorAll('#nat-matches details[open] .mz-man').length === 11`));
+await tab('Players');
+check('who has scored under the coach', await until(`location.pathname === '/nation/England/players' && Number(document.querySelector('.na-g .na-top .mz-big')?.textContent) >= 3`), `top scorer ${await run(`document.querySelector('.na-g .na-top .mz-big')?.textContent`)}`);
+await run(`document.querySelector('#na-m')?.click()`);
+check('... or played', await until(`getComputedStyle(document.querySelector('.na-m')).display === 'block' && getComputedStyle(document.querySelector('.na-g')).display === 'none'`));
+await run(`[...document.querySelectorAll('#more th.sortable a')].find((a) => a.textContent.trim() === 'Goals')?.click()`);
+check('... and the table sorts, staying open', await until(`location.search === '?sort=goals' && document.querySelector('#more')?.open === true`), await run('location.search'));
 
 // Stats and the Line-up record
 await open('/stats');

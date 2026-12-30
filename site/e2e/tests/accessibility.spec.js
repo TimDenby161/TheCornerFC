@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './visitor.js';
 
 // (`free`: the round's free match, the one match page open to everyone)
-for (const path of ['free', '/club/42', '/club/42/matches', '/club/42/xi', '/club/42/formations', '/club/42/history', '/club/42/planner', '/club-planner', '/league/39/table', '/league/39/projected', '/league/39/matches', '/league/39/clubs', '/player/1100', '/player/1100/stats', '/player/1100/matches', '/player/1100/career', '/', '/clubs', '/players', '/matches', '/stats', '/record', '/lineups?src=history', '/methodology', '/beat-the-model', '/fantasy-points', '/transfer-planner', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
+for (const path of ['free', '/club/42', '/club/42/matches', '/club/42/xi', '/club/42/formations', '/club/42/history', '/club/42/planner', '/club-planner', '/league/39/table', '/league/39/projected', '/league/39/matches', '/league/39/clubs', '/country/England', '/nation/England', '/nation/England/xi', '/nation/England/formations', '/nation/England/players', '/player/1100', '/player/1100/stats', '/player/1100/matches', '/player/1100/career', '/', '/clubs', '/players', '/matches', '/stats', '/record', '/lineups?src=history', '/methodology', '/beat-the-model', '/fantasy-points', '/transfer-planner', '/predicted-lineups', '/account?view=signin', '/account?view=signup', '/account?view=subscribe']) {
 	test(`${path} has no serious accessibility fault`, async ({ page }) => {
 		if (path === 'free') {
 			await page.goto('/predicted-lineups');

@@ -3,47 +3,55 @@
 @{
     ViewData["Title"] = $"{Model.Name} · The Corner FC";
     ViewData["Description"] = $"{Model.Name}: its leagues ranked by the strength of their clubs, its cups, and its clubs on one scale.";
-    var q = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Request.QueryString.Value).ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
-    q["all"] = "1";
-    var allHref = "?" + Markup.Query(q);
+    ViewData["BodyClass"] = "mz-body";
 }
-@functions {
-    void CardLink(CountryModel.Card c)
-    {
-        <a class="lg-card" href="/league/@c.Lid">@Markup.Crest(c.Lid, c.Name, league: true)
-            <span class="lg-main"><span class="lg-name">@c.Name</span>@if (c.Sub != ""){<span class="lg-sub">@c.Sub</span>}</span>
-            @if (c.Avg is { } a){<span class="rel-chip rel-@a.Tier" title="Average Baseline Strength of its clubs">@a.Value</span>}</a>
-    }
-}
-<section class="panel" data-tab="club" data-active="true">
-    <div id="club-body">
-        <div class="pl-hero">
-            @if (Model.Flag is not null){<img class="country-flag-lg" src="https://flagcdn.com/w160/@(Model.Flag).png" alt="" />}else{<span></span>}
-            <div class="pl-hero-main">
-                <h2>@Model.Name</h2>
-                <div class="pl-hero-club"><span class="pl-meta">@Model.Counts</span></div>
-            </div>
-            @if (Model.Avg is { } avg)
-            {
-                <div class="pl-hero-rank rel-@avg.Tier" title="Average Baseline Strength (long-term level, out of 100) of the 15 best clubs in its leagues">
-                    <span class="val">@avg.Value</span><span class="lbl">Top 15 clubs</span></div>
-            }
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/club.css" asp-append-version="true" /><link rel="stylesheet" href="/league.css" asp-append-version="true" /><link rel="stylesheet" href="/nation.css" asp-append-version="true" /> }
+<section class="panel mz-page club-page league-page nation-page" data-tab="club" data-active="true">
+    <div class="cb-h">
+        <svg class="cb-bg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="1" height="1" fill="#@ClubView.Fill(Model.Shirt)" /></svg>
+        <div class="cb-in">
+            <div class="cb-name">@if (Model.Flag is not null){<img class="na-flag" src="https://flagcdn.com/w160/@(Model.Flag).png" alt="" />}else{<span></span>}
+                <div><h2 class="mz-big@(Model.Name.Length > 16 ? " longest" : Model.Name.Length > 10 ? " long" : "")">@Model.Name</h2></div></div>
+            <div class="cb-f">@foreach (var (n, word) in Model.Facts){<div><b class="mz-big">@n</b>@word</div>}</div>
         </div>
-        @if (Model.LeagueCards.Count > 0)
-        {
-            <div class="modal-section u-mt0">Leagues</div><div class="lg-list">@foreach (var c in Model.LeagueCards) { CardLink(c); }</div>
-            @if (Model.LeagueCards.Count > 1){<div class="page-note">Strongest first, by the average Baseline Strength of their clubs.</div>}
-        }
-        @if (Model.CupCards.Count > 0)
-        {
-            <div class="club-section@(Model.LeagueCards.Count == 0 ? " u-mt0" : "")"><div class="modal-section">@(Model.LeagueCards.Count > 0 ? "Cups" : "Competitions")</div>
-                <div class="lg-list">@foreach (var c in Model.CupCards) { CardLink(c); }</div></div>
-        }
-        @if (Model.Total > 0)
-        {
-            <div class="club-section"><div class="modal-section">Clubs</div>
-                <div id="country-clubs">@await Html.PartialAsync("_ClubRatingTable", (Model.Rows, Model.Sort, "current", false, Model.Kits))</div>
-                @if (!Model.ShowAll && Model.Total > Model.Rows.Count){<a class="show-all" href="@allHref">Show all @Js.Num(Model.Total)</a>}</div>
-        }
     </div>
+    @if (Model.Leagues.Count > 0)
+    {
+        <section class="mz-sec"><h2>The leagues</h2>
+            <div class="mz-card lg-rows" id="country-leagues">@foreach (var l in Model.Leagues)
+            {
+                <a class="na-l" href="/league/@l.Id">@if (l.Shirt is { } shirt){@Shirts.Flat(shirt)}else{<span></span>}<span>@l.Name@if (l.Best is not null){<small>@l.Clubs club@(l.Clubs == 1 ? "" : "s"), best is @l.Best</small><span class="cb-ln"><i class="now sw-@l.Width"></i></span>}</span>@if (l.Strength is not null){<b class="mz-big">@l.Strength</b>}</a>
+            }</div>
+            <p class="mz-note">The number is the average strength of the league’s clubs, out of 100.</p></section>
+    }
+    @if (Model.TooGood.Count > 0)
+    {
+        <section class="mz-sec"><h2>Too good for their league</h2>
+            <div class="mz-card lg-rows">@foreach (var c in Model.TooGood)
+            {
+                <a class="na-l" href="/club/@c.Team">@Shirts.Flat(c.Shirt)<span>@c.Name<small>@c.League, @Markup.Ordinal(c.Rank) best in @Model.Name</small></span><b class="mz-big">@Score.Text(c.Now)</b></a>
+            }</div>
+            <p class="mz-note">Stronger today than the average club in the league above.</p></section>
+    }
+    @if (Model.Clubs.Count > 0)
+    {
+        <section class="mz-sec" id="strongest"><h2>Strongest clubs</h2>
+            <div class="mz-card lg-rows">@foreach (var c in Model.Clubs)
+            {
+                <a class="lg-b" href="/club/@c.Team"><i>@c.Rank</i>@Shirts.Flat(c.Shirt)<span class="@TheCornerFC.Web.Pages.League.LeaguePage.Narrow(c.Name)">@c.Name<span class="cb-ln"><i class="now sw-@c.Width"></i></span></span><b class="mz-big">@Score.Text(c.Now)</b><span class="mv @(c.Move > 0 ? "up" : c.Move < 0 ? "dn" : "")">@(c.Move is { } mv ? Score.Signed(mv) : "")</span></a>
+            }</div>
+            <p class="mz-note">Strength today, and how much it moved over the last six matches.</p>
+            @if (Model.Total > Model.Clubs.Count){<a class="mz-btn ink cb-all" href="?all=1#strongest">Show all @Js.Num(Model.Total)</a>}</section>
+        <section class="mz-sec"><div class="mz-folds"><details class="mz-card" id="more" open="@Model.Sorted"><summary>Attack, defence and the long run</summary>
+            @await Html.PartialAsync("_LongRun", (Model.Rows, Model.Sort))
+            @if (Model.Total > Model.Rows.Count){<p class="mz-note">The top @Model.Rows.Count by the column you pick.</p>}</details></div></section>
+    }
+    @if (Model.Cups.Count > 0)
+    {
+        <section class="mz-sec"><h2>The cups</h2><div class="mz-card lg-rows" id="country-cups">@foreach (var (id, cup) in Model.Cups){<a class="na-c" href="/league/@id"><span>@cup</span><i aria-hidden="true">→</i></a>}</div></section>
+    }
+    @if (Model.Team is { } team)
+    {
+        <section class="mz-sec"><h2>The national team</h2><a class="mz-card na-l na-team" href="@Menu.PageHref("nation", team.Name)">@Shirts.Flat(Model.Shirt)<span>@team.Name<small>@Markup.Ordinal(team.Rank) best in the world</small></span><i aria-hidden="true">→</i></a></section>
+    }
 </section>

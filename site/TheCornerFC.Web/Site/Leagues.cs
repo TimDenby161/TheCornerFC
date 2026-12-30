@@ -76,6 +76,13 @@ public static class Leagues
         ["current"] = new(-1, r => r.Current), ["form"] = new(-1, r => r.Form), ["long"] = new(-1, r => r.Long),
     };
 
+    // Clubs stronger now than the average club of a better league in their country (one at least
+    // Better above their own, so two leagues side by side aren't set against each other), strongest first
+    const double Better = 3 * Score.Club;
+    public static List<Club> TooGood(IReadOnlyList<(List<Club> Clubs, double? Avg)> leagues, int most) =>
+        leagues.Where(l => l.Avg is not null).SelectMany(l => leagues.Where(x => x.Avg >= l.Avg + Better).Min(x => x.Avg) is { } above
+            ? l.Clubs.Where(c => c.Current > above) : []).OrderByDescending(c => c.Current).Take(most).ToList();
+
     // The clubs in a competition that have a rating: this season's league members plus anyone in
     // its table (or, with no table yet, its fixtures), strongest first by Baseline Strength
     public static List<Club> LeagueRanked(List<Club> all, int lid, List<TableRow> table, List<Fixture> fixtures)

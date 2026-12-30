@@ -25,8 +25,8 @@
     void Lines(MatchView.Team? team, Shirt shirt, bool top)
     {
         if (team is null) { <p class="mz-none">Not predicted yet</p> return; }
-        // (each side's right is the watcher's left when it plays down the page)
-        var lines = top ? team.Lines.Select(l => l.AsEnumerable().Reverse().ToList()).ToList() : team.Lines.AsEnumerable().Reverse().ToList();
+        // (the lines are as a side playing down the page has them, its right on the watcher's left)
+        var lines = top ? team.Lines : ClubView.TurnRound(team.Lines);
         foreach (var line in lines)
         {
             <div class="mz-line@(line.Count > 4 ? " five" : "")">@foreach (var p in line)

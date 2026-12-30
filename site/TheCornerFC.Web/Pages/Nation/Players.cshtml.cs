@@ -4,37 +4,39 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.NationTabs;
 
-// Everyone who has played under the current coach, with appearances, minutes, goals, assists and cards
-public sealed class PlayersModel(Database db, TimeProvider clock) : NationPageModel(db)
+// Everyone who has played under the current coach: who scores, who makes them, who plays, and a
+// table of the rest (minutes, cards, last match) that sorts
+public sealed class PlayersModel(Database db, IConfiguration settings, SiteEnvironment env, TimeProvider clock) : NationPageModel(db, settings, env)
 {
-    public sealed record Row(Nation.NatPlayer P, string Short, bool Link, int? Team, string? TeamName, string LastText);
+    public const int Few = 11;
+    // Key: its button's; Word: what is counted
+    public sealed record Board(string Key, string Label, string Word, List<(Nation.NatPlayer P, int N)> Men);
 
-    public bool Any { get; private set; }
+    public List<Board> Boards { get; private set; } = [];
     public string Sort { get; private set; } = "minutes";
-    public int Matches { get; private set; }
+    public bool Sorted { get; private set; }
     public bool AnyNoMins { get; private set; }
-    public string Heading { get; private set; } = "";
-    public List<Row> Rows { get; private set; } = [];
+    public List<Nation.NatPlayer> Rows { get; private set; } = [];
+
+    string year = "";
+    public string Day(string d) => d[..4] == year ? ClubPage.ShortDate(d) : ClubPage.LongDate(d);
 
     protected override Task<IActionResult?> Load()
     {
         if (N.Team is not { } team || N.Spell is not { } spell) return Task.FromResult<IActionResult?>(null);
-        Any = true;
+        year = clock.GetUtcNow().Year.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var asked = Request.Query["sort"].ToString();
-        Sort = Nation.PlayerSorts.Contains(asked) ? asked : "minutes";
-        var thisYear = clock.GetUtcNow().Year.ToString();
-        var list = spell.Rows;
-        Matches = list.Count;
-        var players = Nation.Players(team, spell, id => N.Known.GetValueOrDefault(id)?.Position, Sort);
-        AnyNoMins = players.Any(p => p.NoMins > 0);
-        Heading = $"{Nation.SpellLabel(spell)}{(spell.Since is { } s ? $" (since {ClubPage.LongDate(s)})" : "")} · {list.Count} match{(list.Count == 1 ? "" : "es")}{(spell.Full ? "" : $" from {ClubPage.LongDate(list[0].Date)}")}";
-        Rows = players.Select(p =>
+        Sorted = Nation.PlayerSorts.Contains(asked);
+        Sort = Sorted ? asked : "minutes";
+        List<Nation.NatPlayer> By(string sort) => Nation.Players(team, spell, id => N.Known.GetValueOrDefault(id)?.Position, sort);
+        Rows = By(Sort);
+        AnyNoMins = Rows.Any(p => p.NoMins > 0);
+        Boards = new Board[]
         {
-            var site = N.Known.GetValueOrDefault(p.Id);
-            var team = site?.Team is { } t and not 0 ? t : (int?)null;
-            return new Row(p, ClubPage.ShortName(p.Name), site is not null, site?.Team, team is { } tm ? N.Site.TeamName(tm) : null,
-                p.Last[..4] == thisYear ? ClubPage.ShortDate(p.Last) : ClubPage.LongDate(p.Last));
-        }).ToList();
+            new("g", "Goals", "goal", By("goals").Select(p => (p, p.Goals)).ToList()),
+            new("a", "Assists", "assist", By("assists").Select(p => (p, p.Assists)).ToList()),
+            new("m", "Matches", "match", By("apps").Select(p => (p, p.Apps)).ToList()),
+        }.Select(b => b with { Men = b.Men.Where(x => x.N > 0).ToList() }).Where(b => b.Men.Count > 0).ToList();
         return Task.FromResult<IActionResult?>(null);
     }
 }

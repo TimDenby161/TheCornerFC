@@ -4,42 +4,42 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.NationTabs;
 
-// The best in each position, where they play, and every ranked player of the nationality
-public sealed class IndexModel(Database db) : NationPageModel(db)
+// The best eleven with everyone else for each place, the stars, the last five, and every player we rate
+public sealed class IndexModel(Database db, IConfiguration settings, SiteEnvironment env) : NationPageModel(db, settings, env)
 {
-    const int Limit = 100;
-    public sealed record Spot(int Id, string Name, int? Rank, bool Unpicked, bool Link, string Tip);
-    public sealed record Box(string Label, int Row, int Col, List<Spot> Players);
-    public sealed record Row(int Id, string Name, string Position, int? Team, string? TeamName, int? Age, double? Rank);
+    const int Few = 10, More = 100;
+    static readonly Dictionary<string, string> Parts = new()
+    {
+        ["GK"] = "Keeper", ["CB"] = "Defence", ["LB"] = "Defence", ["RB"] = "Defence", ["LWB"] = "Defence", ["RWB"] = "Defence", ["DM"] = "Midfield", ["CM"] = "Midfield",
+        ["LM"] = "Midfield", ["RM"] = "Midfield", ["AM"] = "Midfield", ["LW"] = "Wing", ["RW"] = "Wing", ["ST"] = "Striker",
+    };
 
     public Nation.Overview? Shape { get; private set; }
-    public List<Box> Boxes { get; private set; } = [];
-    public List<Row> Rows { get; private set; } = [];
-    public bool ShowAll { get; private set; }
+    public List<List<(string Role, Nation.BoxPlayer Man)>> Best { get; private set; } = [];
+    public int Placed => Best.Sum(l => l.Count);
+    // the place open to start: the striker's, or else the first there is
+    public string? Open { get; private set; }
+    public List<Player> Stars { get; private set; } = [];
+    public List<Player> Rows { get; private set; } = [];
+    // what the button under the list asks for, and what it says
+    public (string Query, string Label)? Next { get; private set; }
+
+    public static string Part(Player p) => Parts.GetValueOrDefault(p.Position ?? "", "");
 
     protected override Task<IActionResult?> Load()
     {
-        var (site, list) = (N.Site, N.List);
-        ShowAll = Request.Query["all"].ToString() == "1";
+        var list = N.List;
         if (list.Count > 0)
         {
-            var pitch = Shape = Nation.OverviewPitch(list, N.Team);
-            Boxes = pitch.Boxes.Select(b => new Box(b.Label, b.Row, b.Col, b.Players.Select(x =>
-            {
-                var p = x.P;
-                return new Spot(p.Id, ClubPage.ShortName(p.Name), p.Rank is { } r ? Js.RoundInt(r) : null, x.Unpicked, N.Known.ContainsKey(p.Id),
-                    $"{p.Name}{(p.Team is { } t and not 0 ? $" · {site.TeamName(t)}" : "")}{(x.Unpicked ? $" · not picked by {(pitch.Coach is { Length: > 0 } c ? c : "the current coach")}" : "")}");
-            }).ToList())).ToList();
+            Shape = Nation.OverviewPitch(list, N.Team);
+            Best = Nation.Best(Shape);
+            Open = Shape.Boxes.FirstOrDefault(b => b.Label == "ST" && b.Players.Count > 0)?.Label ?? Shape.Boxes.FirstOrDefault(b => b.Players.Count > 0)?.Label;
         }
-        Rows = (ShowAll ? list : list.Take(Limit)).Select(p => new Row(p.Id, p.Name, p.Position ?? "", p.Team,
-            p.Team is { } t and not 0 ? site.TeamName(t) : null, p.Age, p.Rank)).ToList();
+        // (a visitor's stars are the ones whose Ability everyone may see)
+        Stars = list.Where(p => p.Rank is not null).Take(5).ToList();
+        var show = Request.Query["all"] == "1" ? list.Count : Request.Query["more"] == "1" ? More : Few;
+        Rows = list.Take(show).ToList();
+        if (list.Count > Rows.Count) Next = show == Few && list.Count > More ? ("?more=1", "Show more") : ("?all=1", $"Show all {Js.Num(list.Count)}");
         return Task.FromResult<IActionResult?>(null);
-    }
-
-    public string AllHref()
-    {
-        var q = Request.Query.ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
-        q["all"] = "1";
-        return "?" + Markup.Query(q);
     }
 }
