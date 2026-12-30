@@ -64,7 +64,7 @@ public static partial class ClubPage
 
     // ---- Formations: one entry per formation in a list of matches that have one (oldest first):
     // most used first, with its share, record and goals, and when it was last used
-    public sealed record FormationUse(string Formation, int Matches, double Share, string Record, int Gf, int Ga, string Last);
+    public sealed record FormationUse(string Formation, int Matches, double Share, string Record, int Gf, int Ga, string Last, int W, int D, int L);
     public static List<FormationUse> Formations(List<ClubMatch> known)
     {
         var by = new List<(string F, List<ClubMatch> Ms)>();
@@ -74,7 +74,8 @@ public static partial class ClubPage
             if (k < 0) by.Add((m.Formation!, [m])); else by[k].Ms.Add(m);
         }
         return by.OrderByDescending(b => b.Ms.Count).ThenByDescending(b => b.Ms[^1].Date, Js.Compare)
-            .Select(b => new FormationUse(b.F, b.Ms.Count, 100.0 * b.Ms.Count / known.Count, Wdl(b.Ms), b.Ms.Sum(m => m.Gf), b.Ms.Sum(m => m.Ga), b.Ms[^1].Date)).ToList();
+            .Select(b => new FormationUse(b.F, b.Ms.Count, 100.0 * b.Ms.Count / known.Count, Wdl(b.Ms), b.Ms.Sum(m => m.Gf), b.Ms.Sum(m => m.Ga), b.Ms[^1].Date,
+                b.Ms.Count(m => m.Gf > m.Ga), b.Ms.Count(m => m.Gf == m.Ga), b.Ms.Count(m => m.Gf < m.Ga))).ToList();
     }
 
     // A formation ("4-2-3-1") as dots on a 60 x 80 pitch: keeper at the top, attacking down

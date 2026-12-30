@@ -3,55 +3,36 @@
 @{
     ViewData["Title"] = $"{Model.C.Name} predicted XI · The Corner FC";
     ViewData["Description"] = $"The line-up the model expects {Model.C.Name} to start in their next match.";
+    var who = Model.Next is { } n ? $"Who starts {(n.Home ? "against" : "at")} {n.Name}?" : "Who starts next?";
 }
 @functions {
     void Tile(string label, double? v, string tip)
     {
-        if (v is { } x)
-        {
-            <div class="sq-tile" title="@tip"><span class="sq-lbl">@label</span><span class="rel-chip rel-@ClubPage.RankTier(x)">@Js.RoundInt(x)</span></div>
-        }
-    }
-    async Task Pitch()
-    {
-        <div class="club-section pp-section">
-            @await Html.PartialAsync("_XiPitch", new TheCornerFC.Web.Site.Lineups.Pitch(Model.Spots!, Model.Kit))
-            @if (Model.Average is { } avg){<div class="page-note u-center">Average rank @avg</div>}
-            <div class="page-note u-center">@(Model.ModelPicked
-                ? "The model's XI for the next match: the one its prediction uses and its line-up record marks."
-                : "From each player's chance of starting: the model hasn't picked its XI for the next match yet.")</div>
-        </div>
+        if (v is { } x){<div title="@tip"><b class="mz-big">@Js.RoundInt(x)</b>@label</div>}
     }
 }
-@if (Model.Paywall)
+@if (Model.Locked)
 {
-    <div class="empty-state">Predicted line-ups are for subscribers. <partial name="_SubscriberLink" /></div>
+    <section class="mz-sec"><h2>@who</h2>
+        <div class="mz-pitch cb-p roomy" role="img" aria-label="Eleven shirts with no names: the line-up is for subscribers">@foreach (var k in new[] { 1, 3, 2, 4, 1 }){<div class="mz-line">@for (var i = 0; i < k; i++){<span class="mz-man">@Shirts.Flat(Model.Shirt)<span class="mz-big">?</span></span>}</div>}</div>
+        <div class="cb-c"><p><b>We’ve picked @(Model.Brief)’s eleven</b>@(Model.Right is { } r ? $"We get {r} of 11 right on average in the Premier League." : "Every place, with each player’s chance of starting.")</p><a class="mz-btn" href="@Model.Join">@Model.Trial("See it")</a></div></section>
 }
-else if (Model.Spots is null)
+else if (Model.Lines.Count == 0)
 {
-    <div class="empty-state">No predicted XI for this club (it needs player data from its recent matches).</div>
-}
-else if (Model.Next is not null || Model.Squad is not null)
-{
-    <div class="ov-top">
-        <div class="ov-side">
-            @if (Model.Next is not null){@await Html.PartialAsync("_NextMatchCard", Model.Next with { OppKit = Model.C.Kit(Model.Next.Opp) })}
-            @if (Model.Squad is { } sq)
-            {
-                <div class="next-card squad-card">
-                    <div class="next-top"><span class="next-label">Squad</span></div>
-                    <div class="sq-tiles">
-                        @{ Tile("Attack", sq.Attack, "Expected players' ratings, weighted by expected minutes and how much each position attacks"); }
-                        @{ Tile("Defence", sq.Defence, "Expected players' ratings, weighted by expected minutes and how much each position defends"); }
-                        @{ Tile("Strength", sq.Overall, "Every expected player's rating, weighted by expected minutes (bench minutes included)"); }
-                    </div>
-                </div>
-            }
-        </div>
-        @{ await Pitch(); }
-    </div>
+    <section class="mz-sec"><p class="mz-card">No predicted line-up for this club: it needs player data from its recent matches.</p></section>
 }
 else
 {
-    await Pitch();
+    <section class="mz-sec"><h2>@who</h2>
+        <div class="mz-pitch cb-p">@foreach (var line in Model.Lines){<div class="mz-line@(line.Count > 4 ? " five" : "")">@foreach (var p in line){<a class="mz-man" href="/player/@p.Pid">@Shirts.Flat(Model.Shirt)<b>@p.Name</b>@if (p.StartPct is { } pc){<span class="mz-big">@Js.RoundInt(pc)%</span>}</a>}</div>}</div>
+        <p class="mz-note">The number is his chance of starting. @(Model.ModelPicked ? "This is the eleven our predicted score uses, and the one we mark afterwards." : "We haven’t picked our eleven for the next match yet, so this is the likeliest from those chances.")</p></section>
+    @if (Model.Squad is { } sq)
+    {
+        <section class="mz-sec"><h2>How strong is that?</h2><div class="cb-trio">@{ Tile("Attack", sq.Attack, "Everyone expected to play, by minutes and how much each place attacks"); Tile("Defence", sq.Defence, "Everyone expected to play, by minutes and how much each place defends"); Tile("Whole team", sq.Overall, "Everyone expected to play, by minutes"); }</div>
+            <p class="mz-note">The average Ability of everyone we expect to play, out of 100.</p></section>
+    }
+}
+@if (Model.Before is { } last)
+{
+    <section class="mz-sec"><h2>Last time</h2><a class="mz-card cb-last" href="/match/@last.Fixture">@Shirts.Flat(last.Shirt)<span><b>@last.Name @(last.Home ? "at home" : "away")@(last.Score is null ? "" : $", {last.Score}")</b><small>@last.Correct of @(Model.Brief)’s 11 right</small></span><span class="cb-chip m">See it</span></a></section>
 }

@@ -25,19 +25,13 @@ The main lists:
 
 The site shows the club rank as a **score out of 100** with one decimal (owner, 2026-12-29): the rating ÷ 12.5 for clubs, leagues and managers, ÷ 15 for nations (`Site/Score.cs`), so a goal a game is 8 points between clubs and about 7 between nations. Only what a visitor reads goes through it: the sums, ranks, sorts, colours and exports keep the rating, on which 100 points is one goal a game. A change is worked out from the two scores as shown, so it adds up. **Baseline** = LT ALGO, **Current** = current rank, **Gap** = Current minus Baseline, how far a club is playing above or below its long-term level.
 
-**Club pages.** Club names link to `/club/<team_id>`. Under the name, key figures come straight from the `rankings` row, the club's own row and its league's table, with nothing new modelled:
-- **Standing:** world rank (place by Baseline Strength, as the Rankings are ordered), league table position, and place by strength among the league's clubs.
-- **Strength:** Current Strength, Baseline Strength and Current vs Baseline. The last is a gap in level, not movement.
-- **Recent movement:** the change over the last 6 matches (the export's `form`, with the date it runs from, since six matches can reach back into last season), over the last 30 days, and the last match date. The movement is flagged as not recent after 45 days without a match.
-- **Attack, defence, home & away:** each with its place among all clubs. Attack and defence average to Current Strength, so the lean is half their difference; home minus away gives the club's own home edge.
-- **Evidence:** reliability and matches rated.
-
-The page has tabs:
-- **Overview:** the next match and injured and suspended players beside the whole squad on a pitch, then the next 5 fixtures and recent results. The squad pitch shows each player in the positions he plays, with his chance of starting the next match and expected minutes there (from this season's line-ups in every competition, weighted to the next match's kind of competition, with injured players' starts passed to whoever replaced them and a pull towards the best XI by rating)
-- **Predicted XI:** the XI from those start chances, with the squad's attack, defence and strength (also on the match cards)
-- **Formations:** the manager, and the formations used this season and since he took over
-- **Matches:** fixtures with projections, and every result with its rank change
-- **History:** Current Strength over time (6 months to all), strength at the end of each season and season-by-season ranks
+**Club pages** (owner's design, 2026-12-29: `Pages/Club/`, `Site/ClubView.cs`, `Assets/club.css` and `club.js`, over the match page's `match.css`). Club names link to `/club/<team_id>`. The header is the club's shirt and name on its own colour over the stadium (the shirt's colour, or its trim where the shirt is too light, darkened until white words read), with its place and points, its place in the world by Current Strength and the place we expect at the end of the season. The tabs:
+- **Overview:** the next match and the next five with our chance that the club wins; the squad on a pitch, where a tap on a place shows who can play there; the five best players; who is missing; the race the club is in (title, Europe, promotion, staying up), with points now and the points we expect; the last five results; strength over the seasons. The chances of starting come from this season's line-ups in every competition, weighted to the next match's kind of competition, with injured players' starts passed to whoever replaced them and a pull towards the best XI by rating. They are for subscribers: a visitor is sent only the names, in A to Z order
+- **Planner:** the Club Planner
+- **Line-up:** the eleven our predicted score uses, with each player's chance of starting and the squad's attack, defence and strength; the shirts alone for a visitor. How many of the last eleven we had right is shown to all
+- **Shapes:** the formations since the manager took over, and this season's, with the record in each
+- **Matches:** by month with our chance that the club wins, and every result with how far it moved the club's strength. "Shots" is the score its chances deserved, given only where it is our own estimate, never the feed's xG
+- **History:** strength and share of matches won as lines, then season by season
 
 Each tab has its own address (`/club/42/xi`, `/formations`, `/matches`, `/history`). Each club's history comes from the `clubs/<team_id>` row of `site.docs`, which `export_clubs` (`thecornerfc/publish/site_clubs.py`) writes for clubs active in the last 400 days and which is read only when the page opens. Each match carries the formation from its line-up (`fixture_formations`; only the leagues with match-by-match player data have line-ups).
 

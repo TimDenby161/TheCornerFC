@@ -254,7 +254,7 @@ public class ClubOverviewTests
         var r = await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetAsync("/club/42");
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         var html = await r.Content.ReadAsStringAsync();
-        Assert.Contains("<span class=\"inj-surname\"><a class=\"player-link\" href=\"/player/1460\">", html);
+        Assert.Contains("<b class=\"inj-surname\"><a href=\"/player/1460\">", html);
         Assert.DoesNotContain("href=\"/player/26095\"", html);              // no page: his name, not a link
         Assert.Contains("Sverko", html);
     }

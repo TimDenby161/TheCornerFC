@@ -56,7 +56,7 @@ public class ClubTests
     {
         var use = ClubPage.Formations(R.Where(m => m.Formation is not null).ToList());
         Assert.Equal(["4-3-3", "4-2-3-1"], use.Select(u => u.Formation));
-        Assert.Equal(new ClubPage.FormationUse("4-3-3", 3, 75, "2W 0D 1L", 4, 2, "2026-01-10"), use[0]);
+        Assert.Equal(new ClubPage.FormationUse("4-3-3", 3, 75, "2W 0D 1L", 4, 2, "2026-01-10", 2, 0, 1), use[0]);
         Assert.Equal(11, ClubPage.FormationDots("4-2-3-1").Count);
         Assert.Equal((30, 9), ClubPage.FormationDots("4-4-2")[0]);
         Assert.Empty(ClubPage.FormationDots("nonsense"));

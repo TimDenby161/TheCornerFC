@@ -2,31 +2,39 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TheCornerFC.Web.Data;
 using TheCornerFC.Web.Site;
+using Match = TheCornerFC.Web.Data.Match;
 
 namespace TheCornerFC.Web.Pages.ClubTabs;
 
-// A club's page (web/src/routes/(app)/club/[id]; this folder is Pages/Club): the header every tab shares (rating, form, its
-// slice of the league table, best players, style), then the tab.
-public abstract class ClubPageModel(Database db) : PageModel
+// A club's page (owner's design, 2026-12-29; this folder is Pages/Club): the header every tab
+// shares, in the club's colour, then the tab.
+public abstract class ClubPageModel(Database db, IConfiguration settings, SiteEnvironment env) : PageModel
 {
     protected Database Db { get; } = db;
     public ClubBase C { get; private set; } = null!;
     protected Visitor Visitor => TheCornerFC.Web.Site.Visitor.Of(HttpContext);
 
-    public sealed record LeagueLink(int Id, string Name, string CountryKey, string Country);
-    public sealed record Rating(int Place, double? Form, string Lt, int LtTier, string Current, int CurrentTier);
+    public sealed record LeagueLink(int Id, string Name);
+    public sealed record Standing(int Rank, int? Points, bool Played);
     public sealed record FormDot(char C, string Title);
-    public sealed record TableLine(int Team, bool Me, string Name, int Rank, int? Played, int? Gd, int? Points, string? Form, string Zone);
-    public sealed record MiniTable(int League, string Title, List<TableLine> Rows);
-    public sealed record Best(int Id, string Name, string Short, string? Position, double? Rank, int? Goals, int? Assists);
+    // a match to come from the club's side. Win: our chance that it wins; Locked: that is for subscribers
+    public sealed record Coming(int Id, DateTimeOffset Kickoff, bool Live, bool Home, int Opp, string Name, Shirt Shirt, string Comp, int? Win, bool Locked);
 
+    public string Brief => FrontPage.Brief(C.Name);
+    public Shirt Shirt { get; private set; } = null!;
     public LeagueLink? League { get; private set; }
     public string? Coach { get; private set; }
-    public Rating? Ratings { get; private set; }
+    public Standing? Place { get; private set; }
+    public int? World { get; private set; }
+    // the place we expect at the season's end, and when that is
+    public int? EndPlace { get; private set; }
+    public string End { get; private set; } = "by May";
     public List<FormDot> Form { get; private set; } = [];
-    public MiniTable? Table { get; private set; }
-    public (int X, string Text)? Style { get; private set; }
-    public List<Best> BestPlayers { get; private set; } = [];
+    public ClubView.Race? Race { get; private set; }
+    public bool Pay => Payments.From(settings, env) is not null;
+    public string Join => PredictedLineups.SubscribeLink(Request.Query);
+    public string Trial(string what) => Pay ? $"{what}: {Payments.TrialDays} days free" : "What members get";
+    public Shirt ShirtOf(int team, string name) => Shirts.For(name, C.Kit(team));
 
     public async Task<IActionResult> OnGet(string id)
     {
@@ -34,68 +42,47 @@ public abstract class ClubPageModel(Database db) : PageModel
         if (c is null) return NotFound();
         C = c;
         ViewData["Name"] = c.Name;
-        var r = c.Rank;
-        var site = c.Site;
-        var comp = r is null ? null : site.Comp(r.League);
-        // the club's five best players by Ability: the export's order is by current rank, and a
-        // player whose rank is hidden (the paywall) keeps his place in it
-        List<Player> players;
-        try { players = (await c.Players(Db, Visitor.Token)).List; }
-        catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException) { players = []; }
-        BestPlayers = players.Where(p => p.Rank is not null || p.Locked)
-            .OrderBy(p => p.Ord ?? 1e9).ThenBy(p => p.Name, Js.Compare).Take(5)
-            .Select(p => new Best(p.Id, p.Name, ClubPage.ShortName(p.Name), p.Position, p.Rank, p.Season?.Goals, p.Season?.Assists)).ToList();
+        var (r, site) = (c.Rank, c.Site);
+        Shirt = ShirtOf(c.Id, c.Name);
+        Coach = c.Doc?.Coach?.Name;
         var lg = r?.InLeague == true ? await LeagueFileOrNull(r.League) : null;
         if (!Visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
 
-        if (comp is not null && r is not null)
-            League = new(r.League, site.LeagueShort(r.League) is { Length: > 0 } s ? s : site.CompLabel(r.League), comp.Country, ClubTable.CountryDisplay(comp.Country));
-        Coach = c.Doc?.Coach?.Name;
         if (r is not null)
-            Ratings = new(c.All.Count(x => x.Current > r.Current) + 1, r.Form is { } f ? Score.Step(r.Current, f) : null,
-                Score.Text(r.Lt), Clubs.Tiers(c.All, "lt")(r.Lt), Score.Text(r.Current), Clubs.Tiers(c.All, "current")(r.Current));
-        // recent form: results in all competitions, newest first
-        Form = c.Rows.TakeLast(40).Reverse().Select(m => new FormDot(ClubPage.Result(m.Gf, m.Ga),
-            $"{ClubPage.ShortDate(m.Date)} · {m.Gf}–{m.Ga} {(m.Home != 0 ? "v" : "@")} {c.Opponent(m.Opponent)} · {site.CompLabel(m.League)}")).ToList();
-
-        // The club's slice of its league table: it and the two clubs either side (five rows,
-        // shifted at the top and bottom), in the club's own group
-        if (lg is not null && r is not null)
         {
-            var tableRows = LeagueFiles.TableRows(lg);
-            var me = tableRows.FirstOrDefault(t => t.Team == c.Id);
-            if (me is not null)
-            {
-                var zones = Leagues.Zones(tableRows.Select(t => t.Description));
-                var group = tableRows.Where(t => t.Group == me.Group).ToList();
-                var i = group.IndexOf(me);
-                var start = Math.Max(0, Math.Min(i - 2, group.Count - 5));
-                var league = site.LeagueShort(r.League) is { Length: > 0 } ls ? ls : site.CompLabel(r.League);
-                Table = new(r.League, me.Group is { Length: > 0 } g && g != site.Comp(r.League)?.Name ? $"{league} · {g}" : league,
-                    group.Skip(start).Take(5).Select(t => new TableLine(t.Team, t == me, lg.Teams?.GetValueOrDefault(t.Team.ToString()) ?? site.TeamName(t.Team),
-                        t.Rank, t.Played, t.Gd, t.Points, t.Form, Leagues.ZoneOf(zones, t.Description))).ToList());
-            }
+            World = c.All.Count(x => x.Current > r.Current) + 1;
+            if (site.Comp(r.League) is not null) League = new(r.League, site.LeagueShort(r.League) is { Length: > 0 } s ? s : site.CompLabel(r.League));
         }
-
-        // Style: the lean between attack and defence. The ends of the meter are the most one-sided
-        // clubs in the world
-        if (r is { Attack: { } att, Defence: { } dfn })
+        // recent form: results in all competitions, newest first
+        Form = c.Rows.TakeLast(6).Reverse().Select(m => new FormDot(ClubPage.Result(m.Gf, m.Ga),
+            $"{ClubPage.ShortDate(m.Date)}: {m.Gf}–{m.Ga} {(m.Home != 0 ? "v" : "at")} {c.Opponent(m.Opponent)}, {site.CompLabel(m.League)}")).ToList();
+        if (lg is not null)
         {
-            var max = Math.Max(1, c.All.Where(x => x.Attack is not null && x.Defence is not null).Select(x => Math.Abs(x.Attack!.Value - x.Defence!.Value) / 2).DefaultIfEmpty(0).Max());
-            var lean = (att - dfn) / 2;
-            var k = Score.Move(lean);
-            Style = (ClubPage.Pct(50 + 50 * Math.Max(-1, Math.Min(1, lean / max))), k == 0 ? "Balanced" : $"{(k > 0 ? "Attacking" : "Defensive")} +{Js.ToFixed(Math.Abs(k), 1)}");
+            if (LeagueFiles.TableRows(lg).FirstOrDefault(t => t.Team == c.Id) is { } me) Place = new(me.Rank, me.Points, me.Played is > 0);
+            if (LeagueFiles.Headline(lg).FirstOrDefault(h => h.Team == c.Id) is { Left: > 0 } h) EndPlace = h.Place;
+            if (ClubPage.SeasonsOf(c.Rows).Calendar) End = "at the end";
+            Race = ClubView.RaceOf(lg, c.Id, t => FrontPage.Brief(lg.Teams?.GetValueOrDefault(t.ToString()) ?? site.TeamName(t)));
         }
         return await Load() ?? Page();
     }
 
+    // the league as anyone sees it: the places and points by the end are in it (site_league)
     async Task<LeagueFile?> LeagueFileOrNull(int league)
     {
-        try { return await Db.KeptDocOrNull<LeagueFile>($"leagues/{league}", TimeSpan.FromMinutes(5)); }
+        try { return await Db.AskAs<LeagueFile?>(null, "site_league", new { p_id = league }); }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { return null; }
+    }
+
+    protected Coming Of(Match m, bool paywall)
+    {
+        var home = m.Home == C.Id;
+        var opp = home ? m.Away : m.Home;
+        var name = C.Site.TeamName(opp);
+        int? win = null;
+        if (m.PHome is { } ph && m.PDraw is { } pd) { var p = Cards.ShownProbs(ph, pd); win = home ? p[0] : p[2]; }
+        return new(m.Id, DateTimeOffset.Parse(m.Kickoff, System.Globalization.CultureInfo.InvariantCulture), ClubData.Live.Contains(m.Status), home, opp, FrontPage.Brief(name), ShirtOf(opp, name), C.Site.CompLabel(m.League), win, win is null && paywall);
     }
 
     // the tab's own part; a result in place of the page where it has one
     protected abstract Task<IActionResult?> Load();
-
 }

@@ -1,64 +1,40 @@
 @page "/club/{id}/matches"
 @model TheCornerFC.Web.Pages.ClubTabs.MatchesModel
 @{
-    ViewData["Title"] = $"{Model.C.Name} {(Model.View == "results" ? "results" : "fixtures")} · The Corner FC";
+    var results = Model.View == "results";
+    ViewData["Title"] = $"{Model.C.Name} {(results ? "results" : "fixtures")} · The Corner FC";
     ViewData["Description"] = $"{Model.C.Name}'s upcoming fixtures with the model's win chance, and every result since 2020 with the rating after it.";
-    string Move(double v) => $"{(v > 0 ? "+" : "")}{Js.ToFixed(v, 1)}";
-    string Lines(double?[] l) => string.Join(" · ", new[] { "GK", "DEF", "MID", "FWD" }.Select((k, i) => $"{k} {(i < l.Length && l[i] is { } v ? Js.RoundInt(v).ToString() : "–")}"));
+    var visitor = TheCornerFC.Web.Site.Visitor.Of(HttpContext);
 }
-@if (Model.FixtureCount == 0 && Model.ResultCount == 0)
+@if (Model.NextCount == 0 && Model.ResultCount == 0)
 {
-    <div class="empty-state">No matches for this club yet.</div>
+    <section class="mz-sec"><p class="mz-card">No matches for this club yet.</p></section>
 }
 else
 {
-    <div class="stats-controls u-mt0">
-        <form class="seg" method="get">
-            <button type="submit" aria-pressed="@(Model.View == "fixtures" ? "true" : "false")">Fixtures@(Model.FixtureCount > 0 ? $" ({Model.FixtureCount})" : "")</button>
-            <button type="submit" name="view" value="results" aria-pressed="@(Model.View == "results" ? "true" : "false")">Results@(Model.ResultCount > 0 ? $" ({Model.ResultCount})" : "")</button>
-        </form>
-    </div>
-    if (Model.View == "fixtures")
+    <section class="mz-sec"><nav class="cb-pick" aria-label="Which matches"><a href="?" aria-current="@(results ? null : "true")">@(Model.NextCount > 0 ? $"Next {Model.NextCount}" : "To come")</a><a href="?view=results" aria-current="@(results ? "true" : null)">Results</a></nav></section>
+    if (!results)
     {
-        if (Model.Fixtures.Count > 0)
+        @if (Model.NextCount == 0){<section class="mz-sec"><p class="mz-card">No matches to come for this club yet.</p></section>}
+        foreach (var (month, list) in Model.Months)
         {
-            <div class="card-list">
-                @foreach (var f in Model.Fixtures)
-                {
-                    var extra = new HtmlString($"<div class=\"club-card-extra\"><span>{System.Net.WebUtility.HtmlEncode(f.Comp)}</span>{(f.Win is { } w ? $"<span><b>{w}%</b> win</span>" : "")}</div>");
-                    @await Html.PartialAsync("_MatchCard", new MatchCardModel(f.Card, "day", false, extra))
-                }
-            </div>
-            <div class="page-note">Projected score and win chance from the model.</div>
-        }
-        else
-        {
-            <div class="empty-state">No upcoming fixtures for this club.</div>
-        }
-    }
-    else if (Model.Results.Count > 0)
-    {
-        <div class="card-list" id="club-results">
-            @foreach (var r in Model.Results)
+            <section class="mz-sec"><h2>@month</h2><div class="mz-card cb-ms">@foreach (var f in list)
             {
-                <div class="match-card club-res-@r.Res">
-                    @await Html.PartialAsync("_MatchHead", new MatchHeadModel(r.Home, r.Away, "FT", r.Hg, r.Ag, null, null, r.HomeXg, r.AwayXg, null, null, new HtmlString(System.Net.WebUtility.HtmlEncode(r.Meta))))
-                    @if (r.Lines is not null){<div class="market-line" title="Average player rank (0-100) by line">Starting XI @Lines(r.Lines)</div>}
-                    <div class="club-card-extra">
-                        <span title="@(r.Attack is { } a && r.Defence is { } d ? $"Attack {Score.Text(a)} · Defence {Score.Text(d)} after the match" : null)">Strength <b>@Score.Text(r.Rank)</b></span>
-                        <span class="rank-move">@if (r.Move is { } raw){var mv = Score.Step(r.Rank, raw);<span class="@(mv > 0 ? "form-up" : mv < 0 ? "form-down" : "")">@Move(mv)</span>}</span>
-                    </div>
-                </div>
-            }
-        </div>
-        @if (!Model.ShowAll && Model.ResultCount > Model.Results.Count)
-        {
-            <a class="show-all" href="?view=results&amp;all=1">Show all @Js.Num(Model.ResultCount)</a>
+                <a class="cb-m" href="/match/@f.Id"><span>@Markup.LocalTime(f.Kickoff, "date", visitor)<small>@Markup.LocalTime(f.Kickoff, "time", visitor)</small></span>@Shirts.Flat(f.Shirt)<span>@f.Name<small>@(f.Home ? "Home" : "Away") · @f.Comp</small></span>
+                    @if (f.Win is { } w){<span class="cb-win"><b class="mz-big">@w%</b><small>to win</small></span>}else if (f.Locked){<span class="cb-lock" role="img" aria-label="For subscribers">🔒</span>}else{<span></span>}</a>
+            }</div></section>
         }
-        <div class="page-note">Strength: the club's rating out of 100 after the match; the change is how far that match moved it.</div>
+        @if (Model.Locked){<section class="mz-sec"><div class="cb-c"><p><b>🔒 See every chance</b>Our chances for all @Model.NextCount, with the score and who starts.</p><a class="mz-btn" href="@Model.Join">@Model.Trial("See them")</a></div></section>}
     }
     else
     {
-        <div class="empty-state">No results for this club yet.</div>
+        <section class="mz-sec"><h2>@(Model.ShowAll ? $"All {Js.Num(Model.ResultCount)}" : $"Last {Model.Results.Count}")</h2>
+            <div class="mz-card cb-ms" id="club-results">@foreach (var r in Model.Results)
+            {
+                <a class="cb-m res" href="/club/@r.Opp">@Shirts.Flat(r.Shirt)<span>@r.Name<small>@r.Day · @r.Where · @r.Comp</small><small>@if (r.Shots is not null){<text>Shots @r.Shots · </text>}Strength @r.Strength@if (r.Move is { } mv && mv != 0){<text> (@Score.Signed(mv))</text>}</small></span><span class="mz-big cb-chip @(r.Gf > r.Ga ? "" : r.Gf == r.Ga ? "m" : "b")">@r.Gf–@r.Ga</span></a>
+            }</div>
+            <p class="mz-note">@(Model.Brief)’s goals first. “Shots” is the score their chances deserved, from our own estimate. Strength is out of 100 after the match.</p>
+            @if (!Model.ShowAll && Model.ResultCount > Model.Results.Count){<a class="mz-btn ink cb-all" href="?view=results&amp;all=1">Show all @Js.Num(Model.ResultCount)</a>}
+        </section>
     }
 }

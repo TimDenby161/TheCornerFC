@@ -204,9 +204,9 @@ for (const [path, what] of [['/clubs', 'Clubs'], ['/leagues', 'Leagues'], ['/nat
 // a page's tabs run wider than a phone: the one that's open is brought into view
 await send('Emulation.setDeviceMetricsOverride', { width: 402, height: 874, deviceScaleFactor: 2, mobile: true });
 await open('/club/42/history');
-const tabSeen = `(() => { const n = document.querySelector('.page-tabs'), a = n?.querySelector('[aria-current="page"]'); if (!a) return false; const b = n.getBoundingClientRect(), r = a.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1; })()`;
-check('a phone: the open tab is in view on arrival', await until(tabSeen, 3000), await run(`document.querySelector('.page-tabs [aria-current="page"]')?.textContent`));
-await run(`[...document.querySelectorAll('.page-tabs a')].find((a) => a.textContent === 'Overview')?.click()`);
+const tabSeen = `(() => { const n = document.querySelector('.cb-t'), a = n?.querySelector('[aria-current="page"]'); if (!a) return false; const b = n.getBoundingClientRect(), r = a.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1; })()`;
+check('a phone: the open tab is in view on arrival', await until(tabSeen, 3000), await run(`document.querySelector('.cb-t [aria-current="page"]')?.textContent`));
+await run(`[...document.querySelectorAll('.cb-t a')].find((a) => a.textContent === 'Overview')?.click()`);
 await until(`location.pathname === '/club/42'`);
 check('... and after a move to another tab', await until(tabSeen, 3000));
 await send('Emulation.clearDeviceMetricsOverride');
@@ -408,8 +408,8 @@ await run(`document.querySelector('table.clubs tbody tr td:nth-child(4)')?.click
 for (let i = 0; i < 20 && !/^\/club\//.test(await run('location.pathname')); i++) await sleep(300); // (a club's page asks for its squad too)
 await sleep(600);
 check('a Clubs row opens the club page', /^\/club\/\d+$/.test(await run('location.pathname')), await run('location.pathname'));
-check('the squad pitch is drawn, in the club\'s colours', (await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)) > 11 && (await run(`getComputedStyle(document.querySelector('.dp-pitch')).getPropertyValue('--kit')`)).startsWith('#'), `${await run(`document.querySelectorAll('.dp-pitch .dp-row').length`)} players`);
-check('Best players box beside the table', (await run(`document.querySelectorAll('.club-top .club-mini-table').length`)) === 2);
+check('the squad pitch is drawn, and a tap on a place shows who can play there', (await run(`document.querySelectorAll('.cb-p .mz-man').length`)) === 11 && await run(`(() => { const b = [...document.querySelectorAll('.cb-p button')].find((x) => x.getAttribute('aria-pressed') === 'false'); b.click(); const open = [...document.querySelectorAll('[data-men]')].filter((x) => !x.hidden); return open.length === 1 && open[0].dataset.men === b.dataset.place; })()`));
+check('its star players and the race it is in', (await run(`document.querySelectorAll('.cb-five.stars > a').length`)) === 5 && (await run(`document.querySelectorAll('.cb-race > a.me').length`)) === 1);
 check('kick-off shown in local time after loading', await run(`!!document.querySelector('time[datetime]')`));
 
 // the menu's My time / UK time: a visitor in New York sees their own times, UK time on choosing it

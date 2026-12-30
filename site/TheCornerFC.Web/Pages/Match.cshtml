@@ -45,7 +45,7 @@
         foreach (var n in top ? new[] { 1, 4, 3, 3 } : new[] { 3, 3, 4, 1 }) { <div class="mz-line">@for (var i = 0; i < n; i++){<span class="mz-man">@Shirts.Flat(shirt)</span>}</div> }
     }
 }
-<section class="panel match-page" data-active="true" data-fixture="@m.Id" data-finished="@(m.Finished ? "1" : null)">
+<section class="panel mz-page match-page" data-active="true" data-fixture="@m.Id" data-finished="@(m.Finished ? "1" : null)">
     @Shirts.Defs
     <div class="mz-top">
         <p class="mz-when">@if (Model.CompetitionHref is not null){<a href="@Model.CompetitionHref">@Model.Competition</a>}else{@Model.Competition} · @Markup.LocalTime(kickoff, "day", visitor)@if (!played){<text>, @Markup.LocalTime(kickoff, "time", visitor)</text>}</p>

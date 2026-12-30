@@ -5,21 +5,19 @@ using TheCornerFC.Web.Site;
 namespace TheCornerFC.Web.Pages.ClubTabs;
 
 // Season by season from the club's matches since 2020
-public sealed class HistoryModel(Database db) : ClubPageModel(db)
+public sealed class HistoryModel(Database db, IConfiguration settings, SiteEnvironment env) : ClubPageModel(db, settings, env)
 {
-    public sealed record Row(ClubPage.Season S, string? LeagueName, double Bar);
+    // LeagueName: said where the club has played in more than one
+    public sealed record Row(ClubPage.Season S, string? LeagueName, double? Change);
     public List<Row> Seasons { get; private set; } = [];
 
     protected override Task<IActionResult?> Load()
     {
         var site = C.Site;
         var seasons = ClubPage.History(C.Rows, C.Doc?.Start, lg => site.Comp(lg)?.Type == "Cup");
-        if (seasons.Count > 0)
-        {
-            double lo = seasons.Min(s => s.End) - 20, hi = seasons.Max(s => s.End);
-            // its bar in the chart: the lowest season's end sits a little above the floor
-            Seasons = seasons.Select(s => new Row(s, s.League is { } l && site.LeagueShort(l) is { Length: > 0 } ln ? ln : null, Math.Max(6, 100 * (s.End - lo) / (hi - lo is var span && span != 0 ? span : 1)))).ToList();
-        }
+        var several = seasons.Select(s => s.League).Distinct().Count() > 1;
+        Seasons = seasons.Select(s => new Row(s, several ? s.League is { } l ? site.LeagueShort(l) is { Length: > 0 } n ? n : site.CompLabel(l) : "Cups only" : null,
+            s.Start is { } st ? Score.Change(st, s.End) : null)).ToList();
         return Task.FromResult<IActionResult?>(null);
     }
 }
