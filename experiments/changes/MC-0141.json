@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-30",
+   "type": "deployed",
+   "commit": "5245cd285",
+   "note": "Reached main 2026-12-30 (ef9c4ec92), with MC-0139; it acts from the start of the next season."
+  }
+ ]
 }

@@ -53,6 +53,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "Passed its registered rule; the owner's request (2026-12-30)."
+  },
+  {
+   "date": "2026-12-30",
+   "type": "released",
+   "as": "MC-0141",
+   "note": "Released at its tested setting (last season's move kept whole) as MC-0141, on main 2026-12-30."
   }
  ]
 }

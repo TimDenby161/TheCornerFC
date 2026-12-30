@@ -53,6 +53,12 @@
    "type": "decision",
    "reason": "Passed its registered rule both ways round; the owner's request (2026-12-30).",
    "status": "Accepted"
+  },
+  {
+   "date": "2026-12-30",
+   "type": "released",
+   "as": "MC-0139",
+   "note": "Released at its tested setting (the ramp from 2.5 to 7.5 points) as MC-0139, on main 2026-12-30."
   }
  ]
 }

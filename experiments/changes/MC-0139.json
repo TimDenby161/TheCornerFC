@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-30",
+   "type": "deployed",
+   "commit": "72ebb18a6",
+   "note": "Reached main 2026-12-30 (ef9c4ec92); the next nightly run registers the new player version and moves breakout players."
+  }
+ ]
 }
