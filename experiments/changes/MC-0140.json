@@ -1,0 +1,30 @@
+{
+ "id": "MC-0140",
+ "registration": {
+  "recorded": "2026-12-30",
+  "retrospective": false,
+  "date": "2026-12-30",
+  "title": "Breakouts in the first weeks of a new season",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A player's early form move (MC-0139) from last season kept until he has 270 league minutes in the new one, in full or fading out, instead of ending at his first match.",
+  "why": "Without it a breakout's rating dips for about three weeks each August; the owner asked for the test.",
+  "how": "experiments/new_season_breakouts/run.py: the live code replayed in August and September 2023 to 2025.",
+  "hypothesis": "Players in their first 270 minutes of a season are rated closer to what they do next.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Over 2024 and 2025, squared error below the live code's with the 95% player bootstrap interval below zero over all these players and over those moved, and lower in each year alone over those moved (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/new_season_breakouts",
+   "model_version": null
+  }
+ },
+ "events": []
+}
