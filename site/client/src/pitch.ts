@@ -2,10 +2,12 @@ import type { Plan, Player } from './plan.ts';
 
 export type Member = {
 	estimate?: string; locked?: boolean; order?: number; cover?: string[]; starts?: number; games?: number;
-	id: number; name: string; position?: string; age?: number; born?: [number, number] | null; flag?: string | null; ability?: number | null;
+	id: number; name: string; short?: string; position?: string; age?: number; born?: [number, number] | null; flag?: string | null; ability?: number | null;
 	minutes?: number | null; goals?: number | null; assists?: number | null;
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
 	future?: (number | null)[]; target?: boolean; retained?: 'Renew' | 'Buy'; from?: string;
+	renewed?: boolean;   // a new deal in the plan
+	lent?: boolean;      // the plan sends him out on loan this season
 };
 export type Group = { name: string; members: Member[] };
 
@@ -27,6 +29,12 @@ export function retain(plan: Plan, departure: Departure, year: number, finalEnd:
 	return { ...plan, [id]: { ...plan[id], start: year, move: departure.loan ? 'Buy' : 'Renew', expiry: finalEnd + '-06' } };
 }
 
+// A move called off (kept after all, or not lent out): a new deal in the plan stays
+export function stay(plan: Plan, id: number): Plan {
+	const { move, start, ...rest } = plan[id] ?? {};
+	return { ...plan, [id]: { ...rest, start, move: rest.expiry ? 'Renew' : 'Keep' } };
+}
+
 export function undoDeal(plan: Plan, id: number): Plan {
 	const next = { ...plan };
 	const { start, move, expiry, ...rest } = plan[id];
@@ -42,6 +50,8 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 	const departures: Departure[] = [];
 	const selling: Member[] = [];
 	const away: Member[] = [];
+	// whose contract or loan has ended by this season, with no new deal planned
+	const gone: Member[] = [];
 	const index = years.indexOf(year);
 	const existing = groups.flatMap(g => g.members);
 	const ids = new Set(existing.map(p => p.id));
@@ -51,6 +61,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		const p = { ...member };
 		const change = plan[p.id];
 		const active = (change?.start ?? current) <= year;
+		const leaving = change?.move === 'Sell' || change?.move === 'Release';
 		// A planned position replaces the listed one in every season. The listed role stays as cover.
 		if (change?.position && !p.target && change.position !== p.position && change.position !== 'Other') {
 			const listed = p.position;
@@ -72,21 +83,30 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		if (offset && !p.target) {
 			const loan = !!p.loan && !out;
 			const end = p.deal?.expiry?.slice(0, 7);
-			const planned = active && change?.move === (loan ? 'Buy' : 'Renew') ? change.expiry : undefined;
+			// (a new deal counts from the day the old one ends, whatever is planned for him after it)
+			const planned = loan ? (active && change?.move === 'Buy' ? change.expiry : undefined)
+				: active || (end && end < year + '-07') ? change?.expiry : undefined;
 			const due = loan ? offset === 1 : end && end >= (year - 1) + '-07' && end < year + '-07';
 			// A contract already extended (or a loan made permanent) is no longer expiring.
-			if (due && !planned && change?.move !== 'Sell' && change?.move !== 'Release')
+			if (due && !planned && !leaving)
 				departures.push({ player: { ...p }, loan, end: loan ? undefined : dateLabel(end), planned: dateLabel(planned) });
-			if (loan && !planned) return;
-			if (planned && (loan || (end && end < year + '-07'))) p.retained = loan ? 'Buy' : 'Renew';
+			if (loan && !planned) { gone.push(p); return; }
+			if (planned && !(leaving && active) && (loan || (end && end < year + '-07'))) p.retained = loan ? 'Buy' : 'Renew';
 			if (loan || out) { delete p.loan; delete p.term; }
 			// Signed permanently: the wage he had, until one is entered.
 			if (loan) p.deal = { wage: change.wage ?? p.deal?.wage };
 		}
-		if (!p.loan && change?.expiry && active)
+		const over = () => !!offset && !!p.deal?.expiry && p.deal.expiry.slice(0, 7) < year + '-07';
+		if (!p.loan && change?.expiry && (active || over())) {
 			p.deal = { ...p.deal, expiry: change.expiry, ends: dateLabel(change.expiry) };
-		if (offset && p.deal?.expiry && p.deal.expiry.slice(0, 7) < year + '-07') return;
-		if (!p.loan && active && change?.move === 'Sell') { selling.push(p); return; }
+			if (!(leaving && active) && !p.target) p.renewed = true;
+		}
+		if (!p.loan && active && change?.noWage) p.deal = { ...p.deal, wage: undefined };
+		else if (!p.loan && active && change?.wage != null) p.deal = { ...p.deal, wage: change.wage };
+		if (over()) { if (!(leaving && active)) gone.push(p); return; }
+		if (!p.loan && active && leaving) { selling.push(p); return; }
+		// (out on loan for the season it is planned in, then back)
+		if (!p.loan && change?.move === 'Loan out' && (change.start ?? current) === year) { away.push({ ...p, lent: true }); return; }
 		if (offset && !p.target && !p.deal?.expiry) { unknown.push(p); return; }
 		if (out && !offset) { away.push(p); return; }
 		const line = Object.keys(roles).find(key => roles[key].includes(p.position ?? '')) ?? 'Other positions';
@@ -104,8 +124,8 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 			cover: profile?.cover, future: profile?.future ?? undefined, target: true, from: added.from,
 			deal: { wage: change.wage ?? profile?.contract?.wage ?? undefined } });
 	}
-	for (const list of [...Object.values(lines), selling, away, unknown]) rankPlayers(list);
-	return { lines, away, selling, unknown, departures };
+	for (const list of [...Object.values(lines), selling, away, unknown, gone]) rankPlayers(list);
+	return { lines, away, selling, unknown, departures, gone };
 }
 
 // The public export keeps the subscriber's order even when some numbers are hidden.

@@ -56,7 +56,7 @@ for (const path of ['/', '/clubs', '/club-planner', '/club/42/planner', '/club/1
 	check(`${path} is marked not for search engines`, /noindex/.test(r.headers.get('x-robots-tag') || ''));
 	check(`${path} names production's project nowhere`, !body.includes(production) && !(r.headers.get('content-security-policy') || '').includes(production));
 	if (path === '/club-planner') check('Club Planner offers a club picker', body.includes('data-island="club-picker"'));
-	if (path === '/club/42/planner') check('the planner opens on the current squad', body.includes('class="cp-roster"') && !body.includes('data-island="club-planner"'));
+	if (path === '/club/42/planner') check('the planner opens on the current squad', body.includes('class="cp-roster"') && body.includes('data-island="squad-pitch"'));
 	if (path === '/club/1345/planner' && Date.now() < Date.parse('2027-07-01')) {
 		check('Chesterfield shows wage sources and contract months', body.includes('salarysport.com/football/league-two/chesterfield/') && /Jun 202[789]/.test(body));
 		if (body.includes('/player/365660"')) check('Dyer shows his parent club', body.includes('On loan from Chelsea'));

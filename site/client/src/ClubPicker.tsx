@@ -1,9 +1,20 @@
 import { useMemo, useState } from 'react';
-import { Crest } from './Crest.tsx';
 import { useKept } from './FantasyParts.tsx';
 import { guestPlans } from './useClubPlan.ts';
 
-export type PickClub = { id: number; name: string; league: string; leagueId: number };
+export type PickClub = { id: number; name: string; brief?: string | null; league: string; leagueId: number; kit?: string[] };
+
+// A club's flat shirt, as the server draws it (Site/Shirts.cs, whose outline and patterns these are)
+type Parts = { outline: string; patterns: Record<string, string> };
+function Shirt({ kit = ['56605a', 'ffffff'], parts }: { kit?: string[]; parts?: Parts }) {
+	const [fill, trim, pattern, patternFill] = kit;
+	return !parts ? null : <svg className="kf" viewBox="0 0 48 42" aria-hidden="true" focusable="false">
+		<path d={parts.outline} fill={'#' + fill}/>
+		{pattern && <path d={parts.patterns[pattern]} fill={'#' + patternFill}/>}
+		<path d={'M16 2.5Q24 14 32 2.5' + (pattern === 'sleeves' ? '' : 'M2.6 14.2L11.6 18.2M45.4 14.2L36.4 18.2')} fill="none" stroke={'#' + trim} strokeWidth="3"/>
+		<path d={parts.outline} fill="none" stroke="#0d1410" strokeOpacity=".42" strokeWidth="1.5" strokeLinejoin="round"/>
+	</svg>;
+}
 
 function normalise(text: string) {
 	return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
@@ -20,17 +31,18 @@ export function leaguesOf(clubs: PickClub[]) {
 }
 
 // The clubs with a saved plan first (last changed first), then the rest of one league from A to Z.
-// A search looks through every league.
+// A search looks through every league and keeps the order given, the strongest club first.
 export function sections(clubs: PickClub[], saved: number[], league: number, query: string) {
 	const q = normalise(query);
-	const found = q ? clubs.filter(c => normalise(c.name + ' ' + c.league).includes(q)) : clubs;
+	const found = q ? clubs.filter(c => normalise([c.name, c.brief, c.league].join(' ')).includes(q)) : clubs;
 	return {
 		changed: found.filter(c => saved.includes(c.id)).sort((a, b) => saved.indexOf(a.id) - saved.indexOf(b.id)),
-		rest: found.filter(c => !saved.includes(c.id) && (q || c.leagueId === league)).sort((a, b) => a.name.localeCompare(b.name))
+		rest: q ? found.filter(c => !saved.includes(c.id))
+			: found.filter(c => !saved.includes(c.id) && c.leagueId === league).sort((a, b) => a.name.localeCompare(b.name))
 	};
 }
 
-export function ClubPicker({ clubs, saved: onAccount, account, preferred }: { account?: string; preferred?: number; saved: number[]; clubs: PickClub[] }) {
+export function ClubPicker({ clubs, shirt, saved: onAccount, account, preferred }: { shirt?: Parts; account?: string; preferred?: number; saved: number[]; clubs: PickClub[] }) {
 	const [query, search] = useState('');
 	const [saved] = useState(() => account ? onAccount : guestPlans());
 	const { main, others } = useMemo(() => leaguesOf(clubs), [clubs]);
@@ -55,34 +67,35 @@ export function ClubPicker({ clubs, saved: onAccount, account, preferred }: { ac
 		}
 	}
 	const { changed, rest } = sections(clubs, saved, league, query);
-	const list = (title: string, shown: PickClub[], withLeague: boolean) => shown.length > 0 && <section aria-label={title}>
-		<h3>{title} <span>{shown.length}</span></h3>
-		<div className="cp-clubs">{shown.map(c => <a key={c.id} onClick={e => {
+	const searching = !!query.trim();
+	const other = others.find(l => l.id === league);
+	const list = (title: string, shown: PickClub[], withLeague: boolean, quiet?: boolean) => shown.length > 0 && <section aria-label={title}>
+		<h3 className={quiet ? 'sr-only' : undefined}>{title}</h3>
+		<div className="pk-gr">{shown.map(c => <a key={c.id} onClick={e => {
 			if (!account || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 			e.preventDefault();
 			void choose(c.id);
 		}} href={`/club/${c.id}/planner`}>
-			<Crest id={c.id} name={c.name} /><span>{c.name}{withLeague && <small>{c.league}</small>}</span>
+			<Shirt kit={c.kit} parts={shirt}/><span data-long={(c.brief ?? c.name).length > 14 || undefined}>{c.brief ?? c.name}{withLeague && <small>{c.league}</small>}</span>
 		</a>)}</div>
 	</section>;
 	const name = clubs.find(c => c.leagueId === league)?.league ?? '';
-	return <div className="cp cp-pick">
+	return <>
 		{error && <p role="alert">Couldn’t save your club. Try again.</p>}
-		<input type="search" placeholder="Search clubs or leagues" aria-label="Search clubs or leagues"
-			value={query} onChange={e => search(e.target.value)} />
-		{!query.trim() && <div className="cp-leagues" role="group" aria-label="League">
-			{main.map(l => <button key={l.id} aria-pressed={l.id === league} onClick={() => setLeague(l.id)}>{l.name}</button>)}
-			{others.length > 0 && <select aria-label="Other leagues" data-on={others.some(l => l.id === league) || undefined}
-				value={others.some(l => l.id === league) ? league : ''} onChange={e => setLeague(Number(e.target.value))}>
-				<option value="" disabled>Other leagues</option>
+		<input type="search" placeholder="Find any club" aria-label="Find any club" value={query} onChange={e => search(e.target.value)} />
+		{!searching && <div className="pk-lg" role="group" aria-label="League">
+			{main.map(l => <button type="button" key={l.id} aria-pressed={l.id === league} onClick={() => setLeague(l.id)}>{l.name}</button>)}
+			{others.length > 0 && <span data-on={!!other || undefined}><b aria-hidden="true">More</b><select aria-label="More leagues"
+				value={other ? league : ''} onChange={e => setLeague(Number(e.target.value))}>
+				<option value="" disabled>More leagues</option>
 				{others.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
-			</select>}
+			</select></span>}
 		</div>}
-		{list('Changed', changed, true)}
-		{list(query.trim() ? 'Clubs' : changed.some(c => c.leagueId === league) ? name + ' · not changed' : name, rest, !!query.trim())}
-		{!changed.length && !rest.length && <p>No matching clubs.</p>}
-		{account && <p className="cp-mine">My club · <strong>{clubs.find(c => c.id === preferred)?.name ?? 'Last edited club'}</strong>{' '}
-			{preferred && <button disabled={busy} onClick={() => choose(null)}>Use last edited club</button>}
-			<br/>The club you choose opens first when you’re signed in.</p>}
-	</div>;
+		<div className="pk-all">
+			{list('Your plans', changed, true)}
+			{list(searching ? 'Clubs' : name, rest, searching, !searching && !changed.length && !other)}
+			{!changed.length && !rest.length && <p>No club by that name.</p>}
+			{account && preferred && <p className="pk-mine">{clubs.find(c => c.id === preferred)?.name} opens first when you’re signed in. <button type="button" disabled={busy} onClick={() => choose(null)}>Open my last plan instead</button></p>}
+		</div>
+	</>;
 }

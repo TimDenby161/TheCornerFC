@@ -424,7 +424,7 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 }
 
 /* ---- The first screen of each page (owner, 2026-12-23: a visitor gets it within five seconds) ---- */
-/* One large true figure on the grass (Site/Say.cs): Predicted line-ups, Stats, Line-up record, Club Planner */
+/* One large true figure on the grass (Site/Say.cs): Predicted line-ups, Stats, Line-up record */
 .say { margin: 0 0 14px; padding: 16px 16px 14px; color-scheme: dark; color: var(--chalk); background: var(--pitch);
   --text-primary: var(--chalk); --text-secondary: #c9d4c9; --text-muted: #9fb3a6; --gridline: rgba(242,244,236,0.24); --border: rgba(242,244,236,0.24);
   --page-plane: var(--pitch); --surface-1: var(--pitch); --chip-bg: rgba(242,244,236,0.10); --good-text: #5fe08a; }
@@ -518,24 +518,6 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 #search-keep { display: none; }
 .scout-found { display: block; margin-bottom: 4px; font-size: 14px; color: var(--text-primary); }
 #scout-picks { margin-bottom: 10px; color: var(--text-secondary); font-size: 13px; }
-
-/* Club Planner: what it is, over the clubs */
-.cpl-say .say-line b { font-size: clamp(52px, 15.5vw, 112px); }
-.cpl-stars { list-style: none; padding: 12px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 640px; }
-.cpl-stars li { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 7px 6px; min-width: 0; padding: 8px; background: var(--chip-bg); }
-.cpl-do { white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--good-text); }
-.cpl-stars .club-logo { width: 22px; height: 22px; }
-.cpl-who { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 14px; font-weight: 700; }
-.cpl-who > span:last-child { min-width: 0; font-stretch: 76%; line-height: 1.15; overflow-wrap: anywhere; }   /* the whole name, on two lines if it must */
-@media (max-width: 360px) {
-  .cpl-stars { gap: 6px; }
-  .cpl-stars li { padding: 8px 5px; column-gap: 2px; }
-  .cpl-stars .club-logo { width: 18px; height: 18px; }
-  .cpl-stars .rel-chip { min-width: 0; padding: 1px 5px; }
-  .cpl-who { gap: 4px; font-size: 13px; }
-}
-.cpl-pick { margin: 14px 0 0; }
-@media (max-width: 480px) { .panel > .cpl-say:first-child { margin-top: -10px; } }   /* against the bar, no strip of page over it */
 
 /* Beat the Model: the two sides in their shirts, and what the model says, large */
 .btm-versus { margin: 0 0 6px; font-size: clamp(40px, 14vw, 84px); line-height: 0.9; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }

@@ -45,7 +45,7 @@ public abstract class ClubPageModel(Database db, IConfiguration settings, SiteEn
         var (r, site) = (c.Rank, c.Site);
         Shirt = ShirtOf(c.Id, c.Name);
         Coach = c.Doc?.Coach?.Name;
-        var lg = r?.InLeague == true ? await LeagueFileOrNull(r.League) : null;
+        var lg = Table && r?.InLeague == true ? await LeagueFileOrNull(r.League) : null;
         if (!Visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
 
         if (r is not null)
@@ -82,6 +82,9 @@ public abstract class ClubPageModel(Database db, IConfiguration settings, SiteEn
         if (m.PHome is { } ph && m.PDraw is { } pd) { var p = Cards.ShownProbs(ph, pd); win = home ? p[0] : p[2]; }
         return new(m.Id, DateTimeOffset.Parse(m.Kickoff, System.Globalization.CultureInfo.InvariantCulture), ClubData.Live.Contains(m.Status), home, opp, FrontPage.Brief(name), ShirtOf(opp, name), C.Site.CompLabel(m.League), win, win is null && paywall);
     }
+
+    // whether the tab shows the club's place in its league (a read of its own)
+    protected virtual bool Table => true;
 
     // the tab's own part; a result in place of the page where it has one
     protected abstract Task<IActionResult?> Load();

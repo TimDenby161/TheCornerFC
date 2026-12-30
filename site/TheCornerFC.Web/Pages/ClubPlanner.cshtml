@@ -5,26 +5,35 @@
 @inject Database Db
 @{
     ViewData["Title"] = "Club Planner · The Corner FC";
+    ViewData["AppPage"] = true;
+    ViewData["BodyClass"] = "mz-body pk-body";
     var kits = await Db.KeptDocOrNull<KitsDoc>("kits") ?? new(null);
     var site = await Db.KeptDoc<SiteDoc>("site");
-    var clubs = Clubs.From(await Db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current)
-        .Select(c => new { id = c.Team, name = site.TeamName(c.Team), league = site.CompLabel(c.League), leagueId = c.League });
+    var clubs = Clubs.From(await Db.KeptDoc<Rankings>("rankings")).OrderByDescending(c => c.Current).Select(c =>
+    {
+        var name = site.TeamName(c.Team);
+        var s = Shirts.For(name, kits.Kit(c.Team));
+        var brief = FrontPage.Brief(name);
+        return new { id = c.Team, name, brief = brief == name ? null : brief, league = site.CompLabel(c.League), leagueId = c.League,
+            kit = s.Pattern == "" ? new[] { s.Fill, s.Trim } : [s.Fill, s.Trim, s.Pattern, s.PatternFill] };
+    });
 }
-<section class="panel" data-tab="clubplanner" data-active="true">
-    <div class="say cpl-say">
-        <p class="say-line"><b>Run your club.</b> <span>Sell, sign, loan. See your eleven for the next five seasons.</span></p>
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/planner.css" asp-append-version="true" /> }
+<section class="panel mz-page pk-page" data-tab="clubplanner" data-active="true">
+    @Shirts.Defs
+    <div class="pk-h">
+        <h2 class="mz-big">Run your club</h2>
         @if (Model.Stars is { Count: > 0 } stars)
         {
-            <ul class="cpl-stars">
+            <ul>
                 @foreach (var s in stars)
                 {
-                    <li><span class="cpl-do">+ Sign</span><span class="rel-chip rel-@ClubPage.RankTier(s.Rank)">@Js.RoundInt(s.Rank)</span><span class="cpl-who">@if (s.Team is { } t && s.TeamName is not null){@Markup.Crest(t, s.TeamName, kit: kits.Kit(t))}<span>@ClubPage.ShortName(s.Name)</span></span></li>
+                    <li>@Shirts.Big(Shirts.For(s.TeamName ?? "", s.Team is { } t ? kits.Kit(t) : null))<b>@ClubPage.ShortName(s.Name)</b><span>+ Sign</span></li>
                 }
             </ul>
         }
     </div>
-    <h2 class="cpl-pick">Pick your club</h2>
-    <div data-island="club-picker"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { clubs, saved = Model.Saved, account = Model.Account, preferred = Model.Preferred }, Database.Json).Replace("<", "\\u003c"))</script>
+    <div class="pk" data-island="club-picker"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(new { clubs, shirt = Shirts.Parts, saved = Model.Saved, account = Model.Account, preferred = Model.Preferred }, Database.Json).Replace("<", "\\u003c"))</script>
         <a href="/clubs">Open a club and choose Club Planner</a>
     </div>
 </section>

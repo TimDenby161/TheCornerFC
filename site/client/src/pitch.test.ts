@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { byRole, rankPlayers, pitch, retain, undoDeal, type Group } from './pitch.ts';
+import { byRole, rankPlayers, pitch, retain, stay, undoDeal, type Group } from './pitch.ts';
 import type { Plan } from './plan.ts';
 
 const groups: Group[] = [
@@ -88,4 +88,22 @@ it('keeps new deals in the projected squad only and undoes them independently', 
 	}
 	expect(undoDeal(signed, 3)).toEqual(renewed);
 	expect(undoDeal(renewed, 1)).toEqual(original);
+});
+
+it('strikes out whoever has gone, and lends a player for the season it is planned in', () => {
+	expect(view(2026).gone).toEqual([]);
+	expect(view(2027).gone.map(p => p.id).sort()).toEqual([1, 3]);
+	expect(view(2028).gone.map(p => p.id).sort()).toEqual([1, 2, 3]);
+	const lent: Plan = { 2: { move: 'Loan out', start: 2027 } };
+	expect(view(2026, lent).away.map(p => p.id)).toEqual([5]);
+	expect(view(2027, lent).away).toMatchObject([{ id: 2, lent: true }]);
+	expect(view(2028, lent).away).toEqual([]);
+	expect(view(2027, { 1: { move: 'Release' } }).gone.map(p => p.id)).toEqual([3]);
+});
+
+it('keeps a new deal when he is then sold or lent, and gives back only the move', () => {
+	const plan: Plan = { 2: { move: 'Sell', start: 2029, expiry: '2031-06', wage: 9000 } };
+	expect(view(2028, plan).lines.Goalkeepers).toMatchObject([{ id: 2, renewed: true, deal: { expiry: '2031-06' } }]);
+	expect(view(2029, plan).selling).toMatchObject([{ id: 2, deal: { wage: 9000 } }]);
+	expect(stay(plan, 2)).toEqual({ 2: { move: 'Renew', start: 2029, expiry: '2031-06', wage: 9000 } });
 });

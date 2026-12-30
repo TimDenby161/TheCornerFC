@@ -4,13 +4,16 @@
     // on the club's own colour over the stadium, large on the Overview, small on the other tabs
     Layout = "_Layout";
     var d = (ClubPageModel)ViewContext.ViewData.Model!;
-    ViewData["BodyClass"] = "mz-body";
     var b = $"/club/{d.C.Id}";
     var tab = (Context.Request.Path.Value ?? "").Split('/').ElementAtOrDefault(3) ?? "";
+    var plan = tab == "planner";
+    ViewData["BodyClass"] = plan ? "mz-body pn-body" : "mz-body";
     (string Key, string Label)[] tabs = [("", "Overview"), ("planner", "Planner"), ("xi", "Line-up"), ("formations", "Shapes"), ("matches", "Matches"), ("history", "History")];
     var place = d.Place is { Played: true } t ? Markup.Ordinal(t.Rank) : null;
 }
-@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/club.css" asp-append-version="true" /> }
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/club.css" asp-append-version="true" />
+    @if (plan){<link rel="stylesheet" href="/planner.css" asp-append-version="true" />}
+}
 <section class="panel mz-page club-page" data-tab="club" data-active="true">
     @Shirts.Defs
     <div class="cb-h@(tab == "" ? "" : " sm")">
@@ -24,7 +27,9 @@
                         @if (d.Form.Count > 0){<p class="mz-form" role="img" aria-label="Last @d.Form.Count, newest first: @string.Join(", ", d.Form.Select(f => f.C == 'W' ? "won" : f.C == 'D' ? "drew" : "lost"))">@foreach (var f in d.Form){<i class="@f.C" title="@f.Title">@f.C</i>}</p>}
                     }
                     else { <p>@if (d.League is { } lg){<a href="@Menu.PageHref("league", lg.Id.ToString())">@lg.Name</a>}@if (d.League is not null && place is not null){<text> · @place</text>}</p> }
-                </div></div>
+                </div>
+                @if (plan){<div class="pn-do"><a href="/club-planner?change=true">Change</a><span id="pn-more"></span></div>}
+            </div>
             @if (tab == "" && (place ?? (object?)d.World ?? d.EndPlace) is not null)
             {
                 <div class="cb-f">

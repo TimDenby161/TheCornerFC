@@ -106,13 +106,13 @@
 	const backs = document.querySelectorAll('[data-back-link]');
 	const placeOf = (url) => {
 		const [path, query = ''] = url.split('?');
-		// the Club Planner's squad, contracts and plan are pages of their own
-		if (/^\/club\/\d+\/planner$/.test(path)) return path + (/(?:^|&)(edit|list)=true/.exec(query)?.[1] ?? '');
+		// the Club Planner's pitch and its contracts list are pages of their own
+		if (/^\/club\/\d+\/planner$/.test(path)) return path + (/(?:^|&)(list)=true/.exec(query)?.[1] ?? '');
 		return /^\/(?:club|player|league|country|nation)\/[^/]+/.exec(path)?.[0] ?? path;
 	};
 	const nameOf = () => {
 		const heading = placeOf(location.pathname + location.search).replace(/^.*\/planner/, '');
-		return heading === 'edit' ? 'Edit plan' : heading === 'list' ? 'Contracts' : (document.title.split(' · ')[0] || '').trim();
+		return heading === 'list' ? 'Contracts' : (document.title.split(' · ')[0] || '').trim();
 	};
 	const showBack = (arrived) => {
 		const here = location.pathname + location.search;

@@ -14,7 +14,8 @@ describe('club picker', () => {
 		expect(ids(changed)).toEqual([4, 3]);
 		expect(ids(rest)).toEqual([2, 1]);
 	});
-	it('searches every league, accents or not', () => {
+	it('searches every league, accents or not, the strongest first', () => {
+		expect(ids(sections(clubs, [], 39, 'premier').rest)).toEqual([1, 2, 3]);
 		expect(ids(sections(clubs, [], 39, 'atletico').rest)).toEqual([5]);
 		expect(ids(sections(clubs, [4], 39, 'che').changed)).toEqual([4]);
 	});

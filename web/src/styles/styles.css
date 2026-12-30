@@ -1617,10 +1617,6 @@
   .plx-side .sp-pitch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; --slot: 56px; }
   .plx-side .sp-pitch[data-fit] { --slot: 60px; }
   .plx-side .sp-line { align-items: flex-start; }
-  .sp-rows-3 { grid-template-rows: repeat(3, var(--slot)); } .sp-rows-4 { grid-template-rows: repeat(4, var(--slot)); }
-  .sp-rows-5 { grid-template-rows: repeat(5, var(--slot)); } .sp-rows-6 { grid-template-rows: repeat(6, var(--slot)); }
-  .sp-slot-1 { grid-row: 1; } .sp-slot-2 { grid-row: 2; } .sp-slot-3 { grid-row: 3; }
-  .sp-slot-4 { grid-row: 4; } .sp-slot-5 { grid-row: 5; } .sp-slot-6 { grid-row: 6; }
   @media (max-width: 599px) { .plx-sides { gap: 8px 6px; } }
   .plx-club { margin: 0 0 4px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
   .plx-club { display: flex; align-items: center; gap: 4px 8px; }
@@ -1652,7 +1648,6 @@
   .sp-alt .sp-name, .sp-alt .sp-pct { font-size: 9px; font-weight: 600; }
   .sp-alt .sp-name { min-width: 0; }
   .sp-alt:hover { color: #fff; }
-  .sp-alt.sp-other, .sp-alt.sp-other:hover { color: rgba(255,255,255,0.55); font-style: italic; }
   .sp-top { display: flex; align-items: center; gap: 3px; max-width: 100%; min-width: 0; }
   .sp-ab { flex: none; padding: 0 3px; background: rgba(0,0,0,0.55); font-size: 10px; font-weight: 800; line-height: 1.4; font-variant-numeric: tabular-nums; }
   .sp-alt .sp-ab { font-size: 9px; padding: 0 2px; line-height: 1.3; }
@@ -2335,17 +2330,6 @@
 
   /* Key figures at the top of club and player pages: small groups of tiles, a coloured left edge
      for the tier (as the rank chips) */
-  /* Style: attack/defence lean meter */
-  .sp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 12px; margin: 0 0 12px; }
-  .sp-card { border-top: 1px solid var(--border); padding: 5px 0; min-width: 0; }
-  .sp-row { display: grid; grid-template-columns: 44px minmax(40px, 1fr) auto; align-items: center; gap: 8px; height: 26px; cursor: help; }
-  .sp-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--text-muted); }
-  .sp-text { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .sp-track { position: relative; height: 6px; margin: 0 6px; background: var(--series-orange); }     /* attack to the left, defence to the right */
-  .sp-track::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--series-blue); }
-  .sp-mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text-muted); }
-  .sp-mark { position: absolute; top: 50%; width: 6px; height: 16px; margin: -8px 0 0 -3px;
-    background: var(--text-primary); outline: 2px solid var(--surface-1); }
   .key-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px 16px; margin: 0 0 14px; }
   .kf-group { min-width: 0; }
   .kf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 12px 6px; }
@@ -2478,58 +2462,7 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .age-slider input::-webkit-slider-thumb { border-radius: 50%; }
 .age-slider input::-moz-range-thumb { border-radius: 50%; }
 
-/* Club Planner */
-.cp { margin: 16px 0; font-variant-numeric: tabular-nums; }
-.cp :is(button, input, select) { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 0; padding: 9px 12px; max-width: 100%; }
-.cp :is(button, summary) { cursor: pointer; font-weight: 650; }
-.cp button:disabled { opacity: .55; cursor: default; }
-.cp button:hover:not(:disabled), .cp-clubs a:hover { background: var(--chip-bg); }
-.cp button:is([aria-pressed=true], .cp-primary):enabled { background: var(--text-primary); color: var(--surface-1); }
-.cp small { display: block; color: var(--text-muted); font-size: 13px; line-height: 1.5; font-weight: 450; }
-.cp-clubs, .cp-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 16px; margin-top: 16px; }
-.cp-clubs a { display: flex; align-items: center; gap: 10px; color: inherit; font-weight: 700; text-decoration: none; padding: 10px 6px; border-top: 1px solid var(--border); }
-.cp-clubs a > span { min-width: 0; overflow-wrap: anywhere; }
-.cp-pick h3 { display: flex; align-items: baseline; gap: 8px; margin: 18px 0 0; font-size: 17px; font-stretch: 76%; }
-.cp-pick h3 span { color: var(--text-muted); font-size: 14px; font-weight: 500; }
-.cp-pick .cp-clubs { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 0 16px; margin-top: 6px; }
-.cp-leagues { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.cp .cp-leagues :is(button, select) { min-height: 40px; padding: 0 12px; border-radius: var(--radius-control); font-weight: 650; }
-.cp .cp-leagues select[data-on] { background: var(--text-primary); color: var(--surface-1); }
-.cp-pick > input[type=search] { width: min(100%, 420px); }
-.cp-mine { margin: 18px 0 0; font-size: 14px; color: var(--text-secondary); }
-.cp-stats { display: flex; gap: 12px 5%; flex-wrap: wrap; border-top: 2px solid; padding: 12px 0; font-size: 14px; }
-.cp-stats strong { display: block; font-size: 28px; font-stretch: 76%; }
-.cp details { margin: 12px 0; font-size: 14px; }
-.cp-add { padding: 12px 0; border-block: 1px solid var(--border); }
-.cp-add :is(button, input) { display: block; width: min(100%, 480px); text-align: left; margin-top: 6px; }
-.cp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 14px 0 8px; font-size: 14px; }
-.cp-board { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cp-board section { min-height: 100px; max-height: 46vh; overflow-y: auto; border-top: 2px solid; background: var(--chip-bg); }
-.cp-board h3 { position: sticky; top: 0; display: flex; justify-content: space-between; margin: 0; padding: 10px; font-size: 16px; background: var(--chip-bg); }
-.cp-board section > small { padding: 10px; }
-.cp-board .cp-over { outline: 3px solid var(--good-text); }
-.cp-board button { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; font-size: 15px; border: none; border-top: 1px solid var(--border); padding: 10px 6px; cursor: grab; overflow-wrap: anywhere; }
-.cp-board b { flex: 0 0 44px; text-align: center; font-size: 12px; color: var(--text-secondary); }
-.cp dialog { color: var(--text-primary); background: var(--surface-1); border: 2px solid; width: min(390px, 92vw); padding: 20px; }
-.cp dialog::backdrop { background: rgb(0 0 0 / .5); }
-.cp dialog label { display: grid; gap: 4px; margin: 12px 0; font-size: 14px; }
-.cp dialog a { color: var(--blue-text); }
-@media (max-width: 960px) { .cp-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 620px) { .cp-board { grid-template-columns: 1fr; } }
-.cp-options { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); margin: 10px 0; }
-.cp-options button { text-align: left; font-size: 15px; }
-.cp-years { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; font-size: 13px; }
-.cp-years b { display: block; font-size: 16px; }
-.cp-bar a { color: var(--blue-text); }
-.cp-options { min-height: 82px; align-content: start; }
-
-/* Current squad, before opening the transfer board. */
-.cp-heading { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 20px; font-size: 14px; }
-.cp-heading h2 { margin: 0 auto 0 0; font-stretch: 76%; font-size: 26px; line-height: 1.15; }
-.cp-name { color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cp-name i { display: none; font-style: normal; }
-.cp-heading h2 span { display: block; color: var(--text-secondary); font-size: 16px; font-weight: 500; }
-.cp-switch { background: var(--text-primary); color: var(--surface-1); padding: 10px 16px; font-weight: 650; text-decoration: none; }
+/* The Club Planner's contracts list (its pitch: Assets/planner.css) */
 .cp-roster { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 .cp-roster :is(th, td) { text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--gridline); }
 .cp-roster th:first-child { text-align: left; overflow-wrap: anywhere; }
@@ -2539,22 +2472,8 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
 .cp-roster a { color: inherit; text-decoration: none; }
 .cp-roster a:hover { text-decoration: underline; }
 .cp-coverage { margin: 0 0 10px; font-size: 14px; color: var(--text-secondary); }
-.cp-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; color: var(--text-secondary); background: var(--chip-bg); border-left: 3px solid var(--good-text); }
-/* the offer strip carries the way in, so the heading's switch doesn't repeat it */
-.cp-heading:has(~ .cp-offer) .cp-switch[href^="/account"] { display: none; }
-.cp-offer .link-btn { margin-left: auto; padding: 8px 14px; font-weight: 650; background: var(--text-primary); color: var(--surface-1); text-decoration: none; }
 
-/* Club planner: phone, page shell and list (agent A) */
 @media (max-width: 640px) {
-    /* heading: crest + name on one line, links and the switch on the next */
-    .cp-heading { gap: 4px 12px; margin: 8px 0 12px; }
-    .cp-heading h2 { font-size: 21px; flex: 1 1 calc(100% - 80px); min-width: 0; overflow-wrap: anywhere; }
-    .cp-heading .team-link { display: inline-flex; align-items: center; min-height: 40px; }
-    .cp-switch { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; margin-left: auto; }
-    .cp-offer { flex-wrap: nowrap; gap: 10px; padding: 6px 6px 6px 10px; font-size: 12px; line-height: 1.3; }
-    .cp-offer span { flex: 1 1 0; min-width: 0; }
-    .cp-offer .link-btn { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; font-size: 13px; white-space: nowrap; background: var(--text-primary); color: var(--surface-1); text-decoration: none; }
-
     /* roster: each player is two lines, name (+ loan) and ability badge, then pos · age · contract · wage */
     .cp-roster, .cp-roster tbody { display: block; width: 100%; }
     .cp-roster thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -2572,155 +2491,9 @@ input[type="email"], input[type="password"], select, textarea { border-radius: v
     .cp-roster td:nth-child(6)::before { content: "  ·  "; white-space: pre; }
     .cp-roster td:nth-child(6) a::after { content: "/wk"; }
     .cp-roster + .page-note, .cp-coverage { font-size: 12px; overflow-wrap: anywhere; }
-
-    /* club chooser: full-width search that stays in reach, denser rows */
-    .cp-pick { margin-top: 8px; }
-    .cp-pick > input[type=search] { width: 100%; min-height: 44px; font-size: 16px; }
-    /* two clubs to a row, so a league's clubs fit about one screen */
-    .cp-pick .cp-clubs { grid-template-columns: 1fr 1fr; gap: 0 10px; }
-    .cp-pick .cp-clubs a { min-height: 44px; padding: 5px 2px; gap: 7px; font-size: 14px; line-height: 1.2; }
-    .cp-pick h3 { margin-top: 14px; }
-    .cp-leagues { display: grid; grid-template-columns: 1fr 1fr; }
-    .cp .cp-leagues :is(button, select) { padding: 0 8px; font-size: 14px; }
-    .cp .cp-leagues select { grid-column: 1 / -1; font-size: 16px; }
-    .cp-mine button { display: block; min-height: 40px; margin: 8px 0; }
 }
 .cp-loan { display: block; font-size: 13px; line-height: 1.35; font-weight: 500; color: var(--blue-text); }
 
-/* Club planner squad pitch */
-.panel:has(.sp) .cp-heading { margin: 0 0 6px; }
-.sp { container-type: inline-size; font-size: 13px; }
-.sp-key, .sp-key span, .sp h3, .sp-card, .sp-card small { display: flex; align-items: center; }
-.sp-key { flex-wrap: wrap; gap: 6px 15px; padding: 6px 0 10px; font-size: 12px; }
-.sp-key div { margin-left: auto; color: var(--text-secondary); }
-.sp-key span::before { content: ""; background: var(--term,#929e98); height: 9px; width: 9px; border-radius: 50%; margin-right: 5px; }
-.sp [data-term=soon] { --term: #fa635e; }
-.sp [data-term=later] { --term: #42d790; }
-.sp-key b, .sp-card small b, .sp-score b { font-size: 10px; line-height: 1.2; text-transform: uppercase; letter-spacing: .04em; padding: 1px 4px; border-radius: 3px; background: #b5e4ff; color: #063559; }
-.sp-board { display: grid; grid-template-columns: minmax(0,1fr) clamp(180px,18%,250px); gap: 12px; }
-.sp-field {
-    display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); align-items: center; gap: 1cqw;
-    min-height: clamp(455px,calc(100dvh - 174px),940px); position: relative; padding: 20px 1.6cqw;
-    background: repeating-linear-gradient(90deg,#ffffff08 0 10%,transparent 10% 20%), radial-gradient(ellipse at center,#247854,#104f3e);
-    border-radius: 12px; color: #fff;
-}
-.sp-field > svg { position: absolute; inset: 10px; width: calc(100% - 20px); height: calc(100% - 20px); fill: none; stroke: #ffffff42; stroke-width: 2; pointer-events: none; }
-.sp-first, .sp-field .sp-line, .sp-side, .sp-side section { display: flex; flex-direction: column; gap: clamp(4px,.75dvh,9px); min-width: 0; position: relative; }
-.sp-first { gap: 24px; }
-.sp h3 { margin: 0 0 3px; gap: 7px; font-size: 14px; line-height: 1.25; text-transform: uppercase; letter-spacing: .06em; font-stretch: 78%; }
-.sp h3 span { font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }
-.sp-line h3 { justify-content: center; text-shadow: 0 1px 3px #053528; }
-.sp-card {
-    width: 100%; min-width: 0; height: clamp(39px,5.9dvh,58px); padding: 3px .6cqw; gap: 3px;
-    background: #f9fcf6; color: #0d2d23; border: none; border-left: 4px solid var(--term,#929e98);
-    box-shadow: 0 2px 4px #061b1926; border-radius: 6px; text-align: left; font: inherit; cursor: pointer;
-}
-.sp-card[draggable=true] { cursor: grab; }
-.sp-card:is(:hover,:focus-visible) { outline: 2px solid #ffda69; outline-offset: 1px; }
-.sp-card > span { min-width: 0; flex: 1; }
-.sp-card strong .flag, .sp-info strong .flag { width: 1em; height: .72em; vertical-align: .05em; }
-.sp-card strong { display: block; font-size: clamp(14px,1.55cqw,18px); font-stretch: 77%; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sp-card small { font-size: 11px; gap: 5px; font-weight: 550; color: #426155; line-height: 1.3; }
-.sp em { font-style: normal; font-weight: 750; font-size: 12px; padding: 4px; line-height: 1.2; border-radius: 4px; background: #dfebe3; color: #123d2b; font-variant-numeric: tabular-nums; }
-.sp-side { gap: 10px; }
-.sp-side section, .sp-info { padding: 12px; border-radius: 10px; background: var(--chip-bg); }
-.sp-side section { flex: 1; }
-.sp-side small { display: block; font-size: 12px; margin-top: 3px; }
-.sp-side .sp-card small { display: flex; margin: 0; }
-.sp-side .sp-sell { border: 2px dashed var(--border); background: transparent; }
-.sp [data-drop] { outline: 2px dashed var(--good-text); outline-offset: -4px; }
-.sp [data-drop=over] { outline: 4px solid #efb941; }
-.sp-line > .sp-empty { padding: 12px 6px; border-radius: 6px; background: #ffffff1f; text-align: center; font-size: 12px; }
-.sp-move { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.sp-card:has(.sp-stats) { flex-wrap: wrap; row-gap: 0; }
-.sp-card .sp-stats { display: block; flex: 0 0 100%; font-size: 10px; font-weight: 600; color: #557265; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.sp-column .sp-card:has(.sp-stats), .sp-ranked .sp-card:has(.sp-stats), .sp-side .sp-card:has(.sp-stats) { height: auto; min-height: clamp(36px,5.6dvh,56px); padding-block: 3px; }
-.sp-info { background: #112e26; color: #e0eee6; display: flex; flex-direction: column; gap: 7px; line-height: 1.35; overflow-wrap: anywhere; }
-.sp-side .sp-info { min-height: 202px; }
-.sp-info strong { font-size: 20px; font-stretch: 76%; line-height: 1.1; color: white; }
-.sp-info b { color: #aee1fc; font-size: 12px; }
-.sp-info em { float: right; }
-.sp-info dl { display: grid; grid-template-columns: auto auto; margin: 0; border-top: 1px solid #ffffff38; padding-top: 6px; gap: 4px; }
-.sp-info dd { margin: 0; text-align: right; font-weight: bold; }
-.sp-dialog { width: min(360px,95vw); padding: 14px; background: var(--surface-1); color: var(--text-primary); border: none; border-radius: 14px; }
-.sp-dialog::backdrop { background: #04150fc2; }
-.sp-dialog .sp-info { margin-bottom: 14px; }
-.sp-dialog button { font: inherit; padding: 8px; cursor: pointer; margin-right: 10px; }
-.sp-dialog button:last-child { float: right; margin: 0; }
-@container (max-width: 810px) {
-    .sp-board { grid-template-columns: minmax(0,1fr); gap: 6px; }
-    .sp-field { min-height: 0; }
-    .sp-side { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
-    .sp-side section { padding: 6px; }
-    .sp-side .sp-info { display: none; }
-}
-@container (min-width: 601px) and (max-width: 810px) {
-    .sp-line .sp-card { height: clamp(36px,5dvh,50px); }
-    .sp-field { padding-block: 12px; }
-}
-
-.sp-tools, .sp-tools [role=group] { display: flex; align-items: center; }
-.sp-tools { gap: 8px; flex-wrap: wrap; }
-.sp-tools [role=group] { border-radius: 8px; background: var(--chip-bg); padding: 3px; gap: 2px; }
-.sp-tools button, .sp-search button, .sp-search select, .sp-search input {
-    border: 1px solid var(--border); padding: 7px 12px; color: inherit; background: var(--surface-1); border-radius: 6px;
-    font: inherit; font-weight: 600; cursor: pointer;
-}
-.sp-tools [aria-pressed] { background: transparent; border-color: transparent; font-variant-numeric: tabular-nums; }
-.sp-tools [aria-pressed=true], .sp-tools .sp-new { background: var(--text-primary); color: var(--surface-1); }
-.sp-tools .sp-new { margin-left: auto; }
-.sp-tools button:hover, .sp-search button:hover { outline: 1px solid var(--text-secondary); }
-.sp-search { width: min(440px,95vw); font-size: 15px; }
-.sp-search > button { float: right; margin: 0; }
-.sp-search h3 { min-height: 34px; margin-bottom: 12px; }
-.sp-search label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.sp-search input { cursor: text; }
-.sp-search small { display: block; color: var(--text-secondary); font-weight: 450; }
-.sp-search button:disabled { opacity: .55; cursor: default; }
-.sp-card .sp-buy { background: #ffe29d; color: #674300; }
-
-@media (max-height: 740px) and (max-width: 620px) {
-    .panel:has(.sp) .cp-heading { gap: 4px 8px; }
-    .panel:has(.sp) .cp-heading .club-logo-lg { width: 32px; height: 32px; font-size: 12px; }
-    .panel:has(.sp) .cp-heading h2 span { display: none; }
-    .panel:has(.sp) .cp-switch { padding: 6px 12px; }
-}
-
-/* Primary roles, overlapping cover and a single squad-wide ability order. */
-.sp-tools select {
-    border: 1px solid var(--border); border-radius: 6px; padding: 7px; background: var(--surface-1);
-    color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer;
-}
-.sp-key small { font-size: inherit; }
-.sp-column { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.sp-column .sp-line { gap: 3px; }
-.sp-column .sp-line h3 { font-size: 12px; margin: 0; }
-.sp-field { padding-block: 14px; }
-.sp-column .sp-card { height: clamp(36px,5.6dvh,56px); }
-.sp-card em svg { display: block; opacity: .65; }
-.sp-card[data-cover] { background: #d7eddf; }
-.sp-ranked { grid-column: 1/-1; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; position: relative; }
-.sp-ranked .sp-card { min-width: 0; }
-@container (min-width: 601px) and (max-width: 810px) {
-    .sp-column .sp-card { height: clamp(34px,4.6dvh,48px); }
-    .sp-column { gap: 5px; }
-}
-.sp-field[data-view=cover] .sp-column { gap: 4px; }
-.sp-field[data-view=cover] .sp-card { height: clamp(32px,4.6dvh,48px); }
-.sp-field[data-view=cover] .sp-card strong { font-size: 14px; }
-.sp-field[data-view=cover] .sp-card small { font-size: 10px; }
-.sp-starts { font-size: 10px; white-space: nowrap; }
-@container (max-width: 850px) {
-    .sp-starts { display: none; }
-}
-
-.sp-deals { width: min(500px, 95vw); }
-.sp-deal { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
-.sp-deal small { display: block; color: var(--text-secondary); }
-.sp-deal [role=status] { color: var(--text-primary); font-weight: 600; }
-.sp-deals button { border: 1px solid var(--border); border-radius: 6px; background: var(--chip-bg); color: inherit; }
-.sp-deal button { flex: none; max-width: 45%; font-size: 13px; font-weight: 600; }
-.sp-deals > button { background: var(--text-primary); color: var(--surface-1); }
 #fantasy-record { max-width: 920px; margin-inline: auto; }
 #fantasy-record .fr-tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 #fantasy-record .fr-tools input { flex: 1 1 150px; min-width: 0; }
@@ -2755,179 +2528,6 @@ table.leaderboard.clubs.managers .th-club { display: none; }
 table.leaderboard.clubs.managers-career { table-layout: auto; }
 table.leaderboard.clubs.managers-career :is(th, td):nth-child(2) { width: auto; overflow-wrap: break-word; }
 table.leaderboard.clubs.managers-career :is(thead, tbody) :is(th, td):nth-child(3) { display: table-cell; }
-.sp-tools .sp-formation { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
-.sp-line[data-unused] { opacity: .55; }
-.sp-line h3 .sp-need { font-size: 10px; font-weight: 700; padding: 1px 4px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
-.sp-line h3 .sp-need[data-short] { background: #fa635e; }
-.sp-season { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 0 0; font-size: 13px; color: var(--text-secondary); }
-.sp-season b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.sp-season [data-over] b { color: #e5413c; }
-.sp-season small { font-size: 11px; }
-.sp-scores i { margin-left: 4px; font-style: normal; font-size: .92em; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.sp-scores i[data-move=up] { color: var(--good-text, #2f9e58); }
-.sp-scores i[data-move=down] { color: #e5413c; }
-.sp-wrap { position: relative; min-width: 0; }
-.sp-x { position: absolute; top: -5px; right: -5px; width: 18px; height: 18px; padding: 0; border: none; border-radius: 50%;
-    background: #0d2d23; color: #fff; font: 700 13px/18px system-ui, sans-serif; text-align: center; cursor: pointer; box-shadow: 0 1px 3px #0006; }
-.sp-x:hover, .sp-x:focus-visible { background: #e5413c; outline: none; }
-/* The ability with its Buy / Ext / Loan badge underneath, so a badge never adds a line */
-.sp-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
-/* .sp-card > span gives every span flex: 1; the ability column takes only its own width, so the name gets the rest */
-.sp-card > .sp-score { flex: none; }
-.sp-score b { font-size: 9px; line-height: 1.1; padding: 1px 3px; }
-/* Club planner: phone, pitch (agent B). Under 600px of planner the position columns stack: each
-   position is a row of cards two (or three) across, goalkeepers first, strikers last, so the squad
-   fits the screen and surnames read in full. Minutes and goals drop off the cards (they stay in the
-   player's box); every drag has a tap in that box. */
-@container (max-width: 600px) {
-    .sp-tools { gap: 6px; font-size: 14px; }
-    .sp-tools [role=group] { order: -1; flex: 1 1 100%; }
-    .sp-tools [role=group] button { flex: 1 1 0; min-height: 40px; padding: 6px 2px; white-space: nowrap; }
-    .sp-tools .sp-formation { flex: 1 1 40%; min-width: 0; font-size: 0; gap: 0; }
-    .sp-tools select { flex: 1 1 40%; min-width: 0; max-width: none; width: 100%; min-height: 40px; padding: 6px 4px; font-size: 16px; }
-    .sp-tools > button { flex: 1 1 auto; min-height: 40px; padding: 6px 10px; font-size: 13px; order: 3; }
-    .sp-tools .sp-new { order: 4; margin-left: 0; }
-    .sp-season { font-size: 12px; gap: 2px 12px; padding-top: 8px; }
-    .sp-key { gap: 4px 10px; font-size: 11px; padding: 4px 0 8px; }
-    .sp-key div { display: none; }
-    .sp-key div[data-alert] { display: block; flex-basis: 100%; margin: 0; }
-
-    .sp-field {
-        display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-height: 0; padding: 10px 8px 12px;
-        background: repeating-linear-gradient(180deg,#ffffff08 0 90px,transparent 90px 180px), linear-gradient(#247854,#104f3e);
-    }
-    .sp-field > svg { display: none; }
-    .sp-field .sp-first, .sp-field .sp-column { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-    .sp-field .sp-line { display: grid; grid-template-columns: repeat(auto-fill,minmax(148px,1fr)); gap: 6px; align-items: stretch; }
-    .sp-field .sp-line h3, .sp-field .sp-first .sp-line h3, .sp-field .sp-first .sp-line + .sp-line h3 {
-        display: flex; grid-column: 1/-1; justify-content: flex-start; margin: 0 0 1px 2px; font-size: 13px; line-height: 1.2; gap: 6px;
-    }
-    .sp-field .sp-line > .sp-empty { grid-column: 1/-1; }
-    .sp-field .sp-ranked { grid-template-columns: repeat(auto-fill,minmax(148px,1fr)); gap: 6px; }
-
-    .sp .sp-field[data-view] .sp-card, .sp .sp-side .sp-card {
-        position: relative; height: auto; min-height: 50px; padding: 5px 7px 5px 8px; gap: 0 4px; border-left-width: 4px;
-        flex-wrap: wrap; align-items: flex-start;
-    }
-    .sp .sp-field[data-view] .sp-card strong, .sp .sp-side .sp-card strong { font-size: 15px; line-height: 1.2; }
-    .sp .sp-field[data-view] .sp-card small, .sp .sp-side .sp-card small { font-size: 11px; gap: 3px; margin: 0; }
-    .sp .sp-card small b { font-size: 9px; padding: 0 3px; }
-    .sp .sp-card em { position: static; font-size: 12px; padding: 2px 4px; }
-    .sp .sp-card em svg { width: 10px; height: 11px; }
-    .sp .sp-card .sp-score b { font-size: 9px; padding: 1px 3px; }
-    .sp .sp-card .sp-stats { display: block; flex: 0 0 100%; padding: 0; font-size: 11px; line-height: 1.25; white-space: nowrap; }
-    .sp .sp-card .sp-played { display: none; }
-    .sp-x { top: -7px; right: -6px; width: 24px; height: 24px; font-size: 15px; line-height: 24px; }
-    .sp-x::before { content: ""; position: absolute; inset: -8px; }
-
-    .sp-board { gap: 10px; }
-    .sp .sp-side { display: flex; flex-direction: column; gap: 10px; }
-    .sp .sp-side section { padding: 10px; gap: 6px; }
-    .sp-side .sp-sell { min-height: 64px; }
-}
-/* An empty position says how to fill it: drop on a mouse, tap on a touch screen */
-.sp-empty .sp-tap { display: none; }
-@media (hover: none) {
-    .sp-empty .sp-drop { display: none; }
-    .sp-empty .sp-tap { display: inline; }
-}
-/* The pitch's dialogs (player, add player, expiring deals, offer, unknown contracts) as phone
-   bottom sheets, matching the planner's editor (agent C): a 44px × at the top right, actions pinned
-   at the foot, 16px inputs. Above 640px each keeps its own Close button. */
-.sp-close { display: none; }
-.sp-search .cp-free { justify-content: flex-start; gap: 8px; }
-.sp-actions { display: flow-root; }
-@media (max-width: 640px) {
-    /* main is the page's scroller (html is already overflow: hidden): hold both while a sheet is open */
-    html:has(.sp-dialog[open]), html:has(.sp-dialog[open]) main { overflow: hidden; }
-    .sp .sp-dialog { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-        padding: 18px 16px 0; border: 0; border-top: 2px solid var(--text-primary); border-radius: 14px 14px 0 0; font-size: 15px; }
-    .sp .sp-dialog:not(:has(.sp-actions)) { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-    .sp .sp-dialog h3 { margin: 0 48px 12px 0; min-height: 0; font-size: 20px; line-height: 1.2; }
-    .sp .sp-dialog .sp-close { display: block; position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; margin: 0;
-        float: none; border: 0; background: transparent; color: inherit; font-size: 28px; line-height: 1; font-weight: 400; }
-    .sp .sp-dialog .sp-shut { display: none; }
-    .sp-dialog .sp-close + .sp-info { margin-top: 36px; }
-    .sp-dialog :is(button, select, input:not([type=checkbox]), .cp-switch, .team-link) { min-height: 44px; font-size: 16px; }
-    .sp-dialog .sp-move select { width: 100%; }
-    .sp-dialog .sp-actions { position: sticky; bottom: 0; display: flex; gap: 8px;
-        margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-        background: var(--surface-1); border-top: 1px solid var(--border); }
-    .sp-dialog .sp-actions > * { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; margin: 0; float: none; text-align: center; }
-    .sp-dialog .sp-actions .team-link { flex: 0 0 auto; padding: 0 16px; border: 1px solid var(--border); border-radius: 6px; }
-    /* add player: the position over the search, each result a full-width row */
-    .sp-search > label { flex-direction: column; align-items: stretch; gap: 4px; }
-    .sp-search select, .sp-search input:not([type=checkbox]) { width: 100%; }
-    .sp-search .cp-add { padding: 4px 0 0; border: 0; }
-    .sp-search .cp-add button { display: block; width: 100%; min-height: 52px; padding: 10px 12px; margin-top: 6px; text-align: left; line-height: 1.3; }
-    .sp-search .cp-add button.cp-link { display: inline; width: auto; min-height: 0; padding: 0; margin: 0; border: 0; background: none; font-size: inherit; }
-    .sp-search .cp-free { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; }
-    .sp-search .cp-free input { width: 20px; height: 20px; min-height: 0; }
-    /* expiring deals: name on the left, the action a full 44px button */
-    .sp-deal button { min-width: 44%; padding: 8px 10px; }
-    .sp-deals .sp-actions button { background: var(--text-primary); color: var(--surface-1); }
-}
-
-.cp-free { display: flex; align-items: center; gap: 6px; font-size: 13px; margin: 6px 0; }
-.cp-fee { display: block; font-weight: 600; color: #b5541b; }
-.cp-fee[data-free] { color: var(--good-text); }
-.cp-link { background: none; border: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
-
-/* Club planner: phone, edit flow (agent C). The subscriber editor (/club/<id>/planner?edit=true,
-   ClubPlanner.tsx): totals docked at the foot, the player editor as a bottom sheet, 16px inputs
-   (no iOS zoom), 44px tap targets, compact squad rows and no nested scrolling. Desktop unchanged:
-   the phone-only parts are hidden above 640px. */
-.cp-dock, .cp-phone, .cp-close { display: none; }
-@media (max-width: 640px) {
-    .cp :is(button, input, select) { font-size: 16px; min-height: 44px; }
-    .cp-desk { display: none; }
-    .cp-phone { display: inline; }
-    .cp details > summary { padding: 11px 0; }
-    .cp-stats { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; font-size: 13px; line-height: 1.3; }
-    .cp-stats strong { font-size: 24px; margin-top: 2px; }
-    .cp-bar label { display: flex; align-items: center; gap: 8px; }
-    .cp-suggestions .cp-bar strong { flex: 1 1 100%; }
-    .cp-suggestions .cp-bar select { flex: 1 1 0; min-width: 0; }
-    .cp-options { min-height: 0; }
-    .cp-options button { min-height: 56px; }
-    .cp-add :is(button, input:not([type=checkbox])) { width: 100%; }
-    .cp-add button { padding: 11px 12px; }
-    .cp-free { min-height: 40px; }
-    .cp-free input { min-height: 0; width: 20px; height: 20px; }
-    .cp-tools > button { flex: 1 1 40%; }
-    .cp-tools > input { flex: 1 1 55%; min-width: 0; }
-    .cp-tools > button:last-child { flex: 0 0 auto; }
-    /* the page scrolls, not each group; headings stay in view under the thumb */
-    .cp-board { gap: 12px; }
-    .cp-board section { max-height: none; overflow: visible; min-height: 0; }
-    /* main scrolls the page and sticky edges sit inside its padding (10px top, 32px bottom on phones) */
-    .cp-board h3 { z-index: 1; top: -10px; }
-    .cp-board button { padding: 9px 30px 9px 4px; position: relative; cursor: pointer; }
-    .cp-board button::after { content: "›"; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--text-muted); }
-    .cp-board b { flex-basis: 36px; }
-    .cp-board button small { line-height: 1.35; }
-    /* totals and save state, always on screen while the planner is */
-    .cp-dock { position: sticky; bottom: -32px; z-index: 2; display: flex; align-items: center; gap: 14px;
-        margin: 12px -12px 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-        background: var(--surface-1); border-top: 2px solid var(--text-primary); font-size: 12px; color: var(--text-muted); }
-    .cp-dock b { display: block; font-size: 18px; color: var(--text-primary); font-stretch: 76%; }
-    .cp-dock > :last-child { margin-left: auto; font-size: 13px; font-weight: 650; color: var(--text-secondary); }
-    .cp-dock [data-alert] { color: #e0884c; }
-    .cp-dock button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
-    /* the player editor: a bottom sheet, actions pinned at its foot */
-    html:has(.cp dialog[open]), html:has(.cp dialog[open]) main { overflow: hidden; }
-    .cp dialog.cp-editor { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-        padding: 18px 16px 0; border: 0; border-top: 2px solid var(--text-primary); border-radius: 14px 14px 0 0; }
-    .cp-editor h3 { margin: 0 48px 12px 0; font-size: 22px; }
-    .cp-editor .cp-close { display: block; position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0;
-        border: 0; background: transparent; font-size: 28px; line-height: 1; font-weight: 400; }
-    .cp-editor .cp-years { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-    .cp-editor label :is(input, select) { width: 100%; }
-    .cp-editor .cp-date { display: block; text-align: left; appearance: none; -webkit-appearance: none; }
-    .cp-editor .cp-actions { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px -16px 0;
-        padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface-1); border-top: 1px solid var(--border); }
-    .cp-editor .cp-actions .cp-primary { grid-column: 1 / -1; }
-}
 
 /* The deadline-day email box (Pages/Shared/_XiEmailBox.cshtml) */
 .xi-email { position: relative; margin: 20px 0; padding: 14px 16px; border: 1px solid var(--border); background: var(--surface-1); }
@@ -2941,134 +2541,6 @@ html[data-no-xi-email] .xi-email { display: none; }
 .xi-email-row .mt-btn { min-height: 44px; white-space: nowrap; }
 .xi-email-small { font-size: 11px; color: var(--text-muted); margin-top: 8px; line-height: 1.4; }
 @media (max-width: 480px) { .xi-email-row { flex-direction: column; } }
-/* Club planner: phone, one screen (agent A, round 2; PhonePitch.tsx). Owner, 2026-12-22: the whole
-   squad on one screen, players dragged by finger, no page scroll. The page is an app page (the
-   panel fills the screen under a 44px bar); the planner is a slim toolbar, one summary line, a pitch
-   whose tokens are sized by script to fit what's left, and a strip of drop targets at the foot.
-   Details live in bottom sheets. Rendered only at 640px and under; desktop keeps .sp as it was. */
-@media (max-width: 640px) {
-    body.app-page .cp-heading { flex-wrap: nowrap; gap: 8px; margin: 0 0 6px; min-height: 34px; }
-    body.app-page .cp-heading .club-logo-lg { width: 28px; height: 28px; flex: none; font-size: 11px; }
-    body.app-page .cp-heading h2 { flex: 1 1 auto; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    body.app-page .cp-heading h2 span, body.app-page .cp-heading .team-link { display: none; }
-    /* the club's name opens the club chooser: "Chesterfield ▾" */
-    body.app-page .cp-heading h2 { display: flex; }
-    body.app-page .cp-name { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-    body.app-page .cp-name i { display: inline; flex: none; font-size: 13px; color: var(--text-secondary); }
-    body.app-page .cp-heading h2 .cp-name .sr-only { display: block; }
-    body.app-page .cp-heading .cp-switch[href] { display: inline-flex; flex: none; min-height: 34px; padding: 0 11px; margin: 0; font-size: 13px; white-space: nowrap; border-radius: 8px; }
-    /* the way in, one slim row over the pitch; the heading's switch would only repeat it */
-    body.app-page .cp-offer { flex: none; margin: 0 0 6px; padding: 2px 2px 2px 10px; }
-    body.app-page .cp-offer .link-btn { min-height: 36px; padding: 0 10px; font-size: 12px; }
-    body.app-page .cp-heading:has(~ .cp-offer) .cp-switch[href^="/account"] { display: none; }
-    body.app-page .cp-switch .cp-long { display: none; }
-}
-/* the subscribe switch: its full words, and on a phone's one-row heading just "Plan transfers" with a lock */
-.cp-switch .cp-short { display: none; }
-@media (max-width: 640px) {
-    body.app-page .cp-switch .cp-short { display: inline; }
-    body.app-page .cp-switch .cp-short::after { content: " \1F512"; font-size: 11px; }
-}
-.spm { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-.spm-bar { flex: none; display: flex; align-items: center; gap: 6px; }
-.spm-bar [role=group] { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: var(--chip-bg); }
-.spm-bar [role=group] button { flex: 1 1 0; min-width: 0; height: 32px; padding: 0 2px; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-    border: 0; border-radius: 7px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
-.spm-bar [role=group] [aria-pressed=true] { background: var(--text-primary); color: var(--surface-1); }
-.spm-bar select { flex: none; height: 36px; padding: 0 4px 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-1); color: inherit; font: inherit; font-size: 16px; font-weight: 600; }
-.spm-more { flex: none; width: 40px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-1); color: inherit; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; }
-.spm-lock { opacity: .7; flex: none; }
-.spm-sum { flex: none; display: flex; align-items: baseline; gap: 10px; min-width: 0; height: 17px; padding: 0 2px; font-size: 12px; line-height: 17px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
-.spm-sum b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
-.spm-sum [data-over] b { color: #e5413c; }
-.spm-sum .spm-save { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
-.spm-sum[data-alert] .spm-save { color: #e0884c; font-weight: 650; }
-.spm-sum a { color: var(--blue-text); font-weight: 600; }
-.spm-sum button { padding: 0 6px; font: inherit; font-weight: 650; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-1); color: inherit; }
-
-/* the pitch: lines spaced down it, positions left to right, tokens sized by PhonePitch (--tw × --th) */
-.spm-pitch { flex: 1 1 0; min-height: 0; position: relative; display: flex; flex-direction: column; justify-content: space-evenly; gap: 5px; padding: 8px;
-    overflow: hidden; border-radius: 12px; color: #fff; box-sizing: border-box;
-    background: repeating-linear-gradient(180deg,#ffffff09 0 12.5%,transparent 12.5% 25%), radial-gradient(ellipse at center,#247854,#104f3e); }
-.spm-pitch > svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #ffffff36; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
-.spm-pitch > svg * { vector-effect: non-scaling-stroke; }
-.spm-line { position: relative; display: flex; justify-content: space-evenly; align-items: flex-start; gap: 8px; }
-.spm [data-drop] { outline: none; }
-.spm-pos { flex: none; display: flex; flex-direction: column; align-items: center; border-radius: 7px; }
-.spm-pos h3 { height: 15px; margin: 0; display: flex; align-items: center; gap: 4px; font-size: 10px; line-height: 1; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; text-shadow: 0 1px 2px #053528; white-space: nowrap; }
-.spm-pos h3 span { opacity: .7; font-variant-numeric: tabular-nums; }
-.spm-pos h3 small { font-size: 8.5px; padding: 1px 3px; border-radius: 3px; background: #ffffff2e; letter-spacing: .03em; }
-.spm-pos h3 small[data-short] { background: #fa635e; }
-.spm-pos[data-unused] h3 { opacity: .6; }
-.spm-toks { display: grid; grid-template-columns: repeat(var(--cols, 1), var(--tw, 72px)); grid-auto-rows: var(--th, 40px); gap: 4px; }
-.spm-tok { width: var(--tw, 72px); height: var(--th, 40px); min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 1px;
-    padding: 1px 4px 1px 6px; border: 0; border-left: 3px solid var(--term,#929e98); border-radius: 5px; background: #f9fcf6; color: #0d2d23;
-    box-shadow: 0 1px 3px #061b1940; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.spm-tok[data-term=soon] { --term: #fa635e; }
-.spm-tok[data-term=later] { --term: #42d790; }
-.spm-tok b { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; line-height: 1.15; font-weight: 700; font-stretch: 76%; letter-spacing: -.01em; }
-.spm-tok > span { display: flex; align-items: center; gap: 3px; overflow: hidden; white-space: nowrap; font-size: 11px; line-height: 1.15; font-weight: 650; color: #3d5c4f; font-variant-numeric: tabular-nums; }
-.spm-tok i { font-style: normal; font-size: 8.5px; line-height: 1.2; font-weight: 750; padding: 0 3px; border-radius: 3px; text-transform: uppercase; letter-spacing: .03em; background: #b5e4ff; color: #063559; }
-.spm-tok[data-depth] { background: #d6e6db; box-shadow: none; }
-.spm-tok[data-cover] { background: #c6e2d0; }
-.spm-tok:focus-visible { outline: 2px solid #ffda69; outline-offset: 1px; }
-.spm-tok[data-dragging] { opacity: .35; }
-.spm-tok.pdrag-ghost { opacity: 1; outline: 2px solid #ffda69; }
-.spm-pitch[data-small] .spm-tok b { font-size: 11.5px; }
-.spm-pitch[data-small] .spm-tok > span { font-size: 10px; }
-.spm-none { width: var(--tw, 72px); height: var(--th, 40px); box-sizing: border-box; display: grid; place-items: center; border: 1.5px dashed #ffffff5e; border-radius: 5px; font-size: 11px; color: #ffffffb0; }
-/* while a player is held: where he can go is ringed, where the finger is lights up */
-.spm .spm-pos[data-accept] { outline: 1.5px dashed #ffffffa0; outline-offset: 2px; }
-.spm .spm-pos[data-drop-over] { outline: 2px solid #ffda69; outline-offset: 2px; background: #ffda6930; }
-
-/* the foot: Sell, Out on loan and the rest, each a drop target with a count; a tap lists them */
-.spm-strip { flex: none; display: flex; gap: 6px; padding-bottom: env(safe-area-inset-bottom); }
-.spm-chip { flex: 1 1 auto; min-width: 0; height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
-    border: 1.5px solid var(--border); border-radius: 10px; background: var(--chip-bg); color: inherit; font: inherit; font-size: 13px; font-weight: 650; white-space: nowrap; cursor: pointer; }
-.spm-chip[data-drop] { border-style: dashed; border-color: #fa635e99; }
-.spm-chip b { min-width: 20px; padding: 1px 5px; border-radius: 10px; background: var(--surface-1); font-variant-numeric: tabular-nums; font-size: 12px; }
-.spm-chip[data-accept] { border-style: solid; border-color: #fa635e; background: color-mix(in srgb, #fa635e 14%, var(--chip-bg)); }
-.spm .spm-chip[data-drop-over] { outline: 2px solid #ffda69; background: color-mix(in srgb, #fa635e 30%, var(--chip-bg)); }
-.spm-chip[data-tone=note] { flex: 0 1 auto; }
-
-/* the sheets the phone pitch adds: a list (Sell, Out on loan) and the settings */
-.spm-row { display: block; width: 100%; min-height: 52px; margin: 0; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; color: inherit; text-align: left; font: inherit; }
-.spm-row strong { display: block; font-size: 16px; }
-.spm-row small { display: block; font-size: 13px; color: var(--text-secondary); font-weight: 450; }
-.spm-menu label, .spm-plan label { display: grid; gap: 4px; margin: 0 0 12px; font-size: 14px; font-weight: 600; }
-.spm-menu select, .spm-plan select { width: 100%; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-1); color: inherit; }
-.spm-buttons { display: grid; gap: 8px; margin: 4px 0 14px; }
-.spm-buttons button { margin: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--chip-bg); color: inherit; font-weight: 650; float: none; }
-.spm-buttons .sp-new { background: var(--text-primary); color: var(--surface-1); }
-.spm-facts { display: grid; grid-template-columns: fit-content(58%) 1fr; gap: 6px 12px; margin: 0 0 12px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; }
-.spm-facts dt { color: var(--text-secondary); }
-.spm-facts dt small { display: block; font-size: 12px; }
-.spm-facts dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
-.spm-facts [data-over] { color: #e5413c; }
-.spm-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
-.spm-key span { display: inline-flex; align-items: center; }
-.spm-key span::before { content: ""; width: 4px; height: 14px; border-radius: 2px; margin-right: 6px; background: var(--term,#929e98); }
-.spm-key [data-term=soon] { --term: #fa635e; }
-.spm-key [data-term=later] { --term: #42d790; }
-.spm-key .spm-depth::before { width: 14px; background: #d6e6db; }
-.spm-key .spm-plain::before { display: none; }
-.spm-help { font-size: 13px; color: var(--text-secondary); margin: 10px 0; }
-.spm-links { display: flex; gap: 8px; flex-wrap: wrap; }
-.spm-links .team-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; }
-
-/* the plan (ClubPlanner.tsx) is inside .cp, whose buttons and selects are 44px boxes: the phone pitch's own sizes win */
-.cp.spm { margin: 0; }
-.cp.spm .spm-tok, .cp.spm .spm-tok:hover { min-height: 0; padding: 1px 4px 1px 6px; border: 0; border-left: 3px solid var(--term,#929e98); border-radius: 5px; background: #f9fcf6; color: #0d2d23; font-size: 13px; cursor: pointer; }
-.cp.spm .spm-chip { min-height: 0; padding: 0 8px; border: 1.5px dashed #fa635e99; border-radius: 10px; background: var(--chip-bg); font-size: 13px; }
-.cp.spm .spm-chip[data-accept] { border-style: solid; border-color: #fa635e; background: color-mix(in srgb, #fa635e 14%, var(--chip-bg)); }
-.cp.spm .spm-bar select { flex: 1 1 auto; min-width: 0; min-height: 0; height: 36px; padding: 0 4px 0 8px; border-radius: 9px; }
-.cp.spm :is(.spm-more, .spm-sign) { min-height: 0; height: 36px; border-radius: 9px; }
-.cp.spm .spm-more { padding: 0; font-size: 20px; }
-.cp.spm .spm-sign { flex: none; padding: 0 14px; font-size: 14px; background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); }
-.cp.spm .spm-sum button { min-height: 0; padding: 0 6px; font-size: 12px; }
-.cp.spm .spm-row, .cp.spm .spm-row:hover { min-height: 52px; padding: 8px 4px; border: 0; border-top: 1px solid var(--border); background: none; font-size: inherit; }
-.spm-plan .cp-suggestions .cp-bar { margin-top: 0; }
-.spm-plan .spm-links button { flex: 1 1 0; }
 
 /* App pages: one screen on a phone (agent C)
    A page that is a tool rather than a list (the Club Planner's pitch, the fantasy pages) sets

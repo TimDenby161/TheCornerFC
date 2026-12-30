@@ -2,39 +2,23 @@
 @using System.Text.Json
 @model TheCornerFC.Web.Pages.ClubTabs.PlannerModel
 @{
-    Layout = "/Pages/Shared/_Layout.cshtml";
     ViewData["Title"] = $"{Model.C.Name} Club Planner · The Corner FC";
-    var path = $"/club/{Model.C.Id}/planner";
-    if (Model.Props != null || Model.Editing) ViewData["AppPage"] = true;   // the pitch and the planner: one screen on a phone
+    if (Model.Props != null) ViewData["AppPage"] = true;   // the pitch: one screen on a phone
 }
-<section class="panel" data-tab="club" data-active="true">
-    <div class="cp-heading">
-        @Markup.Crest(Model.C.Id, Model.C.Name, size: "club-logo-lg", kit: Model.C.Kit(Model.C.Id))
-        <h2><a class="cp-name" href="/club-planner?change=true">@Model.C.Name<span class="sr-only">: change club</span><i aria-hidden="true">▾</i></a> <span>@(Model.Editing ? "Club Planner" : "Current squad")</span></h2>
-        <a class="team-link" href="/club-planner?change=true">Change club</a>
-        @if (!Model.Editing)
-        {
-            <a class="team-link" href="@(Model.Props == null ? path : path + "?list=true")">@(Model.Props == null ? "Pitch" : "Contracts")</a>
-        }
-        @if (Model.CanPlan)
-        {
-            <a class="cp-switch" href="@(Model.Editing ? path : path + "?edit=true")">@(Model.Editing ? "Current squad" : "Edit plan")</a>
-        }
-        else
-        {
-            <a class="cp-switch" href="/account?view=subscribe"><span class="cp-long">Plan transfers: subscribers</span><span class="cp-short">Plan transfers</span></a>
-        }
-    </div>
-    @if (!Model.CanPlan)
+@if (Model.Groups is { Count: > 0 } groups)
+{
+    @if (Model.Props is not null)
     {
-        <p class="cp-offer"><span>@Model.Way.Text</span> <a class="link-btn" href="@Model.Way.Href">@Model.Way.Go</a></p>
+        <svg class="shirt-defs" width="0" height="0" aria-hidden="true" focusable="false">@Html.Raw(Shirts.Symbol("pn-k", Model.Shirt))</svg>
     }
-    @if (Model.Groups is { Count: > 0 } groups)
-    {
-        <div data-island="@(Model.Props != null ? "squad-pitch" : null)">
+    <div class="@(Model.Props is null ? "mz-sec pn-list" : "pn-load")" data-island="@(Model.Props != null ? "squad-pitch" : null)">
         @if (Model.Props is { } pitch)
         {
             <script type="application/json">@Html.Raw(JsonSerializer.Serialize(pitch, Database.Json).Replace("<", "\\u003c"))</script>
+        }
+        else
+        {
+            <h2>Contracts and wages <a href="/club/@Model.C.Id/planner">Back to the pitch</a></h2>
         }
         @if (Model.Covered < Model.Total)
         {
@@ -42,6 +26,7 @@
                 ? "No verified contract dates or wage estimates for this squad yet."
                 : $"Contract dates and estimated wages available for {Model.Covered} of {Model.Total} players.")</p>
         }
+        <div class="mz-card pn-tb">
         <table class="cp-roster">
             <thead>
                 <tr>
@@ -88,6 +73,7 @@
                 </tbody>
             }
         </table>
+        </div>
         @{ var salarySport = Model.C.Id != ChesterfieldSquad.Club && groups.Any(g => g.Members.Any(m => m.Deal?.Source == "Salary Sport")); }
         <p class="page-note">— means unavailable. Weekly wages are estimates.
             @if (Model.C.Id == ChesterfieldSquad.Club)
@@ -110,20 +96,9 @@
                 <text> For loans, the columns show the parent contract and full estimated wage. The wage split is unknown.</text>
             }
             @if (!salarySport) { <text> Checked 18 December 2026.</text> }</p>
-        </div>
-    }
-    else if (Model.Groups is { Count: 0 })
-    {
-        <p>No players are currently listed for this club.</p>
-    }
-    else if (Model.Props is { } props)
-    {
-        <div data-island="club-planner"><script type="application/json">@Html.Raw(JsonSerializer.Serialize(props, Database.Json).Replace("<", "\\u003c"))</script>
-            <p>Loading the planner…</p><noscript>Enable JavaScript to plan your squad.</noscript>
-        </div>
-    }
-    else
-    {
-        <p>Could not load @(Model.Editing ? "the saved plan" : "the squad"). Reload to try again.</p>
-    }
-</section>
+    </div>
+}
+else
+{
+    <div class="mz-sec"><p class="mz-card">@(Model.Groups is null ? "Could not load the squad. Reload to try again." : "No players are currently listed for this club.")</p></div>
+}

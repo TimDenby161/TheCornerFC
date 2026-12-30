@@ -169,14 +169,14 @@ check('a club opened straight from its address shows no back link', (await run(`
 await open('/club-planner');
 await run(`localStorage.setItem('fc.planner.v1.42', '{"1":{"move":"Sell"}}')`);
 await open('/club-planner');
-await until(`document.querySelectorAll('.cp-pick section').length === 2`);
-check('Club Planner: the changed club leads, then the Premier League without it', (await run(`[...document.querySelectorAll('.cp-pick section')].map(s => s.querySelector('h3').textContent + s.querySelectorAll('a').length).join('|')`)) === 'Changed 11|Premier League · not changed 1919', await run(`[...document.querySelectorAll('.cp-pick h3')].map(h => h.textContent).join('|')`));
-await run(`[...document.querySelectorAll('.cp-leagues button')].find(b => b.textContent === 'League Two')?.click()`);
-check('... and a league button shows its clubs', await until(`[...document.querySelectorAll('.cp-pick section:last-of-type a')].some(a => /Chesterfield/.test(a.textContent)) && !/Arsenal/.test(document.querySelector('.cp-pick section:last-of-type').textContent)`, 3000));
+await until(`document.querySelectorAll('.pk-all section').length === 2`);
+check('Club Planner: the club with a plan leads, then the Premier League without it', (await run(`[...document.querySelectorAll('.pk-all section')].map(s => s.querySelector('h3').textContent + ' ' + s.querySelectorAll('a').length).join('|')`)) === 'Your plans 1|Premier League 19', await run(`[...document.querySelectorAll('.pk-all h3')].map(h => h.textContent).join('|')`));
+await run(`[...document.querySelectorAll('.pk-lg button')].find(b => b.textContent === 'League Two')?.click()`);
+check('... and a league button shows its clubs', await until(`[...document.querySelectorAll('.pk-all section:last-of-type a')].some(a => /Chesterfield/.test(a.textContent)) && !/Arsenal/.test(document.querySelector('.pk-all section:last-of-type').textContent)`, 3000));
 await run(`localStorage.removeItem('fc.planner.v1.42')`);
-await run(`document.querySelector('.cp-pick a[href="/club/1345/planner"]')?.click()`);
+await run(`document.querySelector('.pk-all a[href="/club/1345/planner"]')?.click()`);
 await until(`location.pathname === '/club/1345/planner' && document.querySelector('.back-link')?.hidden === false`);
-await run(`document.querySelector('.cp-heading > .team-link')?.click()`);
+await run(`document.querySelector('.pn-do a')?.click()`);
 await until(`location.pathname === '/club-planner' && document.querySelector('.back-link')?.hidden === false`);
 check('the club chooser goes back to the club it was opened from', (await run(`document.querySelector('.back-link').getAttribute('href')`)) === '/club/1345/planner', await run(`document.querySelector('.back-link').outerHTML`));
 await run(`document.querySelector('.back-link').click()`);
@@ -184,15 +184,23 @@ check('... and from there back out, never bouncing between the two', await until
 // opened from the menu it is a first page: no Back until a link is followed from it
 await open('/clubs');
 await run(`document.querySelector('.menu-link[href="/club-planner"]').click()`);
-await until(`location.pathname === '/club-planner' && !!document.querySelector('.cp-pick a[href^="/club/"]')`);
+await until(`location.pathname === '/club-planner' && !!document.querySelector('.pk-all a[href^="/club/"]')`);
 check('the Club Planner opened from the menu has no Back arrow', (await run(`[...document.querySelectorAll('[data-back-link]')].every(b => b.hidden)`)) === true);
-await run(`document.querySelector('.cp-pick a[href^="/club/"]').click()`);
+await run(`document.querySelector('.pk-all a[href^="/club/"]').click()`);
 check('... a club chosen there goes back to it', await until(`/^\\/club\\/\\d+\\/planner$/.test(location.pathname) && document.querySelector('.back-link')?.hidden === false && document.querySelector('.back-link').getAttribute('href') === '/club-planner'`, 5000));
 await run(`document.querySelector('.back-link').click()`);
 check('... which is still a first page', await until(`location.pathname === '/club-planner' && [...document.querySelectorAll('[data-back-link]')].every(b => b.hidden)`, 5000));
-// the squad's scores, or the offer where this visitor's ratings are hidden
+// the squad on its pitch: the seasons ahead strike out whoever's deal has ended, a card opens for a
+// player, and planning is the subscribers' (or, with nothing hidden, the squad has its scores)
 await open('/club/1345/planner');
-check('Club Planner: the squad has its overall, attack and defence scores', await until(`/^Overall\\s*\\d+\\.\\d.*Attack\\s*\\d+\\.\\d.*Defence\\s*\\d+\\.\\d/.test(document.querySelector('.sp-scores')?.textContent ?? '') || !!document.querySelector('.sp-season a[href="/account?view=subscribe"]')`, 5000), await run(`document.querySelector('.sp-scores')?.textContent`));
+check('Club Planner: the squad stands on the pitch in five seasons', await until(`document.querySelectorAll('.pn-t').length > 15 && document.querySelectorAll('.pn-sn button').length === 5`, 5000));
+await run(`document.querySelectorAll('.pn-sn button')[1].click()`);
+check('... next season strikes out those whose deals end', await until(`document.querySelectorAll('.pn-t[data-gone]').length > 0`, 3000));
+await run(`document.querySelectorAll('.pn-sn button')[0].click(); document.querySelector('.pn-t').click()`);
+check('... a player opens his card', await until(`/New deal.*Sell.*Loan out.*More/.test(document.querySelector('.pn-card .pn-go')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
+await run(`document.querySelectorAll('.pn-card .pn-go button')[1].click()`);
+check('... Sell sells him, or opens the offer', await until(`!!document.querySelector('.pn-card .pn-go a[href^="/account"]') || /Keep him/.test(document.querySelector('.pn-card')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
+await run(`localStorage.removeItem('fc.planner.v1.1345')`);
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });

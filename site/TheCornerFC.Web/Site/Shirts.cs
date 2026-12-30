@@ -82,6 +82,14 @@ public static class Shirts
         $"<path d=\"M16 2.5Q24 14 32 2.5{(s.Pattern == "sleeves" ? "" : "M2.6 14.2L11.6 18.2M45.4 14.2L36.4 18.2")}\" fill=\"none\" stroke=\"#{s.Trim}\" stroke-width=\"3\"/>" +
         $"<path d=\"{Outline}\" fill=\"none\" stroke=\"#0d1410\" stroke-opacity=\".42\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/></svg>");
 
+    // What a page's own script needs to draw flat shirts itself (ClubPicker.tsx): each club then
+    // sends only its colours
+    public static readonly object Parts = new
+    {
+        outline = Outline,
+        patterns = new[] { "stripes", "halves", "band", "hoops", "chest", "sash", "sleeves" }.ToDictionary(p => p, FlatPattern),
+    };
+
     // A flat shirt drawn once, for a page that shows many of it (<use href="#id">)
     public static string Symbol(string id, Shirt s)
     {

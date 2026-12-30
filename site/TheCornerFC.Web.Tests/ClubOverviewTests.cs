@@ -62,7 +62,7 @@ public class ClubOverviewTests
     }
 
     [Fact]
-    public async Task The_clubs_chip_takes_its_kit_colours_from_kits_json_or_else_its_own_file()
+    public async Task A_shirt_we_have_not_checked_takes_its_colours_from_kits_json_or_else_the_clubs_own_file()
     {
         static async Task<string> Hero(string kits)
         {
@@ -70,13 +70,13 @@ public class ClubOverviewTests
             {
                 var q = r.RequestUri!.Query;
                 if (r.RequestUri.AbsolutePath.EndsWith("site_players")) return StubHandler.Json(Players);
-                return StubHandler.Json(q.Contains("p_key=site&") ? Site : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=kits") ? kits
+                return StubHandler.Json(q.Contains("p_key=site&") ? Site.Replace("\"Arsenal\"", "\"Anytown\"") : q.Contains("p_key=rankings") ? Rankings : q.Contains("p_key=kits") ? kits
                     : """{"id":42,"fields":[],"matches":[],"colors":["ef0107","ffffff"]}""");
             });
             return await site.CreateClient(new() { BaseAddress = new Uri("https://thecornerfc.com") }).GetStringAsync("/club/42/planner");
         }
-        Assert.Contains(" kit\" data-kit=\"ea0006,ffffff\"", await Hero("null"));                        // its own file's colours
-        Assert.Contains(" kit\" data-kit=\"fdb913,231f20\"", await Hero("""{"kits":{"42":["fdb913","231f20"]}}"""));
+        Assert.Contains("fill=\"#ea0006\"", await Hero("null"));                        // its own file's colours
+        Assert.Contains("fill=\"#fdb913\"", await Hero("""{"kits":{"42":["fdb913","231f20"]}}"""));
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class ClubOverviewTests
         Assert.Contains("\"born\":[2005,2005]", html);                   // for the squad list's under-21s
         Assert.DoesNotContain("300,000", html);
         Assert.Contains("No verified contract dates", html);
-        // planning is for subscribers: a visitor without one is sent back to the squad
+        // (the plan's old list view, from a saved link)
         var editor = await client.GetAsync("/club/42/planner?edit=true");
         Assert.Equal("/club/42/planner", editor.RequestMessage!.RequestUri!.PathAndQuery);
         Assert.Contains("\"canPlan\":false", html);
@@ -139,18 +139,17 @@ public class ClubOverviewTests
         client.DefaultRequestHeaders.Add("Cookie", TheCorner.Core.Sessions.Cookie + "=" +
             Convert.ToBase64String(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(session)));
         var squad = await client.GetStringAsync("/club/42/planner");
-        Assert.Contains("Current squad", squad);
+        Assert.Contains("aria-current=\"page\">Planner</a>", squad);
+        Assert.Contains("id=\"pn-k\"", squad);                        // the squad stands in the club's own shirt
         Assert.Contains("Forwards", squad);
         Assert.Contains("30 Jun 2030", squad);
         Assert.Contains("300,000", squad);
         Assert.Contains("data-island=\"squad-pitch\"", squad);
         Assert.Contains("Renew", squad);
         Assert.DoesNotContain("Renew", await client.GetStringAsync("/club/42/planner?list=true"));
-        Assert.DoesNotContain("data-island=\"club-planner\"", squad);
         Assert.DoesNotContain("club-mini-table", squad);
         var page = await client.GetAsync("/club/42/planner?edit=true");
-        Assert.True(page.Headers.CacheControl?.NoStore);
-        Assert.Contains("Renew", await page.Content.ReadAsStringAsync());
+        Assert.Equal("/club/42/planner", page.Headers.Location?.OriginalString);
         var landing = await client.GetAsync("/club-planner");
         Assert.Equal("/club/42/planner", landing.Headers.Location?.OriginalString);
         Assert.True(landing.Headers.CacheControl?.NoStore);
@@ -196,7 +195,6 @@ public class ClubOverviewTests
         Assert.Contains("\"canPlan\":false", squad);
         Assert.Contains("\"saved\":null", squad);
         Assert.DoesNotContain("\"future\":[", squad);              // no later seasons' ability
-        Assert.Contains("Plan transfers: subscribers", squad);
         var edit = await client.GetAsync("/club/42/planner?edit=true");
         Assert.Equal(System.Net.HttpStatusCode.Redirect, edit.StatusCode);
         Assert.Equal("/club/42/planner", edit.Headers.Location?.OriginalString);

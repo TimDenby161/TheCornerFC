@@ -6,7 +6,7 @@ using TheCornerFC.Web.Site;
 
 namespace TheCornerFC.Web.Pages.ClubTabs;
 
-public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration settings, SiteEnvironment env) : PageModel
+public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration settings, SiteEnvironment env) : ClubPageModel(db, settings, env)
 {
     public sealed record Contract(int Club, string Expiry, int Wage, string? Slug, string? Source, string? Url = null)
     {
@@ -19,7 +19,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
     public sealed record Member(int Id, string Name, string? Position, int? Age, double? Ability, Contract? Deal,
         string? Loan = null, string? Term = null, double?[]? Future = null, string? Estimate = null,
         bool Locked = false, double? Order = null, string[]? Cover = null, int? Starts = null, int? Games = null,
-        int? Minutes = null, int? Goals = null, int? Assists = null, string? Flag = null, int[]? Born = null);
+        int? Minutes = null, int? Goals = null, int? Assists = null, string? Flag = null, int[]? Born = null, string? Short = null);
     public sealed record Group(string Name, List<Member> Members);
 
     static readonly (string Name, string[] Roles)[] Positions =
@@ -38,10 +38,11 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
         return JsonSerializer.Deserialize<Dictionary<int, Contract>>(file, Database.Json)!;
     }
 
-    public ClubBase C { get; private set; } = null!;
     public List<Group>? Groups { get; private set; }
     public object? Props { get; private set; }
-    public bool Editing { get; private set; }
+    // the contracts and wages as a list (?list=true)
+    public bool Listing { get; private set; }
+    protected override bool Table => false;
     // Planning (moves, signings, extensions, later seasons) is for subscribers (owner, 2026-12-22);
     // anyone can see the current squad, its contracts and wages
     public bool CanPlan { get; private set; }
@@ -50,7 +51,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
     public sealed record Offer(string Text, string Go, string Href);
     public Offer Way { get; private set; } = null!;
     public static Offer WayIn(string club, bool pay, bool signedIn, string? status) =>
-        !pay || (signedIn && status is not null) ? new("Subscribers plan signings and contracts two seasons ahead, and see every rating.", "What subscribers get", AccountModel.Subscribe)
+        !pay || (signedIn && status is not null) ? new("Subscribers plan signings and contracts five seasons ahead, and see every rating.", "What subscribers get", AccountModel.Subscribe)
         : new($"Plan {club}'s transfers free for {Payments.TrialDays} days. No card needed.",
             signedIn ? $"Start {Payments.TrialDays} days free" : "Create a free account", signedIn ? AccountModel.Subscribe : "/account?view=signup&then=subscribe");
 
@@ -62,7 +63,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
     public int Covered { get; private set; }
     public int Total { get; private set; }
 
-    // A player's reported contract, whichever club it is with (the edit view checks the club).
+    // A player's reported contract, whichever club it is with.
     public static Contract? Reported(int player) => Reports.GetValueOrDefault(player);
 
     static Contract? Report(int player, int club) =>
@@ -79,7 +80,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
             Dictionary<int, Player> profiles = [];
             try
             {
-                var answer = await db.AskAs<PlayersAnswer>(token, "site_players", new { p_ids = ids, p_limit = ids.Length });
+                var answer = await Db.AskAs<PlayersAnswer>(token, "site_players", new { p_ids = ids, p_limit = ids.Length });
                 profiles = ClubData.Players(C.Site, answer.Rows).ToDictionary(p => p.Id);
             }
             catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
@@ -114,7 +115,7 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
                 incoming ? $"On loan from {loan!.ParentName}" : outOnLoan ? $"On loan at {loan!.HostName}" : null,
                 loan?.Term, p.Locked || !CanPlan ? null : p.Future, ability.Basis, p.Locked, p.Ord, cover,
                 outOnLoan || recent.Count == 0 ? null : games, outOnLoan ? null : recent.Count,
-                p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality), BornIn(p)));
+                p.Season?.Minutes, p.Season?.Goals, p.Season?.Assists, ClubPlans.FlagCode(p.Nationality), BornIn(p), ClubPage.ShortName(p.Name)));
         }
         groups.Add(away);
         Total = groups.Sum(g => g.Members.Count);
@@ -130,75 +131,43 @@ public sealed class PlannerModel(Database db, TimeProvider clock, IConfiguration
     // Whether this visitor may plan: the paywall is off, or they subscribe (the owner counts)
     public static bool Plans(Subscription? sub) => sub is { } s && (!s.Paywall || s.Subscriber);
 
-    public async Task<IActionResult> OnGetAsync(string id, bool edit = false, bool list = false)
+    protected override async Task<IActionResult?> Load()
     {
-        var club = await ClubBase.Load(db, id);
-        if (club is null) return NotFound();
-        C = club;
-        Editing = edit;
-        ViewData["Name"] = C.Name;
-        var visitor = Visitor.Of(HttpContext);
-        if (!visitor.SignedIn) Response.Headers.CacheControl = "public, max-age=60";
-        var sub = await Subscription.Of(db, HttpContext);
+        // (the plan's old list view: its moves, deals and wages are on the pitch now)
+        if (Request.Query.ContainsKey("edit")) return Redirect($"/club/{C.Id}/planner");
+        Listing = Request.Query["list"] == "true";
+        var visitor = Visitor;
+        var sub = await Subscription.Of(Db, HttpContext);
         CanPlan = Plans(sub);
         // (an account whose subscription couldn't be read is not promised a trial)
-        Way = WayIn(C.Name, Payments.From(settings, env) is not null && (sub is not null || !visitor.SignedIn), visitor.SignedIn, sub?.Status);
-        if (edit && !CanPlan) return Redirect($"/club/{C.Id}/planner");
+        Way = WayIn(C.Name, Pay && (sub is not null || !visitor.SignedIn), visitor.SignedIn, sub?.Status);
         try
         {
-            born = await db.KeptDocOrNull<BornDoc>("born");
-            var players = (await C.Players(db, visitor.Token)).List;
+            born = await Db.KeptDocOrNull<BornDoc>("born");
+            var players = (await C.Players(Db, visitor.Token)).List;
             var loans = (C.Doc?.Loans ?? []).ToDictionary(l => l.Player);
             var today = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
             if (C.Id == ChesterfieldSquad.Club)
                 ChesterfieldSquad.Apply(players, loans, today);
             players.RemoveAll(p => loans.GetValueOrDefault(p.Id)?.Parent == C.Id);
-            if (!edit)
-            {
-                Groups = await GroupSquad(players, loans, visitor.Token);
-                if (list || Groups.Count == 0) return Page();
-            }
-
-            ClubPlans.Saved? saved = null;
-            List<Player> targets = [];
-            if (CanPlan && visitor.Token is { } token)
-            {
-                saved = await db.SiteAsk<ClubPlans.Saved>("club_plan_get", new { p_club = C.Id }, token);
-            }
-            if (!edit)
-            {
-                Props = new
-                {
-                    club = C.Id, account = visitor.UserId, saved, canPlan = CanPlan, offer = CanPlan ? null : Way, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
-                    formation = BeatTheModel.UsualFormation(C.Doc?.Starts?.XiFormation),
-                    league = C.Rank?.League,
-                    seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)
-                };
-                return Page();
-            }
-            if (saved != null)
-            {
-                var ids = saved.Plan.Where(kv => kv.Value.Added != null && kv.Key is > 0 and <= int.MaxValue)
-                    .Select(kv => (int)kv.Key).ToArray();
-                if (ids.Length > 0)
-                {
-                    var answer = await db.SiteAsk<PlayersAnswer>("site_players", new { p_ids = ids, p_limit = ids.Length }, visitor.Token!);
-                    targets = ClubData.Players(C.Site, answer.Rows);
-                }
-            }
+            Groups = await GroupSquad(players, loans, visitor.Token);
+            if (Listing || Groups.Count == 0) return null;
+            var saved = CanPlan && visitor.Token is { } token
+                ? await Db.SiteAsk<ClubPlans.Saved>("club_plan_get", new { p_club = C.Id }, token) : null;
             Props = new
             {
-                club = C.Id, account = visitor.UserId, saved,
-                years = C.Site.PlayerFutureSeasons ?? [],
-                targets = targets.Select(p => ClubPlans.Profile(p, C.Site, born: born?.For(p.Id))),
-                players = players.Select(p => ClubPlans.Profile(p, C.Site, loans.GetValueOrDefault(p.Id), BornIn(p)))
+                club = C.Id, name = Brief, account = visitor.UserId, saved, canPlan = CanPlan, offer = CanPlan ? null : Way, groups = Groups, years = C.Site.PlayerFutureSeasons ?? [],
+                formation = BeatTheModel.UsualFormation(C.Doc?.Starts?.XiFormation),
+                league = C.Rank?.League,
+                seasonEnd = today.Year + (today.Month > 6 ? 1 : 0)
             };
         }
         catch (Exception e) when (e is DatabaseException or HttpRequestException or TaskCanceledException or JsonException)
         {
             // Leave the view unavailable instead of editing an unread plan.
+            Groups = null;
             Response.Headers.CacheControl = "no-store";
         }
-        return Page();
+        return null;
     }
 }
