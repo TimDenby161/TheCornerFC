@@ -176,7 +176,7 @@ Each part's conventions are in a rule file that loads when you open a file there
 
 Two that apply everywhere: model changes are versioned and judged by an evaluator written
 before the results are seen (`experiments/`, `thecornerfc/evidence/model_versions.py`), and
-API-Football is the only match data source (a new one needs the owner's yes first).
+API-Football is the only match data source (a new one needs the owner's yes first). The one exception (owner, 2026-12-31): PitchAPI's shots, for the Finishing score only, never in `models/`.
 
 Commits: one plain sentence saying what the site or job now does, as in `git log`.
 

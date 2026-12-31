@@ -71,6 +71,13 @@ def remove(conn, kind, person_id, apply=False, path=PATH):
             if apply:
                 conn.execute('update fixture_events set assist_id = null where assist_id = %s', (person_id,))
             report.append(('fixture_events.assist_id', count, 'deleted' if apply else 'found'))
+    # his shots in a match are kept under his id inside the row (pipeline/real_xg.py)
+    if kind == 'player' and conn.execute("select to_regclass('public.fixture_real_xg')").fetchone()[0]:
+        count = conn.execute('select count(*) from fixture_real_xg where players ? %s::text', (person_id,)).fetchone()[0]
+        if count:
+            if apply:
+                conn.execute('update fixture_real_xg set players = players - %s::text where players ? %s::text', (person_id, person_id))
+            report.append(('fixture_real_xg', count, 'deleted' if apply else 'found'))
     if apply:
         conn.commit()
         doc = json.loads(path.read_text(encoding='utf-8'))

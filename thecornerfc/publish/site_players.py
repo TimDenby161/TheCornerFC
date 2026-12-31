@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from .. import config
 from ..models import availability
 from ..pipeline.cache import finished_fixtures
+from .site_finishing import with_real_finishing
 from .site_files import (
     ExportValidationError,
     OUT_DIR,
@@ -424,6 +425,9 @@ def export_players(conn, out_dir=OUT_DIR, rankings=(), evidence=None):
     if _has_column(conn, "public.players", "skills"):
         skills = dict(conn.execute("select player_id, skills from players where skills is not null and player_id = any(%s)",
                                    [[r[0] for r in players]]).fetchall())
+    if evidence is not None:
+        # Finishing from where his shots were taken, on the site only (site_finishing.py)
+        skills = with_real_finishing(conn, skills, {r[0]: main_pos.get(r[0], r[2]) for r in players}, evidence[0])
     rows = [[r[0], r[1], main_pos.get(r[0], r[2]), None if r[3] is None else float(r[3]), r[4], r[5], r[6],
              [season_ranks[r[0]].get(y) for y in PLAYER_SEASONS], r[7],
              [i for i, y in enumerate(PLAYER_SEASONS) if y in estimated[r[0]]], r[8],

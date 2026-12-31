@@ -47,8 +47,9 @@ model is doing is on <a href="./#/stats">Stats</a>, and every change made to it 
 <h3>The data we receive is right, and complete enough</h3>
 <p><span class="badge">Judgement</span> <span class="badge hist-badge">Tested on past matches</span></p>
 <p><strong>Assumes:</strong> results, line-ups, player statistics, xG, shots and injury lists from
-our one data source, API-Football, are correct.</p>
-<p><strong>Why:</strong> it is the only source we use, and every model is built on it.</p>
+API-Football are correct, and so are the shot positions from PitchAPI.</p>
+<p><strong>Why:</strong> every model is built on API-Football. PitchAPI is used only for the Finishing score on
+the players list.</p>
 <p><strong>Checked:</strong> league tables worked out from the results were compared with
 API-Football's own standings, all 1,129 rows, on 6 October 2026: they agreed everywhere except
 where API-Football's table was behind its own results. The gaps we know of are listed on
@@ -189,7 +190,8 @@ against results. A data provider's own match ratings are not used.</p>
 <p><strong>Assumes:</strong> the same player puts up slightly different numbers in different
 leagues, by a fixed amount for each league and skill. A player's skill scores (finishing,
 creating, involvement and the rest, 0 to 100) have that amount taken off for the leagues he played
-in, measured from players who played regular minutes in more than one league.</p>
+in, measured from players who played regular minutes in more than one league. The finishing score in
+the players list is divided by a set figure for each league instead, measured the same way.</p>
 <p><strong>Why:</strong> without it, a lower-league player's numbers were set against the Premier
 League's as they stood.</p>
 <p><strong>Checked:</strong> fitted on seasons up to 2024 and tested on 606 later moves between

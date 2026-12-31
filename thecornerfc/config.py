@@ -26,6 +26,7 @@ LOCAL_OVERRIDE_TOKEN = "I_UNDERSTAND_THIS_CAN_WRITE_PRODUCTION_DATA_AND_USE_API_
 API_BASE_URL = "https://v3.football.api-sports.io"
 API_KEY = os.getenv("API_FOOTBALL_KEY")
 READ_ONLY_DATABASE_URL = os.getenv("READ_ONLY_DATABASE_URL")
+PITCHAPI_KEY = os.getenv("PITCHAPI_KEY")     # shot positions, for the Finishing score only (pipeline/real_xg.py)
 API_DAILY_RESERVE = int(os.getenv("API_DAILY_RESERVE", "200"))
 
 

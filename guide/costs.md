@@ -12,6 +12,7 @@ $54 a month, as the owner confirmed on 14 October 2026, before Supabase added $5
 | Service | Plan | Price | Allowance to stay within |
 |---|---|---|---|
 | **API-Football** | Pro | $19 a month | 7,500 calls a day, reset daily; the jobs keep `API_DAILY_RESERVE` (200) back |
+| **PitchAPI** | Free | £0 | 15,000 calls a day; the nightly makes 27 plus one a new match, at most 2,000 a run (`pipeline/real_xg.py`) |
 | **Supabase** (production) | Pro | $30 a month ($25 plus 20% VAT, charged since the 24 December 2026 invoice) | Its included disk, egress and the smallest compute (the credit covers it); Disk IO is the tightest limit. Anything above is billed as overage or needs a bigger compute size |
 
 **API-Football is on Pro** ($19 a month, 7,500 calls a day), the step down the owner wanted on

@@ -1,0 +1,8 @@
+{"written": "2026-12-31", "written_before_the_results": false,
+ "question": "Which figure from earlier matches orders attackers (ST, W, AM; 450+ later minutes) best by the non-penalty goals per 90 they score in the next 150 days?",
+ "matches": 7903, "score": ["rank correlation", "minutes-weighted squared error"],
+ "cut_offs": {
+  "2026-03-01": {"n": 852, "real_xg": [0.436, 0.02673], "estimated_xg": [0.432, 0.02754], "goals": [0.394, 0.0293], "real_xg_and_goals_above_k40": [0.44, 0.02645]},
+  "2026-08-01": {"n": 1121, "real_xg": [0.485, 0.02789], "estimated_xg": [0.434, 0.03052], "goals": [0.413, 0.03058], "real_xg_and_goals_above_k40": [0.486, 0.02789]},
+  "2026-11-01": {"n": 440, "real_xg": [0.424, 0.03513], "estimated_xg": [0.388, 0.0358], "goals": [0.321, 0.03937], "real_xg_and_goals_above_k40": [0.42, 0.03527]}},
+ "last_season_0.7_and_700_even_minutes": "error in expected goals per 90 since 2026-11-01, on the half of the players each fit had not seen: 0.0210 and 0.0162; the position's average alone 0.0307 and 0.0223"}

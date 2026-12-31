@@ -44,7 +44,8 @@
     injury lists are refreshed and those matches are re-predicted.</li>
   <li><strong>Fantasy Premier League data</strong> is refreshed three times a day.</li>
 </ul>
-<p>Our data comes from API-Football and the Fantasy Premier League game. If they're late, wrong or
+<p>Our data comes from API-Football and the Fantasy Premier League game, and where shots were taken,
+for players' Finishing scores, from PitchAPI. If they're late, wrong or
 missing something, so are we. Known gaps: injury lists only feed the predictions in 10 leagues, and
 many lower-league clubs have none at all. xG only exists for about a third to a half of matches,
 mostly in the bigger leagues. Odds only appear about two weeks before a match. If a scheduled update
@@ -138,7 +139,10 @@ of those skills: a centre-back's is involvement, ball-winning, duels and solidit
 a striker's about two-thirds finishing. The Players tab can list players by any one skill, scored 0 to 100 against the regulars of
 the positions that use it (a centre-back has no finishing score, a winger no solidity score). The scores look back over his last
 100 league games, the newest counting most, except involvement, keeping the ball, goals prevented and
-distribution, which use his last 20 because more games didn't make them a better guide. The list can also be sorted by
+distribution, which use his last 20 because more games didn't make them a better guide. The finishing
+score in the list is worked out on its own: expected goals from where his shots were taken, this season and last, without
+penalties, less in leagues where chances come more easily, and pulled towards the average for his position when he has
+played few minutes. It doesn't feed any rating. The list can also be sorted by
 nine skills that don't feed any rating: goal threat, keeping the ball, tackling, reading the game, blocking, being hard to get
 past, discipline, lasting the match, and how much of his play is attacking. Keepers have three of their
 own, against other keepers: shot-stopping (save %), goals prevented (his team's xG conceded less

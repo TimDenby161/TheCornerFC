@@ -61,9 +61,9 @@ class SuppressionTests(unittest.TestCase):
         def execute(sql, params=()):
             result = mock.MagicMock()
             if 'information_schema' in sql:
-                result.__iter__.return_value = iter([(t,) for t in counts])
+                result.__iter__.return_value = iter([(t,) for t in counts if t != 'fixture_real_xg'])
             elif sql.startswith('select count'):
-                result.fetchone.return_value = (counts[sql.split()[3]],)
+                result.fetchone.return_value = (counts.get(sql.split()[3], 0) if 'fixture_real_xg' in sql else counts[sql.split()[3]],)
             elif any(t in sql for t in refuse):
                 raise RuntimeError('Player rating history is append only')
             return result
@@ -79,6 +79,16 @@ class SuppressionTests(unittest.TestCase):
         self.assertIn(('fixture_events.assist_id', 2, 'deleted'), report)
         sqls = [c.args[0] for c in conn.execute.call_args_list]
         self.assertIn('update fixture_events set assist_id = null where assist_id = %s', sqls)
+
+    def test_his_shots_inside_a_match_row_go_and_the_row_stays(self):
+        conn = self._conn({'players': 1, 'fixture_real_xg': 5})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 's.json'
+            path.write_text('{"players": [], "coaches": []}')
+            report = suppression.remove(conn, 'player', 42, apply=True, path=path)
+        self.assertIn(('fixture_real_xg', 5, 'deleted'), report)
+        self.assertTrue(any(c.args[0].startswith('update fixture_real_xg set players = players - ')
+                            for c in conn.execute.call_args_list))
 
     def test_dry_run_counts_and_changes_nothing(self):
         conn = self._conn({'injuries': 3, 'players': 1, 'odds': 0})

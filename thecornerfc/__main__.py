@@ -30,8 +30,8 @@ from .pipeline.api import ApiFootball, QuotaExhausted
 
 TARGETS = ["leagues", "teams", "fixtures", "standings", "stats", "odds", "players", "injuries",
            "player_minutes", "match_events", "other_players", "player_careers", "retired", "squads", "coaches", "national_coaches", "lineup_coaches", "colors", "cup_lineups"]
-DB_WRITE_COMMANDS = {"init-db", "rank", "predict", "player-ratings", "matchday", "nightly", "sync", "fpl", "fantasy"}
-API_COMMANDS = {"status", "preflight", "matchday", "nightly", "sync"}
+DB_WRITE_COMMANDS = {"init-db", "rank", "predict", "player-ratings", "matchday", "nightly", "sync", "fpl", "fantasy", "real-xg"}
+API_COMMANDS = {"status", "preflight", "matchday", "nightly", "sync", "real-xg"}
 
 
 def _guard_command(args):
@@ -61,6 +61,7 @@ def main(argv=None):
 
     sub.add_parser("rank", help="Recalculate club rankings from every finished fixture")
     sub.add_parser("predict", help="Project scores and W/D/L chances for upcoming fixtures")
+    sub.add_parser("real-xg", help="Fetch players' expected goals from shot positions (PitchAPI), for the Finishing score")
     sub.add_parser("export", help="Write JSON for the website to .export")
     sub.add_parser("nations", help="Rebuild the national team ranking (.export/nations.json) only")
     sub.add_parser("player-ratings", help="Recalculate player ranks and team XI ratings (backdated)")
@@ -257,6 +258,13 @@ def _execute(args):
             predictions.update_predictions(conn)
             from .models import national_predictions
             national_predictions.update_safely(conn)
+            return 0
+        if args.command == "real-xg":
+            from .pipeline import real_xg
+            if not config.PITCHAPI_KEY:
+                print("PITCHAPI_KEY is not set: no shots fetched")
+                return 0
+            real_xg.sync(conn, real_xg.PitchApi(config.PITCHAPI_KEY))
             return 0
         if args.command == "export":
             export.export_site_data(conn)

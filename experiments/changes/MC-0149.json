@@ -1,0 +1,30 @@
+{
+ "id": "MC-0149",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": true,
+  "date": "2026-12-31",
+  "title": "Finishing score from real shot positions",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "production change",
+  "what": "The Finishing score on the players list reads each player's real expected goals, from where his shots were taken, for this season and last, instead of a share of his side's. Penalties are left out, easier leagues count for less, and players with few minutes are pulled towards the average for their position. Ability, line-ups and match predictions don't change.",
+  "why": "The owner, 2026-12-31: Haaland was too low and a player with 90 minutes this season was in the top ten. Everyone should keep a score, with less trust in few minutes and last season counted.",
+  "how": "pipeline/real_xg.py (PitchAPI into fixture_real_xg), publish/site_finishing.py; tests/test_real_xg.py; experiments/real_xg_finishing.",
+  "hypothesis": "Real expected goals order attackers by their later goals at least as well as the estimate.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Every player with a Finishing score keeps one, and the order is no worse at predicting later goals than the estimate it replaces.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/real_xg_finishing",
+   "model_version": null
+  }
+ },
+ "events": []
+}

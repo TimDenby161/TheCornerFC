@@ -135,6 +135,16 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python -m thecornerfc repick --fpl
 
+      # Where each shot was taken, for the Finishing score on the players list (guide/player-ranks.md).
+      # PitchAPI, free: one request a match, none from API-Football. Not critical.
+      - name: Fetch shot positions
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PITCHAPI_KEY: ${{ secrets.PITCHAPI_KEY }}
+        run: python -m thecornerfc real-xg
+
       # Publication only happens after a fully successful critical pipeline run.
       # If nightly fails, the workflow stays red and the site goes on showing the last export's rows.
       - name: Export website data

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOWS = {p.name: p.read_text() for p in sorted((ROOT / ".github/workflows").glob("*.yml"))}
-PRODUCTION_SECRETS = ("DATABASE_URL", "API_FOOTBALL_KEY")
+PRODUCTION_SECRETS = ("DATABASE_URL", "API_FOOTBALL_KEY", "PITCHAPI_KEY")
 STAGING = ("staging.yml", "staging-pipeline.yml", "visitors.yml")
 SECRET = re.compile(r"secrets\.([A-Za-z_0-9]+)")
 
