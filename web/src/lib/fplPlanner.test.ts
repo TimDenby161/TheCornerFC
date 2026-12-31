@@ -287,3 +287,15 @@ test("a whole season is planned, and a double gameweek near its end gets the chi
   assert.equal(bench.best.gw, 32);
   assert.equal(bench.verdict, "play");
 });
+
+test("who might not start: those under the line, the dearest first, then the least likely; two matches count as either", () => {
+  const pred = world(SQUAD, { doubles: { 3: [6] } });
+  pred.cell_fields = [...pred.cell_fields, "p_start"];
+  const chance = { 1: 0.95, 3: 0.5, 4: 0.6, 5: 0.2 };
+  pred.players.forEach((r, i) => { pred.cells[i] = pred.cells[i].map((c) => [...c, chance[r[0]] ?? 0.9]); });
+  const { ctx } = P.prepare(pred, team());
+  ctx.players.get(4).price = 90;
+  assert.equal(ctx.players.get(3).start[0], 0.75);                 // 1 - 0.5 x 0.5
+  assert.deepEqual(P.atRisk(ctx, [1, 3, 5, 4, 6], 0), [4, 5]);
+  assert.deepEqual(P.atRisk(P.prepare(world(SQUAD), team()).ctx, [1, 3, 4], 0), []);   // no chances sent: nobody named
+});

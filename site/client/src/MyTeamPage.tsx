@@ -98,7 +98,7 @@ function Visitor({ onName, corner, onView }: { onName?: (name: string) => void; 
 		<p className="fn-big fn-hook">Who to buy.<em>Who to sell.</em></p>
 		<ExampleCard d={d} />
 		<form className="fn-ask" id="mt-team-id" onSubmit={save}>
-			<label htmlFor="mt-entry">See the moves for your team</label>
+			<label htmlFor="mt-entry">Who might not start, and who to buy instead</label>
 			<input id="mt-entry" inputMode="numeric" autoComplete="off" placeholder="Your fantasy team ID" value={typed} onChange={(e) => setTyped(e.currentTarget.value)} />
 			<button type="submit" className="fn-btn" disabled={busy}>{busy ? 'Finding your team…' : 'Show my best moves'}</button>
 			{msg ? <p className="fn-warn" role="alert">{msg}</p> : <p>The number in the address of your team's Points page. It stays on this device. Free.</p>}
@@ -321,18 +321,25 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			const target = weeks[k + delta];
 			if (target) selectGW(target.gw);
 		}
+		// who might not start, by our chance of it, of the fifteen owned before this week's moves (the best line-up
+		// leaves most of them out already). The coming week only: later ones are too far off to say
+		const risks = k === 0 ? Planner.atRisk(ctx, before(0).squad, 0) : [];
+		// nobody under the line: the least certain of them, so the week's one doubt is still named
+		const least = k === 0 && !risks.length ? before(0).squad.map(P).filter((p) => p.start[0] != null).sort((a, b) => a.start[0]! - b.start[0]!)[0] : undefined;
+		const pct = (p: PlanPlayer) => `${Math.round(100 * (p.start[k] ?? 0))}%`;
 		const card = (p: PlanPlayer, onBench = false) => {
+			const risky = risks.includes(p.id);
 			const role = p.id === lu.captain ? 'Captain' : p.id === lu.vice ? 'Vice-captain' : null;
 			const cls = `fn-pl pdrag${lit ? (lit.has(p.id) ? ' can' : p.id === +dragging! ? '' : ' cant') : ''}${over === `p:${p.id}` ? ' over' : ''}${inNow.has(p.id) ? ' new' : ''}`;
 			return <div key={p.id} className={cls} title={p.name} data-drop={`p:${p.id}`} role="button" tabIndex={0}
-				aria-label={`${p.name}${role ? `, ${role.toLowerCase()}` : ''}${inNow.has(p.id) ? ', new this week' : ''}: ${p.xp[k].toFixed(1)} expected points`}
+				aria-label={`${p.name}${role ? `, ${role.toLowerCase()}` : ''}${inNow.has(p.id) ? ', new this week' : ''}: ${p.xp[k].toFixed(1)} expected points${risky ? `, ${pct(p)} to start` : ''}`}
 				{...dragProps(String(p.id))}
 				onClick={() => openPlayer(p.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPlayer(p.id); } }}>
 				{!onBench && <Shirt d={d} team={p.team} code={code(p.team)} />}
 				<b>{nm(p)}</b>
 				<span className="fn-big">{p.xp[k].toFixed(1)}</span>
 				{role && <em className={role === 'Captain' ? undefined : 'v'}>{role[0]}</em>}
-				{tag(p) && <span className="fn-doubt">{tag(p)}</span>}
+				{risky ? <span className="fn-doubt">{pct(p)}</span> : tag(p) && <span className="fn-doubt">{tag(p)}</span>}
 			</div>;
 		};
 		// a swipe across the team: the week before or after
@@ -358,6 +365,10 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 			{mineUp ? <span className="mt-own">Your own line-up, saved on this device{' '}<button type="button" className="fn-link" onClick={() => setPick(null)}>Use the best</button></span>
 				: <span>{!rec ? 'Your team as it is' : !count ? 'Your team is best left alone' : <>{count} {count === 1 ? 'move' : 'moves'} by GW{moved[moved.length - 1].gw}: <b>+{Math.round(more)} points</b></>}</span>}
 			{toggle}</div>;
+		// who to worry about before the deadline: a tap opens him, to transfer out or bench
+		const named = risks.length ? risks.slice(0, 3).map(P) : least ? [least] : [];
+		const risk = k === 0 && !passed && named.length > 0 && <div className={`fn-risk${risks.length ? '' : ' ok'}`} id="mt-risk">
+			<span>{risks.length ? 'Might not start' : 'Least sure to start'}</span>{named.map((p) => <button key={p.id} type="button" aria-label={`${p.name}: ${pct(p)} to start. See your options`} onClick={() => (week.squad.includes(p.id) ? openPlayer(p.id) : setTab('moves'))}>{nm(p)} <b>{pct(p)}</b></button>)}{risks.length > 3 && <span>+{risks.length - 3}</span>}</div>;
 		// the week's moves: one in full, more as a line each
 		const ahead = Math.max(1, Math.min(Planner.LOOK, r.prep.ctx.H - k));
 		const man = (p: PlanPlayer, price = p.price): Man => ({ name: nm(p), team: p.team, price });
@@ -418,7 +429,7 @@ function Team({ owner, t, d, canLock }: { owner: Owner; t: TeamDoc; d: PredDoc; 
 		return <div className="fn fn-plan" data-tab={on} aria-busy={working}>
 			<div className="fn-wks" role="group" aria-label="Choose gameweek">{weeks.map((w, i) => <button key={w.gw} type="button" ref={i === k ? inView : undefined} aria-pressed={i === k} aria-label={`Gameweek ${w.gw}: ${Math.round(i === k ? points : w.points)} points`} onClick={() => selectGW(w.gw)}>
 				GW{w.gw}<b className="fn-big">{Math.round(i === k ? points : w.points)}</b></button>)}</div>
-			<section className="fn-stage" data-pane="team" {...swipe} aria-label={`Your team for gameweek ${week.gw}`}>{sum}{swaps}{pitch}{bench}</section>
+			<section className="fn-stage" data-pane="team" {...swipe} aria-label={`Your team for gameweek ${week.gw}`}>{sum}{risk}{swaps}{pitch}{bench}</section>
 			<section className="fn-panes">
 				{pane('moves', <>{note && <p className="fn-warn" role="status">{note}</p>}{transfers}
 					<h2 className="stats-label mt-sub">Every week</h2>{plan}
@@ -455,6 +466,7 @@ function PlayerSheet({ h, fixed, line, p, weeks, lu, sell, move, swaps, onSwap, 
 			{ahead.map(({ gw, j }) => <div key={gw} className={j === k ? 'on' : undefined}><span>GW{gw}</span><b>{p.fixtures[j]?.length ? p.xp[j].toFixed(1) : '–'}</b><small>{fix(p, j)}</small></div>)}
 		</div>
 		<div className="mt-sum">
+			<div><small>To start</small><b>{p.start[k] == null ? '–' : `${Math.round(100 * p.start[k]!)}%`}</b></div>
 			<div><small>Minutes</small><b>{p.missing ? '–' : Math.round(p.minutes[k])}</b></div>
 			<div><small>Owned</small><b>{ownedLabel(h.owned(p.id))}</b></div>
 			<div><small>Goals</small><b>{p.goals[k].toFixed(2)}</b></div>

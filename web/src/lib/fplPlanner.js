@@ -40,7 +40,7 @@ function prepare(pred, team) {
   const c = Object.fromEntries(pred.cell_fields.map((k, i) => [k, i]));
   const players = new Map();
   const blank = () => ({ penalty: new Array(weeks.length).fill(0), xp: new Array(weeks.length).fill(0),
-    minutes: new Array(weeks.length).fill(0), goals: new Array(weeks.length).fill(0), assists: new Array(weeks.length).fill(0), fixtures: weeks.map(() => []) });
+    minutes: new Array(weeks.length).fill(0), goals: new Array(weeks.length).fill(0), assists: new Array(weeks.length).fill(0), start: new Array(weeks.length).fill(null), fixtures: weeks.map(() => []) });
   pred.players.forEach((r, i) => {
     if (!r[f.fpl_position] || r[f.price] == null) return;       // FPL doesn't list him: can't be bought
     const p = { id: r[f.player], name: r[f.name], pos: r[f.fpl_position], team: r[f.team], price: r[f.price],
@@ -50,6 +50,9 @@ function prepare(pred, team) {
       if (k == null) continue;
       p.xp[k] += cell[c.xp];
       for (const s of ["minutes", "goals", "assists"]) p[s][k] += cell[c[s]] ?? 0;
+      // his chance of starting: with two matches that week, at least one of them
+      const s = cell[c.p_start];
+      if (s != null && cell[c.chance] == null) p.start[k] = p.start[k] == null ? s : 1 - (1 - p.start[k]) * (1 - s);
       p.penalty[k] += cell[c.parts]?.[pred.part_fields?.indexOf("penalty")] ?? 0;
       p.fixtures[k].push({ opponent: cell[c.opponent], home: cell[c.home], ...(cell[c.chance] == null ? {} : { chance: cell[c.chance] }) });
     }
@@ -78,6 +81,13 @@ function prepare(pred, team) {
 // A player's weighted points over the weeks a transfer in week k is judged on (orders the candidates)
 const reach = (ctx, k) => Math.min(k + LOOK, ctx.H);
 const worth = (ctx, p, k) => p.rem[k] - p.rem[reach(ctx, k)];
+
+// ---- who might not start
+// Of these players, the ones less likely to start than RISK, the dearest first: a doubt over a star
+// matters more than one over a cheap substitute. RISK is judgment, not fitted
+const RISK = 0.7;
+const atRisk = (ctx, ids, k) => ids.map((id) => ctx.players.get(id)).filter((p) => p.start[k] != null && p.start[k] < RISK)
+  .sort((a, b) => b.price - a.price || a.start[k] - b.start[k]).map((p) => p.id);
 
 // ---- scoring
 // Best legal XI (1 GK, 3+ DEF, 2+ MID, 1+ FWD): the top keeper, the minimum of each outfield
@@ -743,4 +753,4 @@ function chipAdvice(prep, planned, chips, { locked = false, fixed = {} } = {}) {
   for (const a of out) if (a.options && !a.options.length) a.verdict = "later";
   return out;
 }
-export { score, HORIZON, LOOK, DECAY, HIT, MAX_FT, CHIP_PLAY, prepare, lineup, apply, bestMoves, plan, moveGain, freeHitSquad, chipAdvice };
+export { atRisk, RISK, score, HORIZON, LOOK, DECAY, HIT, MAX_FT, CHIP_PLAY, prepare, lineup, apply, bestMoves, plan, moveGain, freeHitSquad, chipAdvice };
