@@ -17,7 +17,7 @@
         <svg class="cb-bg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="1" height="1" fill="#@ClubView.Fill(d.Shirt)" /></svg>
         <div class="cb-in">
             <div class="cb-name">@Shirts.Big(d.Shirt)
-                <div><h2 class="mz-big@(d.Brief.Length > 14 ? " longest" : d.Brief.Length > 8 ? " long" : "")">@d.Brief</h2>
+                <div><h2 class="mz-big @ClubView.NameSize(d.Brief)">@d.Brief</h2>
                     <p>@d.Place@if (d.Team is { } t){<text>, <a href="/club/@t.Id">@d.ClubBrief(t.Id)</a></text>}</p>
                     @if (tab == "" && (d.Nationality is not null || d.P.Age is not null))
                     {

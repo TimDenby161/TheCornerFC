@@ -119,7 +119,7 @@
   .app-page.pn-body #club-tab, .app-page .pn { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .app-page.pn-body .cb-h.sm { padding: 5px 12px; } .app-page.pn-body .cb-name p { display: none; } .app-page.pn-body .sm .cb-name .ks { width: 40px; }
   .pn-body .cb-name { gap: 9px; }
-  .app-page.pn-body .mz-page .sm .cb-name h2 { font-size: 29px; } .app-page.pn-body .mz-page .sm .cb-name h2.long { font-size: 23px; } .app-page.pn-body .mz-page .sm .cb-name h2.longest { font-size: 19px; }
+  .app-page.pn-body .mz-page .sm .cb-name h2 { --top: 29px; } .app-page.pn-body .mz-page .sm .cb-name h2.long { --top: 23px; } .app-page.pn-body .mz-page .sm .cb-name h2.longest { --top: 19px; }
   .app-page.pn-body .cb-t a { min-height: 44px; }
   .pn-bt { padding-bottom: calc(9px + env(safe-area-inset-bottom)); }
   .pn-load { overflow-y: auto; }

@@ -10,6 +10,11 @@ namespace TheCornerFC.Web.Site;
 // it is in, its squad by place on the pitch, and lines over the seasons.
 public static class ClubView
 {
+    // How large the header writes a name (club.css): the longer it is the smaller, and never so large
+    // that its longest word breaks on the narrowest phone
+    public static string NameSize(string name) =>
+        $"n{Math.Clamp(name.Split(' ', '-').Max(w => w.Length), 7, 18)}{(name.Length > 16 ? " longest" : name.Length > 10 ? " long" : "")}";
+
     // The header's colour: the shirt's, or its trim where the shirt is too light for white words,
     // darkened until they read
     public static string Fill(Shirt s)

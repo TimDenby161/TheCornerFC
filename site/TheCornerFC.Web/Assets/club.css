@@ -9,9 +9,12 @@
 .cb-name > div { min-width: 0; }
 .cb-name .ks { width: 112px; filter: drop-shadow(0 12px 10px rgba(0,0,0,.45)); }
 .sm .cb-name .ks { width: 52px; }
-.mz-page .cb-name h2 { font-size: 62px; margin: 0; padding: 0; border: 0; color: #fff; overflow-wrap: anywhere; }
-.mz-page .cb-name h2.long { font-size: 42px; } .mz-page .cb-name h2.longest { font-size: 33px; }
-.mz-page .sm .cb-name h2 { font-size: 38px; } .mz-page .sm .cb-name h2.long { font-size: 30px; } .mz-page .sm .cb-name h2.longest { font-size: 25px; }
+/* --top: the largest it is written; --n: the letters of its longest word (ClubView.NameSize), each at most
+   .56 of the size wide; --by: what stands beside it, with the margins */
+.mz-page .cb-name h2 { --n: 7; --top: 62px; --by: 156px; font-size: min(var(--top), calc((100vw - var(--by)) / (var(--n) * .56))); margin: 0; padding: 0; border: 0; color: #fff; overflow-wrap: anywhere; }
+.mz-page .cb-name h2.n8 { --n: 8; } .mz-page .cb-name h2.n9 { --n: 9; } .mz-page .cb-name h2.n10 { --n: 10; } .mz-page .cb-name h2.n11 { --n: 11; } .mz-page .cb-name h2.n12 { --n: 12; } .mz-page .cb-name h2.n13 { --n: 13; } .mz-page .cb-name h2.n14 { --n: 14; } .mz-page .cb-name h2.n15 { --n: 15; } .mz-page .cb-name h2.n16 { --n: 16; } .mz-page .cb-name h2.n17 { --n: 17; } .mz-page .cb-name h2.n18 { --n: 18; }
+.mz-page .cb-name h2.long { --top: 42px; } .mz-page .cb-name h2.longest { --top: 33px; }
+.mz-page .sm .cb-name h2 { --top: 38px; --by: 96px; } .mz-page .sm .cb-name h2.long { --top: 30px; } .mz-page .sm .cb-name h2.longest { --top: 25px; } .mz-page .sm .cb-name:has(.pp-ab, .pn-do) h2 { --by: 170px; }
 .mz-page .cb-name p { font-size: 14.5px; font-weight: 600; margin-top: 5px; line-height: 1.3; }
 .mz-page .sm .cb-name p { margin-top: 2px; }
 .mz-page .cb-name p.mz-form { display: flex; gap: 4px; margin-top: 7px; }
@@ -111,7 +114,7 @@
 
 @media (max-width: 350px) {
   .mz-page .cb-t a { font-size: 11.5px; }
-  .mz-page .cb-name h2 { font-size: 48px; } .mz-page .cb-name h2.long { font-size: 34px; } .mz-page .cb-name h2.longest { font-size: 27px; }
+  .mz-page .cb-name h2 { --top: 48px; --by: 136px; } .mz-page .cb-name h2.long { --top: 34px; } .mz-page .cb-name h2.longest { --top: 27px; }
   .cb-name .ks { width: 92px; }
   .cb-n { font-size: 14px; } .cb-n .ks { width: 58px; } .cb-n .mz-big { font-size: 46px; } .cb-n small { font-size: 11.5px; }
   .cb-m { grid-template-columns: 54px 32px 1fr auto; gap: 7px; font-size: 14.5px; } .cb-m .kf { width: 32px; }

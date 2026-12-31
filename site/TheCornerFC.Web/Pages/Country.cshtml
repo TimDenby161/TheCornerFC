@@ -11,7 +11,7 @@
         <svg class="cb-bg" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="1" height="1" fill="#@ClubView.Fill(Model.Shirt)" /></svg>
         <div class="cb-in">
             <div class="cb-name">@if (Model.Flag is not null){<img class="na-flag" src="https://flagcdn.com/w160/@(Model.Flag).png" alt="" />}else{<span></span>}
-                <div><h2 class="mz-big@(Model.Name.Length > 16 ? " longest" : Model.Name.Length > 10 ? " long" : "")">@Model.Name</h2></div></div>
+                <div><h2 class="mz-big @ClubView.NameSize(Model.Name)">@Model.Name</h2></div></div>
             <div class="cb-f">@foreach (var (n, word) in Model.Facts){<div><b class="mz-big">@n</b>@word</div>}</div>
         </div>
     </div>

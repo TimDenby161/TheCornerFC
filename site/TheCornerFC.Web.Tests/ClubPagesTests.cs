@@ -152,4 +152,13 @@ public class ClubPagesTests
         foreach (var c in new[] { "ffffff", "fdb913", "6cabdd", "ef0107", "56605a", "a0ffa0" })
             Assert.True(TheCornerFC.Web.Data.KitsDoc.Contrast(ClubView.Fill(new(c, "ffffff")), "ffffff") >= 4.5, c);
     }
+
+    [Theory]
+    [InlineData("Arsenal", "n7")]
+    [InlineData("Liverpool", "n9")]
+    [InlineData("Bournemouth", "n11 long")]
+    [InlineData("Alexander-Arnold", "n9 long")]
+    [InlineData("Borussia Mönchengladbach", "n15 longest")]
+    public void A_name_is_sized_by_its_longest_word_so_it_never_breaks_on_a_phone(string name, string expected) =>
+        Assert.Equal(expected, ClubView.NameSize(name));
 }
