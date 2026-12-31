@@ -19,8 +19,8 @@ from ..models.positions import GROUPS
 # the export's one log, whichever module writes to it
 log = logging.getLogger("thecornerfc.publish.export")
 
-LAST_SEASON = 0.7           # what a match last season counts beside one this season; fitted on matches before
-EVEN_MINUTES = 700          # November 2026, tested on those since (experiments/real_xg_finishing)
+LAST_SEASON = 0.7           # what a match last season counts beside one this season (experiments/real_xg_finishing)
+EVEN_MINUTES = 1000         # 700 fits a little closer; this orders players as well and trusts few minutes less
 ABOVE_K = 40                # expected goals after which half of his goals above them count
 SAMPLE_MINUTES = 900        # the score is his place among players with this many minutes over the two seasons
 # How many more expected goals the same attacker gets in each league than in the average of England,

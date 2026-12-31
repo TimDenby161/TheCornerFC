@@ -6,12 +6,14 @@ One request a match, once, for this season and last in the 13 leagues with per-m
 Its matches are paired with ours by kick-off and score, which gives its teams' ids; its players
 with ours by name, within the side that played.
 """
+import html
 import json
 import logging
 import time
 import unicodedata
 from collections import Counter, defaultdict
 from datetime import datetime, timedelta, timezone
+from difflib import SequenceMatcher
 
 import requests
 
@@ -31,7 +33,9 @@ FAILURES = 5                      # this many failures in a row end the run
 QUOTA_LEFT = 1000                 # stop with this many of the day's 15,000 requests left
 GAP = 0.13                        # seconds between requests (their limit is 10 a second)
 KICKOFF_SLACK = timedelta(hours=2)
-_LETTERS = str.maketrans({"ı": "i", "ø": "o", "Ø": "o", "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ß": "ss", "æ": "ae", "Æ": "ae"})
+_LETTERS = str.maketrans({"ı": "i", "ø": "o", "Ø": "o", "ł": "l", "Ł": "l", "đ": "d", "Đ": "d", "ß": "ss", "æ": "ae", "Æ": "ae",
+                          "þ": "th", "Þ": "th", "ð": "d", "Ð": "d", "'": None, "’": None, "\u00ad": None})
+SAME_SPELLING = 0.75              # how alike two surnames must be to be one name spelt two ways (Tsigankov, Tsygankov)
 PARTICLES = {"al", "el", "de", "da", "do", "dos", "das", "di", "del", "della", "la", "le", "van", "von", "der", "den", "ben",
              "bin", "abu", "ibn", "st", "jr", "junior", "filho", "neto"}
 
@@ -77,18 +81,27 @@ class PitchApi:
 
 
 def words(name):
-    folded = unicodedata.normalize("NFKD", (name or "").translate(_LETTERS))
+    folded = unicodedata.normalize("NFKD", html.unescape(name or "").translate(_LETTERS))
     return "".join(c if c.isalnum() else " " for c in folded if not unicodedata.combining(c)).lower().split()
+
+
+def _surname(parts):
+    return next((w for w in reversed(parts) if w not in PARTICLES), parts[-1])
 
 
 def likeness(theirs, name, full):
     """How well their name fits our player's (name as listed, "E. Haaland", and his full names). 0
-    unless they share a surname: one's last word is somewhere in the other, "al" and the like not counting."""
+    unless they share a surname: one's last word is somewhere in the other, "al" and the like not counting,
+    or the two surnames are nearly the same and so is the first letter."""
     his, listed = words(theirs), words(name)
     every = set(listed) | set(words(full))
     if not his or not listed:
         return 0
     if his != listed and not (({his[-1]} & every | {listed[-1]} & set(his)) - PARTICLES):
+        surname, ours = _surname(his), _surname(listed)
+        if len(his) > 1 and len(listed) > 1 and his[0][0] == listed[0][0] and min(len(surname), len(ours)) > 3:
+            alike = SequenceMatcher(None, surname, ours, autojunk=False).ratio()
+            return alike / 2 if alike >= SAME_SPELLING else 0       # below any name that agrees
         return 0
     shared = len(set(his) & every)
     return (shared / len(set(his)) + (0.5 if listed and listed[-1] == his[-1] else 0)

@@ -5,4 +5,8 @@
   "2026-03-01": {"n": 852, "real_xg": [0.436, 0.02673], "estimated_xg": [0.432, 0.02754], "goals": [0.394, 0.0293], "real_xg_and_goals_above_k40": [0.44, 0.02645]},
   "2026-08-01": {"n": 1121, "real_xg": [0.485, 0.02789], "estimated_xg": [0.434, 0.03052], "goals": [0.413, 0.03058], "real_xg_and_goals_above_k40": [0.486, 0.02789]},
   "2026-11-01": {"n": 440, "real_xg": [0.424, 0.03513], "estimated_xg": [0.388, 0.0358], "goals": [0.321, 0.03937], "real_xg_and_goals_above_k40": [0.42, 0.03527]}},
+ "even_minutes": {"what": "attackers with 270+ later minutes: [added minutes, squared error in expected goals per 90, rank correlation with goals]",
+  "2026-03-01": [[400, 0.013, 0.398], [700, 0.0126, 0.399], [1000, 0.0126, 0.398], [1300, 0.0127, 0.395], [2000, 0.0131, 0.388]],
+  "2026-08-01": [[400, 0.0137, 0.434], [700, 0.0138, 0.438], [1000, 0.0141, 0.438], [1300, 0.0144, 0.437], [2000, 0.0151, 0.432]],
+  "2026-11-01": [[400, 0.0183, 0.395], [700, 0.0185, 0.397], [1000, 0.0188, 0.398], [1300, 0.0191, 0.397], [2000, 0.0199, 0.394]]},
  "last_season_0.7_and_700_even_minutes": "error in expected goals per 90 since 2026-11-01, on the half of the players each fit had not seen: 0.0210 and 0.0162; the position's average alone 0.0307 and 0.0223"}

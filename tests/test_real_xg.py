@@ -70,6 +70,13 @@ class RealXgTests(unittest.TestCase):
         self.assertGreater(real_xg.likeness("Salem Al-Dawsari", "S. Al Dawsari", ""), 1)
         self.assertGreater(real_xg.likeness("Vinicius Junior", "Vinicius Junior", ""), 1)
 
+    def test_a_surname_spelt_two_ways_is_one_player(self):
+        for theirs, ours in (("Viktor Tsigankov", "V. Tsygankov"), ("Evan N'Dicka", "E. Ndicka"), ("Yehor Yarmoliuk", "Y. Yarmolyuk"),
+                             ("Samuel Iling-Junior", "S. Iling-Junior"), ("Connor O'Riordan", "C. O&apos;Riordan"), ("Dagur Thórhallsson", "D. Þór\u00adhalls\u00adson")):
+            self.assertGreater(real_xg.likeness(theirs, ours, ""), 0, theirs)
+        self.assertEqual(real_xg.likeness("James Collins", "J. Coleman", ""), 0)
+        self.assertLess(real_xg.likeness("Viktor Tsigankov", "V. Tsygankov", ""), real_xg.likeness("A. Tsigankov", "V. Tsigankov", ""))
+
     def test_only_a_penalty_is_nothing_not_the_estimate(self):
         shots = {"periods": [{"period": "FirstHalf", "shots": [shot("p1", "Erling Haaland", 0.79, kind="Penalty", event="Goal")]}]}
         self.assertEqual(real_xg.match_players(shots, {"a": 50}, {50: [(1, "E. Haaland", "")]}), ({1: [0.0, 0]}, 0))
