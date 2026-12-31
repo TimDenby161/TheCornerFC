@@ -141,3 +141,415 @@ Wealdstone|1c4aa0|ffffff
 Lommel United|1f8a45|ffffff
 Gateshead|ffffff|111111
 Ebbsfleet United|d8201f|ffffff
+# Clubs the feed has no colours for (Tim, 2026-12-31)
+Rosario Central|1b3f8f|ffd200|stripes|ffd200
+Barracas Central|ffffff|d2122e|band|d2122e
+Union Santa Fe|ffffff|d2122e|stripes|d2122e
+Newells Old Boys|d2122e|111111|halves|111111
+Belgrano Cordoba|5bb5e8|111111
+Independiente|e2001a|ffffff
+Lanus|7a1c2e|ffffff
+Defensa Y Justicia|ffe100|00843d
+Gimnasia L.P.|ffffff|1b2a5c|chest|1b2a5c
+Platense|ffffff|6b3e1f|chest|6b3e1f
+Estudiantes L.P.|ffffff|e2001a|stripes|e2001a
+Huracan|ffffff|e2001a
+Tigre|1b3f8f|e2001a|chest|e2001a
+Instituto Cordoba|ffffff|e2001a|stripes|e2001a
+Talleres Cordoba|ffffff|1b2a5c|stripes|1b2a5c
+Independ. Rivadavia|1b2f7a|ffffff
+Velez Sarsfield|ffffff|1b3f9f
+Atletico Tucuman|ffffff|75b8e6|stripes|75b8e6
+Argentinos JRS|e2001a|ffffff
+Sarmiento Junin|0a7a3b|ffffff
+Deportivo Riestra|111111|ffffff
+Racing Club|ffffff|75b8e6|stripes|75b8e6
+Gimnasia M.|ffffff|111111|stripes|111111
+San Lorenzo|1b2f7a|d2122e|stripes|d2122e
+Godoy Cruz|1b3f9f|ffffff
+Banfield|ffffff|00843d|stripes|00843d
+Central Cordoba de Santiago|ffffff|111111|stripes|111111
+Oxford City|1b4fa0|ffffff|hoops|ffffff
+Hednesford Town|ffffff|111111
+Chester|1b4fa0|ffffff|stripes|ffffff
+Worksop Town|f7b500|111111
+Marine|ffffff|111111
+Chorley|ffffff|111111|stripes|111111
+Buxton|1b4fa0|ffffff
+Scarborough Athletic|e2001a|ffffff
+AFC Telford United|ffffff|111111
+Spalding United|1b4fa0|ffffff|sleeves|ffffff
+Darlington 1883|ffffff|111111|hoops|111111
+Southport|ffdd00|111111
+Bedford Town|1b4fa0|ffffff
+Merthyr Town|ffffff|111111
+Harborough Town|ffdd00|111111
+Radcliffe|1b4fa0|ffffff
+Spennymoor Town|ffffff|111111
+Hebburn Town|d80000|fdd000|stripes|fdd000
+Pyramids FC|7cc4ea|ffffff
+Zamalek SC|ffffff|e2001a|chest|e2001a
+Masr|111111|ffffff
+Ceramica Cleopatra|e2001a|ffffff
+National Bank of Egypt|0a7a3b|ffffff
+Enppi|1b4fa0|ffffff
+Future FC|111111|ffffff
+El Mokawloon|f7b500|111111
+Smouha SC|1b4fa0|ffffff
+Wadi Degla|ffdd00|111111
+Abu Qair Semad|e2001a|ffffff
+Ghazl El Mehalla|7cc4ea|ffffff
+El Geish|e2001a|ffffff
+Petrojet|c21126|041a49
+Olympic El Qanah|1b4fa0|ffffff
+El Gouna FC|ffffff|1b4fa0
+Asyut Petrol|048341|ffffff
+Guadalajara Chivas|ffffff|d2122e|stripes|d2122e
+Cruz Azul|1b3f9f|ffffff
+CF Pachuca|ffffff|1b3f8f|stripes|1b3f8f
+Club America|fde047|1b2a5c
+Leon|0a8a43|ffffff
+Toluca|d2122e|ffffff
+U.N.A.M. - Pumas|ffffff|1b2a5c
+Necaxa|e2001a|ffffff|stripes|ffffff
+Santos Laguna|ffffff|0a8a43|hoops|0a8a43
+Tigres UANL|fbb800|1b3f9f
+Atlante FC|1b2f7a|9b1c31|stripes|9b1c31
+Atletico San Luis|ffffff|e2001a|stripes|e2001a
+Club Queretaro|1b3f9f|111111|stripes|111111
+Atlas|c8102e|111111|halves|111111
+FC Juarez|76c043|111111
+Puebla|ffffff|1b4fa0|sash|1b4fa0
+Truro City|dc143c|111111
+Billericay Town|1b4fa0|ffffff
+Salisbury|ffffff|111111
+Dover|ffffff|111111
+Tonbridge Angels|1b4fa0|ffffff|sleeves|ffffff
+Dorking Wanderers|e2001a|ffffff|stripes|ffffff
+Farnham Town|7a1c2e|7cc4ea|sleeves|7cc4ea
+Weston-super-Mare|ffffff|111111
+AFC Totton|1b4fa0|ffffff
+Braintree|f28c00|1b2a5c
+Walton & Hersham|e2001a|ffffff
+Folkestone Invicta|f7b500|111111|stripes|111111
+Farnborough|ffdd00|1b4fa0
+Hemel Hempstead Town|e2001a|ffffff
+Hampton & Richmond|002d5b|d2122e
+Ordabasy|ffffff|1b4fa0
+Okzhetpes|ffffff|53b8f2|sleeves|53b8f2
+Aktobe|e2001a|ffffff
+FK Tobol Kostanay|0a7a3b|ffdd00
+Yelimay Semey|00924f|ffffff
+Zhenys|ffdd00|1b4fa0
+Irtysh|ffffff|1b4fa0
+Kyzyl-Zhar|e2001a|ffffff
+Atyrau|008000|ffffff
+Altay|ffffff|1b4fa0
+Kaspiy|000055|ffffff
+Ulytau|1b4fa0|ffffff
+Shakhter Karagandy|f28c00|111111
+Turan Turkistan|ffffff|1b4fa0
+Wisla Krakow|e2001a|ffffff
+Motor Lublin|ffdd00|1b4fa0
+Piast Gliwice|1b4fa0|e2001a
+Pogon Szczecin|1b1f4b|8a1538|stripes|8a1538
+GKS Katowice|ffdd00|111111
+Cracovia Krakow|ffffff|d2122e|stripes|d2122e
+Korona Kielce|ffdd00|d2122e
+Widzew Łódź|d2122e|ffffff
+Zaglebie Lubin|f26a21|111111
+Slask Wroclaw|0a8a43|ffffff
+Wisla Plock|1b4fa0|ffffff
+Wieczysta Kraków|ffdd00|111111
+Radomiak Radom|0a8a43|ffffff
+Dynamo|1b4fa0|ffffff
+Baltika|1b4fa0|ffffff
+FC Rostov|ffdd00|1b4fa0
+Krylia Sovetov|80c0fe|000060
+Rubin|9b1c31|0a7a3b
+Akhmat|0a7a3b|ffffff
+Rodina Moskva|5b2d8c|ffffff
+FC Orenburg|1b4fa0|ffffff
+CSKA Moscow|d2122e|1b2f7a|stripes|1b2f7a
+Dinamo Makhachkala|3dabea|ffffff
+Fakel|1b4fa0|ffffff
+Akron|d2122e|111111
+RB Bragantino|ffffff|d2122e
+Atletico Paranaense|d2122e|111111|stripes|111111
+Sao Paulo|ffffff|d2122e|chest|d2122e
+Gremio|1f8fd6|111111|stripes|111111
+Atletico-MG|111111|ffffff|stripes|ffffff
+Mirassol|ffdd00|0a8a43
+Fortaleza EC|1b3f9f|d2122e|hoops|d2122e
+Bahia|ffffff|1b4fa0
+Vitoria|d2122e|111111|hoops|111111
+Coritiba|ffffff|00702f|hoops|00702f
+Juventude|ffffff|0a8a43|stripes|0a8a43
+Sirius|1b4fa0|111111|stripes|111111
+Vasteras SK FK|ffffff|0a7a3b|stripes|0a7a3b
+Gais|0a7a3b|111111|stripes|111111
+IFK Goteborg|1b4fa0|ffffff|stripes|ffffff
+Kalmar FF|e2001a|ffffff
+IF Brommapojkarna|d2122e|111111|stripes|111111
+AIK Stockholm|111111|ffdd00
+IFK Norrkoping|ffffff|1b4fa0
+Mjallby AIF|ffdd00|111111
+Orgryte IS|d2122e|1b2f7a
+Falkenbergs FF|ffdd00|111111
+Dinamo Bucuresti|e2001a|ffffff
+Rapid|7a1c2e|ffffff
+Corvinul Hunedoara|87ceeb|ffffff
+Uta Arad|e2001a|ffffff
+Petrolul Ploiesti|ffdd00|1b4fa0
+Arges Pitesti|550e81|ffffff
+Oţelul|e2001a|1b4fa0
+Farul Constanta|1b4fa0|ffffff
+FC Botosani|ffffff|1b4fa0
+FC Voluntari|77bbff|ffffff
+Csikszereda|e2001a|111111
+Karpaty|0a8a43|ffffff
+LNZ Cherkasy|5b2d8c|ffffff
+FC Kharkiv|811521|fdd000
+Bukovyna|ffdd00|111111
+Kolos Kovalivka|ffffff|111111
+Chornomorets|1b4fa0|111111
+Obolon'-Brovar|0a8a43|ffffff
+Livyi Bereh|ffdd00|111111
+Kudrivka|1b4fa0|ffffff
+Epitsentr Dunayivtsi|ff69b4|ffffff
+Veres Rivne|d2122e|111111
+Dinamo Batumi|1b4fa0|ffffff
+Rustavi|ffffff|1b4fa0
+Dinamo Tbilisi|1b4fa0|ffffff
+Torpedo Kutaisi|ffffff|111111
+Dila|d2122e|1b4fa0
+Meshakhte|111111|ffffff
+Gagra|1b4fa0|ffffff
+Spaeri|ffffff|1b4fa0
+Samgurali|008000|ffffff
+Samtredia|ffffff|1b4fa0
+Shturmi|d2122e|ffffff
+Sabah FA|111111|ff69b4
+Turan|ef0000|ffffff
+Zira|87ceeb|ffffff
+Sumqayıt|1b4fa0|ffffff
+Şamaxı FK|333377|c9a227
+Qabala|d2122e|111111
+Kapaz|ffdd00|1b4fa0
+Safa Baku|1b4fa0|ffffff
+Araz|ffffff|d2122e
+Imisli FK|008000|ffffff
+OFI|111111|ffffff|stripes|ffffff
+Aris Thessalonikis|ffdd00|111111
+Kalamata|111111|ffffff|stripes|ffffff
+Kifisia|002147|ffffff
+Levadiakos|0a7a3b|1b4fa0
+Iraklis 1908|1b4fa0|ffffff|stripes|ffffff
+Asteras Tripolis|ffdd00|1b4fa0
+Atromitos|1b2f7a|ffffff
+Volos NFC|d2122e|1b2f7a
+Panetolikos|ffdd00|1b2f7a
+Železničar Pančevo|ffffff|111111
+IMT Novi Beograd|d2122e|ffffff
+Novi Pazar|1b4fa0|ffffff
+Radnik Surdulica|1b4fa0|ffffff
+Radnicki 1923|d2122e|ffffff
+OFK Beograd|1b4fa0|ffffff
+Radnicki NIS|ffffff|d2122e
+Macva|111111|d2122e|stripes|d2122e
+Mladost Lucani|1b4fa0|ffffff
+Zemun|1b4fa0|0a8a43|stripes|0a8a43
+CSKA 1948|d2122e|ffffff
+Botev Plovdiv|ffdd00|111111
+Arda Kardzhali|93cff0|ffffff
+Dunav Ruse|7cc4ea|ffffff
+Lokomotiv Plovdiv|111111|ffffff|stripes|ffffff
+Slavia Sofia|ffffff|111111
+Botev Vratsa|0a8a43|ffffff
+Lokomotiv Sofia|d2122e|111111
+Spartak Varna|1b4fa0|ffffff
+Septemvri Sofia|d2122e|ffffff
+Ararat-Armenia|ffffff|d2122e
+Alashkert|ffffff|1b4fa0
+FC Urartu|ffad01|8a1538
+Sardarapat|d2122e|ffffff
+Shirak|111111|ffffff
+Syunik|091150|ffffff
+BKMA|ffffff|d2122e
+Ararat|d2122e|ffffff
+Van|1b2f7a|ffffff
+Gandzasar|002147|ffffff
+Western Sydney Wanderers|d2122e|111111|hoops|111111
+Melbourne City|7cc4ea|ffffff
+Sydney|6cb8ea|1b2a5c
+Adelaide United|d2122e|ffffff
+Macarthur|111111|c9a227
+Auckland|111111|1b3f9f
+Brisbane Roar|f26a21|ffffff
+Perth Glory|5b2d8c|f26a21
+Newcastle Jets|d8a72c|1b2a5c
+Central Coast Mariners|ffd200|1b2a5c
+Partick|fdb913|d2122e|stripes|d2122e
+Dunfermline|ffffff|111111|stripes|111111
+Livingston|fdb913|111111
+Inverness CT|1b3f9f|d2122e
+Ayr Utd|ffffff|111111
+Raith Rovers|1b2a5c|ffffff
+Stenhousemuir|7a1c2e|ffffff
+Arbroath|7a1c2e|ffffff
+Morton|1b4fa0|ffffff|hoops|ffffff
+Queen's Park|ffffff|111111|hoops|111111
+St Joseph S Fc|1b4fa0|ffffff
+Europa|0a8a43|111111
+Magpies|ffffff|111111|stripes|111111
+Lions Gibraltar|d2122e|ffffff
+Mons Calpe|d2122e|ffffff
+Glacis United|800030|99ccee|sleeves|99ccee
+Lynx|ffdd00|111111
+Europa Point|ffffff|000080
+College 1975|008000|ffffff
+Hound Dogs|1b4fa0|ffffff
+Debreceni VSC|d2122e|ffffff
+Ujpest|ffffff|5b2d8c
+Gyori ETO FC|0a8a43|ffffff
+Zalaegerszegi TE|ffffff|004da2|sleeves|004da2
+Vasas|d2122e|1b2f7a
+Paks|0a8a43|ffffff
+Nyiregyhaza|d2122e|1b4fa0
+MTK Budapest|1b4fa0|ffffff
+Budapest Honved|d2122e|111111
+Beitar Jerusalem|ffdd00|111111
+Ironi Kiryat Shmona|ffffff|1b4fa0
+Hapoel Katamon|d2122e|111111
+Maccabi Petah Tikva|1b4fa0|ffffff
+Bnei Sakhnin|d2122e|ffffff
+Hapoel Ramat Gan|d2122e|111111|stripes|111111
+Hapoel Haifa|d2122e|ffffff
+Ironi Tiberias|1b4fa0|ffffff
+Hapoel Petah Tikva|1b4fa0|ffffff
+Borac Banja Luka|d2122e|1b4fa0
+FK Sarajevo|7a1c2e|ffffff
+BSK Banja Luka|1b4fa0|ffffff
+Siroki Brijeg|1b4fa0|ffffff
+Radnik Bijeljina|1b4fa0|ffffff
+Velež|d2122e|ffffff
+Čelik|d2122e|111111
+Zeljeznicar Sarajevo|1b4fa0|ffffff
+Sloga Doboj|d2122e|ffffff
+Auda|00924f|ffffff
+FK Liepaja|ffffff|d2122e
+Valmiera / BSS|111111|ffffff
+BFC Daugavpils|1b4fa0|ffffff
+FS Jelgava|780000|ffffff
+Super Nova|ffef00|111111
+Tukums|008433|ffffff
+Grobiņa|1b4fa0|ffdd00
+Ogre United|000055|ffffff
+TransINVEST Vilnius|fff200|1b4fa0
+Suduva Marijampole|ffffff|d2122e
+Panevėžys|d2122e|1b4fa0
+Banga|ff4200|1b2a5c
+Džiugas Telšiai|880000|ffffff
+Šiauliai|111111|ffdd00
+Minija|1b4fa0|ffffff
+Hegelmann Litauen|ffffff|111111
+FK Trakai|ffdd00|111111
+Inter Club d'Escaldes|1b4fa0|111111|stripes|111111
+Esperança d'Andorra|ffffff|0a8a43
+Ranger's|ffff00|0000ff|sleeves|0000ff
+Atlètic Club d'Escaldes|1b4fa0|ffffff
+Casa de Portugal|d2122e|0a7a3b
+Penya Encarnada|d2122e|ffffff
+Ordino|ff8000|ffffff
+Sporting Escaldes|0a8a43|ffffff
+Carroi|5b2d8c|ffffff
+Santa Clara|d2122e|ffffff
+Alverca|1b4fa0|d2122e
+Famalicao|ffffff|1b4fa0
+Estrela|d2122e|0a8a43|stripes|0a8a43
+Academico Viseu|111111|ffffff
+Estoril|ffdd00|1b4fa0
+Moreirense|0a8a43|ffffff|stripes|ffffff
+Rio Ave|0a8a43|ffffff|stripes|ffffff
+Charleroi|111111|ffffff|stripes|ffffff
+Zulte Waregem|d2122e|0a7a3b
+OH Leuven|ffffff|111111
+SK Beveren|ffdd00|1b4fa0
+RAAL La Louvière|0a8a43|ffffff
+KVC Westerlo|ffdd00|1b4fa0
+KV Mechelen|d2122e|ffd200|stripes|ffd200
+Kortrijk|d2122e|ffffff
+AEL|ffdd00|1b4fa0
+Anorthosis|1b4fa0|ffffff
+Nea Salamis|d2122e|ffffff
+Omonia Aradippou|0a8a43|ffffff
+Olympiakos|0a8a43|111111
+Krasava Ypsonas|008000|ffff00|stripes|ffff00
+Omonia 29is Maiou|0a8a43|ffffff
+Karmiotissa|ff5500|ffffff
+Žilina|ffdd00|0a8a43
+Podbrezová|660000|ffffff
+FK Košice|ffdd00|1b4fa0
+Zemplín Michalovce|ffdd00|1b4fa0
+Skalica|ffffff|0a8a43|hoops|0a8a43
+Komárno|68017e|ffffff
+AS Trencin|d2122e|ffffff
+Dukla Banská Bystrica|d2122e|ffffff
+Teuta Durrës|1b4fa0|ffffff
+Dinamo Tirana|88cdf7|ffffff
+Skenderbeu Korce|d2122e|ffffff
+Partizani|d2122e|ffffff
+AF Elbasani|1b4fa0|ffdd00
+Vllaznia Shkodër|d2122e|1b4fa0|stripes|1b4fa0
+Laci|ffffff|1b1f4b
+Vora|d2122e|ffffff
+Slovan Liberec|1b4fa0|ffffff
+Pardubice|d2122e|ffffff
+Teplice|ffdd00|1b4fa0
+Zbrojovka Brno|d2122e|ffffff
+Baník Ostrava|1b4fa0|ffffff
+Artis|ffffff|c9a227
+Zlin|ffdd00|1b4fa0
+Istra 1961|ffe100|0c9e16
+NK Varazdin|1b2f7a|ffffff
+NK Slaven Belupo|1b4fa0|ffffff
+NK Osijek|1b4fa0|ffffff
+HNK Gorica|d2122e|1b4fa0
+NK Lokomotiva Zagreb|1b4fa0|ffffff
+Rudes|1b2f7a|ffffff
+Lahti|111111|ffffff
+Gnistan|ffdd00|111111
+AC Oulu|1b2f7a|ffffff
+VPS|111111|ffffff|stripes|ffffff
+Turku PS|111111|ffffff|stripes|ffffff
+FF Jaro|d2122e|ffffff
+Kooteepee|0a8a43|ffffff
+TSV Hartberg|1b4fa0|ffffff
+Ried|0a8a43|111111
+SCR Altach|ffdd00|111111
+WSG Wattens|0a8a43|ffffff
+Grazer AK|d2122e|ffffff
+Austria Lustenau|0a8a43|ffffff
+Aarhus|ffffff|1b2f7a
+Odense|1b4fa0|ffffff|stripes|ffffff
+Lyngby|1b4fa0|ffffff
+AC Horsens|ffdd00|111111
+Sonderjyske|7cc4ea|ffffff
+Bravo|f26a21|1b2a5c
+Nafta|1b4fa0|ffffff
+Aluminij|d2122e|ffffff
+Brinje-Grosuplje|003366|ffdd00|hoops|ffdd00
+Radomlje|fafa33|111111
+Altrincham|d2122e|ffffff|stripes|ffffff
+Worthing|d2122e|ffffff
+AFC Hornchurch|d2122e|ffffff|stripes|ffffff
+Boston United|f7b500|111111
+FC Thun|d2122e|ffffff
+Grasshoppers|1b4fa0|ffffff|halves|ffffff
+Mallorca|d2122e|111111
+Celta de Vigo II|8ac3ee|ffffff
+Hellas Verona|1b2f7a|ffdd00
+Arezzo|7a1c2e|ffffff
+Falkirk|1b2a5c|ffffff
+Dundee|1b2a5c|ffffff
+Energie Cottbus|d2122e|ffffff
