@@ -26,5 +26,27 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Share of the predicted XI who started, all league team-matches, 2024-07-01 to 2026-12-14: chance of starting from trees (chosen on 2023/24) against production, identical team-matches",
+   "metric": "accuracy",
+   "delta": 0.01372540326453997,
+   "n": 24606,
+   "baseline": 0.8010167512727864,
+   "after": 0.8147421545373263,
+   "interval": [
+    0.012609546734175815,
+    0.014852971830936153
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Passes its registered pass rule: 1.71% better on 24,606 rows, 95% interval +0.0126095 to +0.014853 (clear of zero).",
+   "source": "experiments/lineup_short_rest/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
 }
