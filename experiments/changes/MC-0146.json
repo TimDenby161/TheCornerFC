@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Win, draw, loss: the next 5 matches of both clubs after a match with more reds on one side, 2024-07-01 to 2026-12-30, arm 'step' against production",
+   "metric": "log_loss",
+   "delta": -0.00012112286662013805,
+   "n": 28786,
+   "baseline": 0.9954103575164892,
+   "after": 0.9952892346498691,
+   "interval": [
+    -0.0003739371297319907,
+    0.00012551907587420497
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.01% better on 28,786 rows, 95% interval -0.000373937 to +0.000125519 (across zero).",
+   "source": "experiments/red_card_rank/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-31",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.01% better, interval across zero)."
+  }
+ ]
 }
