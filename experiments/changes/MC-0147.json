@@ -47,6 +47,12 @@
    "source": "experiments/lineup_short_rest/results.json",
    "period": null,
    "vs_market": null
+  },
+  {
+   "date": "2026-12-31",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "Passed its rule; the owner asked for more correct starters."
   }
  ]
 }

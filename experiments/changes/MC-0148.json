@@ -1,0 +1,30 @@
+{
+ "id": "MC-0148",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "Predicted line-ups know rest, rotation, rivals and cup line-ups",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "A player's chance of starting also reads how long his club has rested, how many changes it usually makes, his minutes match by match, who else plays his position and who started its cup and European matches. Missing players' places are then shared out as before. From July 2023, the first matches the model wasn't fitted on.",
+  "why": "The owner, 2026-12-31, after 5 to 7 of 11 for several clubs over Christmas: predicted line-ups should get more starters right.",
+  "how": "player_ratings.rest_features and rest_chances (REST_MODEL, REST_FROM), with the trees in models/rest_model.json (its hash is in the code); COVER_FIT and COVER_TOTAL fitted again with them; experiments/lineup_short_rest/release.py; tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0147: 0.15 more correct starters a team-match, 0.20 more on four or fewer days' rest.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: correct starters up against the previous version's, most of all on short rest.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_short_rest",
+   "model_version": null
+  }
+ },
+ "events": []
+}

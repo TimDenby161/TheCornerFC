@@ -1814,12 +1814,181 @@ def start_probability(features):
     return 1 / (1 + math.exp(-z))
 
 
+# MC-0148 (experiments/lineup_short_rest, MC-0147, passed: +0.15 correct starters a match from
+# 2024-07, +0.20 on short rest): his chance from what start_features sees and how long his club has
+# rested, how much it rotates, who else plays his position and who started its cup matches, in 300
+# small trees fitted on 2021/22 and 2022/23. cover_chances then shares out the missing players' places
+REST_MODEL = True
+REST_FROM = date(2023, 7, 1)     # matches before it are what the trees were fitted on: they keep the chances without them
+REST_FILE = __import__("pathlib").Path(__file__).with_name("rest_model.json")
+REST_SHA = "720be6da8c4adeff4d49cb75892d0eb7cfe77470676f6b26b54d0f545bd0059a"   # its bytes, so a refit is a new model version
+CUP_DAYS = 30              # cup and European elevens looked back at
+CUP_START_MINUTES = 75     # what a cup start counts as in his recent load (no cup minutes are stored)
+HABIT_CHANGES, HABIT_WEIGHT = 3.0, 2.0    # a club's changes on short rest, before any are seen
+ROLE_CODE = {"GK": 0, "CB": 1, "FB": 2, "WB": 2, "DM": 3, "CM": 3, "AM": 4, "W": 4, "ST": 5}
+REST_PLAYER = ("chance", "started1", "started2", "started3", "started4", "started5", "minutes1", "minutes2",
+          "minutes3", "starts5", "starts10", "starts20", "minutes5", "subs5", "squad1", "squad3", "out1", "out5",
+          "fit_starts5", "fit_starts10", "known", "run", "days_since_start", "load7", "load14", "age", "role")
+REST_RIVAL = ("rank", "places", "role_rank", "role_rivals", "best_rival", "role_total")
+REST_TEAM = ("rest", "next", "gap2", "span5", "changes1", "changes", "short_changes")
+REST_CUP = ("cup_before", "cup_next", "cup_known", "cup_started", "cup_share", "cup_regulars", "any_started1", "any_started2",
+       "any_run")
+REST_FEATURES = REST_PLAYER + REST_RIVAL + REST_TEAM + REST_CUP
+
+
+def _days(a, b):
+    return (a - b).total_seconds() / 86400
+
+
+def rest_features(history, squads, cups, calendar, kickoff, chance, role, born, places):
+    """{player: REST_FEATURES} for everyone in chance, before a team's match.
+
+    history   the team's last START_HISTORY league matches, as start_features takes them
+    squads    who was in the squad (played or on the bench) for each match of history
+    cups      its cup and European matches, oldest first: [(kickoff, the eleven, or None if not held)]
+    calendar  (its match before in any competition, whether a cup, its next, whether a cup); None if none
+    chance    {player: start_probability over clear_history}, for everyone who may be picked if fit
+    role      {player: role group}
+    born      {player: birth date}
+    places    {role code: slots in the usual formation}
+
+    Nobody's availability for this match is read, so a missing man's place is shared out afterwards."""
+    before, before_cup, after, after_cup = calendar
+    elevens = [frozenset(p for p, v in xi.items() if v[1]) for _, xi, _ in history]
+    n = len(history)
+    changes = [len(b - a) for a, b in zip(elevens, elevens[1:])]
+    short = [c for c, (a, *_), (b, *_) in zip(changes, history, history[1:]) if _days(b, a) < 4.5]
+    rest = min(_days(kickoff, before), 15.0) if before else 15.0
+    team = (rest, min(_days(after, kickoff), 15.0) if after else 15.0,
+            min(_days(history[-1][0], history[-2][0]), 15.0) if n > 1 else 15.0,
+            min(_days(kickoff, history[-5:][0][0]), 90.0), changes[-1] if changes else HABIT_CHANGES,
+            sum(changes) / len(changes) if changes else HABIT_CHANGES,
+            (sum(short) + HABIT_CHANGES * HABIT_WEIGHT) / (len(short) + HABIT_WEIGHT))
+    recent = [(k, xi) for k, xi in cups if xi and _days(kickoff, k) <= CUP_DAYS]
+    lately = sorted([(k, xi) for k, xi in recent] + [(h[0], xi) for h, xi in zip(history, elevens)], key=lambda x: x[0])
+    last_cup = recent[-1][1] if recent and recent[-1][0] > history[-1][0] else None
+    cup_team = (float(bool(before_cup)), float(bool(after_cup)), float(last_cup is not None))
+    regulars = len(elevens[-1] & last_cup) if last_cup else -1.0
+    order = sorted(chance, key=lambda p: (-chance[p], p))
+    code = {p: ROLE_CODE.get(role.get(p), 3) for p in chance}
+    ranks, seen, by_role = {}, 0, defaultdict(list)
+    for p in order:
+        if code[p]:
+            seen += 1
+        ranks[p] = seen if code[p] else 0
+        by_role[code[p]].append(p)
+    totals = {c: sum(chance[p] for p in ps) for c, ps in by_role.items()}
+    out = {}
+    for p in order:
+        line = [xi.get(p, (0, False)) for _, xi, _ in history]
+        starts = [1.0 if v[1] else 0.0 for v in line]
+        mins = [v[0] or 0 for v in line]
+        gone = [p in o for _, _, o in history]
+
+        def back(xs, i):
+            return xs[-i] if n >= i else 0.0
+        fit5 = [s for s, g in zip(starts[-5:], gone[-5:]) if not g or s]
+        fit10 = [s for s, g in zip(starts[-10:], gone[-10:]) if not g or s]
+        first = next(i for i, (_, xi, _) in enumerate(history) if p in xi)
+        run = 0
+        for s in reversed(starts):
+            if not s:
+                break
+            run += 1
+        last_start = next((h[0] for h, s in zip(reversed(history), reversed(starts)) if s), None)
+        ago = [(_days(kickoff, h[0]), m) for h, m in zip(history[-6:], mins[-6:])]
+        ago += [(_days(kickoff, k), CUP_START_MINUTES) for k, xi in recent if p in xi]
+        birth = born.get(p)
+        c, mine = code[p], chance[p]
+        others = [q for q in by_role[c] if q != p]
+        anywhere = [p in xi for _, xi in lately]
+        any_run = 0
+        for s in reversed(anywhere):
+            if not s:
+                break
+            any_run += 1
+        out[p] = (
+            mine, starts[-1], back(starts, 2), back(starts, 3), back(starts, 4), back(starts, 5),
+            mins[-1] / 90, back(mins, 2) / 90, back(mins, 3) / 90,
+            sum(starts[-5:]) / len(starts[-5:]), sum(starts[-10:]) / len(starts[-10:]), sum(starts) / n,
+            sum(mins[-5:]) / (90 * len(mins[-5:])),
+            sum(1 for s, m in zip(starts[-5:], mins[-5:]) if m and not s) / len(starts[-5:]),
+            float(p in squads[-1]), sum(p in q for q in squads[-3:]) / len(squads[-3:]),
+            float(gone[-1]), sum(gone[-5:]) / len(gone[-5:]),
+            (sum(fit5) + 0.5) / (len(fit5) + 1), (sum(fit10) + 0.5) / (len(fit10) + 1), (n - first) / n,
+            float(min(run, 10)), min(_days(kickoff, last_start), 60.0) if last_start else 60.0,
+            sum(m for d, m in ago if d <= 7.5) / 90, sum(m for d, m in ago if d <= 14.5) / 90,
+            min(max((kickoff.date() - birth).days / 365.25, 15.0), 42.0) if birth else 26.0, float(c),
+            float(ranks[p]), float(places.get(c, 1)), float(by_role[c].index(p) + 1),
+            float(sum(chance[q] >= 0.3 for q in others)), max((chance[q] for q in others), default=0.0), totals[c] - mine,
+            *team, *cup_team,
+            0.5 if last_cup is None else float(p in last_cup),
+            sum(p in xi for _, xi in recent[-3:]) / len(recent[-3:]) if recent else 0.5, float(regulars),
+            float(anywhere[-1]), float(anywhere[-2]) if len(anywhere) > 1 else 0.0, float(min(any_run, 10)))
+    return out
+
+
+def _compiled(model):
+    """[functions of a REST_FEATURES row] that add up to the log-odds of starting: the trees as plain
+    comparisons, twice as fast as walking them. Each tree is its features and cuts in level order,
+    then its leaves; a value at or under the cut goes left."""
+    def tree(features, cuts, leaves, i=0):
+        if i >= len(features):
+            return repr(float(leaves[i - len(features)]))
+        left, right = tree(features, cuts, leaves, 2 * i + 1), tree(features, cuts, leaves, 2 * i + 2)
+        return left if left == right else f"({right} if x[{int(features[i])}] > {float(cuts[i])!r} else {left})"
+    parts = [repr(float(model["base"]))] + [tree(*t) for t in model["trees"]]
+    return [eval("lambda x: " + " + ".join(parts[i:i + 100])) for i in range(0, len(parts), 100)]
+
+
+@lru_cache(maxsize=1)
+def load_rest_model():
+    """The trees rest_chances reads (experiments/lineup_short_rest/release.py), compiled: the file's
+    hash is checked first, so only the released numbers are."""
+    raw = REST_FILE.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != REST_SHA:
+        raise RuntimeError("rest_model.json is not the file this model was released with")
+    return _compiled(json.loads(raw))
+
+
+def rest_chances(history, squads, cups, calendar, kickoff, chance, role, born, places):
+    """{player: chance of starting} for everyone in chance: rest_features' arguments."""
+    model = load_rest_model()
+    rows = rest_features(history, squads, cups, calendar, kickoff, chance, role, born, places)
+    return {p: 1 / (1 + math.exp(-max(-30.0, min(30.0, sum(part(x) for part in model))))) for p, x in rows.items()}
+
+
+def _match_calendar(matches, cup_ids, elevens):
+    """({team: [(kickoff, whether a cup)]}, {team: [(kickoff, its eleven or None)] of its cups}),
+    oldest first, from (fixture, kickoff, home, away, ...) rows, for rest_features."""
+    calendar, cups = defaultdict(list), defaultdict(list)
+    for fid, kickoff, home, away, *_ in matches:
+        for team in (home, away):
+            calendar[team].append((kickoff, fid in cup_ids))
+            if fid in cup_ids:
+                cups[team].append((kickoff, elevens.get((fid, team))))
+    for team in calendar:
+        calendar[team].sort()
+        cups[team].sort(key=lambda x: x[0])
+    return calendar, cups
+
+
+def _around(calendar, cups, team, kickoff):
+    """(rest_features' cups, its calendar) for a team's match at kickoff."""
+    cal, ks = calendar.get(team, []), cups.get(team, [])
+    i, j = bisect.bisect_left(cal, (kickoff, False)), bisect.bisect_right(cal, (kickoff, True))
+    c = bisect.bisect_left(ks, kickoff, key=lambda x: x[0])
+    before = cal[i - 1] if i else (None, False)
+    after = cal[j] if j < len(cal) else (None, False)
+    return ks[max(0, c - 8):c], (*before, *after)
+
+
 # MC-0142 (experiments/lineup_cover, MC-0132, passed: log loss of starting -0.0033, +0.010 correct
 # starters a match): a missing outfielder's chance is shared among the available who fit his roles,
 # and a club's chances add up to the usual number of starters. Fitted on 2021/22 and 2022/23
 COVER = True
-COVER_FIT = (-0.13338183026147415, 0.9779757427624203, 3.9836716571448103)   # 1, log-odds, inherited
-COVER_TOTAL = {"OUT": 9.853467831459048, "GK": 0.9715237221873643}
+COVER_FIT = (-0.11396244656178098, 1.0303954461660885, 3.4535237530780654)   # 1, log-odds, inherited (fitted again for REST_MODEL, MC-0147)
+COVER_TOTAL = {"OUT": 9.850902092855424, "GK": 0.9681982198700986}
 COVER_MIN_CHANCE = 0.02    # a missing player's place is shared out from this chance
 _fits = lru_cache(maxsize=None)(role_fit)
 
@@ -2330,6 +2499,18 @@ def compute_player_ratings(conn):
     banned = set(conn.execute("""select f.kickoff, i.player_id from injuries i join fixtures f using (fixture_id)
                                  where concat(i.reason, i.type) ilike any(%s)""", [["%card%", "%suspen%"]]).fetchall())
 
+    born, calendar, cup_elevens = {}, {}, {}
+    if REST_MODEL:
+        born = {p: b for p, b in conn.execute(
+            "select player_id, birth_date from players where birth_date is not null").fetchall() if b.year > 1970}
+        started = defaultdict(set)
+        for fid, team, player in cached_rows(conn, "cup_elevens", f"""
+                select {WEEK.format('f.kickoff')} as part, l.fixture_id, l.team_id, l.player_id
+                from fixture_lineups l join fixtures f using (fixture_id) where not (f.league_id = any(%s))""",
+                [config.MATCH_PLAYER_LEAGUES], order_by="fixture_id, team_id, player_id"):
+            started[(fid, team)].add(player)
+        calendar, cup_elevens = _match_calendar(fixtures + cups, cup_ids,
+                                                {k: frozenset(xi) for k, xi in started.items() if len(xi) == 11})
     live_availability = availability.load(conn, [f for f in fixtures + cups if f[4]])
     for key, evidence in live_availability.items():
         injured[key] = {p for p, state in evidence.items() if state['excluded']}
@@ -2341,6 +2522,7 @@ def compute_player_ratings(conn):
     last_start = {}            # player -> the role of his latest start (SLOT_BEST_FIT), however long ago
     team_shapes = defaultdict(lambda: deque(maxlen=PREDICT_MATCHES))     # team -> [formation]
     team_log = defaultdict(lambda: deque(maxlen=START_HISTORY))      # team -> start_features history
+    team_squads = defaultdict(lambda: deque(maxlen=START_HISTORY))   # team -> [everyone with a row that match]
     formations = dict(((f, t), shape) for f, t, shape in conn.execute(
         "select fixture_id, team_id, formation from fixture_formations where formation is not null"))
 
@@ -2388,13 +2570,19 @@ def compute_player_ratings(conn):
                 hist = list(team_log[team])
                 weight = Counter({p: start_probability(start_features(hist, p, kickoff)) * scale.get(p, 1)
                                   for p in {p for _, xi, _ in hist for p in xi} if last_team.get(p) == team})
-            clear = weight             # the same without the matches missed through a ban (MC-0142)
-            if COVER and weight is not minutes:
-                clear = Counter(weight)
-                for p in weight:
-                    kept = clear_history(hist, p, banned)
-                    if len(kept) < len(hist):
-                        clear[p] = start_probability(start_features(kept, p, kickoff)) * scale.get(p, 1)
+            clear = weight             # the chance picked from: no ban counted (MC-0142), then REST_MODEL's (MC-0148)
+            if COVER and weight is not minutes and weight:
+                own = {p: start_probability(start_features(clear_history(hist, p, banned), p, kickoff)) for p in weight}
+                if REST_MODEL and kickoff.date() >= REST_FROM:
+                    for p in own:
+                        windows[p].expire(kickoff)
+                    roles = {p: pos for p in own if (pos := windows[p].position())}
+                    if roles:
+                        own.update(rest_chances(
+                            hist, list(team_squads[team]), *_around(calendar, cup_elevens, team, kickoff), kickoff,
+                            {p: own[p] for p in roles}, roles, born,
+                            Counter(ROLE_CODE[role_group(s)] for s in formation_slots(shape) or ())))
+                clear = Counter({p: chance * scale.get(p, 1) for p, chance in own.items()})
             candidates, scored, predicted = _pick_lineup(clear, out, raw_score, kickoff, shape,
                                                          lambda p: windows[p].roles, weight is not minutes,
                                                          last_start.get)
@@ -2475,6 +2663,7 @@ def compute_player_ratings(conn):
             played = {a["player"]: a["minutes"] for a in apps.get(fid, []) if a["team"] == team}
             if played:
                 team_recent[team].append(played)
+                team_squads[team].append(frozenset(played))
                 team_log[team].append((kickoff, {a["player"]: (a["minutes"] or 0, bool(a["started"]))
                                                  for a in apps[fid] if a["team"] == team
                                                  and (a["minutes"] or a["started"])},

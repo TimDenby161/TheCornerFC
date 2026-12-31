@@ -27,14 +27,16 @@ def register_version(conn):
                          + ('; placed by best total role fit, last start weighing most' if pr.SLOT_BEST_FIT else '')),
             'cover':{'fit':list(pr.COVER_FIT),'total':pr.COVER_TOTAL,'min_chance':pr.COVER_MIN_CHANCE,
                      'bans':'matches missed through a ban left out of his history'} if pr.COVER else None,
+            'rest_model':{'file':pr.REST_SHA,'features':list(pr.REST_FEATURES)} if pr.REST_MODEL and pr.COVER else None,
             'availability_rule':('fixture-api-plus-active-manual; FPL no-chance out and doubtful scaled (Premier League); '
                               "previous match's Missing Fixture list until the match's own (other sides; MC-0064); "
                               're-picked in the match-day window'),
             'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
         notes='Each candidate from the last START_HISTORY matches gets a logistic chance of starting '
-              '(experiments/lineup_accuracy); the XI is picked by it, with '
+              '(experiments/lineup_accuracy), improved by trees that know rest, rotation, rivals and '
+              'cup line-ups (experiments/lineup_short_rest); the XI is picked by it, with '
               'missing players\' places shared out (experiments/lineup_cover). A player\'s start_probability is the '
-              'chance picked by; in selection_inputs that is `chance`, and start_probability his own before sharing.')
+              'chance picked by; in selection_inputs that is `chance`, and start_probability the logistic one before either.')
 
 
 def _identity(value):

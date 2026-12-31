@@ -1,4 +1,5 @@
 """The predicted XI's chance of starting (experiments/lineup_accuracy) and the match-day re-pick."""
+import json
 import unittest
 from collections import Counter
 from datetime import datetime, timedelta, timezone
@@ -315,6 +316,50 @@ class MisfitTests(unittest.TestCase):
         placed = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1", roles_of, True)[2]}
         self.assertEqual(placed[9], "AM")
         self.assertNotIn(12, placed)
+
+
+class RestTests(unittest.TestCase):
+    """MC-0148: the chance of starting that knows rest, rotation, rivals and cup line-ups."""
+    DAY = timedelta(days=1)
+
+    def chances(self, minutes, days):
+        """A settled side of 12 whose last match was `days` ago; player 11 played `minutes` in it."""
+        xi = {p: (90, True) for p in range(1, 12)}
+        history = [(K - self.DAY * (days + 7 * i), dict(xi), frozenset()) for i in range(9, -1, -1)]
+        history[-1][1][11] = (minutes, True)
+        squads = [frozenset(h[1]) for h in history]
+        role = {p: "GK" if p == 1 else "ST" if p == 11 else "CB" for p in xi}
+        own = {p: pr.start_probability(pr.start_features(history, p, K)) for p in xi}
+        return pr.rest_chances(history, squads, [], (history[-1][0], False, None, False), K, own, role, {}, Counter())
+
+    def test_every_feature_has_a_value_and_every_chance_is_one(self):
+        got = self.chances(90, 7)
+        self.assertEqual(set(got), set(range(1, 12)))
+        self.assertTrue(all(0 < v < 1 for v in got.values()))
+
+    def test_a_striker_taken_off_early_is_likelier_to_be_rested_three_days_later(self):
+        self.assertLess(self.chances(65, 3)[11], self.chances(90, 3)[11])
+        self.assertLess(self.chances(65, 3)[11], self.chances(65, 7)[11])
+
+    def test_the_trees_match_the_ones_that_were_tested(self):
+        model = json.loads(pr.REST_FILE.read_bytes())
+        row = [0.5] * len(pr.REST_FEATURES)
+        z = model["base"]
+        for features, cuts, leaves in model["trees"]:
+            i = 0
+            while i < len(features):
+                i = 2 * i + (2 if row[features[i]] > cuts[i] else 1)
+            z += leaves[i - len(features)]
+        self.assertAlmostEqual(sum(part(row) for part in pr.load_rest_model()), z, places=9)
+
+    def test_the_calendar_around_a_match(self):
+        d = self.DAY
+        matches = [(1, K - 7 * d, 10, 20), (2, K - 3 * d, 30, 10), (3, K, 10, 40), (4, K + 4 * d, 10, 50)]
+        calendar, cups = pr._match_calendar(matches, {2, 4}, {(2, 10): frozenset(range(11))})
+        ks, around = pr._around(calendar, cups, 10, K)
+        self.assertEqual(ks, [(K - 3 * d, frozenset(range(11)))])
+        self.assertEqual(around, (K - 3 * d, True, K + 4 * d, True))
+        self.assertEqual(pr._around(calendar, cups, 99, K), ([], (None, False, None, False)))
 
 
 @patch.object(pr, "COVER", False)     # the placing rules on their own, from made-up chances
