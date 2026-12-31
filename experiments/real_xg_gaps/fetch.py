@@ -14,7 +14,7 @@ from thecornerfc.pipeline import real_xg  # noqa: E402
 
 STORE = REPO / ".cache/pitchapi/raw.sqlite"
 KEEP = 1000
-SEASONS = ("2024", "2025", "2026")       # as their seasons start
+SEASONS = ("2025", "2026")       # as their seasons start; the free plan has this one and the last
 # ours: theirs, the same competition in both (checked by name and country)
 LEAGUES = {**real_xg.LEAGUES, 2: "l_0bfbkO", 3: "l_38d9HA", 848: "l_2WZ2tt", 62: "l_0275VP", 141: "l_3kyHLd",
            136: "l_0jy5yE", 79: "l_3hvsne", 94: "l_4QexZg", 144: "l_2L6d1F", 179: "l_1LMdEO", 218: "l_3zsMpo",

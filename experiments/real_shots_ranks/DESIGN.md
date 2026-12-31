@@ -20,5 +20,5 @@ the same rows, so that the shots and not the penalties earn it.
 Limits: 13 leagues, about 15 months, so a small gain may not show. A pass is evidence; the change
 would be a new model version and the owner's decision.
 
-    python experiments/no_penalties/extract.py staging    # the shots, as staging's table holds them
+    python experiments/no_penalties/extract.py shots    # each player's shots, from the answers kept
     python experiments/real_shots_ranks/run.py

@@ -5,7 +5,7 @@ fetched. The owner, 2026-12-31: use PitchAPI's data in the models.
 
 **Question.** xG is the most valuable input the club rank has, and 46% of matches since July 2025
 have none: the rank moves on an estimate from shot counts, or on goals alone. PitchAPI has shots with
-xG for many of those competitions (`fetch.py`, `LEAGUES`), for this season and the last one or two.
+xG for many of those competitions (`fetch.py`, `LEAGUES`), for this season and last.
 Does the rank predict results better with those gaps filled?
 
 **The arm, `filled`.** A match without the feed's xG and with PitchAPI's takes PitchAPI's (each
