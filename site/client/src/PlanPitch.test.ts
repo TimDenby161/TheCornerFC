@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { across, brief, JUDGED, LINES, rowsOf, SKILLS, spotOf, type Token, shortNames, surname } from './PlanPitch.tsx';
+import { across, brief, JUDGED, LINES, listOf, LISTS, PLACES, placeIn, rowsOf, SKILLS, spotOf, type Token, shortNames, surname } from './PlanPitch.tsx';
 
 const list = (name: string, n: number) => Array.from({ length: n }, (_, i) => name + (i + 1));
 
@@ -21,6 +21,23 @@ describe('one position', () => {
 			expect(JUDGED[role].length).toBeGreaterThan(2);
 			for (const key of JUDGED[role]) expect(SKILLS[key]).toBeTruthy();
 		}
+	});
+});
+
+describe('the phone’s lists', () => {
+	it('has every position in one list and no more', () => {
+		expect(LISTS.flat(2).sort()).toEqual(Object.keys(PLACES).filter(r => r !== 'DM').sort());
+		expect(listOf('LM')![0]).toBe('RW');
+		expect(listOf('LWB')![0]).toBe('LB');
+	});
+	it('gives a man his own side, then a place he plays, then the one that is short', () => {
+		const wide = listOf('RW')!;
+		expect(placeIn(wide, { RW: 1, LW: 1 }, () => 0, { position: 'LB' })).toBe('LW');
+		expect(placeIn(wide, { RM: 1, LM: 1 }, () => 0, { position: 'RB' })).toBe('RM');
+		expect(placeIn(wide, { RW: 1, LW: 1 }, () => 0, { position: 'ST', cover: ['LW'] })).toBe('LW');
+		expect(placeIn(wide, { RW: 1, LW: 1 }, r => r === 'RW' ? 3 : 0, { position: 'ST' })).toBe('LW');
+		expect(placeIn(listOf('RB')!, { RWB: 1 })).toBe('RWB');
+		expect(placeIn(listOf('LB')!, {})).toBe('LB');
 	});
 });
 

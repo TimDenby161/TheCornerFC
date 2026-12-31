@@ -206,6 +206,11 @@ check('... a player opens his position and his card', await until(`/New deal.*Se
 await run(`document.querySelectorAll('.pn-card .pn-go button')[1].click()`);
 check('... Sell sells him, or opens the offer', await until(`!!document.querySelector('.pn-card .pn-go a[href^="/account"]') || /Keep him/.test(document.querySelector('.pn-card')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
 await run(`localStorage.removeItem('fc.planner.v1.1345')`);
+// ... and on a phone, the same eight lists on one screen
+await send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+await open('/club/1345/planner');
+check('... on a phone it is eight lists, all on one screen', await until(`[...document.querySelectorAll('.pn-l .pn-more b')].slice(0, 8).map(b => b.textContent).join() === 'Goalkeepers,Right-backs,Centre-backs,Left-backs,Midfielders,Attacking midfielders,Wingers,Strikers' && document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('.pn-l .pn-o')].every(o => o.getBoundingClientRect().bottom <= document.querySelector('.pn-ls').getBoundingClientRect().bottom + 1)`, 5000), await run(`document.querySelector('.pn')?.textContent.slice(0, 300)`));
+await send('Emulation.clearDeviceMetricsOverride');
 
 // on the smallest phone the rankings keep their names, each with its column to itself, and nothing runs off the side
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });

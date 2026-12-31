@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 // The Club Planner's pitch: every position is a box
 // with all its options; a tap sets them side by side, skill by skill (owner, 2026-12-31:
@@ -37,6 +37,25 @@ export const MANY: Record<string, string> = {
 	GK: 'Goalkeepers', RB: 'Right-backs', RWB: 'Right wing-backs', CB: 'Centre-backs', LB: 'Left-backs', LWB: 'Left wing-backs', CM: 'Midfielders',
 	RM: 'Right midfielders', LM: 'Left midfielders', AM: 'Attacking midfielders', RW: 'Right wingers', LW: 'Left wingers', ST: 'Strikers', Other: 'Other players'
 };
+
+// On a phone, the same eight lists for every club, whatever its formation (owner, 2026-12-31): both
+// kinds of full-back together, and everyone who plays wide in one. Each list is its positions, the
+// first standing for it, and "Other" shows only when somebody's position isn't known.
+export const LISTS: [string[][], string[][]] = [
+	[['GK'], ['RB', 'RWB'], ['CB'], ['LB', 'LWB']],
+	[['CM'], ['AM'], ['RW', 'LW', 'RM', 'LM'], ['ST'], ['Other']]
+];
+export const listOf = (role?: string) => LISTS.flat().find(list => list.includes(role ?? ''));
+export const listName = (list: string[], many = true) => list[0] === 'RW' ? (many ? 'Wingers' : 'Winger') : (many ? MANY : PLACES)[list[0]];
+
+// Which position of a list a man takes when he is dropped on it, or signed for it: his own side, then
+// one he already plays, then one the formation is short of
+export function placeIn(list: string[], need: Record<string, number>, count: (role: string) => number = () => 0, man?: { position?: string | null; cover?: string[] }) {
+	const side = /^[LR]/.exec(man?.position ?? '')?.[0];
+	const asked = list.filter(r => need[r]), pool = asked.length ? asked : list.slice(0, list.length > 2 ? 2 : 1);
+	const best = (roles: string[]) => roles.length ? [...roles].sort((a, b) => (count(a) - (need[a] ?? 0)) - (count(b) - (need[b] ?? 0)))[0] : undefined;
+	return best(pool.filter(r => side && r[0] === side)) ?? best(pool.filter(r => man?.cover?.includes(r))) ?? best(list.filter(r => man?.cover?.includes(r))) ?? best(pool)!;
+}
 
 // One position: who starts in the formation, who covers and who has gone. A man standing in from
 // another position, or whose deal we don't know, starts only when nobody else can.
@@ -145,6 +164,37 @@ export function ElevenPitch({ spots, need, also, open, held, accepts, ...hands }
 	</div>;
 }
 
+// The phone's eight lists, one player a line and every line the same height in both columns, so the
+// squad is always on one screen. A drop on a list is `list:` and its first position.
+export function ListPitch({ spots, need, open, held, accepts, ...hands }: Hands & {
+	spots: Record<string, Spot>; need: Record<string, number>; open: (role: string) => void; held: boolean; accepts: (role: string) => boolean;
+}) {
+	const columns = LISTS.map(lists => lists.filter(l => l[0] !== 'Other' || spots.Other).map(list => {
+		const s = spots[list[0]] ?? { start: [], cover: [], gone: [], open: 0 }, men = [...s.start, ...s.cover];
+		return { list, s, men, lines: Math.max(1, men.length + s.open) };
+	}));
+	const tall = columns.map(c => c.reduce((n, l) => n + l.lines + 1, 0)), most = Math.max(...tall);
+	return <div className="pn-pit pn-ls" style={{ '--lines': most } as CSSProperties}>
+		{columns.map((column, i) => <div className="pn-col" key={i}>
+			{column.map(({ list, s, men, lines }) => {
+				const name = listName(list), short = men.length <= list.reduce((n, r) => n + (need[r] ?? 0), 0);
+				return <section className="pn-l" key={list[0]} aria-label={name} style={{ flexGrow: lines + 1 }}>
+					<button type="button" className="pn-more" data-few={(short && list[0] !== 'Other') || undefined} onClick={() => open(list[0])}
+						aria-label={`${name}: ${men.length} on the books. Compare them`}><b>{name}</b><i>{men.length}</i></button>
+					{men.map((c, n) => <button type="button" key={c.id} className="pn-o pdrag" aria-label={c.aria} aria-pressed={hands.selected === c.id} data-first={n < s.start.length || undefined}
+						{...hands.drag(c.id)} onClick={() => hands.tap(c.id)}>
+						<b data-long={c.name.length > 15 ? 'xl' : c.name.length > 12 ? 'l' : undefined}>{c.name}</b>{c.tag && <u data-tag={c.tag}>{c.tag}</u>}<em data-soon={c.soon || undefined}>{c.value}</em>
+					</button>)}
+					{Array.from({ length: s.open }, (_, n) => <button type="button" key={'open' + n} className="pn-o plus" onClick={() => hands.sign(list[0])} aria-label={'Sign a player: ' + listName(list, false)}>+ Sign</button>)}
+					{!men.length && !s.open && <p className="pn-none">Nobody</p>}
+					{held && list[0] !== 'Other' && <div className="pn-zones"><span data-drop={'list:' + list[0]} data-no={!accepts('list:' + list[0]) || undefined}>{name}</span></div>}
+				</section>;
+			})}
+			{tall[i] < most && <div aria-hidden="true" style={{ flex: `${most - tall[i]} 1 0` }}/>}
+		</div>)}
+	</div>;
+}
+
 // What to judge each position on (the names and scores of the players table: Players.cs)
 export const SKILLS: Record<string, string> = {
 	finishing: 'Finishing', threat: 'Goal threat', creating: 'Creating', dribbling: 'Dribbling', passing: 'Involvement', security: 'Keeping the ball', ball_winning: 'Ball-winning',
@@ -160,9 +210,11 @@ export type Column = { man: Token; group: 'First choice' | 'Cover' | 'Also plays
 const tone = (n: number) => n >= 80 ? 'top' : n >= 60 ? 'good' : n >= 40 ? undefined : 'low';
 
 // Everyone in one position side by side, skill by skill
-export function PositionPitch({ role, columns, open, back, held, accepts, lock, ...hands }: Hands & {
-	role: string; columns: Column[]; open: number; back: () => void; held: boolean; accepts: (role: string) => boolean; lock?: ReactNode;
+export function PositionPitch({ role, named, columns, open, back, held, accepts, lock, ...hands }: Hands & {
+	role: string; named?: string[];   // the phone's list it stands for, if that is what was opened
+	columns: Column[]; open: number; back: () => void; held: boolean; accepts: (role: string) => boolean; lock?: ReactNode;
 }) {
+	const many = named ? listName(named) : MANY[role], one = named ? listName(named, false) : PLACES[role];
 	const here = columns.filter(c => c.group === 'First choice' || c.group === 'Cover'), others = columns.filter(c => c.group === 'Also plays here').length;
 	// (a skill nobody here has a score in says nothing; a visitor sees what a subscriber would)
 	const skills = (JUDGED[role] ?? []).filter((key, i) => lock ? i < 6 : columns.some(c => c.skills?.[key] != null));
@@ -176,11 +228,11 @@ export function PositionPitch({ role, columns, open, back, held, accepts, lock, 
 	};
 	return <div className="pn-pit pn-one">
 		<div className="pn-one-h">
-			<button type="button" onClick={back}>‹ Pitch</button>
-			<h2>{here.length} {here.length === 1 ? PLACES[role].toLowerCase() : MANY[role].toLowerCase()}{others > 0 && <small>{others} more can play there</small>}</h2>
+			<button type="button" onClick={back}>‹ {named ? 'Squad' : 'Pitch'}</button>
+			<h2>{here.length} {(here.length === 1 ? one : many).toLowerCase()}{others > 0 && <small>{others} more can play there</small>}</h2>
 			{role === 'Other' ? <span/> : <button type="button" onClick={() => hands.sign(role)}>+ Sign</button>}
 		</div>
-		<div className="pn-one-b" tabIndex={0} role="region" aria-label={'Compare ' + MANY[role].toLowerCase()}>
+		<div className="pn-one-b" tabIndex={0} role="region" aria-label={'Compare ' + many.toLowerCase()}>
 			{columns.length > 0 && <table className="pn-cmp" style={{ minWidth: 100 + 51 * columns.length }}>
 				<thead>
 					<tr><td/>{columns.map((c, i) => <td key={c.man.id} data-start={start(i)} className="pn-grp">{(!i || start(i)) && <span>{c.group === 'Also plays here' ? 'Also here' : c.group === 'Gone by then' ? 'Gone' : c.group}</span>}</td>)}</tr>

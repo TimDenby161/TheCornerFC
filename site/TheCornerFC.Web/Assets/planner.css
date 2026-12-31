@@ -102,6 +102,14 @@
 .pn .pn-o[aria-pressed="true"] { box-shadow: 0 0 0 2px #62e08d; } .pn-o.pdrag-ghost { z-index: 2000; background: #17633f; color: #fff; }
 .pn-box[data-tight] .pn-o:is(:has([data-long="xl"]), :has([data-wide])) .kf { display: none; }
 .mz-page .pn-also { flex: none; margin: 1px 3px 0; font-size: 11px; line-height: 12px; font-stretch: 78%; color: #d5e4da; white-space: nowrap; }
+/* a phone: the same eight lists for every club, two columns, a player a line and every line the same height */
+.pn-ls { flex-direction: row; gap: 5px; padding: 3px; background: #0f4a30; border: 0; }
+.pn-col { flex: 1 1 0; min-width: 0; min-height: 0; max-height: calc(var(--lines) * 31px); display: flex; flex-direction: column; }
+.pn-l { position: relative; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.pn-l > :is(button, .pn-none) { flex: 1 1 0; min-height: 0; }
+.pn .pn-l .pn-more { min-height: 0; padding: 0 5px; font-size: 13.5px; } .pn-l .pn-more b { font-stretch: 84%; font-weight: 800; }
+.pn .pn-l .pn-o { height: auto; margin-bottom: 1px; padding: 0 6px; font-size: 14px; border-radius: 5px; } .pn-l .pn-o b { font-stretch: 86%; } .pn-l .pn-o b[data-long="l"] { font-stretch: 74%; font-size: inherit; } .pn-l .pn-o b[data-long="xl"] { font-stretch: 64%; font-size: 12.5px; } .pn-l .pn-o em { font-size: 14px; }
+.mz-page .pn-none { margin: 0; padding: 0 6px; display: flex; align-items: center; font-size: 13px; line-height: 1; color: #d5e4da; }
 /* one position: its players side by side, skill by skill */
 .pn-one { position: relative; }
 .pn-one-h { flex: none; display: grid; grid-template-columns: 82px 1fr 82px; align-items: center; gap: 6px; padding: 6px; background: rgba(7,18,13,.45); }
@@ -167,6 +175,7 @@
   .pn-load { overflow-y: auto; }
   /* a big squad on a short phone: the figure stands beside the shirt, not over it */
   .pn-row { container-type: size; }
+  @media (max-height: 700px) { .pn .pn-l :is(.pn-more, .pn-o, .pn-o em), .mz-page .pn-none { font-size: 12.5px; } .pn-l .pn-more i { padding: 0 5px; } }
   @media (max-height: 600px) { .mz-page .pn-also { display: none; } }
   @media (max-height: 700px) { .pn-xi .pn-line { padding: 1px 2px; } .pn-box { padding: 1px 2px 2px; } .pn .pn-more { min-height: 14px; font-size: 11.5px; } .pn-more i { padding: 1px 4px; } .pn-opts { gap: 1px; } .pn .pn-o { font-size: 12px; } .pn-o em { font-size: 12px; } .pn-o .kf { width: 14px; } .mz-page .pn-also { font-size: 10.5px; line-height: 10.5px; margin-top: 0; } }
  

@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AddPlayer } from './AddPlayer.tsx';
-import { ElevenPitch, PLACES, PlanPitch, PositionPitch, shortNames, spotOf, type Cell, type Column, type Spot, type Token } from './PlanPitch.tsx';
+import { ElevenPitch, listOf, ListPitch, LISTS, placeIn, PLACES, PlanPitch, PositionPitch, shortNames, spotOf, type Cell, type Column, type Spot, type Token } from './PlanPitch.tsx';
 import { byRole, rankPlayers, pitch, retain, stay, traffic, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Plan, Player } from './plan.ts';
 import { usePointerDrag } from './pointerDrag.ts';
@@ -34,6 +34,9 @@ export function needs(formation: string): Record<string, number> {
 	});
 	return out;
 }
+// A phone has the eight lists where a computer has the pitch: the width planner.css changes at
+const PHONE = '(max-width: 640px)';
+const usePhone = () => useSyncExternalStore(tell => { const m = matchMedia(PHONE); m.addEventListener('change', tell); return () => m.removeEventListener('change', tell); }, () => matchMedia(PHONE).matches, () => false);
 const formationKey = (club: number) => 'sp-formation-' + club;
 function storedFormation(club: number) {
 	try { return localStorage.getItem(formationKey(club)); } catch { return null; }
@@ -84,6 +87,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	const [shownValue, setShownValue] = useState<Shown>(() => groups.some(g => g.members.some(p => p.locked)) ? 'contract' : 'ability');
 	const [view, setView] = useState('eleven');
 	const [role, setRole] = useState<string>();   // the position opened from the pitch
+	const byList = usePhone() && view === 'eleven';
 	const current = firstEnd - 1;
 	const [windows] = useState(() => steps(new Date(), current, SEASONS));
 	const [stepNo, setStepNo] = useState(0);
@@ -167,7 +171,9 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		}, 'Move a player');
 		if (canPlan) setRole(open => open && role);
 	}
-	function openSign(role?: string) {
+	const count = (role: string) => onBooks.filter(p => shown(p.position) === role).length;
+	function openSign(asked?: string) {
+		const list = byList && asked ? listOf(asked) : undefined, role = list && list.length > 1 ? placeIn(list, need, count) : asked;
 		if (!canPlan) { ask('Sign any player'); return; }
 		setPosition(role ?? selling.at(-1)?.position ?? '');
 		setAdding(true);
@@ -188,6 +194,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	function accepts(p: Member, key: string) {
 		if (key === 'sell') return !p.loan && !p.target;
 		if (key === 'loan') return !p.loan && !p.target;
+		if (key.startsWith('list:')) return !listOf(key.slice(5))!.includes(shown(p.position) ?? '');
 		return shown(p.position) !== key;
 	}
 	const finger = usePointerDrag({
@@ -197,7 +204,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			if (!p || !accepts(p, target)) return;
 			if (target === 'sell') sell(p);
 			else if (target === 'loan') lend(p);
-			else reposition(p, target);
+			else reposition(p, target.startsWith('list:') ? placeIn(listOf(target.slice(5))!, need, count, p) : target);
 		}
 	});
 	const held = finger.dragging ? find(Number(finger.dragging)) : undefined;
@@ -433,7 +440,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 				if (confirm('Clear every move, deal and signing for this club?')) { planner.save({}); setPanel(undefined); menuSheet.current?.close(); }
 			}}>Start again</button>}
 			<details><summary>How it works</summary>
-				<p>Each box is a position with all your options, best first. The brighter ones start in a {formation}. The number is how many you have: yellow means nobody spare. “or” names men from other positions who can fill in. Tap a place to compare them skill by skill. Skills are scored 0 to 100 on how he plays now; the best of the group is ringed. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
+				<p>Each {byList ? 'list' : 'box'} is a position with all your options, best first. The brighter ones start in a {formation}. The number is how many you have: yellow means nobody spare. {byList ? 'Wing-backs are with the full-backs, and everyone who plays wide is a winger.' : '“or” names men from other positions who can fill in.'} Tap a place to compare them skill by skill. Skills are scored 0 to 100 on how he plays now; the best of the group is ringed. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
 				<p>The buttons along the top are the transfer windows, January and August: each shows how many players you’d still have once it has closed, with your plan. A move made on today’s squad is for the next window. A yellow year is a deal or loan that ends by the next summer. Struck-out players are gone by then.</p>
 				{scores && <p>The scores come from each player’s Ability: the best eleven counts {100 - COVER_SHARE * 100}%, the next eleven {COVER_SHARE * 100}%. An empty place counts as {EMPTY}. {earlier && `Changes are from ${versus}.`}</p>}
 				<p>{rules.loansNote} Wages: a loan counts at {LOAN_SHARE * 100}%, and a wage we don’t know at the squad’s middle one{bill.guessed > 0 && ` (${bill.guessed} of ${bill.total})`}. A fee is a rough guess: {FEE_SHARE * 100}% of his wages for the rest of his deal.</p>
@@ -442,10 +449,19 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		{more}{deal}
 	</>;
 
-	const alsoPlay = (role: string) => rankPlayers(onBooks.filter(p => shown(p.position) !== role && p.cover?.some(r => shown(r) === role)));
+	// a phone's list is one ranking of everyone in its positions, starting as many as the formation has there
+	const lists: Record<string, Spot> = {};
+	if (byList) for (const list of LISTS.flat()) {
+		const men = rankPlayers(list.flatMap(r => spots[r] ? [...spots[r].start, ...spots[r].cover, ...spots[r].gone] : []).map(t => byId.get(t.id)!));
+		const wanted = list.reduce((n, r) => n + (need[r] ?? 0), 0);
+		if (men.length || wanted) lists[list[0]] = spotOf(men.map(p => token(p)), wanted, id => unknown.some(p => p.id === id));
+	}
+	const opened = role && byList ? listOf(role) : undefined, openRole = opened?.[0] ?? role;
+	const areas = byList ? lists : spots, rolesOf = (role: string) => byList ? listOf(role) ?? [role] : [role];
+	const alsoPlay = (role: string) => rankPlayers(onBooks.filter(p => !rolesOf(role).includes(shown(p.position) ?? '') && p.cover?.some(r => rolesOf(role).includes(shown(r)!))));
 	// everyone in one position, then those of other positions who can play there, then whoever has gone
 	function columnsOf(role: string): Column[] {
-		const s = spots[role] ?? { start: [], cover: [], gone: [] };
+		const s = areas[role] ?? { start: [], cover: [], gone: [] };
 		const column = (group: Column['group']) => (man: Token): Column => {
 			const p = byId.get(man.id)!;
 			return { man: { ...man, value: ends(p) === 'Loan' ? 'Loan' : ability(p), soon: undefined }, group, age: p.age, deal: ends(p), soon: man.gone || p.loan || (p.deal?.expiry ?? '9') <= seasonEnd + '-06' && !!p.deal?.expiry ? true : undefined,
@@ -453,7 +469,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		};
 		return [...s.start.map(column('First choice')), ...s.cover.map(column('Cover')), ...alsoPlay(role).map(p => ({ ...column('Also plays here')(token(p)), man: { ...token(p), value: p.position, soon: undefined } })), ...s.gone.map(column('Gone by then'))];
 	}
-	const roleOf = (id: number) => Object.keys(spots).find(r => [...spots[r].start, ...spots[r].cover].some(t => t.id === id));
+	const roleOf = (id: number) => Object.keys(areas).find(r => [...areas[r].start, ...areas[r].cover].some(t => t.id === id));
 	const hands = { selected: selected?.id, tap: (id: number) => setPanel(selected?.id === id ? undefined : { id }), sign: openSign,
 		drag: (id: number) => finger.dragProps(String(id)), held: !!held, accepts: (key: string) => !!held && accepts(held, key) };
 
@@ -469,7 +485,8 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			<span aria-hidden="true">Show</span>
 			<div className="pn-vw" role="group" aria-label="Shown beside each player">{SHOWN.map(([key, label]) => <button type="button" key={key} aria-pressed={shownValue === key} onClick={() => setShownValue(key)}>{label}</button>)}</div>
 		</div>
-		{role && view !== 'ability' ? <PositionPitch key={role} role={role} columns={columnsOf(role)} open={(spots[role] ?? { open: need[role] ?? 0 }).open} lock={!canPlan && <Lock/>} back={() => { setRole(undefined); setPanel(undefined); }} {...hands}/>
+		{openRole && view !== 'ability' ? <PositionPitch key={openRole} role={openRole} named={opened} columns={columnsOf(openRole)} open={(areas[openRole] ?? { open: byList ? 0 : need[openRole] ?? 0 }).open} lock={!canPlan && <Lock/>} back={() => { setRole(undefined); setPanel(undefined); }} {...hands}/>
+			: byList ? <ListPitch spots={lists} need={need} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
 			: view === 'eleven' ? <ElevenPitch spots={spots} need={need} also={r => alsoPlay(r).map(p => names.get(p.id)!)} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
 			: <PlanPitch places={places} ranked={view === 'ability' ? rankPlayers([...onBooks]).map(p => token(p)) : undefined} {...hands}/>}
 		{canPlan && status !== 'ready' && <p className="pn-save" role="status" data-bad={status !== 'saving' || undefined}>{saving}{status === 'failed' && account && <button type="button" onClick={retry}>Try again</button>}</p>}
