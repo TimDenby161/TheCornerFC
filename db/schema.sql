@@ -10087,7 +10087,7 @@ END; $$;
 COMMIT;
 
 -- db/migrations/20261231_fixture_events_local.sql
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-31, to production (staging has no such login).
 -- The match events can be read by the owner's own Mac, through its read-only login, so a model test
 -- can take penalties out of a player's goals (idea I-003, 2026-12-31). Every other match table is
 -- already open to that login. It can only read, and the public key still reaches nothing here.

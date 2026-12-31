@@ -1,0 +1,30 @@
+{
+ "id": "MC-0154",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "Real expected goals where the feed has none",
+  "component": "Club rank",
+  "model": "match",
+  "kind": "experiment",
+  "what": "Matches without expected goals in the feed take them from shot positions, where they can be had, and move the club rank as any match with expected goals does.",
+  "why": "Nearly half of matches since July 2025 have no expected goals, the club rank's best input. The owner, 2026-12-31: use the shot data in the models too.",
+  "how": "experiments/real_xg_gaps: the club rank replayed with and without them, matches from September 2025.",
+  "hypothesis": "Real expected goals beat the estimate from shot counts, and goals alone, so results are predicted better.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Lower result log loss where a club had a gap filled, 95% interval wholly below zero; no worse over every match; no goal market worse by more than 0.0005.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/real_xg_gaps",
+   "model_version": null
+  }
+ },
+ "events": []
+}

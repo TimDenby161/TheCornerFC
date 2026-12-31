@@ -1,0 +1,30 @@
+{
+ "id": "MC-0152",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "Penalties out of a forward's finishing",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "A player's goals and shots on target lose the penalties he scored, and his side's expected goals lose them too.",
+  "why": "A penalty counts as any other goal, so penalty takers read as better finishers than equal forwards. Every season's penalties are now stored.",
+  "how": "experiments/no_penalties: production against the change on the same rows.",
+  "hypothesis": "Ability without penalties tells better who scores next from open play.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Lower error on non-penalty goals in the next match (ST, W, AM, from July 2024), 95% interval wholly below zero; match results no worse; the rating error at most 0.1% higher.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/no_penalties",
+   "model_version": null
+  }
+ },
+ "events": []
+}

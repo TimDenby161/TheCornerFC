@@ -30,8 +30,8 @@
     "test": "Next-season goals per 90 and next-match adjusted rating error, against production.",
     "source": "Standard practice in player scouting (non-penalty goals and xG)",
     "added": "2026-12-21",
-    "status": "queued",
-    "change": null,
+    "status": "registered",
+    "change": "MC-0152",
     "note": "Cannot be tested: penalties scored is empty in every season before 2026 (experiments/player_extras/extract.py, 22 Dec). Queued again 31 Dec: every season's penalties are now in fixture_events."
   },
   {

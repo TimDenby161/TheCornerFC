@@ -1,0 +1,30 @@
+{
+ "id": "MC-0153",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "Real shot positions in the player ranks",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Finishing in the ranks reads the expected goals of each player's own shots where a match has them, instead of a share of his side's.",
+  "why": "The owner, 2026-12-31: use the shot data in the models too.",
+  "how": "experiments/real_shots_ranks: production against the change, matches from October 2025.",
+  "hypothesis": "A player's own shots tell better than his share of his side's who scores next.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "MC-0152's three parts against production on matches from October 2025, and a lower error than MC-0152's arm.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/real_shots_ranks",
+   "model_version": null
+  }
+ },
+ "events": []
+}
