@@ -51,3 +51,4 @@ site/client/node_modules/
 experiments/prospective/results_P22.json
 experiments/prospective/interim_P22.json
 experiments/*/open_data/
+experiments/list_window/runs/

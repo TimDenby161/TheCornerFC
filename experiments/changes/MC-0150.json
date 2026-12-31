@@ -1,0 +1,30 @@
+{
+ "id": "MC-0150",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "The players list counts back from the last match played",
+  "component": "Player ranks",
+  "model": "player",
+  "kind": "experiment",
+  "what": "Who is on the players list, and the role, minutes and skill scores beside him, are counted over the 540 days before the last match played, not before the last match on the calendar.",
+  "why": "When Norway's 2027 fixtures were added on 25 December 2026, the cut-off jumped forward and about 930 players fell off the list.",
+  "how": "experiments/list_window: the live code against the same code with the change, on the same rows.",
+  "hypothesis": "Players who dropped off come back, and nothing else about ranks or predicted elevens moves.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Nobody on the list drops off; everyone added played in the window; predicted elevens, team ratings, match ranks and outfield season ranks are identical; a fixture two years ahead changes nothing.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/list_window",
+   "model_version": null
+  }
+ },
+ "events": []
+}
