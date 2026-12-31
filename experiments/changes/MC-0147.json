@@ -1,0 +1,30 @@
+{
+ "id": "MC-0147",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "Predicted line-ups know who a club rests when matches come close together",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "Each player's chance of starting comes from a model that also reads the club's rest and rotation habit, his load and age, his rivals for the place and who started the cup or European match in between.",
+  "why": "Predicted elevens hold fewer real starters after three days' rest (8.54 of 11) than after a week (9.12) in the live record since 14 December 2026.",
+  "how": "experiments/lineup_short_rest/DESIGN.md: three arms (a richer logistic model, boosted trees with and without cup line-ups) fitted on 2021-07 to 2023-06, chosen on 2023/24, the choice read once on 2024-07-01 to 2026-12-13 against production, both picked by production's own line-up rules.",
+  "hypothesis": "Predicted elevens hold more of the real starters, most of all on four or fewer days' rest.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": "experiments/lineup_short_rest/DESIGN.md"
+  },
+  "success_criteria": "experiments/lineup_short_rest/run.py: on all test team-matches, the chosen arm's mean correct starters of 11 ahead of production with the 95% week-clustered interval wholly above zero.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_short_rest",
+   "model_version": null
+  }
+ },
+ "events": []
+}
