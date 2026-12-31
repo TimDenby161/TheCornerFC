@@ -1,4 +1,4 @@
--- Repeatable. Not yet applied.
+-- Repeatable. Applied 2026-12-31.
 -- Each player's real expected goals in a match, from where his shots were taken (PitchAPI; the owner's
 -- decision, 2026-12-31), for the Finishing score on the players list. No model and no page reads it: the
 -- export does (publish/site_finishing.py), and without this table it keeps the scores it had.

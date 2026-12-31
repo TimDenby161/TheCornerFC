@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "deployed",
+   "commit": "8302c565a",
+   "note": "Reached main 2026-12-31 with f5f8f64eb. The list changes over four or five nightlies as the shots are fetched, once the source's key is in GitHub."
+  }
+ ]
 }
