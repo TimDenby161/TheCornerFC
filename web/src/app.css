@@ -520,12 +520,11 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 #scout-picks { margin-bottom: 10px; color: var(--text-secondary); font-size: 13px; }
 
 /* Beat the Model: the two sides in their shirts, and what the model says, large */
-.btm-versus { margin: 0 0 6px; font-size: clamp(40px, 14vw, 84px); line-height: 0.9; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
-.btm-versus i { font-style: normal; font-size: 0.6em; color: var(--text-muted); text-transform: none; }
+.btm-versus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; width: 100%; max-width: 640px; margin: 0 auto 8px; text-align: center; font-size: clamp(28px, 9.6vw, 64px); line-height: 1; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
+.btm-versus > :not(.sr-only) { padding: 0.12em 0; border: 2px solid var(--text-primary); }
+.btm-versus > span:first-child { background: var(--text-primary); color: var(--page-plane); }
 .btm-versus em { font-style: normal; }
-@supports (-webkit-text-stroke: 1px black) {
-  .btm-versus em { color: var(--page-plane); -webkit-text-stroke: 0.036em var(--text-primary); paint-order: stroke fill; letter-spacing: 0.03em; }
-}
+#btm-try > .stats-label { text-align: center; font-size: 12px; }
 /* the match as a poster: two halves in the clubs' shirts, each with its goals, the v between them */
 .btm-face { flex: 1 1 auto; }
 .btm-face .btm-face-teams { position: relative; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; flex: 1 1 auto; align-items: stretch; }
@@ -546,17 +545,38 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-duel-row b { font-size: clamp(16px, 13cqi, 30px); line-height: 1; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
 .btm-duel-you { background: var(--text-primary); color: var(--page-plane); }
 .btm-duel-you .btm-pts { color: inherit; background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
-.btm-pays { display: flex; justify-content: center; align-items: baseline; gap: 2px 16px; flex-wrap: wrap; font-size: 15px; color: var(--text-secondary); }
-.btm-pays b { color: var(--good-text); font-size: 24px; line-height: 1.1; font-weight: 900; font-stretch: 75%; }
+.btm-pays { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; text-align: center; font-size: 13px; line-height: 1.25; color: var(--text-secondary); }
+.btm-pays b { display: block; color: var(--good-text); font-size: 24px; line-height: 1.1; font-weight: 900; font-stretch: 75%; }
+/* the line-ups to predict: each club's eleven, in its shirts, under its goals */
+.btm-elevens { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; color: inherit; text-decoration: none; }
+.btm-eleven { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 14px; background: var(--kit, var(--chip-bg)); color: var(--kit2, var(--text-primary)); }
+.btm-eleven > span { min-width: 0; }
+.btm-eleven b { display: block; font-size: 26px; line-height: 1; font-weight: 900; font-stretch: 62%; text-transform: uppercase; white-space: nowrap; }
+.btm-eleven i { display: block; margin-top: 3px; font-style: normal; font-size: 13px; line-height: 1.2; font-weight: 700; white-space: nowrap; }
+.btm-eleven svg { flex: 0 1 84px; width: 84px; min-width: 0; height: 63px; fill: currentColor; }
+.btm-eleven:last-child { flex-direction: row-reverse; text-align: right; }
+.btm-eleven:last-child svg { transform: scaleX(-1); }
+.btm-cards .btm-eleven { padding-inline: 10px; gap: 6px; }
+.btm-cards .btm-eleven b { font-size: 22px; }
+.btm-cards .btm-eleven i { font-size: 12px; }
+.btm-cards .btm-eleven svg { flex-basis: 56px; height: 42px; }
+.btm-says { text-align: center; font-size: 14px; color: var(--text-secondary); }
+.btm-says b { color: var(--text-primary); }
 /* a short phone: the same card, closer together, so it still fits one screen */
-@media (max-width: 700px) and (max-height: 720px) {
-  .btm-pays { flex-wrap: nowrap; gap: 12px; font-size: 13px; white-space: nowrap; }
+@media (max-width: 700px) and (max-height: 790px) {
+  .btm-pays { font-size: 12px; }
+  .btm-eleven { padding-block: 5px; }
+  .btm-eleven svg { flex-basis: 60px; height: 45px; }
+  .btm-versus { font-size: 32px; margin-bottom: 4px; }
   .btm-pays b { font-size: 20px; }
   .btm-duel { gap: 6px; }
   .btm-duel-row > div { gap: 3px; padding: 7px 12px; }
   .btm-duel-row i { font-size: 16px; }
   .btm-face-side { padding-block: 10px 12px; }
   .btm-face-side .btm-step output { font-size: clamp(72px, 60cqi, 150px); }
+}
+@media (max-width: 700px) and (max-height: 660px) {
+  #btm-try .btm-face-side .btm-step output { font-size: 58px; }
 }
 /* a score typed on a wider screen, and one locked in or played: as large as the steppers' */
 .btm-face-side .btm-step input { flex: 1 1 0; width: 0; min-width: 0; height: 1em; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; text-align: center;
@@ -567,7 +587,8 @@ table.leaderboard.players :is(td, th).col-form { text-align: center; width: 62px
 .btm-face-fixed { flex: 1 1 auto; display: grid; place-content: center; font-size: clamp(72px, 60cqi, 150px); line-height: .9; font-weight: 900; font-stretch: 62%; }
 /* a computer's round: every match a card */
 .btm-cards { display: grid; grid-auto-flow: row dense; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 26px 20px; margin: 14px 0; }
-#btm-round > .btm-pays, #btm-try > .btm-pays { justify-content: flex-start; margin-top: 4px; }
+#btm-round > .btm-pays, #btm-try > .btm-pays { max-width: 480px; margin-top: 10px; }
+#btm-try > .btm-pays { margin-inline: auto; }
 .btm-cards .btm-face { gap: 8px; }
 .btm-cards .btm-face .btm-face-teams { min-height: 200px; }
 /* signed in, a phone's Scores on one screen: the round's line holds the player's name, and a question

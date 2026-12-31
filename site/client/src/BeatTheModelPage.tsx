@@ -205,12 +205,13 @@ function Preview() {
 			<div className="btm-when"><LocalTime iso={m.kickoff} show="day" /> · <LocalTime iso={m.kickoff} show="time" /></div>
 			<FaceTeams home={m.home} away={m.away} homeName={team(m.home)} awayName={team(m.away)}
 				steps={{ value: [h, a], set: (side, v) => stepTo(m.id, side, v) }} />
-			<Duel pick={done[String(m.id)] ?? null} chances={m.chances} home={CLUB_SHORT[m.home] || team(m.home)} away={CLUB_SHORT[m.away] || team(m.away)} pays={deck} />
+			<Elevens home={m.home} away={m.away} homeName={CLUB_SHORT[m.home] || team(m.home)} awayName={CLUB_SHORT[m.away] || team(m.away)} chances={m.chances} />
+			{deck && <Pays />}
 		</div>;
 	};
 	return <div className="stats-card" id="btm-try">
-		<h1 className="btm-versus"><span>You</span> <i>v</i> <em>The Model</em></h1>
-		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round} · call every score` : 'This round'}</div>
+		<h1 className="btm-versus"><span>You</span> <span className="sr-only">against</span> <em>The Model</em></h1>
+		<div className="stats-label">{p?.ok && p.round ? `Round ${p.round} · predict the scores and line-ups` : 'This round'}</div>
 		{!deck && <Pays />}
 		{!p ? <div className="stats-note">Loading…</div>
 			: !p.ok ? <div className="stats-note mt-warn" role="alert">{p.error || UNREACHABLE}</div>
@@ -232,14 +233,27 @@ function Preview() {
 	</div>;
 }
 
-// The game itself, under the match being picked on a phone: your score beside the model's call, and
-// what a right one is worth. Before a pick is locked in the model shows only who it favours (the
-// try-it round) or nothing (signed in); its own score comes with the pick saved
+// Under a match, signed in: your score beside the model's, which is hidden until the pick is locked in
 const resultOf = (h: number, a: number, home: string, away: string) => h > a ? `${home} win` : a > h ? `${away} win` : 'Draw';
-const Pays = () => <div className="btm-pays"><b>Exact score = 3 points</b> <span>Right result = 1 point</span></div>;
-function Duel({ pick, chances, model, points = null, modelPoints = null, home, away, pays = true }: { pick: [number, number] | null; chances?: [number, number, number] | null;
-	model?: string | null; points?: number | null; modelPoints?: number | null; home: string; away: string; pays?: boolean }) {
+// What a right call is worth, in both games
+const Pays = () => <ul className="btm-pays" aria-label="Points">
+	<li><b>3 points</b> <span>Exact score</span></li><li><b>1 point</b> <span>Right result</span></li><li><b>1 point</b> <span>Each right starter</span></li></ul>;
+// The line-ups to predict, under a match to try: each club's eleven in its shirts, opening the free
+// account they need, and who the model favours
+const SPOTS = [[8, 30], [26, 9], [26, 23], [26, 37], [26, 51], [48, 14], [48, 30], [48, 46], [70, 12], [70, 30], [70, 48]];
+function Elevens({ home, away, homeName, awayName, chances }: { home: number; away: number; homeName: string; awayName: string; chances?: [number, number, number] | null }) {
 	const fav = favourite(chances);
+	const side = (id: number) => <KitSide id={id} className="btm-eleven">
+		<span><b>Line-up</b> <i>Pick their 11</i></span>
+		<svg viewBox="0 0 80 60" aria-hidden="true">{SPOTS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="5.5" />)}</svg></KitSide>;
+	return <>
+		<a className="btm-elevens owner-signin" data-page="" href="/account?view=signup&then=play" onClick={markAutosave} aria-label={`Predict the ${homeName} and ${awayName} line-ups with a free account`}>
+			{side(home)}{side(away)}</a>
+		{fav && <div className="btm-says">Our computer says <b>{fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? homeName : awayName} win`}, {fav.pct}%</b></div>}
+	</>;
+}
+function Duel({ pick, model, points = null, modelPoints = null, home, away }: { pick: [number, number] | null;
+	model?: string | null; points?: number | null; modelPoints?: number | null; home: string; away: string }) {
 	const theirs = model?.split('-').map(Number);
 	const pts = (n: number | null) => n != null && <> <span className={`btm-pts p${n}`}>{pointsText(n)}</span></>;
 	return <div className="btm-duel">
@@ -248,10 +262,9 @@ function Duel({ pick, chances, model, points = null, modelPoints = null, home, a
 				<b>{pick ? resultOf(pick[0], pick[1], home, away) : 'Your call'}</b>{' '}
 				<i>{pick ? `${pick[0]}–${pick[1]}` : 'Set the score'}</i></div>
 			<div className="btm-duel-model"><span>Our computer says{pts(modelPoints)}</span>{' '}
-				<b>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : fav ? (fav.side === 'draw' ? 'Draw' : `${fav.side === 'home' ? home : away} win`) : 'Hidden'}</b>{' '}
-				<i>{theirs?.length === 2 ? `${theirs[0]}–${theirs[1]}` : fav ? `${fav.pct}% chance` : 'Lock in to see'}</i></div>
+				<b>{theirs?.length === 2 ? resultOf(theirs[0], theirs[1], home, away) : 'Hidden'}</b>{' '}
+				<i>{theirs?.length === 2 ? `${theirs[0]}–${theirs[1]}` : 'Lock in to see'}</i></div>
 		</div>
-		{pays && points == null && <Pays />}
 	</div>;
 }
 // Pressing "Save my picks" (or Sign in) from the try-it list: the picks are saved once signed in
@@ -793,8 +806,8 @@ function MatchCard({ m, home, away, put, typing, value, setValue, xiText, xiOpen
 		<div className="btm-when">{when}</div>
 		<FaceTeams home={m.home} away={m.away} homeName={home} awayName={away} 
 			fixed={played ? [m.hg ?? 0, m.ag ?? 0] : m.pick} played={played} steps={open ? { value: [h, a], set: stepTo, ...(typing && { type: typeTo, form }) } : null} />
-		{open && <Duel pays={false} pick={ready ? [goals(h)!, goals(a)!] : null} {...sides} />}
-		{m.pick && <Duel pays={false} pick={m.pick} model={m.model} points={m.points} modelPoints={m.model_points} {...sides} />}
+		{open && <Duel pick={ready ? [goals(h)!, goals(a)!] : null} {...sides} />}
+		{m.pick && <Duel pick={m.pick} model={m.model} points={m.points} modelPoints={m.model_points} {...sides} />}
 		{!m.pick && !open && <div className="btm-line">No pick{m.model && <> · Model <b>{m.model.replace('-', '–')}</b>{m.model_points != null && <> <span className={`btm-pts p${m.model_points}`}>{pointsText(m.model_points)}</span></>}</>}</div>}
 		{(open || state === 'picked') && <form className="btm-face-form" id={form} onSubmit={(e) => { e.preventDefault(); void save(); }}>
 			{open && <button type="submit" className="mt-btn btm-lock" disabled={busy || (h === '' && a === '')}>{ready ? `Lock in ${h}–${a}` : h === '' && a === '' ? 'Set your score' : 'Lock in'}</button>}
