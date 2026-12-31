@@ -193,8 +193,8 @@ check('... which is still a first page', await until(`location.pathname === '/cl
 // the first eleven on the pitch, and a transfer window at a time: the summer lists whoever's deal has
 // ended, a tap opens a position and a player's card, and planning is the subscribers' (or, with nothing hidden, the squad has its scores)
 await open('/club/1345/planner');
-check('Club Planner: every option in every position, now and after each January and summer window', await until(`document.querySelectorAll('.pn-xi .pn-o').length > 15 && /^Now.*Jan \\d\\d.*Summer \\d\\d/s.test(document.querySelector('.pn-sn')?.textContent ?? '')`, 5000), await run(`document.querySelector('.pn-sn')?.textContent`));
-await run(`[...document.querySelectorAll('.pn-sn button')].filter(b => b.textContent.startsWith('Summer')).find(b => b.textContent.includes('−'))?.click()`);
+check('Club Planner: every option in every position, now and after each January and August window', await until(`document.querySelectorAll('.pn-xi .pn-o').length > 15 && /^Now.*Jan \\d\\d.*Aug \\d\\d/s.test(document.querySelector('.pn-sn')?.textContent ?? '')`, 5000), await run(`document.querySelector('.pn-sn')?.textContent`));
+await run(`[...document.querySelectorAll('.pn-sn button')].filter(b => b.textContent.startsWith('Aug'))[0]?.click()`);
 await until(`document.querySelectorAll('.pn-fa button').length === 2`, 3000);
 await run(`document.querySelector('.pn-fa button').click()`);
 check('... a summer lists those whose deals end', await until(`document.querySelectorAll('.pn-sheet[open] .pn-deal').length > 0`, 3000));

@@ -91,6 +91,12 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	// a move made on today's squad is for the next window
 	const when = today ? first : step.at;
 	const year = Math.floor(step.at);
+	// the window shown is kept in sight in its row
+	const strip = useRef<HTMLDivElement>(null);
+	useEffect(() => {
+		const row = strip.current, on = row?.children[stepNo] as HTMLElement | undefined;
+		if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+	}, [stepNo]);
 	const showWhen = () => { if (today) setStepNo(1); };
 	const seasonEnd = year + 1;
 	const [profiles, setProfiles] = useTargetProfiles(plan);
@@ -291,7 +297,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		: today || shownValue === 'wages' ? [[onBooks.length, 'players'],
 			rules.listMax != null ? [`${reg.listed} of ${rules.listMax}`, reg.unknown ? `squad places, ${reg.unknown} unsure` : 'squad places', over] : [reg.loans, reg.loans === 1 ? 'loan in' : 'loans in', over],
 			[money(bill.weekly), 'wages a week']]
-		: [[onBooks.length, 'players'], [flow(arrivals.length, exits.length) || '0', 'in and out', false, () => dealsSheet.current?.showModal()],
+		: [[onBooks.length, 'players'], [flow(arrivals.length, exits.length) || 'None', 'in and out', false, () => dealsSheet.current?.showModal()],
 			[ending.length, `end by June ${String(nextSummer).slice(2)}`, false, () => dealsSheet.current?.showModal()]];
 	const bottom = <div className="pn-bt">
 		{held || !panel || ('id' in panel && !selected) ? <>
@@ -393,7 +399,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 						: departure && [p.loan ? 'Sign him' : 'New deal', () => save(() => retain(plan, departure, step.at, year + 3), 'Give him a new deal')]);
 			})}
 			<h4>Deals that end by {windowLabel(nextSummer)}</h4>
-			<p className="pn-note">{ending.length ? (step.at % 1 ? 'The last window to sell them for a fee. From 1 January they can agree a free summer move with a club abroad.' : 'Into the last year of their deals: sell, or give a new deal.') : 'Nobody’s.'}</p>
+			<p className="pn-note">{ending.length ? (step.at % 1 ? 'The last window to sell them for a fee. From 1 January they can agree a free move that summer with a club abroad.' : 'Into the last year of their deals: sell, or give a new deal.') : 'Nobody’s.'}</p>
 			{ending.map(p => line(p, `Deal to ${p.deal!.ends ?? p.deal!.expiry}`, ['Sell', () => sell(p)]))}
 			{canPlan && departures.length > 0 && <p className="pn-note">A new deal here runs to June {year + 3}. Tap a name to choose his years and wage.</p>}
 		</Sheet>
@@ -428,7 +434,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			}}>Start again</button>}
 			<details><summary>How it works</summary>
 				<p>Each box is a position with all your options, best first. The brighter ones start in a {formation}. The number is how many you have: yellow means nobody spare. “or” names men from other positions who can fill in. Tap a place to compare them skill by skill. Skills are scored 0 to 100 on how he plays now; the best of the group is ringed. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
-				<p>The buttons along the top are the transfer windows, January and summer: each shows the squad once it has closed. A move made on today’s squad is for the next window. A yellow year is a deal or loan that ends by the next summer. Struck-out players are gone by then.</p>
+				<p>The buttons along the top are the transfer windows, January and August: each shows how many players you’d still have once it has closed, with your plan. A move made on today’s squad is for the next window. A yellow year is a deal or loan that ends by the next summer. Struck-out players are gone by then.</p>
 				{scores && <p>The scores come from each player’s Ability: the best eleven counts {100 - COVER_SHARE * 100}%, the next eleven {COVER_SHARE * 100}%. An empty place counts as {EMPTY}. {earlier && `Changes are from ${versus}.`}</p>}
 				<p>{rules.loansNote} Wages: a loan counts at {LOAN_SHARE * 100}%, and a wage we don’t know at the squad’s middle one{bill.guessed > 0 && ` (${bill.guessed} of ${bill.total})`}. A fee is a rough guess: {FEE_SHARE * 100}% of his wages for the rest of his deal.</p>
 			</details>
@@ -436,7 +442,6 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		{more}{deal}
 	</>;
 
-	const onNow = Object.values(squads[0].lines).flat().length;
 	const alsoPlay = (role: string) => rankPlayers(onBooks.filter(p => shown(p.position) !== role && p.cover?.some(r => shown(r) === role)));
 	// everyone in one position, then those of other positions who can play there, then whoever has gone
 	function columnsOf(role: string): Column[] {
@@ -454,16 +459,20 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 
 	return <div className="pn" data-dragging={held ? true : undefined}>
 		{bar && createPortal(<button type="button" aria-label="More: formation, squad places, contracts" onClick={() => menuSheet.current?.showModal()}>⋯</button>, bar)}
-		<div className="pn-sn" role="group" aria-label="Transfer window">{windows.map((s, i) => {
-			const { arrivals: come, exits: go } = moves[i], name = s.today ? 'Now' : windowBrief(s.at);
-			return <button type="button" key={i} aria-pressed={stepNo === i} aria-label={s.today ? `Now: ${onNow} players` : `After ${windowLabel(s.at)}: ${come.length} in, ${go.length} out`}
-				onClick={() => { setStepNo(i); if (panel && 'ask' in panel) setPanel(undefined); }}>{name}<small>{s.today ? onNow + ' players' : flow(come.length, go.length) || 'no moves'}</small></button>;
-		})}</div>
+		<div className="pn-top">
+			<span aria-hidden="true">Squad in</span>
+			<div className="pn-sn" ref={strip} role="group" aria-label="Your squad after each transfer window">{windows.map((s, i) => {
+				const signed = Object.values(squads[i].lines).flat().length;
+				return <button type="button" key={i} aria-pressed={stepNo === i} aria-label={`${s.today ? 'Now' : 'After ' + windowLabel(s.at)}: ${signed} players`}
+					onClick={() => { setStepNo(i); if (panel && 'ask' in panel) setPanel(undefined); }}>{s.today ? 'Now' : windowBrief(s.at)}<small>{signed} players</small></button>;
+			})}</div>
+			<span aria-hidden="true">Show</span>
+			<div className="pn-vw" role="group" aria-label="Shown beside each player">{SHOWN.map(([key, label]) => <button type="button" key={key} aria-pressed={shownValue === key} onClick={() => setShownValue(key)}>{label}</button>)}</div>
+		</div>
 		{role && view !== 'ability' ? <PositionPitch key={role} role={role} columns={columnsOf(role)} open={(spots[role] ?? { open: need[role] ?? 0 }).open} lock={!canPlan && <Lock/>} back={() => { setRole(undefined); setPanel(undefined); }} {...hands}/>
 			: view === 'eleven' ? <ElevenPitch spots={spots} need={need} also={r => alsoPlay(r).map(p => names.get(p.id)!)} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
 			: <PlanPitch places={places} ranked={view === 'ability' ? rankPlayers([...onBooks]).map(p => token(p)) : undefined} {...hands}/>}
 		{canPlan && status !== 'ready' && <p className="pn-save" role="status" data-bad={status !== 'saving' || undefined}>{saving}{status === 'failed' && account && <button type="button" onClick={retry}>Try again</button>}</p>}
-		<div className="pn-vw" role="group" aria-label="Shown on each shirt">{SHOWN.map(([key, label]) => <button type="button" key={key} aria-pressed={shownValue === key} onClick={() => setShownValue(key)}>{label}</button>)}</div>
 		{bottom}
 		{sheetsShown}
 	</div>;

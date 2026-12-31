@@ -11,11 +11,11 @@ describe('transfer windows', () => {
 	it('steps from today through every window of five seasons', () => {
 		const list = steps(day('2026-12-31'), 2026, 5);
 		expect(list[0]).toEqual({ at: 2026, today: true });
-		expect(list.slice(1).map(s => windowBrief(s.at))).toEqual(['Jan 27', 'Summer 27', 'Jan 28', 'Summer 28', 'Jan 29', 'Summer 29', 'Jan 30', 'Summer 30']);
+		expect(list.slice(1).map(s => windowBrief(s.at))).toEqual(['Jan 27', 'Aug 27', 'Jan 28', 'Aug 28', 'Jan 29', 'Aug 29', 'Jan 30', 'Aug 30']);
 		expect(windowLabel(2026.5)).toBe('January 2027');
 	});
 	it('counts who comes and goes, without noughts', () => {
-		expect([flow(1, 4), flow(0, 4), flow(2, 0), flow(0, 0)]).toEqual(['+1 −4', '−4', '+2', '']);
+		expect([flow(1, 4), flow(0, 4), flow(2, 0), flow(0, 0)]).toEqual(['1 in, 4 out', '4 out', '2 in', '']);
 	});
 	it('makes a move in its own window, or the next one if that has closed', () => {
 		expect(happens({ move: 'Sell', start: 2026 }, 2026, 2026.5)).toBe(2026.5);

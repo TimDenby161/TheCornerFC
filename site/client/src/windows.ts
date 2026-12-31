@@ -7,10 +7,10 @@ import type { Change } from './plan.ts';
 export type Step = { at: number; today?: boolean };
 
 const calendarYear = (at: number) => at % 1 ? Math.floor(at) + 1 : at;
-// "January 2027", "summer 2027"
-export const windowLabel = (at: number) => (at % 1 ? 'January ' : 'summer ') + calendarYear(at);
-// "Jan 27", "Summer 27", on a button
-export const windowBrief = (at: number) => (at % 1 ? 'Jan ' : 'Summer ') + String(calendarYear(at)).slice(2);
+// "January 2027", "August 2027": the summer window by the month it closes in (owner, 2026-12-31)
+export const windowLabel = (at: number) => (at % 1 ? 'January ' : 'August ') + calendarYear(at);
+// "Jan 27", "Aug 27", on a button
+export const windowBrief = (at: number) => (at % 1 ? 'Jan ' : 'Aug ') + String(calendarYear(at)).slice(2);
 
 // The next window a move can be made in, or the one open now. Leagues close theirs a few days apart:
 // these are about when England's do.
@@ -26,8 +26,8 @@ export function steps(date: Date, current: number, seasons: number): Step[] {
 	return list;
 }
 
-// "+1 −4", "−4": how many come in and go out
-export const flow = (come: number, go: number) => [come && '+' + come, go && '−' + go].filter(Boolean).join(' ');
+// "1 in, 4 out"
+export const flow = (come: number, go: number) => [come && come + ' in', go && go + ' out'].filter(Boolean).join(', ');
 // A sale, a loan or a signing needs a window; a new deal doesn't. A loan made permanent has no
 // `added`: it follows the end of the loan.
 export const needsWindow = (change?: Change) => !!change && (!!change.added || change.move === 'Sell' || change.move === 'Release' || change.move === 'Loan out');

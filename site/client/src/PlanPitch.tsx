@@ -183,7 +183,7 @@ export function PositionPitch({ role, columns, open, back, held, accepts, lock, 
 		<div className="pn-one-b" tabIndex={0} role="region" aria-label={'Compare ' + MANY[role].toLowerCase()}>
 			{columns.length > 0 && <table className="pn-cmp" style={{ minWidth: 100 + 51 * columns.length }}>
 				<thead>
-					<tr><td/>{columns.map((c, i) => <td key={c.man.id} data-start={start(i)} className="pn-grp">{(!i || start(i)) && <span>{c.group}</span>}</td>)}</tr>
+					<tr><td/>{columns.map((c, i) => <td key={c.man.id} data-start={start(i)} className="pn-grp">{(!i || start(i)) && <span>{c.group === 'Also plays here' ? 'Also here' : c.group === 'Gone by then' ? 'Gone' : c.group}</span>}</td>)}</tr>
 					<tr><td/>{columns.map((c, i) => <th scope="col" key={c.man.id} data-start={start(i)}><Man c={{ ...c.man, note: undefined }} {...hands}/></th>)}</tr>
 				</thead>
 				<tbody>
