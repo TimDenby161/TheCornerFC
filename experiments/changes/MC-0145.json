@@ -1,0 +1,52 @@
+{
+ "id": "MC-0145",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "A keeper back from a ban gets his place back in the chance of starting",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "On top of MC-0132's change, for keepers only: a match he was sent off in counts as a full match, and a match he missed through a ban is left out of his stand-in's history too. Outfield players are as in MC-0132.",
+  "why": "The owner, 2026-12-29: MC-0132's change put Brentford's keeper Kelleher at 53% after a one-match ban, and MC-0144's fix for every player failed.",
+  "how": "experiments/lineup_keeper_ban/run.py: one read-only model run on production, keepers' chances scored against the team sheets.",
+  "hypothesis": "More accurate chances for keepers in the matches after a ban, with MC-0132's gain over everyone kept.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Over the keepers it touches: 2021-07 to 2024-06 (their figures not seen before) log loss below MC-0132's cover_ban with the 95% interval wholly below zero and no higher than production's; 2024-07 onwards no higher than either. Over everyone, 2024-07 onwards, below production with the interval wholly below zero and correct starters no lower (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_keeper_ban",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Log loss of starting over the keepers it touches, 2021-07 to 2024-06 (574 team-matches): keepers_only against MC-0132's cover_ban",
+   "metric": "log_loss",
+   "delta": -0.0035,
+   "n": 1305,
+   "baseline": 0.3846,
+   "after": 0.3811,
+   "interval": [
+    -0.029,
+    0.0226
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its rule: slightly better than cover_ban in both periods, but the interval crosses zero. In the first match after a keeper's ban 52% started in 2021-07 to 2024-06 (63 cases) and 69% since (58): 60% together, against 55% given by production, 47% by cover_ban and 72% by this arm.",
+   "source": "experiments/lineup_keeper_ban/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}

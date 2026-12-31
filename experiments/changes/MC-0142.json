@@ -1,0 +1,30 @@
+{
+ "id": "MC-0142",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "Missing players' places are shared among those who cover them",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "In a predicted line-up, a missing outfielder's chance of starting is shared among the available players who fit his roles, a club's chances are made to add up to the usual number of starters, and matches a player missed through a ban no longer count against him.",
+  "why": "The owner, 2026-12-29: Hull's predicted eleven, with eight regulars out, had a centre-back at 17% and a striker at 31%, and Brentford's keeper was at 55% straight after a one-match ban.",
+  "how": "player_ratings.cover_chances and clear_history (COVER, COVER_FIT, COVER_TOTAL), used by the nightly and the match-day re-pick. The snapshot keeps each player's own chance as start_probability in its selection inputs, which protocol P22 reads, beside the new chance. tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0132: log loss of starting about 0.003 lower and 0.010 more correct starters a team-match.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: log loss of starting lower than the previous version's, correct starters no lower.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_cover",
+   "model_version": null
+  }
+ },
+ "events": []
+}

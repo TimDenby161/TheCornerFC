@@ -1,0 +1,52 @@
+{
+ "id": "MC-0144",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "A red card isn't a substitution in the chance of starting",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "experiment",
+  "what": "On top of MC-0132's sharing out of missing players' places: a match a player was sent off in counts as a full match, or is left out of his history, or counts in full with the match his ban cost him left out of his stand-in keeper's history too. Three arms.",
+  "why": "The owner, 2026-12-29: MC-0132's change put Brentford's keeper Kelleher at 53% after a one-match ban, down from 70%, because his sending-off after 31 minutes read as an early substitution.",
+  "how": "experiments/lineup_red_card/run.py: one read-only model run on production, every finished league team-match scored against its team sheet.",
+  "hypothesis": "More accurate chances for the players a red card touches, without losing MC-0132's gain over everyone.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "Arm chosen on 2023-07 to 2024-06; on 2024-07 onwards, log loss over the touched players below MC-0132's cover_ban (95% interval wholly below zero) and no higher than production's, log loss over everyone below production's (interval wholly below zero), and correct starters no lower (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_red_card",
+   "model_version": null
+  }
+ },
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Log loss of starting over the players a red card or a keeper's ban touches, 2024-07 onwards: drop (chosen on 2023-07 to 2024-06) against MC-0132's cover_ban",
+   "metric": "log_loss",
+   "delta": 0.007,
+   "n": 9708,
+   "baseline": 0.5733,
+   "after": 0.5803,
+   "interval": [
+    -0.0001,
+    0.0139
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its rule: no arm beats cover_ban over the touched players on validation or test (drop +0.007), and drop is level with production there. Described, not judged: in 58 first matches after a keeper's ban, 69% started, against 54% given by production, 48% by cover_ban and 70% by the arm that takes the credit from his stand-in.",
+   "source": "experiments/lineup_red_card/results.json",
+   "period": null,
+   "vs_market": null
+  }
+ ]
+}

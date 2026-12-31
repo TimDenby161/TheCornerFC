@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-29",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "yes",
+   "label": "Correct starters per team-match the rule changes, 2024-07 onwards (3,194 of 24,077 team-matches): chance (chosen on 2023-07 to 2024-06) against production",
+   "metric": "other",
+   "delta": 0.221,
+   "n": 3194,
+   "baseline": 8.2523,
+   "after": 8.4734,
+   "interval": [
+    0.198,
+    0.2455
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its rule: 0.22 more correct starters, but fewer in the right place (-0.054, interval -0.082 to -0.024). The two arms not chosen did better on both counts on test: least +0.27 starters and +0.074 in the right place, some_fit +0.26 and +0.032.",
+   "source": "experiments/lineup_swap/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-29",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "The owner's decision, although the registered rule failed: the arm it chose put fewer players in the right place. The arm some_fit, chosen after the results were read, had 0.26 more correct starters (interval 0.23 to 0.29) and 0.03 more in the right place (interval just reaching zero) per team-match it changes, 2024-07 onwards."
+  }
+ ]
 }

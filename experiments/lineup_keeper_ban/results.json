@@ -1,0 +1,114 @@
+{
+ "environment": "production",
+ "extracted_at": "2026-12-29T17:55:56.377565+00:00",
+ "code": "experiments/lineup_keeper_ban/run.py",
+ "team_matches": {
+  "before": 31100,
+  "test": 24966
+ },
+ "before": {
+  "team_matches_touched": 574,
+  "log_loss": {
+   "production": 0.40636376258877105,
+   "cover_ban": 0.38461899308013864,
+   "keepers_only": 0.3811373834526366
+  },
+  "against_cover_ban": {
+   "mean": -0.0034816096275019936,
+   "n": 1305,
+   "ci95": [
+    -0.02899408623805982,
+    0.022578580904113615
+   ],
+   "weeks": 137
+  },
+  "against_production": {
+   "mean": -0.025226379136134434,
+   "n": 1305,
+   "ci95": [
+    -0.05782550425739788,
+    0.009965645165931718
+   ],
+   "weeks": 137
+  },
+  "predicted_keeper_started": {
+   "production": 0.8066202090592335,
+   "cover_ban": 0.8066202090592335,
+   "keepers_only": 0.813588850174216
+  },
+  "first_match_after_a_ban": {
+   "n": 63,
+   "production": 0.5591848102978564,
+   "cover_ban": 0.4691922990091298,
+   "keepers_only": 0.736811552221065,
+   "started": 0.5238095238095238
+  }
+ },
+ "test": {
+  "team_matches_touched": 485,
+  "log_loss": {
+   "production": 0.4034040306576715,
+   "cover_ban": 0.3896717156803534,
+   "keepers_only": 0.38235038440476565
+  },
+  "against_cover_ban": {
+   "mean": -0.007321331275587768,
+   "n": 1108,
+   "ci95": [
+    -0.02982578460387744,
+    0.018535452092947026
+   ],
+   "weeks": 107
+  },
+  "against_production": {
+   "mean": -0.02105364625290586,
+   "n": 1108,
+   "ci95": [
+    -0.05210924496226584,
+    0.012771880696744538
+   ],
+   "weeks": 107
+  },
+  "predicted_keeper_started": {
+   "production": 0.7938144329896907,
+   "cover_ban": 0.7896907216494845,
+   "keepers_only": 0.8082474226804124
+  },
+  "first_match_after_a_ban": {
+   "n": 58,
+   "production": 0.5384588729563667,
+   "cover_ban": 0.4752204931052257,
+   "keepers_only": 0.6975503723834516,
+   "started": 0.6896551724137931
+  }
+ },
+ "everyone_against_production": {
+  "mean": -0.003362917740908269,
+  "n": 609083,
+  "ci95": [
+   -0.004913166582370771,
+   -0.0015682167463872993
+  ],
+  "weeks": 125
+ },
+ "correct_starters": {
+  "production": 8.767363614515741,
+  "keepers_only": 8.777417287511016,
+  "mean": 0.010053672995273571,
+  "n": 24966,
+  "ci95": [
+   0.0065973103273280894,
+   0.013637817949128139
+  ],
+  "weeks": 125
+ },
+ "rules": {
+  "1_before_below_cover_ban": false,
+  "1_before_no_higher_than_production": true,
+  "2_test_no_higher_than_cover_ban": true,
+  "2_test_no_higher_than_production": true,
+  "3_everyone_below_production": true,
+  "3_starters_no_lower": true
+ },
+ "passes": false
+}

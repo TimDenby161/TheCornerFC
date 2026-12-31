@@ -1,0 +1,30 @@
+{
+ "id": "MC-0143",
+ "registration": {
+  "recorded": "2026-12-29",
+  "retrospective": false,
+  "date": "2026-12-29",
+  "title": "The least needed player makes way when a line-up is reshaped",
+  "component": "Line-ups and injuries",
+  "model": "lineup",
+  "kind": "production change",
+  "what": "When one of the eleven likeliest starters is left in a slot he hardly fits and a player who fits it comes in, the outfielder makes way whose removal leaves the most chance of starting, with role fit counted at 0.3 of its weight, not whoever stood in that slot.",
+  "why": "The owner, 2026-12-29, asked why Acheampong (92% to start) and Matusiwa (86%) were left out of their clubs' predicted elevens for less likely players.",
+  "how": "player_ratings._swap_misfits (SWAP_FIT_WEIGHT 0.3), used by the nightly and the match-day re-pick. tests/test_lineup_start_model.py.",
+  "hypothesis": "As MC-0133's arm some_fit: about 0.26 more correct starters in the 12% of elevens it changes, with no fewer in the right place.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "The live line-up record of the new line-up model version: correct starters up against the previous version's, right positions no lower.",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/lineup_swap",
+   "model_version": null
+  }
+ },
+ "events": []
+}

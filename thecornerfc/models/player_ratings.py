@@ -108,6 +108,7 @@ import logging
 import math
 import re
 from collections import Counter, defaultdict, deque
+from functools import lru_cache
 from datetime import date, datetime, time, timedelta, timezone
 
 from . import availability
@@ -1813,6 +1814,72 @@ def start_probability(features):
     return 1 / (1 + math.exp(-z))
 
 
+# MC-0142 (experiments/lineup_cover, MC-0132, passed: log loss of starting -0.0033, +0.010 correct
+# starters a match): a missing outfielder's chance is shared among the available who fit his roles,
+# and a club's chances add up to the usual number of starters. Fitted on 2021/22 and 2022/23
+COVER = True
+COVER_FIT = (-0.13338183026147415, 0.9779757427624203, 3.9836716571448103)   # 1, log-odds, inherited
+COVER_TOTAL = {"OUT": 9.853467831459048, "GK": 0.9715237221873643}
+COVER_MIN_CHANCE = 0.02    # a missing player's place is shared out from this chance
+_fits = lru_cache(maxsize=None)(role_fit)
+
+
+def clear_history(history, player, banned):
+    """history without the matches he missed through a ban: they say nothing of his place in the
+    team (Kelleher, Brentford's keeper, read 70% the match after a one-match ban). banned:
+    {(kickoff, player)}. All of it if nothing would be left."""
+    return [h for h in history if player in h[1] or (h[0], player) not in banned] or history
+
+
+def _shifted(zs, target):
+    """The chances from log-odds zs after one equal shift that makes them add up to target."""
+    target, d = min(target, 0.97 * len(zs)), 0.0
+    for _ in range(30):
+        ps = [1 / (1 + math.exp(-max(-30.0, min(30.0, z + d)))) for z in zs]
+        step = (target - sum(ps)) / max(sum(p * (1 - p) for p in ps), 1e-9)
+        step = max(-2.0, min(2.0, step))
+        d += step
+        if abs(step) < 1e-6:
+            break
+    return [1 / (1 + math.exp(-max(-30.0, min(30.0, z + d)))) for z in zs]
+
+
+def cover_chances(weight, out, raw_score, kickoff, roles_of):
+    """weight (each player's own chance of starting) with the missing players' places shared out:
+    a Counter of the available players' chances. Players with no score keep their own."""
+    def logit(p):
+        p = min(max(p, 0.001), 0.999)
+        return math.log(p / (1 - p))
+
+    def shares(p, pos):
+        roles = +roles_of(p) or Counter({pos: 1})
+        total = sum(roles.values())
+        return [(r, n / total) for r, n in roles.items()]
+    got, sides, gone = Counter({p: m for p, m in weight.items() if p not in out}), {"GK": [], "OUT": []}, []
+    for p, m in weight.items():
+        s, pos, _ = raw_score(p, kickoff)
+        if s is None:
+            continue
+        if p not in out:
+            sides["GK" if pos == "GK" else "OUT"].append((p, m, pos))
+        elif pos != "GK" and m >= COVER_MIN_CHANCE:
+            gone.append((m, shares(p, pos)))
+    outfield = [(p, m, shares(p, pos)) for p, m, pos in sides["OUT"]]
+    inherited = [0.0] * len(outfield)
+    for chance, theirs in gone:
+        parts = [m * (1 - m) * sum(a * b * _fits(r, t) for r, a in mine for t, b in theirs) for _, m, mine in outfield]
+        total = sum(parts)
+        if total > 0:
+            inherited = [v + chance * part / total for v, part in zip(inherited, parts)]
+    a, b, c = COVER_FIT
+    for side, zs in (("OUT", [a + b * logit(m) + c * v for (_, m, _), v in zip(outfield, inherited)]),
+                     ("GK", [logit(m) for _, m, _ in sides["GK"]])):
+        if zs:
+            for (p, *_), chance in zip(sides[side], _shifted(zs, COVER_TOTAL[side])):
+                got[p] = chance
+    return got
+
+
 def _select_lineup(minutes, out, raw_score, kickoff, formation=None, roles_of=None):
     """Predicted XI [(player, position group, raw score, recent minutes, role)] from the players
     with recent minutes, less those ruled out. With the team's usual formation, each slot goes
@@ -1908,9 +1975,12 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
     best keeper and the ten best outfielders by chance of starting (experiments/lineup_accuracy),
     then places those same eleven into the usual formation for their roles where they fill it,
     so the pitch shows the team's shape; who is picked doesn't change. With SLOT_BEST_FIT the
-    places are then the best total fit (_place_best) where it fills every slot."""
+    places are then the best total fit (_place_best) where it fills every slot. weight is each
+    player's own chance; with COVER the chances picked by, and returned, are cover_chances()."""
     if not start_model or START_FORMATION:
         return _select_lineup(weight, out, raw_score, kickoff, formation, roles_of)
+    if COVER:
+        weight = cover_chances(weight, out, raw_score, kickoff, roles_of)
     candidates, scored, predicted = _select_lineup(weight, out, raw_score, kickoff, None, roles_of)
     if formation and len(predicted) == 11:
         _, _, placed = _select_lineup(Counter({x[0]: weight[x[0]] for x in predicted}), out, raw_score,
@@ -1929,6 +1999,11 @@ def _pick_lineup(weight, out, raw_score, kickoff, formation, roles_of, start_mod
 # fits his slot off-role (a centre-back at AM after the AMs were ruled out: Cuenca, Fulham) gives
 # it to the likeliest unpicked outfielder who fits it at least MISFIT_MIN
 MISFIT_MIN = 0.3
+# MC-0143 (owner's decision 2026-12-29, though experiments/lineup_swap failed its rule on the arm it
+# chose): the least needed outfielder makes way, not whoever stood in the slot (Acheampong, 92% to
+# start, was the spare man at striker for Chelsea). This arm, some_fit: +0.26 correct starters and
+# +0.03 in the right place in the 12% of elevens it changes
+SWAP_FIT_WEIGHT = 0.3
 
 
 def _fit(p, pos, slot, roles_of):
@@ -1937,21 +2012,33 @@ def _fit(p, pos, slot, roles_of):
 
 
 def _swap_misfits(predicted, scored, roles_of, last_role_of):
-    """The placed eleven with each off-role pick (fit below MISFIT_MIN) swapped for the likeliest
-    unpicked candidate who fits his slot, then placed again by best fit. scored: most likely first."""
-    picked = {x[0] for x in predicted}
-    out = list(predicted)
-    for i, (p, pos, s, m, slot) in enumerate(predicted):
-        if slot == "GK" or _fit(p, pos, slot, roles_of) >= MISFIT_MIN:
-            continue
-        for c in scored:
-            if c[0] not in picked and c[1] != "GK" and _fit(c[0], c[1], slot, roles_of) >= MISFIT_MIN:
-                out[i] = (*c, slot)
-                picked.add(c[0])
-                break
-    if out != predicted and SLOT_BEST_FIT:
-        out = _place_best(out, [x[4] for x in out], roles_of, last_role_of) or out
-    return out
+    """The placed eleven with someone who fits each slot: while anyone is off-role (fit below
+    MISFIT_MIN), the likeliest unpicked candidate who fits such a slot comes in, and the outfielder
+    makes way whose removal leaves the fewest off-role, then the most chance and, at
+    SWAP_FIT_WEIGHT, role fit, the eleven placed again by best fit. scored: most likely first."""
+    def fit(x):
+        return _fit(x[0], x[1], x[4], roles_of)
+
+    def wrong(eleven):
+        return [x[4] for x in eleven if x[4] != "GK" and fit(x) < MISFIT_MIN]
+    slots, best = [x[4] for x in predicted], list(predicted)
+    while wrong(best):
+        picked, options = {x[0] for x in best}, []
+        for slot in dict.fromkeys(wrong(best)):
+            new = next((c for c in scored if c[0] not in picked and c[1] != "GK"
+                        and _fit(c[0], c[1], slot, roles_of) >= MISFIT_MIN), None)
+            if not new:
+                continue
+            for i, x in enumerate(best):
+                if x[4] == "GK":
+                    continue
+                got = _place_best(best[:i] + [(*new, x[4])] + best[i + 1:], slots, roles_of, last_role_of)
+                if got and len(wrong(got)) < len(wrong(best)):
+                    options.append((-len(wrong(got)), sum(y[3] + SWAP_FIT_WEIGHT * fit(y) for y in got), -len(options), got))
+        if not options:
+            break
+        best = max(options, key=lambda o: o[:3])[3]
+    return best
 
 
 # MC-0117 (owner's decision 2026-12-24, after experiments/lineup_striker failed its rule: +0.21
@@ -2240,6 +2327,8 @@ def compute_player_ratings(conn):
             from injuries i join fixtures f using (fixture_id)""",
             order_by="fixture_id, team_id, player_id"):
         injured[(fid, team)].add(player)
+    banned = set(conn.execute("""select f.kickoff, i.player_id from injuries i join fixtures f using (fixture_id)
+                                 where concat(i.reason, i.type) ilike any(%s)""", [["%card%", "%suspen%"]]).fetchall())
 
     live_availability = availability.load(conn, [f for f in fixtures + cups if f[4]])
     for key, evidence in live_availability.items():
@@ -2299,7 +2388,14 @@ def compute_player_ratings(conn):
                 hist = list(team_log[team])
                 weight = Counter({p: start_probability(start_features(hist, p, kickoff)) * scale.get(p, 1)
                                   for p in {p for _, xi, _ in hist for p in xi} if last_team.get(p) == team})
-            candidates, scored, predicted = _pick_lineup(weight, out, raw_score, kickoff, shape,
+            clear = weight             # the same without the matches missed through a ban (MC-0142)
+            if COVER and weight is not minutes:
+                clear = Counter(weight)
+                for p in weight:
+                    kept = clear_history(hist, p, banned)
+                    if len(kept) < len(hist):
+                        clear[p] = start_probability(start_features(kept, p, kickoff)) * scale.get(p, 1)
+            candidates, scored, predicted = _pick_lineup(clear, out, raw_score, kickoff, shape,
                                                          lambda p: windows[p].roles, weight is not minutes,
                                                          last_start.get)
             if upcoming:
@@ -2319,7 +2415,10 @@ def compute_player_ratings(conn):
                     'excluded_players': sorted(out),
                     'scored_candidates': [{'player':p,'position':pos,'raw_score':s,
                                            'minutes':minutes.get(p, 0),
-                                           'start_probability':round(m, 3) if start else None,
+                                           # his own chance, as before MC-0142 (P22 reads it); clear: with
+                                           # no ban counted; chance: the one picked by and shown
+                                           'start_probability':round(weight[p], 3) if start else None,
+                                           **({'clear_probability':round(clear[p], 3),'chance':round(m, 3)} if start else {}),
                                            'roles':dict(+windows[p].roles),'label':windows[p].label(),
                                            'last_role':last_start.get(p),
                                            'predicted_starter':p in chosen}
@@ -2329,6 +2428,7 @@ def compute_player_ratings(conn):
                     'excluded_candidates': [{'player':p,'position':pos,'raw_score':s,
                                              'minutes':minutes.get(p, 0),
                                              'start_probability':round(weight[p], 3),
+                                             'clear_probability':round(clear[p], 3),
                                              'roles':dict(+windows[p].roles),'label':windows[p].label(),
                                              'last_role':last_start.get(p)}
                                             for p in sorted(out & set(weight)) if start and weight[p] >= 0.05
@@ -2584,15 +2684,16 @@ def repick_lineups(conn, fixture_ids, every=False):
     for (fid, team), (sid, out) in changed.items():
         old = inputs[sid]
         pool = {c['player']: c for c in old['scored_candidates'] + old.get('excluded_candidates', [])}
-        weight = Counter({p: c['start_probability'] for p, c in pool.items() if c.get('start_probability') is not None})
+        weight = Counter({p: c.get('clear_probability', c['start_probability']) for p, c in pool.items()
+                          if c.get('start_probability') is not None})
         _, scored, predicted = _pick_lineup(
             weight, out, lambda p, _: (tuple(pool[p]['raw_score']), pool[p]['position'], 0), None,
             old['formation'], lambda p: Counter(pool[p]['roles']), True, lambda p: pool[p].get('last_role'))
         xi = [(p, slot or pool[p]['label']) for p, _, _, _, slot in predicted]
         lineups = [(fid, team, p, label, pool[p]['player_rating']) for p, label in xi]
         new = dict(old, excluded_players=sorted(out),
-                   scored_candidates=[dict(pool[p], predicted_starter=p in dict(xi)) for p, *_ in scored],
-                   excluded_candidates=[pool[p] for p in sorted(out & set(pool))],
+                   scored_candidates=[dict(pool[p], chance=round(m, 3), predicted_starter=p in dict(xi)) for p, _, _, m in scored],
+                   excluded_candidates=[{k: v for k, v in pool[p].items() if k != 'chance'} for p in sorted(out & set(pool))],
                    slots=[{'player': p, 'role': slot} for p, _, _, _, slot in predicted],
                    repicked_from=sid)
         conn.execute("delete from predicted_lineups where fixture_id = %s and team_id = %s", [fid, team])

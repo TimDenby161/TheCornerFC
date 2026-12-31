@@ -134,6 +134,40 @@ class RepickTests(unittest.TestCase):
         self.assertEqual(n, 0)
 
 
+class CoverTests(unittest.TestCase):
+    """MC-0142: a missing player's place is shared among those who cover it; a ban isn't a demotion."""
+    ROLES = {1: "GK", 2: "GK", **{p: "CB" for p in (3, 4, 5)}, **{p: "CM" for p in (6, 7, 8, 9, 10)},
+             **{p: "ST" for p in (11, 12, 13, 14, 15)}}
+
+    def chances(self, out):
+        own = Counter({p: 0.9 for p in self.ROLES})
+        own[2], own[5], own[10], own[15] = 0.05, 0.2, 0.2, 0.2
+        return own, pr.cover_chances(own, out, lambda p, _: ((0.0, 1000.0), self.ROLES[p], 0), K,
+                                     lambda p: Counter({self.ROLES[p]: 3}))
+
+    def test_the_spare_centre_back_gains_most_when_a_centre_back_is_out(self):
+        own, got = self.chances({3})
+        self.assertNotIn(3, got)
+        self.assertGreater(got[5], own[5] + 0.2)
+        self.assertGreater(got[5], got[10] + 0.2)
+
+    def test_a_club_adds_up_to_an_eleven_and_the_keepers_to_one(self):
+        _, got = self.chances({3, 11})
+        self.assertAlmostEqual(sum(v for p, v in got.items() if p > 2), pr.COVER_TOTAL["OUT"], places=3)
+        self.assertAlmostEqual(got[1] + got[2], pr.COVER_TOTAL["GK"], places=3)
+        self.assertTrue(all(0 < v < 1 for v in got.values()))
+
+    def test_a_match_missed_through_a_ban_is_not_read_as_being_dropped(self):
+        def match(days, xi):
+            return (K - timedelta(days=days), {p: (90, True) for p in xi}, frozenset())
+        history = [match(21, {1}), match(14, {1}), match(7, {2})]
+        banned = {(K - timedelta(days=7), 1)}
+        self.assertEqual(pr.clear_history(history, 1, banned), history[:2])
+        self.assertEqual(pr.clear_history(history, 1, set()), history)
+        self.assertEqual(pr.clear_history(history[2:], 1, banned), history[2:])     # never left with nothing
+
+
+@patch.object(pr, "COVER", False)     # the placing rules on their own, from made-up chances
 class PickTests(unittest.TestCase):
     def test_placing_never_changes_who_is_picked_when_no_spare_defender_could_start(self):
         roles = {1: "GK", 2: "CB", 3: "CB", 4: "LB", 5: "RB", 6: "CM", 7: "CM", 8: "LM", 9: "RM",
@@ -283,6 +317,21 @@ class MisfitTests(unittest.TestCase):
         self.assertNotIn(12, placed)
 
 
+@patch.object(pr, "COVER", False)     # the placing rules on their own, from made-up chances
+class SwapTests(unittest.TestCase):
+    """MC-0143: the least needed player makes way for one who fits (Acheampong, Chelsea, 2026-12-29)."""
+    def test_the_least_likely_centre_back_makes_way_for_the_striker_not_the_spare_man_up_front(self):
+        roles = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "CB", 6: "RB", 7: "DM", 8: "DM", 9: "LW", 10: "AM", 11: "RW", 12: "ST"}
+        chance = Counter({p: 0.9 for p in roles})
+        chance[4], chance[12] = 0.6, 0.5
+        raw = lambda p, _: ((0.0, 1000.0), "GK" if p == 1 else pr.role_group(roles[p]), 0)
+        placed = {x[0]: x[4] for x in pr._pick_lineup(chance, set(), raw, K, "4-2-3-1", lambda p: Counter({roles[p]: 3}), True)[2]}
+        self.assertEqual(placed[12], "ST")
+        self.assertNotIn(4, placed)
+        self.assertEqual((placed[3], placed[5]), ("CB", "CB"))
+
+
+@patch.object(pr, "COVER", False)     # the placing rules on their own, from made-up chances
 class StrikerTests(unittest.TestCase):
     """MC-0117: no right-back at striker because the strikers are out (Hume, Sunderland, 2026-12-24)."""
     ROLES = {1: "GK", 2: "LB", 3: "CB", 4: "CB", 5: "RB", 6: "DM", 7: "DM", 8: "LW", 9: "AM",
@@ -318,6 +367,7 @@ class StrikerTests(unittest.TestCase):
         self.assertEqual(set(placed), set(roles))
 
 
+@patch.object(pr, "COVER", False)     # the placing rules on their own, from made-up chances
 class DefenderTests(unittest.TestCase):
     """MC-0129: no midfielder at right-back while a right-back is available (Merino and White,
     Arsenal, 2026-12-29)."""

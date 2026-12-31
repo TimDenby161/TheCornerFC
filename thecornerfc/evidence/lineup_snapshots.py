@@ -25,12 +25,16 @@ def register_version(conn):
             'slot_rule':('most-used-recent-formation, greedy start chance x role fit; best-chances fallback'
                          if pr.START_FORMATION else 'best keeper and best ten outfielders by start chance'
                          + ('; placed by best total role fit, last start weighing most' if pr.SLOT_BEST_FIT else '')),
+            'cover':{'fit':list(pr.COVER_FIT),'total':pr.COVER_TOTAL,'min_chance':pr.COVER_MIN_CHANCE,
+                     'bans':'matches missed through a ban left out of his history'} if pr.COVER else None,
             'availability_rule':('fixture-api-plus-active-manual; FPL no-chance out and doubtful scaled (Premier League); '
                               "previous match's Missing Fixture list until the match's own (other sides; MC-0064); "
                               're-picked in the match-day window'),
             'source_digests':source_digests(('player_ratings.py','availability.py','positions.py','lineup_snapshots.py'))},
         notes='Each candidate from the last START_HISTORY matches gets a logistic chance of starting '
-              '(experiments/lineup_accuracy); the XI is picked by it. start_probability is that chance.')
+              '(experiments/lineup_accuracy); the XI is picked by it, with '
+              'missing players\' places shared out (experiments/lineup_cover). A player\'s start_probability is the '
+              'chance picked by; in selection_inputs that is `chance`, and start_probability his own before sharing.')
 
 
 def _identity(value):
@@ -63,7 +67,7 @@ def capture_predictions(conn,fixtures,lineups,selection_inputs,availability,team
         return
     version=register_version(conn)
     grouped={}
-    chance={(fid,team,c['player']):c.get('start_probability') for (fid,team),inputs in selection_inputs.items()
+    chance={(fid,team,c['player']):c.get('chance',c.get('start_probability')) for (fid,team),inputs in selection_inputs.items()
             for c in inputs.get('scored_candidates',[])}
     for fid,team,player,role,rating in lineups:
         grouped.setdefault((fid,team),[]).append({'player':player,'predicted_starter':True,
