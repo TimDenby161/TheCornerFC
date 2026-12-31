@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
-// The Club Planner's pitch: the first eleven in the club's own shirts, with how much cover each place
-// has, and a tap opens one position with everyone who plays there (owner, 2026-12-31: the whole squad
-// at once was too much to take in; it is still a choice in the menu). One phone screen, no scroll. Goalkeepers at the top (owner, 2026-12-22), so the team attacks
+// The Club Planner's pitch: the first eleven in the club's own shirts, and under each place how many
+// are on the books there, all named; a tap sets them side by side, skill by skill (owner, 2026-12-31:
+// every shirt at once was too much to take in; it is still a choice in the menu). One phone screen, no scroll. Goalkeepers at the top (owner, 2026-12-22), so the team attacks
 // down the screen and its right side is on the screen's left (owner, 2026-12-23).
 
 export type Token = {
@@ -102,55 +102,99 @@ const Zones = ({ line, accepts }: { line: Side; accepts: (role: string) => boole
 	{line.flat().sort((a, b) => ACROSS.indexOf(a) - ACROSS.indexOf(b)).map(role => <span key={role} data-drop={role} data-no={!accepts(role) || undefined}>{PLACES[role]}</span>)}
 </div>;
 
-// The first eleven, a place at a time
+// How many names stand side by side under a place: as many as its share of the pitch holds
+const ROWS = 3;
+export function coverRows(n: number, share: number) {
+	const across = Math.max(1, Math.floor(share * 4.4));
+	return { across, rows: Math.min(ROWS, Math.ceil(n / across)) };
+}
+
+// Every position with everyone in it: the first choice as shirts, the rest named under them
 export function ElevenPitch({ spots, need, open, held, accepts, ...hands }: Hands & {
 	spots: Record<string, Spot>; need: Record<string, number>; open: (role: string) => void; held: boolean; accepts: (role: string) => boolean;
 }) {
 	const used = (role: string) => !!need[role] || !!spots[role];
-	const spot = (role: string) => {
+	const spot = (role: string, share: number) => {
 		const s = spots[role] ?? { start: [], cover: [], gone: [], open: need[role] ?? 0 };
-		const more = s.cover.length;
+		const total = s.start.length + s.cover.length, { across, rows } = coverRows(s.cover.length, share);
+		const named = s.cover.length > across * rows ? s.cover.slice(0, across * rows - 1) : s.cover;
 		return <div className="pn-spot" key={role} data-spare={!need[role] || undefined}>
+			<button type="button" className="pn-more" data-few={total <= (need[role] ?? 0) || undefined} onClick={() => open(role)}
+				aria-label={`${MANY[role]}: ${total} on the books. Compare them`}><b>{role === 'AM' ? 'Attacking mid' : PLACES[role]}</b><i>{total}</i></button>
 			{!!need[role] && <div className="pn-first">
 				{s.start.map(c => <Man key={c.id} c={c} {...hands}/>)}
 				{Array.from({ length: s.open }, (_, i) => <button type="button" key={'open' + i} className="pn-t plus" onClick={() => hands.sign(role)} aria-label={'Sign a player: ' + PLACES[role]}>+<b>Sign</b></button>)}
 			</div>}
-			<button type="button" className="pn-more" data-none={!!need[role] && !more || undefined} onClick={() => open(role)}
-				aria-label={`${MANY[role]}: ${s.start.length + more} in the squad${need[role] && !more ? ', no cover' : ''}`}><b>{role === 'AM' ? 'Attacking mid' : PLACES[role]}</b><small>{need[role] ? '+' + more : more}</small></button>
+			{named.length > 0 && <button type="button" className="pn-rest" tabIndex={-1} aria-hidden="true" style={{ gridTemplateColumns: `repeat(${Math.min(across, named.length)}, minmax(0, auto))` }} onClick={() => open(role)}>
+				{named.map(c => <span key={c.id}><b>{c.name}</b> <i data-soon={c.soon || undefined}>{c.value}</i></span>)}
+				{named.length < s.cover.length && <span>and {s.cover.length - named.length} more</span>}
+			</button>}
 		</div>;
 	};
 	return <div className="pn-pit pn-xi">
-		{LINES.filter(line => line.flat().some(used)).map(line => <div className="pn-line" key={line[1][0]} data-spare={!line.flat().some(role => need[role]) || undefined}>
-			<div className="pn-spots">{line.map((side, i) => {
-				const mine = side.filter(used);
-				return mine.length > 0 && <div className="pn-side" key={i} style={{ flexGrow: Math.max(1, ...mine.map(role => need[role] ?? 0)) }}>{mine.map(spot)}</div>;
-			})}</div>
-			{held && line[1][0] !== 'Other' && <Zones line={line} accepts={accepts}/>}
-		</div>)}
+		{LINES.filter(line => line.flat().some(used)).map(line => {
+			const sides = line.map(side => side.filter(used)).map(mine => ({ mine, wide: mine.length && Math.max(1, ...mine.map(role => need[role] ?? 0)) })).filter(s => s.mine.length);
+			const all = Math.max(2, sides.reduce((n, s) => n + s.wide, 0));
+			// (a line's height goes by its deepest place)
+			const tall = Math.max(...sides.map(({ mine, wide }) => mine.reduce((h, role) => h + 18 + (need[role] ? 50 : 0) + 14 * coverRows(spots[role]?.cover.length ?? 0, wide / all).rows, 0)));
+			return <div className="pn-line" key={line[1][0]} style={{ flexGrow: tall }}>
+				<div className="pn-spots">{sides.map(({ mine, wide }, i) => <div className="pn-side" key={i} style={{ flexGrow: wide }}>{mine.map(role => spot(role, wide / all))}</div>)}</div>
+				{held && line[1][0] !== 'Other' && <Zones line={line} accepts={accepts}/>}
+			</div>;
+		})}
 	</div>;
 }
 
-// Everyone in one position, larger: who starts, who covers, who has gone by then
-export function PositionPitch({ role, spot, back, held, accepts, ...hands }: Hands & {
-	role: string; spot: Spot; back: () => void; held: boolean; accepts: (role: string) => boolean;
+// What to judge each position on (the names and scores of the players table: Players.cs)
+export const SKILLS: Record<string, string> = {
+	finishing: 'Finishing', threat: 'Goal threat', creating: 'Creating', dribbling: 'Dribbling', passing: 'Involvement', security: 'Keeping the ball', ball_winning: 'Ball-winning',
+	solidity: 'Solidity', tackling: 'Tackling', reading: 'Reading the game', blocking: 'Blocking', duels: 'Duels', hard_to_pass: 'Hard to get past', shot_stopping: 'Shot-stopping', goals_prevented: 'Goals prevented', distribution: 'Distribution'
+};
+const BACK = ['duels', 'ball_winning', 'hard_to_pass', 'creating', 'dribbling', 'solidity', 'tackling', 'reading', 'passing', 'security'], WIDE = ['creating', 'dribbling', 'finishing', 'threat', 'passing', 'duels', 'security', 'ball_winning'];
+export const JUDGED: Record<string, string[]> = {
+	GK: ['shot_stopping', 'goals_prevented', 'distribution'], CB: ['duels', 'ball_winning', 'solidity', 'hard_to_pass', 'tackling', 'reading', 'blocking', 'passing', 'security'],
+	RB: BACK, LB: BACK, RWB: BACK, LWB: BACK, CM: ['passing', 'creating', 'ball_winning', 'duels', 'dribbling', 'security', 'tackling', 'reading', 'finishing'],
+	AM: WIDE, RW: WIDE, LW: WIDE, RM: WIDE, LM: WIDE, ST: ['finishing', 'threat', 'creating', 'dribbling', 'duels', 'passing', 'security'], Other: []
+};
+export type Column = { man: Token; group: 'First choice' | 'Cover' | 'Also plays here' | 'Gone by then'; age?: number; deal: string; soon?: boolean; wage: string; ability: ReactNode; score?: number; skills?: Record<string, number> | null };
+const tone = (n: number) => n >= 80 ? 'top' : n >= 60 ? 'good' : n >= 40 ? undefined : 'low';
+
+// Everyone in one position side by side, skill by skill
+export function PositionPitch({ role, columns, open, back, held, accepts, lock, ...hands }: Hands & {
+	role: string; columns: Column[]; open: number; back: () => void; held: boolean; accepts: (role: string) => boolean; lock?: ReactNode;
 }) {
-	const row = (title: string, men: Token[], open = 0) => men.length + open > 0 && <section key={title}>
-		<h3>{title}</h3>
-		<div className="pn-men">
-			{men.map(c => <Man key={c.id} c={c} {...hands}/>)}
-			{Array.from({ length: open }, (_, i) => <button type="button" key={'open' + i} className="pn-t plus" onClick={() => hands.sign(role)}>+<b>Sign a player</b></button>)}
-		</div>
-	</section>;
+	const here = columns.filter(c => c.group === 'First choice' || c.group === 'Cover'), others = columns.filter(c => c.group === 'Also plays here').length;
+	// (a skill nobody here has a score in says nothing; a visitor sees what a subscriber would)
+	const skills = (JUDGED[role] ?? []).filter((key, i) => lock ? i < 6 : columns.some(c => c.skills?.[key] != null));
+	const start = (i: number) => i > 0 && columns[i].group !== columns[i - 1].group || undefined;
+	const row = (name: string, cell: (c: Column) => ReactNode, score?: (c: Column) => number | undefined) => {
+		const best = score && here.length > 1 ? Math.max(...here.map(c => score(c) ?? -1)) : undefined;
+		return <tr key={name}><th scope="row">{name}</th>{columns.map((c, i) => {
+			const n = score?.(c);
+			return <td key={c.man.id} data-start={start(i)} data-gone={c.man.gone || undefined}><span data-tone={n != null ? tone(n) : undefined} data-best={n != null && n === best && here.includes(c) || undefined}>{cell(c)}</span></td>;
+		})}</tr>;
+	};
 	return <div className="pn-pit pn-one">
 		<div className="pn-one-h">
 			<button type="button" onClick={back}>‹ Pitch</button>
-			<h2>{MANY[role]}</h2>
+			<h2>{here.length} {here.length === 1 ? PLACES[role].toLowerCase() : MANY[role].toLowerCase()}{others > 0 && <small>{others} more can play there</small>}</h2>
 			{role === 'Other' ? <span/> : <button type="button" onClick={() => hands.sign(role)}>+ Sign</button>}
 		</div>
-		<div className="pn-one-b">
-			{row('First choice', spot.start, spot.open)}
-			{row(spot.start.length + spot.open ? 'Cover' : 'In the squad', spot.cover)}
-			{row('Gone by then', spot.gone)}
+		<div className="pn-one-b" tabIndex={0} role="region" aria-label={'Compare ' + MANY[role].toLowerCase()}>
+			{columns.length > 0 && <table className="pn-cmp" style={{ minWidth: 100 + 51 * columns.length }}>
+				<thead>
+					<tr><td/>{columns.map((c, i) => <td key={c.man.id} data-start={start(i)} className="pn-grp">{(!i || start(i)) && <span>{c.group}</span>}</td>)}</tr>
+					<tr><td/>{columns.map((c, i) => <th scope="col" key={c.man.id} data-start={start(i)}><Man c={{ ...c.man, note: undefined }} {...hands}/></th>)}</tr>
+				</thead>
+				<tbody>
+					{row('Ability', c => c.ability, c => c.score)}
+					{row('Age', c => c.age ?? '–')}
+					{row('Deal ends', c => <em data-soon={c.soon || undefined}>{c.deal}</em>)}
+					{row('Wage a week', c => c.wage)}
+					{skills.map(key => row(SKILLS[key], c => c.skills?.[key] ?? (lock || '–'), c => c.skills?.[key]))}
+				</tbody>
+			</table>}
+			{open > 0 && <button type="button" className="pn-need" onClick={() => hands.sign(role)}>{open === 1 ? 'One place is empty' : open + ' places are empty'}: sign a player</button>}
 		</div>
 		{held && <div className="pn-all">{LINES.filter(line => line[1][0] !== 'Other').map(line => <div className="pn-line" key={line[1][0]}><Zones line={line} accepts={accepts}/></div>)}</div>}
 	</div>;

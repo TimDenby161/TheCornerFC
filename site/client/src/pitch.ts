@@ -8,6 +8,7 @@ export type Member = {
 	deal?: { expiry?: string; ends?: string; wage?: number }; loan?: string; term?: string;
 	future?: (number | null)[]; target?: boolean; retained?: 'Renew' | 'Buy'; from?: string;
 	renewed?: boolean;   // a new deal in the plan
+	skills?: Record<string, number> | null;   // 0 to 100, for subscribers
 	lent?: boolean;      // the plan sends him out on loan this season
 };
 export type Group = { name: string; members: Member[] };
@@ -139,7 +140,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, at: number, 
 		const profile = profiles.find(p => p.id === added.id);
 		place({ id: added.id, name: added.name, age: added.age, born: profile?.born, flag: profile?.flag, position: change.position ?? added.position ?? undefined,
 			ability: profile?.rating, estimate: profile?.estimate, order: profile?.order, locked: profile?.locked,
-			cover: profile?.cover, future: profile?.future ?? undefined, target: true, from: added.from,
+			cover: profile?.cover, skills: profile?.skills, future: profile?.future ?? undefined, target: true, from: added.from,
 			deal: { wage: change.wage ?? profile?.contract?.wage ?? undefined } });
 	}
 	for (const list of [...Object.values(lines), selling, away, unknown, gone]) rankPlayers(list);

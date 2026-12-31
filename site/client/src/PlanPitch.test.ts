@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { rowsOf, shortNames, surname } from './PlanPitch.tsx';
+import { coverRows, JUDGED, LINES, rowsOf, SKILLS, spotOf, type Token, shortNames, surname } from './PlanPitch.tsx';
 
 const list = (name: string, n: number) => Array.from({ length: n }, (_, i) => name + (i + 1));
+
+const man = (id: number, gone?: boolean): Token => ({ id, name: 'P' + id, value: '', aria: '', gone });
+describe('one position', () => {
+	it('puts who starts, covers and has gone apart, and counts the empty places', () => {
+		const s = spotOf([man(1, true), man(2), man(3), man(4)], 2, id => id === 2);
+		expect([s.start, s.cover, s.gone].map(l => l.map(t => t.id))).toEqual([[3, 4], [2], [1]]);
+		expect(spotOf([man(1)], 2).open).toBe(1);
+	});
+	it('names cover in as many columns as the place is wide', () => {
+		expect(coverRows(5, 1)).toEqual({ across: 4, rows: 2 });
+		expect(coverRows(3, 0.25)).toEqual({ across: 1, rows: 3 });
+		expect(coverRows(9, 0.25).rows).toBe(3);
+	});
+	it('has named skills to judge every position on', () => {
+		for (const role of LINES.flat(2).filter(r => r !== 'Other')) {
+			expect(JUDGED[role].length).toBeGreaterThan(2);
+			for (const key of JUDGED[role]) expect(SKILLS[key]).toBeTruthy();
+		}
+	});
+});
 
 describe('the plan’s pitch', () => {
 	it('keeps a surname with its particle', () => {

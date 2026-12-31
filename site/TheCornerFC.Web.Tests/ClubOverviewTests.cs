@@ -267,4 +267,14 @@ public class ClubOverviewTests
         Assert.Contains("2026.5", sent);
         Assert.Contains(":2027,", sent.Replace("}", ","));
     }
+
+    [Fact]
+    public void The_planner_sends_skill_scores_only_where_the_database_gave_them()
+    {
+        var player = new TheCornerFC.Web.Data.Player(1, "Back", "RB", 80, 42, 1, null, null, null, false,
+            Skills: new() { ["duels"] = 71.8, ["recent_mins"] = 1408 });
+        Assert.Equal(new Dictionary<string, int> { ["duels"] = 72 }, TheCornerFC.Web.Site.ClubPlans.SkillsOf(player));
+        Assert.Null(TheCornerFC.Web.Site.ClubPlans.SkillsOf(player with { Locked = true }));
+        Assert.Null(TheCornerFC.Web.Site.ClubPlans.SkillsOf(player with { Skills = null }));
+    }
 }

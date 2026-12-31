@@ -199,7 +199,7 @@ await until(`document.querySelectorAll('.pn-fa button').length === 2`, 3000);
 await run(`document.querySelector('.pn-fa button').click()`);
 check('... a summer lists those whose deals end', await until(`document.querySelectorAll('.pn-sheet[open] .pn-deal').length > 0`, 3000));
 await run(`document.querySelector('.pn-sheet[open] .pn-x').click(); document.querySelectorAll('.pn-sn button')[0].click(); document.querySelector('.pn-more[aria-label^="Centre-backs"]').click()`);
-check('... a place opens everyone who plays there', await until(`document.querySelector('.pn-one h2')?.textContent === 'Centre-backs' && document.querySelectorAll('.pn-one .pn-t').length > 1`, 3000));
+check('... a place sets everyone who plays there side by side, skill by skill', await until(`/^\\d+ centre-backs?/.test(document.querySelector('.pn-one h2')?.textContent ?? '') && document.querySelectorAll('.pn-cmp .pn-t').length > 1 && document.querySelectorAll('.pn-cmp tbody tr').length > 4`, 3000), await run(`document.querySelector('.pn-cmp tbody')?.textContent`));
 await run(`document.querySelector('.pn-one-h button').click()`); await until(`!!document.querySelector('.pn-xi')`, 3000);
 await run(`document.querySelector('.pn-xi .pn-t.pdrag').click()`);
 check('... a player opens his position and his card', await until(`/New deal.*Sell.*Loan out.*More/.test(document.querySelector('.pn-card .pn-go')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));

@@ -82,27 +82,35 @@
 .pn-ab { text-align: center; font-size: 11.5px; line-height: 1.2; } .pn-ab .mz-big { display: block; font-size: 27px; color: #62e08d; }
 .pn .pn-x, .pn-sheet .pn-x { width: 40px; height: 40px; flex: none; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; font-size: 20px; line-height: 1; }
 
-/* the first eleven, a place at a time: his shirt, and how much cover is behind him */
-.pn-xi .pn-line { padding: 3px 4px; } .pn-xi .pn-line[data-spare] { flex-grow: 0; flex-basis: auto; }
+/* every position with everyone in it: the first choice as shirts, the rest named under them */
+.pn-xi .pn-line { padding: 3px 4px; }
 .pn-spots { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; gap: 4px; }
-.pn-side { flex: 1 1 0; min-width: 0; min-height: 0; max-width: 340px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.pn-side { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .pn-spot { min-height: 0; display: flex; flex-direction: column; align-items: center; flex: 1 1 0; } .pn-spot[data-spare] { flex: none; }
-.pn-first { flex: 1 1 0; min-height: 0; width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.pn-xi .pn-t > b { font-size: 13px; line-height: 15px; } .pn-xi .pn-t > small { display: none; }
-.pn .pn-more { flex: none; max-width: 100%; min-height: 24px; padding: 0 9px; border-radius: 12px; background: rgba(7,18,13,.55); display: flex; align-items: center; gap: 5px; font-size: 11.5px; line-height: 1; white-space: nowrap; }
-.pn-more b { font-weight: 600; font-stretch: 80%; overflow: hidden; } .pn-more small { font-size: 11.5px; font-weight: 800; color: #62e08d; } .pn-more[data-none] small { color: #ffd84d; }
-/* one position, everyone who plays there */
+.pn-first { flex: 1 1 0; min-height: 0; width: 100%; max-width: 380px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.pn-xi .pn-t > b { font-size: 12.5px; line-height: 14px; } .pn-t > small { display: none; }
+.pn .pn-more { flex: none; max-width: 100%; min-height: 18px; display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 12px; line-height: 1; white-space: nowrap; }
+.pn-more b { font-weight: 600; font-stretch: 84%; color: #d5e4da; } .pn-more i { font-style: normal; font-weight: 800; background: #fff; color: #0d1410; border-radius: 9px; min-width: 18px; padding: 2px 5px; text-align: center; } .pn-more[data-few] i { background: #ffd84d; }
+.pn .pn-rest { flex: none; max-width: 100%; display: grid; justify-content: center; gap: 0 10px; font-size: 11.5px; line-height: 14px; }
+.pn-rest span { white-space: nowrap; font-stretch: 78%; } .pn-rest b { font-weight: 500; } .pn-rest i { font-style: normal; font-weight: 800; color: #9ff0bb; } .pn-rest i[data-soon] { color: #ffd84d; }
+/* one position: its players side by side, skill by skill */
 .pn-one { position: relative; }
-.pn-one-h { flex: none; display: grid; grid-template-columns: 88px 1fr 88px; align-items: center; gap: 6px; padding: 6px; background: rgba(7,18,13,.45); }
-.mz-page .pn-one-h h2 { margin: 0; padding: 0; border: 0; color: #fff; font-size: 18px; line-height: 1.1; text-align: center; }
+.pn-one-h { flex: none; display: grid; grid-template-columns: 82px 1fr 82px; align-items: center; gap: 6px; padding: 6px; background: rgba(7,18,13,.45); }
+.mz-page .pn-one-h h2 { margin: 0; padding: 0; border: 0; color: #fff; font-size: 18px; line-height: 1.1; text-align: center; } .pn-one-h small { display: block; font-size: 12px; font-weight: 500; color: #d5e4da; margin-top: 2px; }
 .pn .pn-one-h button { min-height: 44px; border-radius: 11px; background: rgba(255,255,255,.16); font-size: 14px; font-weight: 800; }
 .pn .pn-one-h button:last-child { background: #62e08d; color: #08241a; }
-.pn-one-b { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 8px 8px; }
-.mz-page .pn-one-b h3 { margin: 8px 4px 2px; font-size: 13px; font-weight: 700; color: #d5e4da; }
-.pn-men { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.pn-one .pn-t { height: 96px; } .pn-one .pn-k { flex-basis: 50px; } .pn-one .pn-t > b { font-size: 13px; line-height: 16px; }
-.pn-t > small { flex: none; font-size: 11.5px; line-height: 14px; color: #d5e4da; white-space: nowrap; }
-.pn .pn-one .pn-t.plus { height: 84px; margin: 4px; }
+.pn-one-b { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; background: #0f4a30; }
+.pn-cmp { border-collapse: separate; border-spacing: 0; width: 100%; table-layout: fixed; font-size: 14px; }
+.pn-cmp :is(th, td) { padding: 0 1px; height: 31px; text-align: center; border: 0; background: none; color: #fff; font-weight: 700; }
+.pn-cmp tr > :first-child { position: sticky; left: 0; z-index: 1; width: 100px; background: #0f4a30; text-align: left; padding-left: 9px; font-size: 12.5px; font-weight: 600; line-height: 1.1; color: #d5e4da; }
+.pn-cmp tbody tr > * { border-top: 1px solid rgba(255,255,255,.12); }
+.pn-cmp thead tr:first-child > * { height: 20px; } .pn-cmp .pn-grp { position: relative; } .pn-grp span { position: absolute; left: 4px; top: 5px; font-size: 11px; line-height: 13px; font-weight: 600; white-space: nowrap; color: #d5e4da; }
+.pn-cmp [data-start] { border-left: 1px solid rgba(255,255,255,.35); }
+.pn-cmp thead th { height: 66px; } .pn-cmp .pn-t { width: 100%; height: 62px; } .pn-cmp .pn-k { flex-basis: 40px; } .pn-cmp .pn-t > b { font-size: 11.5px; font-stretch: 74%; max-width: 100%; } .pn-cmp .pn-t > b[data-long] { font-stretch: 62%; font-size: 10.5px; }
+.pn-cmp td > span { display: inline-grid; place-items: center; min-width: 36px; min-height: 24px; padding: 0 4px; border-radius: 7px; } .pn-cmp em { font-style: normal; } .pn-cmp em[data-soon] { color: #ffd84d; }
+.pn-cmp [data-tone="top"] { background: #62e08d; color: #08241a; } .pn-cmp [data-tone="good"] { background: rgba(98,224,141,.3); } .pn-cmp [data-tone="low"] { background: rgba(255,154,134,.28); } .pn-cmp [data-best] { box-shadow: 0 0 0 2px #fff; }
+.pn-cmp [data-gone] > span { opacity: .55; } .pn-cmp tbody tr:nth-child(4) > * { border-bottom: 5px solid rgba(7,18,13,.35); }
+.pn .pn-need { display: block; width: calc(100% - 16px); min-height: 44px; margin: 8px; border-radius: 11px; border: 1.5px dashed rgba(255,255,255,.6); font-weight: 800; }
 .pn-all { position: absolute; z-index: 2; inset: 0; display: flex; flex-direction: column; background: #17633f; }
 .pn .pn-all .pn-line { flex: 1 1 0; }
 
@@ -150,7 +158,8 @@
   .pn-load { overflow-y: auto; }
   /* a big squad on a short phone: the figure stands beside the shirt, not over it */
   .pn-row { container-type: size; }
-  @media (max-height: 600px) { .pn-xi .pn-line { padding: 1px 3px; } .pn .pn-more { min-height: 17px; padding: 0 6px; font-size: 10.5px; } .pn-more small { font-size: 10.5px; } .pn-xi .pn-t > b { font-size: 11.5px; line-height: 12px; } }
+  @media (max-height: 600px) { .pn .pn-rest { display: none; } }
+  @media (max-height: 700px) { .pn-xi .pn-line { padding: 1px 3px; } .pn .pn-more { min-height: 15px; font-size: 11px; } .pn-more i { padding: 1px 4px; } .pn-xi .pn-t > b { font-size: 11.5px; line-height: 12px; } .pn .pn-rest { font-size: 10.5px; line-height: 12px; } }
   .pn-xi .pn-first { container-type: size; }
   @container (max-height: 46px) { .pn-k { display: flex; align-items: center; gap: 2px; } .pn-k .kf { max-width: 30px; } .pn-k em { position: static; transform: none; padding: 0 3px; font-size: 11px; } .pn-tag { left: calc(50% + 14px); top: -2px; } }
   .pn-sheet { width: 100vw; max-width: none; margin: auto 0 0; border-radius: 18px 18px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
@@ -174,7 +183,7 @@
   .pn-body .cb-in { max-width: 1180px; } .pn-body .cb-t { justify-content: center; grid-template-columns: repeat(6, minmax(0, 130px)); }
   .pn .pn-sn button { flex: 1 1 0; min-width: 0; padding: 0; font-size: 13px; font-stretch: 86%; }
   .pn { padding: 10px 0 0; } .pn > * { width: min(720px, 100%); margin-left: auto; margin-right: auto; }
-  .pn-pit, .pn-line { flex: none; } .pn-xi .pn-line { min-height: 124px; padding: 8px; } .pn-xi .pn-line[data-spare] { min-height: 0; } .pn-spots { min-height: 108px; } .pn-line[data-spare] .pn-spots { min-height: 0; } .pn-one { min-height: 560px; } .pn-one .pn-t { height: 116px; } .pn-row { flex: none; min-height: 92px; padding: 5px 0; } .pn-k { flex-basis: 58px; } .pn-t > b { font-size: 14px; line-height: 17px; } .pn-t > b[data-long="xl"] { font-size: 13px; } .pn-k em { font-size: 13.5px; line-height: 17px; }
+  .pn-pit, .pn-line { flex: none; } .pn-xi .pn-line { padding: 8px; } .pn-spots, .pn-spot { flex: none; } .pn-xi .pn-first { flex: none; height: 84px; } .pn .pn-more { font-size: 14px; min-height: 24px; } .pn .pn-rest { font-size: 13.5px; line-height: 18px; gap: 0 16px; } .pn-one { min-height: 560px; } .pn-cmp { width: auto; min-width: 100%; } .pn-cmp tr > :first-child { width: 140px; font-size: 14px; } .pn-cmp .pn-t { height: 84px; } .pn-cmp thead th { height: 88px; width: 80px; } .pn-cmp .pn-k { flex-basis: 50px; } .pn-cmp .pn-t > b { font-size: 13px; } .pn-row { flex: none; min-height: 92px; padding: 5px 0; } .pn-k { flex-basis: 58px; } .pn-t > b { font-size: 14px; line-height: 17px; } .pn-t > b[data-long="xl"] { font-size: 13px; } .pn-k em { font-size: 13.5px; line-height: 17px; }
   .pn-tag { font-size: 11px; } .pn-zones span { font-size: 14px; } .pn .pn-t { cursor: grab; } .pn .pn-t.plus { cursor: pointer; }
   .pn-bt { position: sticky; bottom: 0; z-index: 3; border-radius: 14px 14px 0 0; }
 }

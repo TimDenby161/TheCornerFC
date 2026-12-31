@@ -32,6 +32,16 @@ public static class ClubPlans
     public static string? FlagCode(string? nat) => nat is { Length: > 0 }
         ? Names.FlagCodes.GetValueOrDefault(ClubTable.CountryDisplay(nat)) ?? Names.FlagCodes.GetValueOrDefault(nat) : null;
 
+    // His 0 to 100 skill scores, to set the players of one position side by side. The database holds
+    // them back from a visitor without a subscription (2026-10-23), so there are none to send.
+    public static Dictionary<string, int>? SkillsOf(Player p)
+    {
+        if (p.Locked || p.Skills is null) return null;
+        var scores = Players.AllSkills.Select(s => (s.Key, Score: Players.SkillScore(p.Skills, s.Key))).Where(s => s.Score is not null)
+            .ToDictionary(s => s.Key, s => Math.Clamp(Js.RoundInt(s.Score!.Value), 0, 100));
+        return scores.Count > 0 ? scores : null;
+    }
+
     public static object Profile(Player p, SiteDoc site, ClubLoan? loan = null, int[]? born = null)
     {
         var ability = Assess(p);
@@ -44,7 +54,7 @@ public static class ClubPlans
             loanParent = loan?.Host == p.Team ? loan?.Parent : null, loanTerm = loan?.Term,
             from = p.Team is int id ? site.TeamName(id) : null,
             rating = ability.Score, estimate = ability.Basis, locked = p.Locked, order = p.Ord,
-            cover = p.Positions12m, future = p.Locked ? null : p.Future
+            cover = p.Positions12m, future = p.Locked ? null : p.Future, skills = SkillsOf(p)
         };
     }
 
