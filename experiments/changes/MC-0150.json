@@ -50,6 +50,12 @@
    "type": "decision",
    "status": "Accepted",
    "reason": "Passed its rule; the owner asked for the missing players back."
+  },
+  {
+   "date": "2026-12-31",
+   "type": "released",
+   "as": "MC-0151",
+   "note": "Released as tested as MC-0151, on main 2026-12-31."
   }
  ]
 }

@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "deployed",
+   "commit": "b570c2ac1",
+   "note": "Reached main 2026-12-31. The players come back with the next nightly."
+  }
+ ]
 }
