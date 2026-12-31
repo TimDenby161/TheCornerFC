@@ -26,5 +26,12 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "deployed",
+   "commit": "8cf719922",
+   "note": "Reached main 2026-12-31 (03ed65ff1), with MC-0142, MC-0143 and MC-0148 together; line-ups change from the next nightly or match-day re-pick."
+  }
+ ]
 }
