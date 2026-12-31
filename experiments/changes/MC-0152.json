@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Non-penalty goals in a player's next match, mean squared error, 2024-07 onwards, ST, W and AM rows (86,288): finishing without penalties against production",
+   "metric": "mse",
+   "delta": 5.443854204530859e-05,
+   "n": 86288,
+   "baseline": 0.21280165606615792,
+   "after": 0.21285609460820326,
+   "interval": [
+    1.2631811108423544e-05,
+    9.358593356419632e-05
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.03% worse on 86,288 rows, 95% interval +1.26318e-05 to +9.35859e-05 (clear of zero).",
+   "source": "experiments/no_penalties/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-31",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.03% worse, interval clear of zero)."
+  }
+ ]
 }

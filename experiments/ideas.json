@@ -256,5 +256,16 @@
     "added": "2026-12-22",
     "status": "queued",
     "change": null
+  },
+  {
+    "id": "I-024",
+    "model": "fantasy",
+    "title": "Real shot positions in fantasy goals",
+    "why": "MC-0153: a player's own shots tell better who scores next (0.15% lower error, interval clear of zero) though they don't make the rank better. Goals are what the fantasy points need.",
+    "test": "Expected goals a match from each player's own shots against the present share of his side's, on goals and points, matches from October 2025.",
+    "source": "MC-0153 (experiments/real_shots_ranks)",
+    "added": "2026-12-31",
+    "status": "queued",
+    "change": null
   }
 ]

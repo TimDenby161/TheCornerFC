@@ -1,0 +1,106 @@
+{
+  "generated_at": "2026-12-31T15:57:43.225255+00:00",
+  "environment": "production",
+  "input_sha256": "0f0b0c5f3a6cf56793c01f80d45bb9db43ffcc1f13d0a8059e3489031d05898b",
+  "code_sha256": "910cf59635106b477cca6497d3fc7f958fe2a11847b07f364194e41818c5e004",
+  "replay_code_sha256": "d2b8045ec58d1dca5d5dd5b94d057a7f15f12e9e46e8c01d5f039a207765c80a",
+  "model_source_sha256": "6fb2838562e9c60c46c089df3780efbed87a6a4118dc31f4cca4bd69cfff0997",
+  "constants": {
+    "c": 0.9321999354076063,
+    "R": 0.293611678649968,
+    "penalties": 7546,
+    "appearances": 1005475
+  },
+  "named_latest_ability": {
+    "production": {
+      "Kane": {
+        "date": "2026-12-18",
+        "ability": 99.2197961706377
+      },
+      "Salah": {
+        "date": "2026-12-21",
+        "ability": 89.83723737019623
+      },
+      "Haaland": {
+        "date": "2026-12-19",
+        "ability": 98.87464713236012
+      },
+      "Mbappe": {
+        "date": "2026-12-20",
+        "ability": 98.89907794248491
+      },
+      "Palmer": {
+        "date": "2026-12-21",
+        "ability": 93.03884316503371
+      },
+      "Lamine Yamal": {
+        "date": "2026-12-19",
+        "ability": 99.17218838550275
+      }
+    },
+    "no_penalties": {
+      "Kane": {
+        "date": "2026-12-18",
+        "ability": 99.1359840297636
+      },
+      "Salah": {
+        "date": "2026-12-21",
+        "ability": 90.01747960790173
+      },
+      "Haaland": {
+        "date": "2026-12-19",
+        "ability": 99.04845739000123
+      },
+      "Mbappe": {
+        "date": "2026-12-20",
+        "ability": 98.89907794248491
+      },
+      "Palmer": {
+        "date": "2026-12-21",
+        "ability": 92.84376178615204
+      },
+      "Lamine Yamal": {
+        "date": "2026-12-19",
+        "ability": 99.17218838550275
+      }
+    }
+  },
+  "comparison": {
+    "n": 86288,
+    "baseline": 0.21280165606615792,
+    "after": 0.21285609460820326,
+    "delta": 5.443854204530859e-05,
+    "interval": [
+      1.2631811108423544e-05,
+      9.358593356419632e-05
+    ],
+    "rating_relative_all": 0.0007558203074745767,
+    "rating_relative_primary": 0.0018848209362578119,
+    "matches": {
+      "n": 12401,
+      "baseline": 1.004171654331732,
+      "after": 1.0044075470127476,
+      "delta": 0.00023589268101545025,
+      "interval": [
+        -7.680093573860884e-05,
+        0.0005142473753121732
+      ]
+    },
+    "passes": false
+  },
+  "summary": {
+    "metric": "mse",
+    "evaluation": "backtest",
+    "unseen": "partly",
+    "label": "Non-penalty goals in a player's next match, mean squared error, 2024-07 onwards, ST, W and AM rows (86,288): finishing without penalties against production",
+    "n": 86288,
+    "baseline": 0.21280165606615792,
+    "after": 0.21285609460820326,
+    "delta": 5.443854204530859e-05,
+    "interval": [
+      1.2631811108423544e-05,
+      9.358593356419632e-05
+    ],
+    "passes": false
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-12-31T15:59:10.288030+00:00",
+  "environment": "production",
+  "input_sha256": "70bb12ead157f1846c97d63226c05834e723bce5aead8ba59f4659bff7d9180e",
+  "code_sha256": "e640e605d40656c501396ea438fcbcc03ebfc6740bb369a2bca3e65ec5a716ec",
+  "replay_code_sha256": "d2b8045ec58d1dca5d5dd5b94d057a7f15f12e9e46e8c01d5f039a207765c80a",
+  "model_source_sha256": "6fb2838562e9c60c46c089df3780efbed87a6a4118dc31f4cca4bd69cfff0997",
+  "constants": {
+    "c": 0.9321999354076063,
+    "R": 0.293611678649968,
+    "penalties": 7546,
+    "appearances": 1005475,
+    "scale": 0.9608202438591872,
+    "matches": 7794,
+    "matches_before_test": 1420
+  },
+  "named_latest_ability": {
+    "production": {
+      "Kane": {
+        "date": "2026-12-18",
+        "ability": 99.2197961706377
+      },
+      "Salah": {
+        "date": "2026-12-21",
+        "ability": 89.83723737019623
+      },
+      "Haaland": {
+        "date": "2026-12-19",
+        "ability": 98.87464713236012
+      },
+      "Mbappe": {
+        "date": "2026-12-20",
+        "ability": 98.89907794248491
+      },
+      "Palmer": {
+        "date": "2026-12-21",
+        "ability": 93.03884316503371
+      },
+      "Lamine Yamal": {
+        "date": "2026-12-19",
+        "ability": 99.17218838550275
+      }
+    },
+    "no_penalties": {
+      "Kane": {
+        "date": "2026-12-18",
+        "ability": 99.1359840297636
+      },
+      "Salah": {
+        "date": "2026-12-21",
+        "ability": 90.01747960790173
+      },
+      "Haaland": {
+        "date": "2026-12-19",
+        "ability": 99.04845739000123
+      },
+      "Mbappe": {
+        "date": "2026-12-20",
+        "ability": 98.89907794248491
+      },
+      "Palmer": {
+        "date": "2026-12-21",
+        "ability": 92.84376178615204
+      },
+      "Lamine Yamal": {
+        "date": "2026-12-19",
+        "ability": 99.17218838550275
+      }
+    },
+    "real_shots": {
+      "Kane": {
+        "date": "2026-12-18",
+        "ability": 99.38647801390299
+      },
+      "Salah": {
+        "date": "2026-12-21",
+        "ability": 89.41576169578751
+      },
+      "Haaland": {
+        "date": "2026-12-19",
+        "ability": 99.22420193350146
+      },
+      "Mbappe": {
+        "date": "2026-12-20",
+        "ability": 98.89907794248491
+      },
+      "Palmer": {
+        "date": "2026-12-21",
+        "ability": 90.48366889689899
+      },
+      "Lamine Yamal": {
+        "date": "2026-12-19",
+        "ability": 99.17218838550275
+      }
+    }
+  },
+  "against_no_penalties": {
+    "n": 44508,
+    "baseline": 0.21658357973782885,
+    "after": 0.2161839149485791,
+    "delta": -0.0003996647892497828,
+    "interval": [
+      -0.0005527735263300922,
+      -0.00024107663590697422
+    ],
+    "rating_relative_all": 0.0030519172042732115,
+    "rating_relative_primary": 0.007914090133867693,
+    "matches": {
+      "n": 6319,
+      "baseline": 1.0047400934951154,
+      "after": 1.0050571551915697,
+      "delta": 0.0003170616964541491,
+      "interval": [
+        -0.0006747196914390471,
+        0.0012833114140511225
+      ]
+    },
+    "passes": false
+  },
+  "comparison": {
+    "n": 44508,
+    "baseline": 0.21651239480446427,
+    "after": 0.2161839149485791,
+    "delta": -0.00032847985588515535,
+    "interval": [
+      -0.0004931759607745836,
+      -0.00016291210044367462
+    ],
+    "rating_relative_all": 0.003735540480673117,
+    "rating_relative_primary": 0.009695534757806504,
+    "matches": {
+      "n": 6319,
+      "baseline": 1.0043465814214168,
+      "after": 1.0050571551915697,
+      "delta": 0.0007105737701528362,
+      "interval": [
+        -0.0003062915546858511,
+        0.001721801548521105
+      ]
+    },
+    "passes": false
+  },
+  "summary": {
+    "metric": "mse",
+    "evaluation": "backtest",
+    "unseen": "partly",
+    "label": "Non-penalty goals in a player's next match, mean squared error, 2025-10 onwards, ST, W and AM rows (44,508): finishing from his own shots against production",
+    "n": 44508,
+    "baseline": 0.21651239480446427,
+    "after": 0.2161839149485791,
+    "delta": -0.00032847985588515535,
+    "interval": [
+      -0.0004931759607745836,
+      -0.00016291210044367462
+    ],
+    "passes": false
+  }
+}
