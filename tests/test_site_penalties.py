@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 from thecornerfc.pipeline import ingest
@@ -13,6 +14,12 @@ APPS = [app(1, 10, 100), app(1, 10, 101, position="G"), app(1, 20, 200, position
         app(1, 20, 201, position="G", minutes=30, started=False),
         app(2, 10, 100, season=2025), app(2, 20, 200, season=2025, position="G")]
 ALL = {(39, 2026), (39, 2025)}
+
+
+class LocalReadTests(unittest.TestCase):
+    def test_the_migration_is_in_the_schema(self):
+        db = Path(__file__).resolve().parents[1] / 'db'
+        self.assertIn((db / 'migrations/20261231_fixture_events_local.sql').read_text(), (db / 'schema.sql').read_text())
 
 
 class TallyTests(unittest.TestCase):
