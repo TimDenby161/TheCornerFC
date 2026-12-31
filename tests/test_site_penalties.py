@@ -19,17 +19,21 @@ class TallyTests(unittest.TestCase):
     def test_takers_and_the_keeper_in_goal_at_the_time(self):
         out = tally([(1, 10, 100, True, 30), (1, 10, 100, False, 75), (2, 10, 100, True, 5)], APPS, ALL)
         self.assertEqual(out[100], {"taken": [[2026, 1, 1], [2025, 1, 0]]})
-        self.assertEqual(out[200], {"faced": [[2026, 1, 0], [2025, 1, 0]]})
-        self.assertEqual(out[201], {"faced": [[2026, 1, 1]]})
+        self.assertEqual(out[200], {"saved": [[2026, 1, 0], [2025, 1, 0]]})
         self.assertNotIn(101, out)
+        self.assertNotIn(201, out)          # a miss in the events may be off target: saves come from his stats
 
     def test_a_removed_taker_still_counts_against_the_keeper(self):
-        out = tally([(1, 10, None, False, 30)], APPS, ALL)
-        self.assertEqual(out, {200: {"faced": [[2026, 1, 1]]}})
+        out = tally([(1, 10, None, True, 30)], APPS, ALL)
+        self.assertEqual(out, {200: {"saved": [[2026, 1, 0]]}})
+
+    def test_saves_come_from_the_keepers_stats_events_or_not(self):
+        out = tally([(1, 10, 100, True, 30)], APPS, ALL, [(1, 200, 1), (2, 200, 2), (9, 200, 1)])
+        self.assertEqual(out[200], {"saved": [[2026, 2, 1], [2025, 2, 2]]})
 
     def test_no_count_until_all_his_seasons_are_in(self):
         out = tally([(1, 10, 100, True, 75)], APPS, {(39, 2026)})
-        self.assertEqual(out, {201: {"faced": [[2026, 1, 0]]}})
+        self.assertEqual(out, {201: {"saved": [[2026, 1, 0]]}})
 
 
 class BackfillTests(unittest.TestCase):

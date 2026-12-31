@@ -170,8 +170,8 @@ public sealed record PlayerDoc(
     [property: JsonPropertyName("full_name")] string? FullName = null,
     // penalties by season, newest first (site_penalties.py): only once every match of his has its events
     PenaltyRows? Penalties = null);
-// Taken: [season, scored, missed]; Faced, a keeper's: [season, faced, kept out]
-public sealed record PenaltyRows(int[][]? Taken = null, int[][]? Faced = null);
+// Taken: [season, scored, missed], few of the misses being in the feed; Saved, a keeper's: [season, faced, saved]
+public sealed record PenaltyRows(int[][]? Taken = null, int[][]? Saved = null);
 
 public sealed record SeasonLine(int Season, int Team, int League, int Apps, int? Starts, int Minutes, int? Goals, int? Assists, int? Yellow, int? Red);
 public sealed record Appearance(int Fixture, string Date, int League, int Team, int Opponent, int Home, int Gf, int Ga, int Started, int Minutes,

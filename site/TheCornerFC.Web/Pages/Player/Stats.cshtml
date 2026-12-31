@@ -49,6 +49,6 @@ else
     @if (Model.Penalties.Count > 0)
     {
         <section class="mz-sec" id="pl-penalties"><h2>Penalties</h2><div class="mz-card">@foreach (var line in Model.Penalties){<p>@line</p>}
-            <p class="mz-note">In league matches, shoot-outs left out.</p></div></section>
+            <p class="mz-note">In league matches, shoot-outs@(Model.Keeper ? " and penalties that missed the target" : "") left out.</p></div></section>
     }
 }

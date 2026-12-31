@@ -1,5 +1,7 @@
-"""Penalties from the match events (fixture_events): each taker's scored and missed and each
-keeper's faced and kept out, season by season, for his page. League matches only.
+"""Penalties, season by season, for each player's page: the ones a taker scored and a keeper let in
+from the match events (fixture_events), and the ones a keeper saved from his match stats
+(fixture_players). The events leave out most penalties that weren't scored (Haaland: 1 of 3),
+so his page never says how many a taker missed. League matches only.
 """
 import logging
 from collections import defaultdict
@@ -12,11 +14,13 @@ log = logging.getLogger("thecornerfc.publish.export")
 COVERED = 0.98      # a league's season counts as fetched when this share of its matches has events
 
 
-def tally(kicks, apps, covered):
-    """{player: {"taken": [[season, scored, missed]], "faced": [[season, faced, kept out]]}}, newest
-    season first. kicks: (fixture, team, taker or None, scored, minute). A player with a league
-    season whose events aren't all in is left out: half a count would read as a whole one."""
-    fixtures = {k[0] for k in kicks}
+def tally(kicks, apps, covered, saves=()):
+    """{player: {"taken": [[season, scored, missed]], "saved": [[season, faced, saved]]}}, newest
+    season first. kicks: (fixture, team, taker or None, scored, minute); missed is only those the
+    events have. saves: (fixture, keeper, saved); faced is those and the scored ones, not the ones
+    off target. A player with a league season whose events aren't all in is left out: half a count
+    would read as a whole one."""
+    fixtures = {k[0] for k in kicks} | {s[0] for s in saves}
     sides, keepers, played, seasons = {}, defaultdict(list), defaultdict(set), {}
     for r in apps:
         if r[9] not in config.MATCH_PLAYER_LEAGUES or r[10] not in config.FINISHED_STATUSES or r[3] <= 0:
@@ -34,6 +38,8 @@ def tally(kicks, apps, covered):
         season = seasons[fixture]
         if taker is not None:
             taken[taker, season][0 if scored else 1] += 1
+        if not scored:
+            continue
         side = sides.get((fixture, taker), team)
         against = sorted(k for k in keepers[fixture] if k[1] != side)
         if against:
@@ -42,9 +48,12 @@ def tally(kicks, apps, covered):
             if len(against) > 1 and (minute or 0) > minutes:
                 keeper = against[1][2]
             faced[keeper, season][0] += 1
-            faced[keeper, season][1] += not scored
+    for fixture, keeper, saved in saves:
+        if (fixture, keeper) in sides:
+            faced[keeper, seasons[fixture]][0] += saved
+            faced[keeper, seasons[fixture]][1] += saved
     out = defaultdict(dict)
-    for name, counts in (("taken", taken), ("faced", faced)):
+    for name, counts in (("taken", taken), ("saved", faced)):
         for player, season in sorted(counts, key=lambda k: -k[1]):
             if played[player] and played[player] <= covered:
                 out[player].setdefault(name, []).append([season, *counts[player, season]])
@@ -67,6 +76,10 @@ def penalties(conn, apps):
            from fixture_events e join fixtures f using (fixture_id)
            where e.type = 'Goal' and e.detail in ('Penalty', 'Missed Penalty') and f.league_id = any(%s)
              and not (f.status_short = 'PEN' and e.elapsed >= 120)""", [list(config.MATCH_PLAYER_LEAGUES)]).fetchall()
-    out = tally(kicks, apps, covered)
+    saves = conn.execute(
+        """select p.fixture_id, p.player_id, p.penalties_saved from fixture_players p join fixtures f using (fixture_id)
+           where p.penalties_saved > 0 and p.position = 'G' and f.league_id = any(%s)""",
+        [list(config.MATCH_PLAYER_LEAGUES)]).fetchall()
+    out = tally(kicks, apps, covered, saves)
     log.info("Penalties for %d players (%d league seasons with every match's events)", len(out), len(covered))
     return out
