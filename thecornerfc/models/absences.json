@@ -10,7 +10,8 @@
     {
       "player": 82432,
       "name": "R. Sotiriou",
-      "reason": "Injury"
+      "reason": "Injury",
+      "until": "2026-11-20"
     },
     {
       "player": 18080,
@@ -29,7 +30,8 @@
     {
       "player": 391822,
       "name": "Fer López",
-      "reason": "Injury"
+      "reason": "Injury",
+      "until": "2026-11-23"
     }
   ],
   "36": [
@@ -59,7 +61,8 @@
     {
       "player": 20638,
       "name": "E. Le Fée",
-      "reason": "Knee Injury"
+      "reason": "Knee Injury",
+      "until": "2026-12-29"
     }
   ]
 }
