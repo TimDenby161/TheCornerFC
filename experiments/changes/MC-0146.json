@@ -1,0 +1,30 @@
+{
+ "id": "MC-0146",
+ "registration": {
+  "recorded": "2026-12-31",
+  "retrospective": false,
+  "date": "2026-12-31",
+  "title": "A red card moves a club's rating less",
+  "component": "Club rank",
+  "model": "match",
+  "kind": "experiment",
+  "what": "After a match with a red card, both clubs' ratings move less: by a smaller step, by allowing for the goals a man down costs, or both.",
+  "why": "The owner's request, 2026-12-31: a club beaten with ten men is not a worse club.",
+  "how": "experiments/red_card_rank/run.py: production's rank replay with four arms, chosen on 2022-07 to 2024-06 and scored once from 2024-07.",
+  "hypothesis": "The clubs' next five matches are predicted more accurately.",
+  "expected": {
+   "improves": null,
+   "metrics": [],
+   "betting": null,
+   "confidence": null,
+   "evidence": null
+  },
+  "success_criteria": "On both clubs' next five matches after a match with more reds on one side: log loss below production's when choosing, and from 2024-07 with the 95% interval wholly below zero; over all matches no higher (DESIGN.md).",
+  "code": {
+   "commit": null,
+   "experiment": "experiments/red_card_rank",
+   "model_version": null
+  }
+ },
+ "events": []
+}
