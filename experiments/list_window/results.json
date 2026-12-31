@@ -1,0 +1,20 @@
+{
+ "rule": {
+  "nobody drops off": true,
+  "everyone added played in the window and hasn't retired": true,
+  "elevens, team ratings and match ranks identical": true,
+  "outfield ranks this season identical": true,
+  "a fixture two years ahead changes nothing": true
+ },
+ "passed": true,
+ "listed_now": 6734,
+ "listed_new": 9163,
+ "added": 2429,
+ "days_since_the_added_last_played": {
+  "least": 214,
+  "median": 263,
+  "most": 535
+ },
+ "minutes_changed": 4743,
+ "role_changed": 674
+}

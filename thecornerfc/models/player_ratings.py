@@ -454,6 +454,11 @@ class Window:
         while len(self.apps) > WINDOW_APPS:
             self._pop()
 
+    def copy(self):
+        w = Window()
+        w.apps, w.sums, w.roles, w.broad = self.apps.copy(), self.sums.copy(), self.roles.copy(), self.broad.copy()
+        return w
+
     def expire(self, now):
         while self.apps and self.apps[0][0] < now - timedelta(days=WINDOW_DAYS):
             self._pop()
@@ -2550,7 +2555,11 @@ def compute_player_ratings(conn):
     appearance_scores = []     # (fixture, player, (stat score, club rank), position)
     team_rows = []             # (fixture, team, predicted XI [(player, pos, raw, role)], actual XI [(raw, pos, line)], upcoming)
     history = []               # (fixture, team, [(player, role)]): the full predicted XI for each finished match
+    played_to = max((f[1] for f in fixtures if not f[4]), default=None)
+    today = None               # MC-0150: every window as it stood after the last finished match
     for fid, kickoff, home, away, upcoming, season in sorted(fixtures + cups, key=lambda f: (f[1], f[0])):
+        if upcoming and today is None:
+            today = {p: w.copy() for p, w in windows.items()}
         for team in (home, away):
             if fid in cup_ids and (team, season) not in league_teams:
                 continue     # the cup opponent from a league without player data
@@ -2671,6 +2680,10 @@ def compute_player_ratings(conn):
             if (fid, team) in formations:
                 team_shapes[team].append(formations[(fid, team)])
 
+    if today is not None:      # predicting a match months away shortened its players' windows
+        windows.clear()
+        windows.update(today)
+
     cdf = {pos: sorted(v) for pos, v in sample.items()}
     pooled = sorted(x for v in sample.values() for x in v)
 
@@ -2745,7 +2758,7 @@ def compute_player_ratings(conn):
     listed = {}                          # players on the list: {player: (raw score, role group, window minutes)}
     for player in list(windows):
         if player not in retired:
-            s, pos, minutes = raw_score(player, fixtures[-1][1] if fixtures else None)
+            s, pos, minutes = raw_score(player, played_to)
             if s is not None:
                 listed[player] = (s, pos, minutes)
     # Keepers on ability (MC-0074): no backup rule (a reserve's rank is his ability), and a small

@@ -26,5 +26,30 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2026-12-31",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "no",
+   "label": "Players on the list, the live code against the change, on the same rows",
+   "metric": "other",
+   "delta": 2429,
+   "n": 9163,
+   "baseline": 6734,
+   "after": 9163,
+   "interval": null,
+   "interval_level": null,
+   "meaningful": "Passed all five parts of its rule: the list goes from 6,734 players to 9,163, nobody drops off, and predicted elevens, team ratings, match ranks and outfield season ranks are identical.",
+   "source": "experiments/list_window/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2026-12-31",
+   "type": "decision",
+   "status": "Accepted",
+   "reason": "Passed its rule; the owner asked for the missing players back."
+  }
+ ]
 }
