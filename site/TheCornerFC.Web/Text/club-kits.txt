@@ -99,33 +99,33 @@ Vasco DA Gama|111111|ffffff|sash|ffffff
 Melbourne Victory|041e42|ffffff
 Wellington Phoenix|ffd200|111111|stripes|111111
 AL Masry|007a33|ffffff
-# National teams and clubs with nothing on file (for the Managers page)
-Rep. Of Ireland · National team|169b62|ffffff
-FYR Macedonia · National team|d20000|ffe600
-Dominican Republic · National team|002d62|ffffff
-Burundi · National team|ce1126|ffffff
-Chad · National team|002664|fecb00
-Chinese Taipei · National team|0033a0|ffffff
-Liberia · National team|bf0a30|ffffff
-Nepal · National team|dc143c|ffffff
-Pakistan · National team|01411c|ffffff
-Bangladesh · National team|006a4e|f42a41
-Sri Lanka · National team|0a3a8c|ffb700
-Bermuda · National team|cf142b|ffffff
-Barbados · National team|ffc726|00267f
-Bahamas · National team|ffc72c|00778b
-Papua New Guinea · National team|ce1126|111111
-Puerto Rico · National team|ffffff|ed1c24
-Somalia · National team|4189dd|ffffff
-Central African Republic · National team|003082|ffffff
-Afghanistan · National team|d32011|ffffff
-Cambodia · National team|032ea1|ffffff
-Myanmar · National team|d0021b|ffffff
-Laos · National team|ce1126|ffffff
-Maldives · National team|d21034|ffffff
-Bhutan · National team|ff8000|111111
-Brunei · National team|f7e017|111111
-Guyana · National team|ffd100|009e49
+# National teams and clubs with nothing on file
+Rep. Of Ireland|169b62|ffffff
+FYR Macedonia|d20000|ffe600
+Dominican Republic|002d62|ffffff
+Burundi|ce1126|ffffff
+Chad|002664|fecb00
+Chinese Taipei|0033a0|ffffff
+Liberia|bf0a30|ffffff
+Nepal|dc143c|ffffff
+Pakistan|01411c|ffffff
+Bangladesh|006a4e|f42a41
+Sri Lanka|0a3a8c|ffb700
+Bermuda|cf142b|ffffff
+Barbados|ffc726|00267f
+Bahamas|ffc72c|00778b
+Papua New Guinea|ce1126|111111
+Puerto Rico|ffffff|ed1c24
+Somalia|4189dd|ffffff
+Central African Republic|003082|ffffff
+Afghanistan|d32011|ffffff
+Cambodia|032ea1|ffffff
+Myanmar|d0021b|ffffff
+Laos|ce1126|ffffff
+Maldives|d21034|ffffff
+Bhutan|ff8000|111111
+Brunei|f7e017|111111
+Guyana|ffd100|009e49
 Club Tijuana|c8102e|ffffff|halves|111111
 Carlisle|1f4fa3|ffffff
 Kilmarnock|ffffff|1f3f94|stripes|1f3f94
@@ -553,3 +553,39 @@ Arezzo|7a1c2e|ffffff
 Falkirk|1b2a5c|ffffff
 Dundee|1b2a5c|ffffff
 Energie Cottbus|d2122e|ffffff
+# National teams the feed has no colours for (Tim, 2026-12-31)
+Anguilla|f28c00|1b4fa0
+Antigua and Barbuda|111111|ffd200
+Aruba|ffdd00|1b4fa0
+Belize|ffffff|1b4fa0|sleeves|1b4fa0
+Bonaire|1b4fa0|ffdd00
+British Virgin Islands|00702f|ffd200
+Cayman Islands|d2122e|ffffff
+Cook Islands|00702f|ffffff
+Djibouti|6cb8ea|ffffff
+Dominica|00702f|ffdd00
+Eritrea|d2122e|ffffff
+Eswatini|1b4fa0|ffdd00
+French Guyana|ffdd00|00843d
+Grenada|d2122e|ffd200
+Guadeloupe|d2122e|ffffff
+Guam|1b2f7a|ffffff
+Lesotho|ffffff|177d36|sleeves|177d36
+Martinique|ffffff|111111
+Mauritius|d2122e|ffffff
+Mongolia|0066b3|ffffff
+Montserrat|00702f|ffffff
+Saint Martin|d2122e|ffffff
+Sao Tome and Principe|ffdd00|00843d
+Seychelles|d2122e|ffffff
+Sint Maarten|d2122e|1b4fa0
+Solomon Islands|ffdd00|1b4fa0
+South Sudan|ffffff|111111
+St. Kitts and Nevis|d2122e|ffdd00
+St. Lucia|1b4fa0|ffdd00
+St. Vincent / Grenadines|ffdd00|1b4fa0
+Tahiti|d2122e|ffffff
+Timor-Leste|d2122e|111111
+Turks and Caicos Islands|ffffff|1b2f7a
+US Virgin Islands|0cb8fc|ffdd00
+Vanuatu|fbb800|111111
