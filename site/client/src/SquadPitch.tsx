@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { AddPlayer } from './AddPlayer.tsx';
-import { PLACES, PlanPitch, shortNames, type Cell, type Token } from './PlanPitch.tsx';
-import { byRole, rankPlayers, pitch, retain, stay, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
+import { ElevenPitch, PLACES, PlanPitch, PositionPitch, shortNames, spotOf, type Cell, type Spot, type Token } from './PlanPitch.tsx';
+import { byRole, rankPlayers, pitch, retain, stay, traffic, undoDeal, roles, seasonLabel, type Group, type Member } from './pitch.ts';
 import type { Plan, Player } from './plan.ts';
 import { usePointerDrag } from './pointerDrag.ts';
 import { FEE_SHARE, LOAN_SHARE, ageUnknown, notListed, registration, rulesFor, signingFee, spend, wageBill } from './squadRules.ts';
 import { change as changeOf, COVER_SHARE, EMPTY, squadStrength } from './strength.ts';
 import { useClubPlan, useTargetProfiles, type Saved } from './useClubPlan.ts';
+import { flow, happens, needsWindow, steps, windowBrief, windowLabel, type Step } from './windows.ts';
 import { DEFAULT_FORMATION, formationsFor, linesOf, slotsOf } from '../../../web/src/lib/xiPicker.ts';
 
 type Offer = { text: string; go: string; href: string };
@@ -38,8 +39,6 @@ function storedFormation(club: number) {
 	try { return localStorage.getItem(formationKey(club)); } catch { return null; }
 }
 
-// One season's name on a button: "26/27"
-const brief = (year: number) => String(year).slice(2) + '/' + String(year + 1).slice(2);
 const money = (n: number) => n >= 1e6 ? '£' + +(n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'm' : n >= 1000 ? '£' + +(n / 1000).toFixed(n >= 1e4 ? 0 : 1) + 'k' : '£' + n;
 const wage = (p: Member) => p.deal?.wage == null ? '£–' : money(p.deal.wage);
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -65,7 +64,8 @@ function Sheet({ to, title, onClose, children }: { to: { current: HTMLDialogElem
 }
 
 // Planning is for subscribers (owner, 2026-12-22). A visitor without it sees the squad, its deals and
-// wages, and who is left in each of the next five seasons (owner, 2026-12-29); selling, signing, new
+// wages, and who is left after each transfer window of the next five seasons (owner, 2026-12-29;
+// January and summer apart, 2026-12-31); selling, signing, new
 // deals and loans open the offer instead.
 export function SquadPitch({ club, name = 'your club', account, saved, groups, seasonEnd: firstEnd, years, formation: usual, league, canPlan = true, offer: way }: Props) {
 	const [formation, setFormationState] = useState(() => {
@@ -82,9 +82,16 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	const { status, retry } = planner;
 	const [panel, setPanel] = useState<Panel>();
 	const [shownValue, setShownValue] = useState<Shown>('contract');
-	const [view, setView] = useState('position');
+	const [view, setView] = useState('eleven');
+	const [role, setRole] = useState<string>();   // the position opened from the pitch
 	const current = firstEnd - 1;
-	const [year, setYear] = useState(current);
+	const [windows] = useState(() => steps(new Date(), current, SEASONS));
+	const [stepNo, setStepNo] = useState(0);
+	const step = windows[stepNo], today = !!step.today, first = windows[1].at;
+	// a move made on today's squad is for the next window
+	const when = today ? first : step.at;
+	const year = Math.floor(step.at);
+	const showWhen = () => { if (today) setStepNo(1); };
 	const seasonEnd = year + 1;
 	const [profiles, setProfiles] = useTargetProfiles(plan);
 	const [list, setList] = useState<'sell' | 'away'>('sell');
@@ -97,11 +104,12 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	const [bar, setBar] = useState<HTMLElement | null>(null);
 	useEffect(() => setBar(document.getElementById('pn-more')), []);
 
-	const seasons = Array.from({ length: SEASONS }, (_, i) => current + i);
-	const at = (y: number, p = plan) => pitch(groups, p, current, y, years, profiles);
-	const { lines, selling, away, unknown, departures, gone } = at(year);
+	const at = (s: Step, p = plan) => pitch(groups, p, current, s.at, years, profiles, { first, today: s.today });
+	const squads = windows.map(s => at(s));
+	const moves = squads.map((s, i) => i ? traffic(squads[i - 1], s) : { arrivals: [], exits: [] });
+	const { lines, selling, away, unknown, departures, gone } = squads[stepNo];
+	const { arrivals, exits } = moves[stepNo];
 	const onBooks = Object.values(lines).flat();
-	const left = (y: number) => Object.values(at(y).lines).flat().length;
 	const everyone = [...onBooks, ...selling, ...away, ...unknown, ...gone];
 	const find = (id?: number) => everyone.find(p => p.id === id);
 	const selected = panel && 'id' in panel ? find(panel.id) : undefined;
@@ -122,27 +130,36 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	const isAway = (p: Member) => away.some(a => a.id === p.id);
 	const listed = (p: Member) => selling.some(row => row.id === p.id);
 	const isGone = (p: Member) => gone.some(row => row.id === p.id);
+	// a sale or a loan planned for a window after the one shown
+	const leaves = (p: Member) => {
+		const change = plan[p.id];
+		return !p.target && change && !change.added && needsWindow(change) && (today || happens(change, current, first) > step.at) ? happens(change, current, first) : undefined;
+	};
 
 	function sell(p: Member) {
 		save(() => {
-			if (!p.target) return listed(p) ? stay(plan, p.id) : { ...plan, [p.id]: { ...plan[p.id], start: year, move: 'Sell' } };
+			if (!p.target) return listed(p) ? stay(plan, p.id) : { ...plan, [p.id]: { ...plan[p.id], start: when, move: 'Sell' } };
 			const next = { ...plan };
 			delete next[p.id];
 			return next;
 		}, 'Sell a player');
+		if (canPlan) showWhen();
 	}
 	function lend(p: Member) {
-		save(() => p.lent ? stay(plan, p.id) : { ...plan, [p.id]: { ...plan[p.id], start: year, move: 'Loan out' } }, 'Send him out on loan');
+		save(() => p.lent ? stay(plan, p.id) : { ...plan, [p.id]: { ...plan[p.id], start: when, move: 'Loan out' } }, 'Send him out on loan');
+		if (canPlan) showWhen();
 	}
 	// a player borrowed this season, signed for good from next
 	function keepLoan(p: Member) {
-		save(() => p.retained ? undoDeal(plan, p.id) : retain(plan, { player: p, loan: true }, Math.max(year, current + 1), Math.max(year, current + 1) + 3), 'Sign him for good');
+		const from = Math.max(Math.ceil(step.at), current + 1);
+		save(() => p.retained ? undoDeal(plan, p.id) : retain(plan, { player: p, loan: true }, from, from + 3), 'Sign him for good');
 	}
 	function reposition(p: Member, role: string) {
 		save(() => {
 			const base = listed(p) || p.lent ? stay(plan, p.id)[p.id] : plan[p.id];
 			return { ...plan, [p.id]: { ...base, position: shown(p.position) === role ? p.position : role } };
 		}, 'Move a player');
+		if (canPlan) setRole(open => open && role);
 	}
 	function openSign(role?: string) {
 		if (!canPlan) { ask('Sign any player'); return; }
@@ -154,8 +171,9 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	function add(player: Player) {
 		const { id, name, age, team, from } = player;
 		setProfiles(old => [...old.filter(p => p.id !== id), player]);
-		save(() => ({ ...plan, [id]: { move: 'Buy', position: position || player.position || 'Other', start: year, added: { id, name, age, team, from, position: player.position } } }), 'Sign any player');
+		save(() => ({ ...plan, [id]: { move: 'Buy', position: position || player.position || 'Other', start: when, added: { id, name, age, team, from, position: player.position } } }), 'Sign any player');
 		addSheet.current?.close();
+		showWhen();
 		setPanel({ id });
 	}
 	function openList(which: 'sell' | 'away') { setList(which); listSheet.current?.showModal(); }
@@ -183,23 +201,21 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	const reg = registration(onBooks, rules, year);
 	const bill = wageBill(onBooks.map(p => ({ wage: p.deal?.wage, loan: p.loan })));
 	const strength = squadStrength(onBooks, need);
-	const beforePlan = year === current;
-	// (this season's scores against the squad before the plan; a later one's against the season before)
-	const earlier = strength && (!beforePlan || Object.keys(plan).length > 0)
-		? squadStrength(Object.values(at(beforePlan ? current : year - 1, beforePlan ? {} : plan).lines).flat(), need) : undefined;
-	const versus = beforePlan ? 'before your moves' : seasonLabel(year - 1);
+	// (each window's scores against the squad before it)
+	const earlier = strength && !today ? squadStrength(Object.values(squads[stepNo - 1].lines).flat(), need) : undefined;
+	const versus = stepNo > 1 ? windowLabel(windows[stepNo - 1].at) : 'today';
 	const scores = strength && ([['Overall', 'overall'], ['Attack', 'attack'], ['Defence', 'defence']] as const).map(([name, key]) =>
 		({ name, value: strength[key].toFixed(1), move: earlier && changeOf(strength[key], earlier[key]) }));
 	const moved = (move?: { by: number; label: string }) => move && <i data-move={move.by > 0 ? 'up' : move.by < 0 ? 'down' : undefined}>{move.label}</i>;
-	// Signings joining this season: planned buys, and loanees signed permanently (a fee to the
+	// Signings joining in this window: planned buys, and loanees signed permanently (a fee to the
 	// parent club while his contract there runs).
 	const listedNow = groups.flatMap(g => g.members);
 	const fees = Object.entries(plan).flatMap(([id, change]) => {
-		if (change.move !== 'Buy' || (change.start ?? current) !== year) return [];
-		if (change.added) return [signingFee(profiles.find(p => p.id === change.added!.id) ?? { team: change.added.team }, year)];
+		if (today || change.move !== 'Buy' || (change.added ? happens(change, current, first) : change.start) !== step.at) return [];
+		if (change.added) return [signingFee(profiles.find(p => p.id === change.added!.id) ?? { team: change.added.team }, step.at)];
 		const loanee = listedNow.find(p => p.id === Number(id) && p.loan);
 		const deal = loanee?.deal;
-		return loanee ? [signingFee({ team: 0, contract: deal?.expiry && deal.wage != null ? { club: 0, expiry: deal.expiry, wage: deal.wage } : null }, year)] : [];
+		return loanee ? [signingFee({ team: 0, contract: deal?.expiry && deal.wage != null ? { club: 0, expiry: deal.expiry, wage: deal.wage } : null }, step.at)] : [];
 	});
 	const spent = spend(fees);
 
@@ -214,13 +230,15 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			id: p.id, name: names.get(p.id)!, gone: out, soon: soon && shownValue === 'contract', pale: pale || unknown.includes(p), fixed: out,
 			value: shownValue === 'ability' ? ability(p) : shownValue === 'wages' ? wage(p) : shownValue === 'age' ? p.age ?? '?' : ends(p),
 			tag: p.target || p.retained === 'Buy' ? 'NEW' : p.renewed || p.retained ? 'DEAL' : undefined,
+			note: [p.age, out ? undefined : p.loan ? 'on loan' : p.deal?.expiry && 'to ' + p.deal.expiry.slice(0, 4)].filter(Boolean).join(', '),
 			aria: [p.name, PLACES[p.position ?? ''] ?? p.position, p.age && 'Age ' + p.age, sayAbility(p), dealLine(p)].filter(Boolean).join(', ')
 		};
 	}
 	function dealLine(p: Member) {
 		const pay = p.deal?.wage != null ? `, ${money(p.deal.wage)} a week` : '';
 		if (isGone(p)) return p.loan ? 'His loan is over' : `Deal ended ${p.deal?.ends ?? ''}`.trim();
-		if (p.lent) return `Out on loan in ${seasonLabel(year)}`;
+		if (listed(p)) return `Sold in ${windowLabel(happens(plan[p.id], current, first))}${pay && ', was on' + pay.slice(1)}`;
+		if (p.lent) return `Out on loan to the end of ${seasonLabel(year)}`;
 		if (p.loan) return p.loan + (p.term ? ', ' + p.term : '');
 		return p.deal?.expiry ? `Deal to ${p.deal.expiry.slice(0, 4)}${pay}` : p.target ? (p.from ? 'From ' + p.from : 'New signing') + pay : 'We don’t know when his deal ends' + pay;
 	}
@@ -230,6 +248,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		for (const p of men) if (!group.some(g => g && 'id' in g && g.id === p.id)) group.push(token(p));
 	}
 	const byId = new Map(everyone.map(p => [p.id, p]));
+	const spots: Record<string, Spot> = {};
 	for (const [role, cells] of Object.entries(places)) {
 		const men = rankPlayers((cells as Token[]).map(t => byId.get(t.id)!));
 		let starters = need[role] ?? 0;
@@ -237,6 +256,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			const here = !isGone(p) && !unknown.includes(p);
 			return token(p, here ? starters-- <= 0 || (role !== 'Other' && shown(p.position) !== role) : false);
 		});
+		spots[role] = spotOf(men.map(p => token(p)), need[role] ?? 0, id => unknown.some(p => p.id === id));
 	}
 	for (const role of Object.keys(need)) if (!places[role]?.length) places[role] = [{ plus: role }];
 
@@ -246,11 +266,12 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	function card(p: Member) {
 		const out = isGone(p);
 		return <div className="pn-card">
-			<div className="pn-who"><b>{p.name} {flag(p)}</b>{[PLACES[p.position ?? ''] ?? 'Position unknown', p.age].filter(Boolean).join(', ')}. {dealLine(p)}</div>
+			<div className="pn-who"><b>{p.name} {flag(p)}</b>{[PLACES[p.position ?? ''] ?? 'Position unknown', p.age].filter(Boolean).join(', ')}. {leaves(p) ? `Your plan: ${plan[p.id].move === 'Loan out' ? 'on loan from' : 'sold in'} ${windowLabel(leaves(p)!)}` : dealLine(p)}</div>
 			<div className="pn-ab"><b className="mz-big">{ability(p)}</b>Ability</div>
 			<button type="button" className="pn-x" aria-label="Close" onClick={() => setPanel(undefined)}>×</button>
 			<div className="pn-go">
-				{listed(p) ? button('Keep him', () => sell(p))
+				{leaves(p) ? button('Keep him', () => planner.save(stay(plan, p.id)))
+					: listed(p) ? button('Keep him', () => sell(p))
 					: p.lent ? button('Bring him back', () => lend(p))
 					: isAway(p) ? null
 					: p.loan || p.retained === 'Buy' ? <>{button(p.retained ? 'Don’t sign him' : 'Sign him', () => keepLoan(p), p.retained ? {} : { className: 'g' })}{out && button('Replace him', () => openSign(p.position))}</>
@@ -262,12 +283,16 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		</div>;
 	}
 	const over = reg.listOver || reg.loansOver;
+	// whoever could leave for nothing next: sell him in this window, give him a new deal or lose him
+	const nextSummer = year + 1;
+	const ending = onBooks.filter(p => !p.loan && p.deal?.expiry && p.deal.expiry.slice(0, 7) <= nextSummer + '-06');
 	const facts: [ReactNode, string, boolean?, (() => void)?][] = shownValue === 'ability' && scores
 		? scores.map(s => [<>{s.value}{moved(s.move)}</>, s.name])
-		: year === current ? [[onBooks.length, 'players'],
+		: today || shownValue === 'wages' ? [[onBooks.length, 'players'],
 			rules.listMax != null ? [`${reg.listed} of ${rules.listMax}`, reg.unknown ? `squad places, ${reg.unknown} unsure` : 'squad places', over] : [reg.loans, reg.loans === 1 ? 'loan in' : 'loans in', over],
 			[money(bill.weekly), 'wages a week']]
-		: [[onBooks.length, 'under contract'], [departures.filter(d => !d.planned).length, `deals end in ${year}`, false, departures.length ? () => dealsSheet.current?.showModal() : undefined], [money(bill.weekly), 'wages a week']];
+		: [[onBooks.length, 'players'], [flow(arrivals.length, exits.length) || '0', 'in and out', false, () => dealsSheet.current?.showModal()],
+			[ending.length, `end by June ${String(nextSummer).slice(2)}`, false, () => dealsSheet.current?.showModal()]];
 	const bottom = <div className="pn-bt">
 		{held || !panel || ('id' in panel && !selected) ? <>
 			<div className={'pn-fa' + (shownValue === 'ability' && scores ? ' sp-scores' : '')}>{facts.map(([value, label, bad, tap]) => tap
@@ -313,11 +338,11 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		{selected.id > 0 && <a className="pn-wide" href={'/player/' + selected.id}>See his page</a>}
 	</Sheet>;
 	const deal = selected && <Sheet to={dealSheet} title={(selected.target ? 'His deal: ' : 'New deal: ') + selected.name}>
-		<form key={selected.id + '.' + year} onSubmit={e => {
+		<form key={selected.id + '.' + step.at + today} onSubmit={e => {
 			e.preventDefault();
 			const data = new FormData(e.currentTarget), pay = String(data.get('wage') ?? '').trim();
 			const kept = plan[selected.id];
-			save(() => ({ ...plan, [selected.id]: { ...kept, move: selected.target ? 'Buy' : 'Renew', start: kept?.start ?? year, expiry: data.get('expiry') + '-06',
+			save(() => ({ ...plan, [selected.id]: { ...kept, move: selected.target ? 'Buy' : 'Renew', start: kept?.start ?? step.at, expiry: data.get('expiry') + '-06',
 				wage: pay && Number(pay) !== selected.deal?.wage ? Number(pay) : pay ? kept?.wage : undefined, noWage: undefined } }), 'Give him a new deal');
 			dealSheet.current?.close();
 		}}>
@@ -331,6 +356,11 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			{selected.renewed && <button type="button" className="pn-wide" onClick={() => { planner.save(undoDeal(plan, selected.id)); dealSheet.current?.close(); }}>Undo his new deal</button>}
 		</form>
 	</Sheet>;
+	// one player in the window's list: his name opens his card
+	const line = (p: Member, about: string, act?: [string, () => void]) => <div className="pn-deal" key={p.id}>
+		<button type="button" className="pn-name" onClick={() => { dealsSheet.current?.close(); setPanel({ id: p.id }); }}><b>{p.name}</b><small>{[PLACES[p.position ?? ''], p.age, about].filter(Boolean).join(', ')}</small></button>
+		{act && button(act[0], act[1], { 'aria-label': act[0] + ': ' + p.name })}
+	</div>;
 	const sheetsShown = <>
 		<Sheet to={listSheet} title={list === 'sell' ? 'Sell' : 'Out on loan'}>
 			{!rows.length && <p>{list === 'sell' ? 'Nobody yet. Tap a player and choose Sell, or drag him onto Sell. His wages go and his place opens up.' : 'Nobody out on loan.'}</p>}
@@ -339,36 +369,44 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			</button>)}
 			{!canPlan && list === 'sell' && <a className="pn-wide g" href={goHref}>{goText}</a>}
 		</Sheet>
-		<Sheet to={addSheet} title={`Sign for ${seasonLabel(year)}`} onClose={() => setAdding(false)}>
+		<Sheet to={addSheet} title={`Sign in ${windowLabel(when)}`} onClose={() => setAdding(false)}>
 			<label className="pn-f">Position
 				<select value={position} onChange={e => setPosition(e.target.value)}>
 					<option value="">His own</option>
 					{Object.entries(roles).map(([name, list]) => <optgroup label={name} key={name}>{list.map(role => <option key={role} value={role}>{PLACES[role]}</option>)}</optgroup>)}
 				</select>
 			</label>
-			{adding && <AddPlayer club={club} position={position} years={years} index={years.indexOf(year)} season={year} add={add}
+			{adding && <AddPlayer key={when} club={club} position={position} years={years} index={years.indexOf(Math.floor(when))} window={when} add={add}
 				rows={[...listedNow, ...Object.values(plan).flatMap(c => c.added ? [c.added] : [])]}/>}
 		</Sheet>
-		<Sheet to={dealsSheet} title={`Deals that end in ${year}`}>
-			{departures.map(departure => {
-				const { player: p, loan, end, planned } = departure;
-				const action = planned ? 'Undo' : loan ? 'Sign him' : 'New deal';
-				return <div className="pn-deal" key={p.id}>
-					<span><b>{p.name}</b><small>{planned ? `${loan ? 'Signed' : 'New deal'} to ${planned}` : loan ? p.loan : `${PLACES[p.position ?? ''] ?? ''}, ends ${end}`}</small></span>
-					{button(action, () => save(() => planned ? undoDeal(plan, p.id) : retain(plan, departure, year, year + 3), 'Give him a new deal'), { 'aria-label': action + ': ' + p.name })}
-				</div>;
+		<Sheet to={dealsSheet} title={windowLabel(step.at)[0].toUpperCase() + windowLabel(step.at).slice(1)}>
+			<h4>Coming in</h4>
+			{!arrivals.length && <p className="pn-note">Nobody yet.</p>}
+			{arrivals.map(p => line(p, p.target ? (p.from ? 'From ' + p.from : 'New signing') : 'Back from his loan', p.target ? ['Undo', () => sell(p)] : undefined))}
+			<button type="button" className="pn-wide g" onClick={() => { dealsSheet.current?.close(); openSign(); }}>{!canPlan && <Lock/>}+ Sign a player</button>
+			<h4>Going out</h4>
+			{!exits.length && <p className="pn-note">Nobody yet.</p>}
+			{exits.map(({ player: p, why }) => {
+				const departure = departures.find(d => d.player.id === p.id);
+				return line(p, why === 'sold' ? 'Sold' : why === 'lent' ? 'Out on loan' : p.loan ?? `Deal ends ${departure?.end ?? p.deal?.ends ?? ''}`,
+					why === 'sold' ? ['Keep him', () => sell(p)] : why === 'lent' ? ['Keep him', () => lend(p)]
+						: departure && [p.loan ? 'Sign him' : 'New deal', () => save(() => retain(plan, departure, step.at, year + 3), 'Give him a new deal')]);
 			})}
-			{canPlan && <p className="pn-note">A new deal here runs to June {year + 3}. Tap a player on the pitch to choose his years and wage.</p>}
+			<h4>Deals that end by {windowLabel(nextSummer)}</h4>
+			<p className="pn-note">{ending.length ? (step.at % 1 ? 'The last window to sell them for a fee. From 1 January they can agree a free summer move with a club abroad.' : 'Into the last year of their deals: sell, or give a new deal.') : 'Nobody’s.'}</p>
+			{ending.map(p => line(p, `Deal to ${p.deal!.ends ?? p.deal!.expiry}`, ['Sell', () => sell(p)]))}
+			{canPlan && departures.length > 0 && <p className="pn-note">A new deal here runs to June {year + 3}. Tap a name to choose his years and wage.</p>}
 		</Sheet>
-		<Sheet to={menuSheet} title={`${name}, ${seasonLabel(year)}`}>
+		<Sheet to={menuSheet} title={`${name}, ${today ? 'now' : 'after ' + windowLabel(step.at)}`}>
 			<label className="pn-f">Formation
 				<select value={formation} onChange={e => setFormation(e.target.value)}>
 					{formationsFor(usual).map(f => <option key={f} value={f}>{f}{f === usual ? ' (their usual)' : ''}</option>)}
 				</select>
 			</label>
 			<label className="pn-f">Show the squad
-				<select value={view} onChange={e => setView(e.target.value)}>
-					<option value="position">By position</option>
+				<select value={view} onChange={e => { setView(e.target.value); setRole(undefined); }}>
+					<option value="eleven">First eleven, tap for the rest</option>
+					<option value="position">Everyone at once</option>
 					<option value="cover">Everywhere each man can play</option>
 					<option value="ability">Best player first</option>
 				</select>
@@ -389,8 +427,8 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 				if (confirm('Clear every move, deal and signing for this club?')) { planner.save({}); setPanel(undefined); menuSheet.current?.close(); }
 			}}>Start again</button>}
 			<details><summary>How it works</summary>
-				<p>Tap a player for his card. To move him, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
-				<p>Paler shirts are beyond the first eleven in a {formation}. A yellow year is a deal or loan that ends that summer. Struck-out players are gone by then.</p>
+				<p>The pitch shows the best eleven for a {formation}, with how many more there are behind them in each place (a yellow +0 is no cover). Tap a player or a place to see everyone in that position. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
+				<p>The buttons along the top are the transfer windows, January and summer: each shows the squad once it has closed. A move made on today’s squad is for the next window. A yellow year is a deal or loan that ends by the next summer. Struck-out players are gone by then.</p>
 				{scores && <p>The scores come from each player’s Ability: the best eleven counts {100 - COVER_SHARE * 100}%, the next eleven {COVER_SHARE * 100}%. An empty place counts as {EMPTY}. {earlier && `Changes are from ${versus}.`}</p>}
 				<p>{rules.loansNote} Wages: a loan counts at {LOAN_SHARE * 100}%, and a wage we don’t know at the squad’s middle one{bill.guessed > 0 && ` (${bill.guessed} of ${bill.total})`}. A fee is a rough guess: {FEE_SHARE * 100}% of his wages for the rest of his deal.</p>
 			</details>
@@ -398,12 +436,21 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 		{more}{deal}
 	</>;
 
+	const onNow = Object.values(squads[0].lines).flat().length;
+	const roleOf = (id: number) => Object.keys(spots).find(r => spots[r].start.some(t => t.id === id));
+	const hands = { selected: selected?.id, tap: (id: number) => setPanel(selected?.id === id ? undefined : { id }), sign: openSign,
+		drag: (id: number) => finger.dragProps(String(id)), held: !!held, accepts: (key: string) => !!held && accepts(held, key) };
+
 	return <div className="pn" data-dragging={held ? true : undefined}>
 		{bar && createPortal(<button type="button" aria-label="More: formation, squad places, contracts" onClick={() => menuSheet.current?.showModal()}>⋯</button>, bar)}
-		<div className="pn-sn" role="group" aria-label="Season">{seasons.map(y =>
-			<button type="button" key={y} aria-pressed={year === y} onClick={() => { setYear(y); if (panel && 'ask' in panel) setPanel(undefined); }}>{brief(y)}<small>{y === current ? 'now' : left(y) + ' left'}</small></button>)}</div>
-		<PlanPitch places={places} ranked={view === 'ability' ? rankPlayers([...onBooks]).map(p => token(p)) : undefined} selected={selected?.id}
-			tap={id => setPanel(selected?.id === id ? undefined : { id })} sign={openSign} drag={id => finger.dragProps(String(id))} held={!!held} accepts={role => !!held && accepts(held, role)}/>
+		<div className="pn-sn" role="group" aria-label="Transfer window">{windows.map((s, i) => {
+			const { arrivals: come, exits: go } = moves[i], name = s.today ? 'Now' : windowBrief(s.at);
+			return <button type="button" key={i} aria-pressed={stepNo === i} aria-label={s.today ? `Now: ${onNow} players` : `After ${windowLabel(s.at)}: ${come.length} in, ${go.length} out`}
+				onClick={() => { setStepNo(i); if (panel && 'ask' in panel) setPanel(undefined); }}>{name}<small>{s.today ? onNow + ' players' : flow(come.length, go.length) || 'no moves'}</small></button>;
+		})}</div>
+		{role && view !== 'ability' ? <PositionPitch role={role} spot={spots[role] ?? { start: [], cover: [], gone: [], open: need[role] ?? 0 }} back={() => { setRole(undefined); setPanel(undefined); }} {...hands}/>
+			: view === 'eleven' ? <ElevenPitch spots={spots} need={need} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
+			: <PlanPitch places={places} ranked={view === 'ability' ? rankPlayers([...onBooks]).map(p => token(p)) : undefined} {...hands}/>}
 		{canPlan && status !== 'ready' && <p className="pn-save" role="status" data-bad={status !== 'saving' || undefined}>{saving}{status === 'failed' && account && <button type="button" onClick={retry}>Try again</button>}</p>}
 		<div className="pn-vw" role="group" aria-label="Shown on each shirt">{SHOWN.map(([key, label]) => <button type="button" key={key} aria-pressed={shownValue === key} onClick={() => setShownValue(key)}>{label}</button>)}</div>
 		{bottom}

@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest';
-import { byRole, rankPlayers, pitch, retain, stay, undoDeal, type Group } from './pitch.ts';
+import { describe, it, expect } from 'vitest';
+import { byRole, rankPlayers, pitch, retain, stay, traffic, undoDeal, type Group } from './pitch.ts';
 import type { Plan } from './plan.ts';
 
 const groups: Group[] = [
@@ -106,4 +106,46 @@ it('keeps a new deal when he is then sold or lent, and gives back only the move'
 	expect(view(2028, plan).lines.Goalkeepers).toMatchObject([{ id: 2, renewed: true, deal: { expiry: '2031-06' } }]);
 	expect(view(2029, plan).selling).toMatchObject([{ id: 2, deal: { wage: 9000 } }]);
 	expect(stay(plan, 2)).toEqual({ 2: { move: 'Renew', start: 2029, expiry: '2031-06', wage: 9000 } });
+});
+
+describe('a window at a time', () => {
+	const step = (at: number, plan: Plan = {}, today = false) => pitch(groups, plan, 2026, at, [2027, 2028], [], { first: 2026.5, today });
+	const ids = (list: { id: number }[]) => list.map(p => p.id).sort();
+	const plan: Plan = { 2: { move: 'Sell', start: 2026.5 }, 6: { start: 2026.5, move: 'Buy', position: 'GK', added: { name: 'Target', id: 6 } } };
+
+	it('leaves today’s squad alone and makes January’s moves in January', () => {
+		expect(ids(step(2026, plan, true).lines.Goalkeepers)).toEqual([1, 2, 3, 4]);
+		expect(ids(step(2026.5, plan).lines.Goalkeepers)).toEqual([1, 3, 4, 6]);
+		// a plan saved before there were windows sells him at the next one
+		expect(ids(step(2026.5, { 2: { move: 'Sell', start: 2026 } }).selling)).toEqual([2]);
+	});
+	it('keeps loans, summer deals and unknown deals through January, and ages nobody', () => {
+		const january = step(2026.5);
+		expect(january.gone).toEqual([]);
+		expect(january.unknown).toEqual([]);
+		expect(january.away).toHaveLength(1);
+		expect(january.lines.Goalkeepers.find(p => p.id === 2)).toMatchObject({ age: 21, ability: 60 });
+	});
+	it('ends in January a deal that runs to December, but not a borrowed player’s', () => {
+		const men: Group[] = [{ name: 'Defenders', members: [{ id: 7, name: 'Winter', position: 'CB', deal: { expiry: '2026-12' } },
+			{ id: 8, name: 'Lent', position: 'CB', loan: 'On loan from City', deal: { expiry: '2026-12' } }] }];
+		const january = pitch(men, {}, 2026, 2026.5, [2027], [], { first: 2026.5 });
+		expect(january.departures).toMatchObject([{ player: { id: 7 }, end: 'Dec 2026' }]);
+		expect(january.lines.Defenders.map(p => p.id)).toEqual([8]);
+	});
+	it('lends him out until the summer, then has him back', () => {
+		const lent: Plan = { 2: { move: 'Loan out', start: 2026.5 } };
+		expect(ids(step(2026.5, lent).away)).toEqual([2, 5]);
+		expect(ids(step(2027, lent).lines.Goalkeepers)).toEqual([2]);
+		const year: Plan = { 2: { move: 'Loan out', start: 2027 } };
+		expect(ids(step(2027.5, year).away)).toEqual([2]);
+	});
+	it('says who came and who went, and why', () => {
+		const january = traffic(step(2026, plan, true), step(2026.5, plan));
+		expect(january.arrivals.map(p => p.id)).toEqual([6]);
+		expect(january.exits.map(e => [e.player.id, e.why])).toEqual([[2, 'sold']]);
+		const summer = traffic(step(2026.5), step(2027));
+		expect(summer.arrivals.map(p => p.id)).toEqual([5]);   // back from his loan
+		expect(summer.exits.map(e => [e.player.id, e.why]).sort()).toEqual([[1, 'ended'], [3, 'ended']]);
+	});
 });

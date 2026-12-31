@@ -62,6 +62,13 @@ describe('signingFee', () => {
 		expect(signingFee(whitworth, 2027)).toEqual({ free: false, estimate: 160000, freeFrom: 2029 });
 		expect(signingFee(whitworth, 2028)).toMatchObject({ estimate: 80000 });
 	});
+	it('charges for the extra months in January, and is free in the window after his deal ends', () => {
+		const ending = { team: 61, contract: { club: 61, expiry: '2027-06', wage: 3100 } };
+		expect(signingFee(ending, 2026.5)).toEqual({ free: false, estimate: 40000, freeFrom: 2027 });
+		expect(signingFee(ending, 2027)).toEqual({ free: true });
+		expect(signingFee({ team: 61, contract: { ...ending.contract, expiry: '2027-12' } }, 2027)).toMatchObject({ freeFrom: 2027.5 });
+		expect(signingFee({ team: 61, contract: { ...ending.contract, expiry: '2026-12' } }, 2026.5)).toEqual({ free: true });
+	});
 	it('says when the contract is unknown or with another club', () => {
 		expect(signingFee({ team: 61 }, 2027)).toEqual({ free: false, unknown: true });
 		expect(signingFee({ team: 5, contract: whitworth.contract }, 2027)).toMatchObject({ unknown: true });

@@ -6,7 +6,8 @@ public static class ClubPlans
 {
     // Only edits travel to storage. Look up ratings afresh with the current visitor's access.
     public sealed record Addition(long Id, string Name, string? Position, int? Team, string? From, int? Age);
-    public sealed record Change(string? Move, string? Position, int? Wage, string? Expiry, Addition? Added, bool? NoWage, int? Start = null);
+    // Start: the window a move happens in, 2027 for that summer and 2026.5 for the January before it
+    public sealed record Change(string? Move, string? Position, int? Wage, string? Expiry, Addition? Added, bool? NoWage, double? Start = null);
     public sealed record Saved(Dictionary<long, Change> Plan, Guid? Revision);
     public sealed record Write(string Account, Dictionary<long, Change> Plan, Guid? Previous, Guid Revision);
 

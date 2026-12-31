@@ -256,4 +256,15 @@ public class ClubOverviewTests
         Assert.DoesNotContain("href=\"/player/26095\"", html);              // no page: his name, not a link
         Assert.Contains("Sverko", html);
     }
+
+    [Fact]
+    public void A_plan_keeps_a_january_move_apart_from_a_summer_one()
+    {
+        const string plan = "{\"1\":{\"start\":2026.5,\"move\":\"Sell\"},\"2\":{\"start\":2027,\"move\":\"Sell\"}}";
+        var read = System.Text.Json.JsonSerializer.Deserialize<Dictionary<long, TheCornerFC.Web.Site.ClubPlans.Change>>(plan, TheCornerFC.Web.Data.Database.Json)!;
+        Assert.Equal(2026.5, read[1].Start);
+        var sent = System.Text.Json.JsonSerializer.Serialize(read, TheCornerFC.Web.Data.Database.Json);
+        Assert.Contains("2026.5", sent);
+        Assert.Contains(":2027,", sent.Replace("}", ","));
+    }
 }

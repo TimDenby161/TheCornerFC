@@ -1,4 +1,5 @@
 import type { Plan, Player } from './plan.ts';
+import { happens } from './windows.ts';
 
 export type Member = {
 	estimate?: string; locked?: boolean; order?: number; cover?: string[]; starts?: number; games?: number;
@@ -15,6 +16,15 @@ export const roles: Record<string, string[]> = {
 	Goalkeepers: ['GK'], Defenders: ['LB', 'LWB', 'CB', 'RB', 'RWB'],
 	Midfielders: ['LM', 'DM', 'CM', 'AM', 'RM'], Forwards: ['LW', 'ST', 'RW']
 };
+// Who comes and who goes between two steps. A player whose deal we don't know isn't called gone.
+type Squad = ReturnType<typeof pitch>;
+export function traffic(before: Squad, after: Squad) {
+	const men = (s: Squad) => Object.values(s.lines).flat();
+	const had = new Set([...men(before), ...before.unknown].map(p => p.id)), has = new Set([...men(after), ...after.unknown].map(p => p.id));
+	const left = [...after.selling.map(player => ({ player, why: 'sold' as const })), ...after.away.map(player => ({ player, why: 'lent' as const })), ...after.gone.map(player => ({ player, why: 'ended' as const }))];
+	return { arrivals: men(after).filter(p => !had.has(p.id)), exits: left.filter(({ player }) => had.has(player.id) && !has.has(player.id)) };
+}
+
 export const seasonLabel = (year: number) => year + '/' + String(year + 1).slice(-2);
 
 function dateLabel(value?: string) {
@@ -43,8 +53,13 @@ export function undoDeal(plan: Plan, id: number): Plan {
 	return next;
 }
 
-// Season years refer to July starts.
-export function pitch(groups: Group[], plan: Plan, current: number, year: number, years: number[], profiles: Player[]) {
+// The squad once the window at `at` has closed (windows.ts: 2027 is that summer, 2026.5 the January
+// before it), or today's, with no move made yet. `first` is the next window a move can happen in.
+export function pitch(groups: Group[], plan: Plan, current: number, at: number, years: number[], profiles: Player[], { first = current, today = false } = {}) {
+	const year = Math.floor(at), january = at > year;
+	const later = at > current;
+	// deals that end before this month are over; those that end from `since` end at this step
+	const cutoff = january ? year + 1 + '-01' : year + '-07', since = january ? year + '-07' : year + '-01';
 	const lines: Record<string, Member[]> = {};
 	const unknown: Member[] = [];
 	const departures: Departure[] = [];
@@ -60,7 +75,8 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 	function place(member: Member, out = false) {
 		const p = { ...member };
 		const change = plan[p.id];
-		const active = (change?.start ?? current) <= year;
+		const active = (change?.start ?? current) <= at;
+		const moving = !today && !!change && happens(change, current, first) <= at;
 		const leaving = change?.move === 'Sell' || change?.move === 'Release';
 		// A planned position replaces the listed one in every season. The listed role stays as cover.
 		if (change?.position && !p.target && change.position !== p.position && change.position !== 'Other') {
@@ -80,33 +96,35 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 				p.estimate = 'No projection available. Current ability carried forward';
 			}
 		}
-		if (offset && !p.target) {
+		// (a player borrowed for the season stays to its end, whatever his deal with his own club)
+		const borrowed = !!p.loan && !out && !offset;
+		if (later && !p.target && !borrowed) {
 			const loan = !!p.loan && !out;
 			const end = p.deal?.expiry?.slice(0, 7);
 			// (a new deal counts from the day the old one ends, whatever is planned for him after it)
 			const planned = loan ? (active && change?.move === 'Buy' ? change.expiry : undefined)
-				: active || (end && end < year + '-07') ? change?.expiry : undefined;
-			const due = loan ? offset === 1 : end && end >= (year - 1) + '-07' && end < year + '-07';
+				: active || (end && end < cutoff) ? change?.expiry : undefined;
+			const due = loan ? offset === 1 && !january : end && end >= since && end < cutoff;
 			// A contract already extended (or a loan made permanent) is no longer expiring.
 			if (due && !planned && !leaving)
 				departures.push({ player: { ...p }, loan, end: loan ? undefined : dateLabel(end), planned: dateLabel(planned) });
 			if (loan && !planned) { gone.push(p); return; }
-			if (planned && !(leaving && active) && (loan || (end && end < year + '-07'))) p.retained = loan ? 'Buy' : 'Renew';
-			if (loan || out) { delete p.loan; delete p.term; }
+			if (planned && !(leaving && moving) && (loan || (end && end < cutoff))) p.retained = loan ? 'Buy' : 'Renew';
+			if (offset && (loan || out)) { delete p.loan; delete p.term; }
 			// Signed permanently: the wage he had, until one is entered.
 			if (loan) p.deal = { wage: change.wage ?? p.deal?.wage };
 		}
-		const over = () => !!offset && !!p.deal?.expiry && p.deal.expiry.slice(0, 7) < year + '-07';
+		const over = () => later && !borrowed && !!p.deal?.expiry && p.deal.expiry.slice(0, 7) < cutoff;
 		if (!p.loan && change?.expiry && (active || over())) {
 			p.deal = { ...p.deal, expiry: change.expiry, ends: dateLabel(change.expiry) };
-			if (!(leaving && active) && !p.target) p.renewed = true;
+			if (!(leaving && moving) && !p.target) p.renewed = true;
 		}
 		if (!p.loan && active && change?.noWage) p.deal = { ...p.deal, wage: undefined };
 		else if (!p.loan && active && change?.wage != null) p.deal = { ...p.deal, wage: change.wage };
-		if (over()) { if (!(leaving && active)) gone.push(p); return; }
-		if (!p.loan && active && leaving) { selling.push(p); return; }
-		// (out on loan for the season it is planned in, then back)
-		if (!p.loan && change?.move === 'Loan out' && (change.start ?? current) === year) { away.push({ ...p, lent: true }); return; }
+		if (over()) { if (!(leaving && moving)) gone.push(p); return; }
+		if (!p.loan && moving && leaving) { selling.push(p); return; }
+		// (out on loan to the end of the season it is planned in, then back)
+		if (!p.loan && moving && change?.move === 'Loan out' && Math.floor(happens(change, current, first)) === year) { away.push({ ...p, lent: true }); return; }
 		if (offset && !p.target && !p.deal?.expiry) { unknown.push(p); return; }
 		if (out && !offset) { away.push(p); return; }
 		const line = Object.keys(roles).find(key => roles[key].includes(p.position ?? '')) ?? 'Other positions';
@@ -117,7 +135,7 @@ export function pitch(groups: Group[], plan: Plan, current: number, year: number
 		for (const p of group.members) place(p, group.name === 'Out on loan');
 	for (const change of Object.values(plan)) {
 		const added = change.added;
-		if (!added || ids.has(added.id) || (change.start ?? current) > year || change.move === 'Release') continue;
+		if (!added || ids.has(added.id) || today || happens(change, current, first) > at || change.move === 'Release') continue;
 		const profile = profiles.find(p => p.id === added.id);
 		place({ id: added.id, name: added.name, age: added.age, born: profile?.born, flag: profile?.flag, position: change.position ?? added.position ?? undefined,
 			ability: profile?.rating, estimate: profile?.estimate, order: profile?.order, locked: profile?.locked,

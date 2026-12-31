@@ -74,28 +74,29 @@ export function wageBill(squad: Paid[]) {
 	return { weekly: Math.round(weekly), yearly: Math.round(weekly * 52), guessed, total: squad.length };
 }
 
-// What signing a player for a season (its July start) would take. Free once his contract has ended
-// (by June of that year) or with no club; otherwise a fee. No transfer values are published for most
+// What signing a player in a window would take (windows.ts: 2027 is that summer, 2026.5 the January
+// before it). Free once his contract has ended or with no club; otherwise a fee. No transfer values are published for most
 // players, so the fee is a rough guess: half of what is left of his contract at his reported wage.
 export const FEE_SHARE = 0.5;
 export type Fee = { free: true; from?: undefined } | { free: false; estimate?: number; freeFrom?: number; unknown?: boolean };
-export function signingFee(p: { team?: number | null; contract?: { expiry: string; wage: number; club: number } | null }, season: number): Fee {
+export function signingFee(p: { team?: number | null; contract?: { expiry: string; wage: number; club: number } | null }, at: number): Fee {
 	if (p.team == null) return { free: true };
 	const deal = p.contract?.club === p.team ? p.contract : undefined;
 	if (!deal) return { free: false, unknown: true };
 	const [y, m] = deal.expiry.split('-').map(Number);
-	if (y * 12 + m < season * 12 + 7) return { free: true };
-	const monthsLeft = (y * 12 + m) - (season * 12 + 7) + 1;
-	const freeFrom = m >= 7 ? y + 1 : y;   // the first season he can join for nothing
+	const joins = Math.floor(at) * 12 + (at % 1 ? 13 : 7);
+	if (y * 12 + m < joins) return { free: true };
+	const monthsLeft = y * 12 + m - joins + 1;
+	const freeFrom = m >= 7 ? y + 0.5 : y;   // the first window he can join for nothing
 	return { free: false, estimate: roundFee(FEE_SHARE * deal.wage * 52 * monthsLeft / 12), freeFrom };
 }
 function roundFee(n: number) {
 	const step = n >= 1e7 ? 1e6 : n >= 1e6 ? 1e5 : n >= 1e5 ? 1e4 : 5e3;
 	return Math.max(step, Math.round(n / step) * step);
 }
-export const feeLabel = (fee: Fee, money: (n: number) => string, seasonLabel: (y: number) => string) =>
+export const feeLabel = (fee: Fee, money: (n: number) => string, windowLabel: (at: number) => string) =>
 	fee.free ? 'Free' : fee.unknown ? 'A fee: we don’t know his deal'
-		: `About ${money(fee.estimate!)}, or free in ${seasonLabel(fee.freeFrom!)}`;
+		: `About ${money(fee.estimate!)}, or free in ${windowLabel(fee.freeFrom!)}`;
 
 // A season's spending on signings: the fee guesses added up, with how many were guesses or unknown.
 export function spend(fees: Fee[]) {

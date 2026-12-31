@@ -190,14 +190,19 @@ await run(`document.querySelector('.pk-all a[href^="/club/"]').click()`);
 check('... a club chosen there goes back to it', await until(`/^\\/club\\/\\d+\\/planner$/.test(location.pathname) && document.querySelector('.back-link')?.hidden === false && document.querySelector('.back-link').getAttribute('href') === '/club-planner'`, 5000));
 await run(`document.querySelector('.back-link').click()`);
 check('... which is still a first page', await until(`location.pathname === '/club-planner' && [...document.querySelectorAll('[data-back-link]')].every(b => b.hidden)`, 5000));
-// the squad on its pitch: the seasons ahead strike out whoever's deal has ended, a card opens for a
-// player, and planning is the subscribers' (or, with nothing hidden, the squad has its scores)
+// the first eleven on the pitch, and a transfer window at a time: the summer lists whoever's deal has
+// ended, a tap opens a position and a player's card, and planning is the subscribers' (or, with nothing hidden, the squad has its scores)
 await open('/club/1345/planner');
-check('Club Planner: the squad stands on the pitch in five seasons', await until(`document.querySelectorAll('.pn-t').length > 15 && document.querySelectorAll('.pn-sn button').length === 5`, 5000));
-await run(`document.querySelectorAll('.pn-sn button')[1].click()`);
-check('... next season strikes out those whose deals end', await until(`document.querySelectorAll('.pn-t[data-gone]').length > 0`, 3000));
-await run(`document.querySelectorAll('.pn-sn button')[0].click(); document.querySelector('.pn-t').click()`);
-check('... a player opens his card', await until(`/New deal.*Sell.*Loan out.*More/.test(document.querySelector('.pn-card .pn-go')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
+check('Club Planner: eleven places on the pitch, now and after each January and summer window', await until(`document.querySelectorAll('.pn-xi .pn-t').length === 11 && /^Now.*Jan \\d\\d.*Summer \\d\\d/s.test(document.querySelector('.pn-sn')?.textContent ?? '')`, 5000), await run(`document.querySelector('.pn-sn')?.textContent`));
+await run(`[...document.querySelectorAll('.pn-sn button')].filter(b => b.textContent.startsWith('Summer')).find(b => b.textContent.includes('−'))?.click()`);
+await until(`document.querySelectorAll('.pn-fa button').length === 2`, 3000);
+await run(`document.querySelector('.pn-fa button').click()`);
+check('... a summer lists those whose deals end', await until(`document.querySelectorAll('.pn-sheet[open] .pn-deal').length > 0`, 3000));
+await run(`document.querySelector('.pn-sheet[open] .pn-x').click(); document.querySelectorAll('.pn-sn button')[0].click(); document.querySelector('.pn-more[aria-label^="Centre-backs"]').click()`);
+check('... a place opens everyone who plays there', await until(`document.querySelector('.pn-one h2')?.textContent === 'Centre-backs' && document.querySelectorAll('.pn-one .pn-t').length > 1`, 3000));
+await run(`document.querySelector('.pn-one-h button').click()`); await until(`!!document.querySelector('.pn-xi')`, 3000);
+await run(`document.querySelector('.pn-xi .pn-t.pdrag').click()`);
+check('... a player opens his position and his card', await until(`/New deal.*Sell.*Loan out.*More/.test(document.querySelector('.pn-card .pn-go')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
 await run(`document.querySelectorAll('.pn-card .pn-go button')[1].click()`);
 check('... Sell sells him, or opens the offer', await until(`!!document.querySelector('.pn-card .pn-go a[href^="/account"]') || /Keep him/.test(document.querySelector('.pn-card')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
 await run(`localStorage.removeItem('fc.planner.v1.1345')`);
