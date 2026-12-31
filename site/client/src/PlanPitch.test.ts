@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coverRows, JUDGED, LINES, rowsOf, SKILLS, spotOf, type Token, shortNames, surname } from './PlanPitch.tsx';
+import { across, brief, JUDGED, LINES, rowsOf, SKILLS, spotOf, type Token, shortNames, surname } from './PlanPitch.tsx';
 
 const list = (name: string, n: number) => Array.from({ length: n }, (_, i) => name + (i + 1));
 
@@ -10,10 +10,11 @@ describe('one position', () => {
 		expect([s.start, s.cover, s.gone].map(l => l.map(t => t.id))).toEqual([[3, 4], [2], [1]]);
 		expect(spotOf([man(1)], 2).open).toBe(1);
 	});
-	it('names cover in as many columns as the place is wide', () => {
-		expect(coverRows(5, 1)).toEqual({ across: 4, rows: 2 });
-		expect(coverRows(3, 0.25)).toEqual({ across: 1, rows: 3 });
-		expect(coverRows(9, 0.25).rows).toBe(3);
+	it('stands more options side by side the wider the place', () => {
+		expect([1, 0.5, 1 / 3, 0.25].map(across)).toEqual([3, 2, 1, 1]);
+	});
+	it('shortens a year and nothing else', () => {
+		expect(['2030', '£2000', 'Loan', 83].map(brief)).toEqual(['’30', '£2000', 'Loan', 83]);
 	});
 	it('has named skills to judge every position on', () => {
 		for (const role of LINES.flat(2).filter(r => r !== 'Other')) {

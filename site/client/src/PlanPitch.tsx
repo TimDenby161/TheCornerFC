@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-// The Club Planner's pitch: the first eleven in the club's own shirts, and under each place how many
-// are on the books there, all named; a tap sets them side by side, skill by skill (owner, 2026-12-31:
+// The Club Planner's pitch: every position is a box
+// with all its options; a tap sets them side by side, skill by skill (owner, 2026-12-31:
 // every shirt at once was too much to take in; it is still a choice in the menu). One phone screen, no scroll. Goalkeepers at the top (owner, 2026-12-22), so the team attacks
 // down the screen and its right side is on the screen's left (owner, 2026-12-23).
 
@@ -102,43 +102,43 @@ const Zones = ({ line, accepts }: { line: Side; accepts: (role: string) => boole
 	{line.flat().sort((a, b) => ACROSS.indexOf(a) - ACROSS.indexOf(b)).map(role => <span key={role} data-drop={role} data-no={!accepts(role) || undefined}>{PLACES[role]}</span>)}
 </div>;
 
-// How many names stand side by side under a place: as many as its share of the pitch holds
-const ROWS = 3;
-export function coverRows(n: number, share: number) {
-	const across = Math.max(1, Math.floor(share * 4.4));
-	return { across, rows: Math.min(ROWS, Math.ceil(n / across)) };
-}
+// How many options stand side by side in a position's box: as many as its share of the pitch holds
+export const across = (share: number) => share > 0.75 ? 3 : share >= 0.45 ? 2 : 1;
 
-// Every position with everyone in it: the first choice as shirts, the rest named under them
-export function ElevenPitch({ spots, need, open, held, accepts, ...hands }: Hands & {
-	spots: Record<string, Spot>; need: Record<string, number>; open: (role: string) => void; held: boolean; accepts: (role: string) => boolean;
+// "’30" for a deal to 2030, where a box is narrow
+export const brief = (value: ReactNode) => typeof value === 'string' && /^20\d\d$/.test(value) ? '’' + value.slice(2) : value;
+
+// Every position as a box with all its options, best first and all one size (owner, 2026-12-31), then
+// who could fill in from another position
+export function ElevenPitch({ spots, need, also, open, held, accepts, ...hands }: Hands & {
+	spots: Record<string, Spot>; need: Record<string, number>; also: (role: string) => string[]; open: (role: string) => void; held: boolean; accepts: (role: string) => boolean;
 }) {
 	const used = (role: string) => !!need[role] || !!spots[role];
-	const spot = (role: string, share: number) => {
+	const box = (role: string, share: number) => {
 		const s = spots[role] ?? { start: [], cover: [], gone: [], open: need[role] ?? 0 };
-		const total = s.start.length + s.cover.length, { across, rows } = coverRows(s.cover.length, share);
-		const named = s.cover.length > across * rows ? s.cover.slice(0, across * rows - 1) : s.cover;
-		return <div className="pn-spot" key={role} data-spare={!need[role] || undefined}>
-			<button type="button" className="pn-more" data-few={total <= (need[role] ?? 0) || undefined} onClick={() => open(role)}
-				aria-label={`${MANY[role]}: ${total} on the books. Compare them`}><b>{role === 'AM' ? 'Attacking mid' : PLACES[role]}</b><i>{total}</i></button>
-			{!!need[role] && <div className="pn-first">
-				{s.start.map(c => <Man key={c.id} c={c} {...hands}/>)}
-				{Array.from({ length: s.open }, (_, i) => <button type="button" key={'open' + i} className="pn-t plus" onClick={() => hands.sign(role)} aria-label={'Sign a player: ' + PLACES[role]}>+<b>Sign</b></button>)}
-			</div>}
-			{named.length > 0 && <button type="button" className="pn-rest" tabIndex={-1} aria-hidden="true" style={{ gridTemplateColumns: `repeat(${Math.min(across, named.length)}, minmax(0, auto))` }} onClick={() => open(role)}>
-				{named.map(c => <span key={c.id}><b>{c.name}</b> <i data-soon={c.soon || undefined}>{c.value}</i></span>)}
-				{named.length < s.cover.length && <span>and {s.cover.length - named.length} more</span>}
-			</button>}
-		</div>;
+		const men = [...s.start, ...s.cover], wide = across(share), tight = share / wide < 0.3, others = also(role), named = others.slice(0, wide === 1 ? 1 : wide * 2 - 1);
+		return { rows: Math.ceil((men.length + s.open) / wide), others: others.length > 0, node: <section className="pn-box" data-tight={tight || undefined} key={role} aria-label={MANY[role]}>
+			<button type="button" className="pn-more" data-few={men.length <= (need[role] ?? 0) || undefined} onClick={() => open(role)}
+				aria-label={`${MANY[role]}: ${men.length} on the books. Compare them`}><b>{role === 'AM' ? 'Attacking mid' : PLACES[role]}</b><i>{men.length}</i></button>
+			<div className="pn-opts" style={{ gridTemplateColumns: `repeat(${wide}, minmax(0, 1fr))` }}>
+				{men.map((c, i) => <button type="button" key={c.id} className="pn-o pdrag" aria-label={c.aria} aria-pressed={hands.selected === c.id} data-first={i < s.start.length || undefined}
+					{...hands.drag(c.id)} onClick={() => hands.tap(c.id)}>
+					<Shirt/><b data-long={c.name.length > (tight ? 8 : 12) ? 'xl' : c.name.length > (tight ? 7 : 9) ? 'l' : undefined}>{c.name}</b>{c.tag && <u data-tag={c.tag}>{c.tag}</u>}<em data-soon={c.soon || undefined} data-wide={typeof c.value === 'string' && c.value.length > 3 && !/^20/.test(c.value) || undefined}>{brief(c.value)}</em>
+				</button>)}
+				{Array.from({ length: s.open }, (_, i) => <button type="button" key={'open' + i} className="pn-o plus" onClick={() => hands.sign(role)} aria-label={'Sign a player: ' + PLACES[role]}>+ Sign</button>)}
+			</div>
+			{named.length > 0 && <p className="pn-also">or {named.join(', ')}{others.length > named.length && ` +${others.length - named.length}`}</p>}
+		</section> };
 	};
 	return <div className="pn-pit pn-xi">
 		{LINES.filter(line => line.flat().some(used)).map(line => {
 			const sides = line.map(side => side.filter(used)).map(mine => ({ mine, wide: mine.length && Math.max(1, ...mine.map(role => need[role] ?? 0)) })).filter(s => s.mine.length);
-			const all = Math.max(2, sides.reduce((n, s) => n + s.wide, 0));
-			// (a line's height goes by its deepest place)
-			const tall = Math.max(...sides.map(({ mine, wide }) => mine.reduce((h, role) => h + 18 + (need[role] ? 50 : 0) + 14 * coverRows(spots[role]?.cover.length ?? 0, wide / all).rows, 0)));
+			const all = sides.reduce((n, s) => n + s.wide, 0);
+			const columns = sides.map(({ mine, wide }) => ({ wide, boxes: mine.map(role => box(role, wide / all)) }));
+			// (a line is as tall as its deepest position)
+			const tall = Math.max(...columns.map(c => c.boxes.reduce((h, x) => h + 26 + 23 * x.rows + (x.others ? 13 : 0), 0)));
 			return <div className="pn-line" key={line[1][0]} style={{ flexGrow: tall }}>
-				<div className="pn-spots">{sides.map(({ mine, wide }, i) => <div className="pn-side" key={i} style={{ flexGrow: wide }}>{mine.map(role => spot(role, wide / all))}</div>)}</div>
+				<div className="pn-spots">{columns.map((c, i) => <div className="pn-side" key={i} style={{ flexGrow: c.wide }}>{c.boxes.map(x => x.node)}</div>)}</div>
 				{held && line[1][0] !== 'Other' && <Zones line={line} accepts={accepts}/>}
 			</div>;
 		})}

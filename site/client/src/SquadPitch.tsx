@@ -405,8 +405,8 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			</label>
 			<label className="pn-f">Show the squad
 				<select value={view} onChange={e => { setView(e.target.value); setRole(undefined); }}>
-					<option value="eleven">First eleven, tap for the rest</option>
-					<option value="position">Everyone at once</option>
+					<option value="eleven">Options in each position</option>
+					<option value="position">Every shirt at once</option>
 					<option value="cover">Everywhere each man can play</option>
 					<option value="ability">Best player first</option>
 				</select>
@@ -427,7 +427,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 				if (confirm('Clear every move, deal and signing for this club?')) { planner.save({}); setPanel(undefined); menuSheet.current?.close(); }
 			}}>Start again</button>}
 			<details><summary>How it works</summary>
-				<p>The pitch shows the best eleven for a {formation}, with everyone else named under his place. The number is how many you have there: yellow means nobody spare. Tap a place to compare them skill by skill. Skills are scored 0 to 100 on how he plays now; the best of the group is ringed. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
+				<p>Each box is a position with all your options, best first. The brighter ones start in a {formation}. The number is how many you have: yellow means nobody spare. “or” names men from other positions who can fill in. Tap a place to compare them skill by skill. Skills are scored 0 to 100 on how he plays now; the best of the group is ringed. To move a player, drag him (on a phone, hold him first) to another position, onto Sell or onto On loan.</p>
 				<p>The buttons along the top are the transfer windows, January and summer: each shows the squad once it has closed. A move made on today’s squad is for the next window. A yellow year is a deal or loan that ends by the next summer. Struck-out players are gone by then.</p>
 				{scores && <p>The scores come from each player’s Ability: the best eleven counts {100 - COVER_SHARE * 100}%, the next eleven {COVER_SHARE * 100}%. An empty place counts as {EMPTY}. {earlier && `Changes are from ${versus}.`}</p>}
 				<p>{rules.loansNote} Wages: a loan counts at {LOAN_SHARE * 100}%, and a wage we don’t know at the squad’s middle one{bill.guessed > 0 && ` (${bill.guessed} of ${bill.total})`}. A fee is a rough guess: {FEE_SHARE * 100}% of his wages for the rest of his deal.</p>
@@ -437,6 +437,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 	</>;
 
 	const onNow = Object.values(squads[0].lines).flat().length;
+	const alsoPlay = (role: string) => rankPlayers(onBooks.filter(p => shown(p.position) !== role && p.cover?.some(r => shown(r) === role)));
 	// everyone in one position, then those of other positions who can play there, then whoever has gone
 	function columnsOf(role: string): Column[] {
 		const s = spots[role] ?? { start: [], cover: [], gone: [] };
@@ -445,10 +446,9 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 			return { man: { ...man, value: ends(p) === 'Loan' ? 'Loan' : ability(p), soon: undefined }, group, age: p.age, deal: ends(p), soon: man.gone || p.loan || (p.deal?.expiry ?? '9') <= seasonEnd + '-06' && !!p.deal?.expiry ? true : undefined,
 				wage: wage(p), ability: ability(p), score: p.locked || (!canPlan && year !== current) || p.ability == null ? undefined : Math.round(p.ability), skills: p.skills };
 		};
-		const also = rankPlayers(onBooks.filter(p => shown(p.position) !== role && p.cover?.some(r => shown(r) === role)));
-		return [...s.start.map(column('First choice')), ...s.cover.map(column('Cover')), ...also.map(p => ({ ...column('Also plays here')(token(p)), man: { ...token(p), value: p.position, soon: undefined } })), ...s.gone.map(column('Gone by then'))];
+		return [...s.start.map(column('First choice')), ...s.cover.map(column('Cover')), ...alsoPlay(role).map(p => ({ ...column('Also plays here')(token(p)), man: { ...token(p), value: p.position, soon: undefined } })), ...s.gone.map(column('Gone by then'))];
 	}
-	const roleOf = (id: number) => Object.keys(spots).find(r => spots[r].start.some(t => t.id === id));
+	const roleOf = (id: number) => Object.keys(spots).find(r => [...spots[r].start, ...spots[r].cover].some(t => t.id === id));
 	const hands = { selected: selected?.id, tap: (id: number) => setPanel(selected?.id === id ? undefined : { id }), sign: openSign,
 		drag: (id: number) => finger.dragProps(String(id)), held: !!held, accepts: (key: string) => !!held && accepts(held, key) };
 
@@ -460,7 +460,7 @@ export function SquadPitch({ club, name = 'your club', account, saved, groups, s
 				onClick={() => { setStepNo(i); if (panel && 'ask' in panel) setPanel(undefined); }}>{name}<small>{s.today ? onNow + ' players' : flow(come.length, go.length) || 'no moves'}</small></button>;
 		})}</div>
 		{role && view !== 'ability' ? <PositionPitch key={role} role={role} columns={columnsOf(role)} open={(spots[role] ?? { open: need[role] ?? 0 }).open} lock={!canPlan && <Lock/>} back={() => { setRole(undefined); setPanel(undefined); }} {...hands}/>
-			: view === 'eleven' ? <ElevenPitch spots={spots} need={need} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
+			: view === 'eleven' ? <ElevenPitch spots={spots} need={need} also={r => alsoPlay(r).map(p => names.get(p.id)!)} open={r => { setRole(r); setPanel(undefined); }} {...hands} tap={id => { setRole(roleOf(id)); setPanel({ id }); }}/>
 			: <PlanPitch places={places} ranked={view === 'ability' ? rankPlayers([...onBooks]).map(p => token(p)) : undefined} {...hands}/>}
 		{canPlan && status !== 'ready' && <p className="pn-save" role="status" data-bad={status !== 'saving' || undefined}>{saving}{status === 'failed' && account && <button type="button" onClick={retry}>Try again</button>}</p>}
 		<div className="pn-vw" role="group" aria-label="Shown on each shirt">{SHOWN.map(([key, label]) => <button type="button" key={key} aria-pressed={shownValue === key} onClick={() => setShownValue(key)}>{label}</button>)}</div>

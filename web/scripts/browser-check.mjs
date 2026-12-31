@@ -193,7 +193,7 @@ check('... which is still a first page', await until(`location.pathname === '/cl
 // the first eleven on the pitch, and a transfer window at a time: the summer lists whoever's deal has
 // ended, a tap opens a position and a player's card, and planning is the subscribers' (or, with nothing hidden, the squad has its scores)
 await open('/club/1345/planner');
-check('Club Planner: eleven places on the pitch, now and after each January and summer window', await until(`document.querySelectorAll('.pn-xi .pn-t').length === 11 && /^Now.*Jan \\d\\d.*Summer \\d\\d/s.test(document.querySelector('.pn-sn')?.textContent ?? '')`, 5000), await run(`document.querySelector('.pn-sn')?.textContent`));
+check('Club Planner: every option in every position, now and after each January and summer window', await until(`document.querySelectorAll('.pn-xi .pn-o').length > 15 && /^Now.*Jan \\d\\d.*Summer \\d\\d/s.test(document.querySelector('.pn-sn')?.textContent ?? '')`, 5000), await run(`document.querySelector('.pn-sn')?.textContent`));
 await run(`[...document.querySelectorAll('.pn-sn button')].filter(b => b.textContent.startsWith('Summer')).find(b => b.textContent.includes('−'))?.click()`);
 await until(`document.querySelectorAll('.pn-fa button').length === 2`, 3000);
 await run(`document.querySelector('.pn-fa button').click()`);
@@ -201,7 +201,7 @@ check('... a summer lists those whose deals end', await until(`document.querySel
 await run(`document.querySelector('.pn-sheet[open] .pn-x').click(); document.querySelectorAll('.pn-sn button')[0].click(); document.querySelector('.pn-more[aria-label^="Centre-backs"]').click()`);
 check('... a place sets everyone who plays there side by side, skill by skill', await until(`/^\\d+ centre-backs?/.test(document.querySelector('.pn-one h2')?.textContent ?? '') && document.querySelectorAll('.pn-cmp .pn-t').length > 1 && document.querySelectorAll('.pn-cmp tbody tr').length > 4`, 3000), await run(`document.querySelector('.pn-cmp tbody')?.textContent`));
 await run(`document.querySelector('.pn-one-h button').click()`); await until(`!!document.querySelector('.pn-xi')`, 3000);
-await run(`document.querySelector('.pn-xi .pn-t.pdrag').click()`);
+await run(`document.querySelector('.pn-xi .pn-o.pdrag').click()`);
 check('... a player opens his position and his card', await until(`/New deal.*Sell.*Loan out.*More/.test(document.querySelector('.pn-card .pn-go')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
 await run(`document.querySelectorAll('.pn-card .pn-go button')[1].click()`);
 check('... Sell sells him, or opens the offer', await until(`!!document.querySelector('.pn-card .pn-go a[href^="/account"]') || /Keep him/.test(document.querySelector('.pn-card')?.textContent ?? '')`, 3000), await run(`document.querySelector('.pn-bt')?.textContent`));
