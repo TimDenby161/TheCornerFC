@@ -167,6 +167,7 @@ public class ListPageTests
     {
         var (status, html) = await Get("/leagues");
         Assert.Equal(HttpStatusCode.OK, status);
+        Assert.Contains("England, best is Arsenal", html);
         Assert.True(html.IndexOf(">Bundesliga</a>", StringComparison.Ordinal) < html.IndexOf(">Premier League</a>", StringComparison.Ordinal));
         // the same menu as the other lists, by continent; an unknown one is every league
         Assert.Contains("id=\"league-filters\"", html);
@@ -193,8 +194,9 @@ public class ListPageTests
     {
         var (status, html) = await Get("/nations");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Contains("<a class=\"team-link\" href=\"/nation/Spain\">Spain</a>", html);
-        Assert.Contains("<span class=\"team-link\">Brazil</span>", html);
+        Assert.Contains("<a class=\"ls-name\" href=\"/nation/Spain\">Spain</a>", html);
+        Assert.Contains("<b class=\"ls-name\">Brazil</b>", html);
+        Assert.Contains("Won 8 of 11 in a year", html);
         Assert.Contains("World #1 · Last 12 months: 8W 2D 1L · Last match: 2–1 v Italy (Friendly, 14 Oct 2026)", html);
         Assert.DoesNotContain("Elo ratings from every men", html);                             // no footnote (owner, 2026-12-14)
     }
@@ -206,10 +208,10 @@ public class ListPageTests
         var (_, html) = await Get("/nations");
         Assert.DoesNotContain("nations-view", html);
         Assert.DoesNotContain(">Baseline</a>", html);
-        Assert.Contains("<span class=\"rel-chip rel-1\">96.7</span>", html);            // Spain's attack
-        Assert.Contains("<td class=\"num col-style\">+6.7</td>", html);                           // style: attack minus defence
-        Assert.Contains("<td class=\"num\"><span class=\"form-up\">+1.4</span></td>", html);   // 1 yr: how it's playing now
-        Assert.Contains("<span class=\"u-muted\">–</span>", html);                      // Brazil: an older file, no attack
+        Assert.Contains("<td class=\"num\">96.7</td>", html);            // Spain's attack
+        Assert.Contains("<td class=\"num\">&#x2B;6.7</td>", html);                           // style: attack minus defence
+        Assert.Contains("<td class=\"num up\">&#x2B;1.4</td>", html);   // 1 yr: how it's playing now
+        Assert.Contains("<td class=\"num\">–</td>", html);                      // Brazil: an older file, no attack
         Assert.Contains("href=\"?sort=change\"", html);
         var (status, side) = await Get("/nations?sort=style");
         Assert.Equal(HttpStatusCode.OK, status);

@@ -58,14 +58,16 @@
         <div class="menu-links">
             @foreach (var group in menu)
             {
+                <div class="nav-group@(group.Label == "" ? " nav-first" : group.Sections.Count > 3 ? " nav-many" : "")">
                 @if (group.Label.Length > 0)
                 {
                     <p class="nav-label">@group.Label</p>
                 }
                 @foreach (var s in group.Sections)
                 {
-                    <a class="menu-link" href="@s.Path" aria-current="@(s == current ? "page" : null)">@s.Label</a>
+                    <a class="menu-link" href="@s.Path" aria-current="@(s == current ? "page" : null)">@if (Menu.Icon(s.Path) is { } icon){<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="@icon" /></svg>}@s.Label</a>
                 }
+                </div>
             }
             <!-- Room kept for an advert. Empty and out of the layout until adverts are switched on -->
             <div class="ad-slot ad-rail" id="ad-rail" aria-hidden="true"></div>

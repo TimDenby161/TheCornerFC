@@ -26,3 +26,45 @@
 .xp-text { max-width: 720px; margin: 12px 0; font-size: 15px; line-height: 1.45; }
 .xp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .xp-said { font-size: 13px; color: var(--text-secondary); }
+
+/* The menu (owner's design, 2026-12-31). A computer has it down the left; a phone opens it over the whole
+   screen, under the bar, with every page in reach at once. */
+nav.tabs a.menu-link { display: flex; align-items: center; gap: 11px; padding: 6px 12px; border-radius: 10px; font-size: 15px; font-weight: 700; font-stretch: 100%; letter-spacing: 0; line-height: 1.15; text-transform: none; color: #e6ece4; }
+.menu-link svg { flex: none; width: 20px; height: 20px; fill: none; stroke: #62e08d; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+nav.tabs a.menu-link:hover { background: rgba(242,244,236,.12); color: #fff; }
+nav.tabs a.menu-link[aria-current="page"] { background: #62e08d; color: #08241a; } .menu-link[aria-current="page"] svg { stroke: #08241a; }
+nav.tabs .nav-label { font-size: 15px; font-weight: 900; font-stretch: 70%; letter-spacing: .02em; line-height: 1; color: #b4c6ba; }
+nav.tabs a.account-btn, .account-btn #account-label { text-transform: none; letter-spacing: 0; font-stretch: 100%; }
+nav.tabs .account-btn { min-height: 46px; border: 0; border-radius: 12px; background: #62e08d; color: #08241a; font-size: 16px; font-weight: 800; font-stretch: 100%; letter-spacing: 0; text-transform: none; }
+nav.tabs .account-btn:hover { background: #8aeeab; color: #08241a; }
+nav.tabs .account-btn.is-profile { background: rgba(242,244,236,.12); color: #fff; } nav.tabs .account-btn.is-profile:hover { background: rgba(242,244,236,.2); }
+.menu-foot .account-mark, .menu-foot .account-btn.is-profile:hover .account-mark { background: #62e08d; color: #08241a; }
+nav.tabs .theme-pick { display: flex; gap: 2px; padding: 3px; border: 0; border-radius: 10px; background: rgba(0,0,0,.24); }
+nav.tabs .theme-pick button { min-height: 34px; padding: 0 2px; border: 0; border-radius: 8px; font-size: 13px; font-weight: 700; font-stretch: 92%; letter-spacing: 0; text-transform: none; color: #cfdacf; }
+nav.tabs .theme-pick button[aria-pressed="true"] { background: rgba(242,244,236,.2); color: #fff; }
+
+@media (min-width: 760px) {
+  .nav-group + .nav-group { margin-top: 12px; } nav.tabs .nav-label { margin: 0 12px 5px; }
+  nav.tabs a.menu-link { min-height: 33px; box-sizing: border-box; }
+  .menu-foot { gap: 7px; }
+}
+@media (max-width: 759px) {
+  .menu-backdrop { display: none; }
+  nav.tabs { position: absolute; inset: 100% 0 auto; width: auto; max-width: none; height: calc(100vh - 100%); height: calc(100dvh - 100%); box-sizing: border-box; border: 0; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); transform: none; opacity: 0; transition: opacity .16s ease, visibility .16s; }
+  body.menu-open nav.tabs { opacity: 1; }
+  .menu-links { gap: 14px; }
+  .nav-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .nav-group:is(.nav-first, .nav-many) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  nav.tabs .nav-label { grid-column: 1 / -1; margin: 0 2px; font-size: 17px; }
+  nav.tabs a.menu-link { min-height: 48px; padding: 4px 10px; gap: 8px; background: rgba(242,244,236,.09); }
+  nav.tabs .nav-many a.menu-link { font-size: 14.5px; }
+  nav.tabs .nav-first a.menu-link { display: grid; align-content: center; justify-items: start; gap: 9px; min-height: 90px; padding: 10px; font-size: 16px; } .nav-first svg { width: 27px; height: 27px; }
+  .menu-foot { display: grid; grid-template-columns: 3fr 2fr; gap: 8px; } .menu-foot .account-btn { grid-column: 1 / -1; min-height: 50px; }
+  nav.tabs .theme-pick button { min-height: 40px; }
+  /* the button that opened it closes it */
+  .menu-btn { min-width: 30px; } body.menu-open header .menu-btn { font-size: 0; } .menu-open .menu-btn::before { content: "✕"; font-size: 20px; }
+}
+@media (max-width: 759px) and (max-height: 700px) { .menu-links { gap: 9px; } nav.tabs .nav-first a.menu-link { min-height: 72px; gap: 5px; } nav.tabs a.menu-link { min-height: 44px; } }
+@media (max-width: 380px) { nav.tabs .nav-many a.menu-link { font-size: 13.5px; gap: 6px; padding-inline: 8px; } }
+@media (max-width: 350px) { nav.tabs a.menu-link, nav.tabs .nav-many a.menu-link { font-size: 13px; font-stretch: 92%; gap: 5px; padding-inline: 6px; } nav.tabs .nav-first a.menu-link { font-size: 14px; } .menu-link svg { width: 17px; height: 17px; } nav.tabs .theme-pick button { font-size: 11.5px; } }
+@media (prefers-reduced-motion: reduce) { nav.tabs { transition: none; } }

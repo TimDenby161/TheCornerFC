@@ -130,7 +130,7 @@ await open('/#/club/42/matches');
 await until(`location.pathname === '/club/42/matches'`);
 check('a link shared from the old site opens the same page here', (await run('location.pathname')) === '/club/42/matches' && (await run('location.hash')) === '', await run('location.href'));
 await open('/clubs');
-check('Clubs opens sorted by Current, as on the old site', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Current' && (await run('location.search')) === '', await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`));
+check('Clubs opens sorted by Current, as on the old site', (await run(`document.querySelector('table.clubs th.active')?.textContent.trim()`)) === 'Current' && (await run('location.search')) === '', await run(`document.querySelector('#leagues-body tbody .ls-name')?.textContent`));
 // it opens with the first 100 clubs drawn, the rest arriving as the list scrolls
 const clubTotal = `JSON.parse(document.getElementById('clubs-views').textContent).r.length`;
 check('Clubs opens with its first 100 drawn', await run(`document.querySelectorAll('table.clubs tbody tr').length === Math.min(100, ${clubTotal})`), await run(`document.querySelectorAll('table.clubs tbody tr').length + ' of ' + ${clubTotal}`));
@@ -153,7 +153,7 @@ await run(`[...document.querySelectorAll('#clubs-view a')].find(a => a.textConte
 await until(`location.search === '' && document.querySelector('table.clubs th.active')?.textContent.trim() === 'Current'`);
 check('Clubs: OVR goes back to the full table', (await run(`document.querySelectorAll('table.clubs thead th').length`)) === 9, await run('location.search'));
 // a club opened from Clubs shows "← Clubs", kept across its tabs, and it steps back to the list
-await run(`document.querySelector('table.clubs tbody .team-link')?.click()`);
+await run(`document.querySelector('#leagues-body tbody .ls-name')?.click()`);
 await until(`/^\\/club\\/\\d+$/.test(location.pathname) && !!document.querySelector('.back-link')`);
 check('a club opened from Clubs shows a way back to it', await until(`(() => { const b = document.querySelector('.back-link'); return !!b && !b.hidden && b.getAttribute('href') === '/clubs' && /Clubs/.test(b.textContent); })()`, 3000), await run(`document.querySelector('.back-link')?.outerHTML`));
 await run(`[...document.querySelectorAll('nav.page-tabs a')].find(a => /matches$/.test(a.getAttribute('href') || ''))?.click()`);
@@ -206,8 +206,8 @@ await run(`localStorage.removeItem('fc.planner.v1.1345')`);
 await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
 for (const [path, what] of [['/clubs', 'Clubs'], ['/leagues', 'Leagues'], ['/nations', 'Nations'], ['/managers', 'Managers']]) {
 	await open(path);
-	await until(`document.querySelectorAll('table.clubs tbody tr').length > 5`);
-	const named = await run(`(() => { const a = document.querySelector('table.clubs tbody .club-cell .team-link'), m = document.querySelector('main'); return { w: Math.round(a?.getBoundingClientRect().width || 0), over: m.scrollWidth - m.clientWidth }; })()`);
+	await until(`document.querySelectorAll('main table tbody tr').length > 3`);
+	const named = await run(`(() => { const a = document.querySelector('table.clubs tbody .club-cell .team-link, .ls-t .ls-name'), m = document.querySelector('main'); return { w: Math.round(a?.getBoundingClientRect().width || 0), over: m.scrollWidth - m.clientWidth }; })()`);
 	check(`${what} at 320px: the names show and the page keeps to the screen`, named.w >= 40 && named.over <= 0, JSON.stringify(named));
 }
 // a page's tabs run wider than a phone: the one that's open is brought into view
@@ -289,8 +289,8 @@ check('a match\'s own page: the hundred goes and both line-ups, both sides in it
 
 // Leagues: the list, a league's page and its tabs, a country's page
 await open('/leagues');
-check('the leagues list, strongest first', (await run(`document.querySelectorAll('table.clubs tbody tr').length`)) >= 4 /* (staging holds the English leagues only) */ && (await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`)) === 'Premier League', await run(`document.querySelector('table.clubs tbody .team-link')?.textContent`));
-await run(`document.querySelector('table.clubs tbody .team-link')?.click()`);
+check('the leagues list, strongest first', (await run(`document.querySelectorAll('#leagues-body tbody tr').length`)) >= 4 /* (staging holds the English leagues only) */ && (await run(`document.querySelector('#leagues-body tbody .ls-name')?.textContent`)) === 'Premier League', await run(`document.querySelector('#leagues-body tbody .ls-name')?.textContent`));
+await run(`document.querySelector('#leagues-body tbody .ls-name')?.click()`);
 for (let i = 0; i < 20 && !/^\/league\/\d+\/table$/.test(await run('location.pathname')); i++) await sleep(300);
 await sleep(600);
 check('a league opens on its table, the top three on a podium', (await run('location.pathname')) === '/league/39/table' && (await run(`document.querySelectorAll('.lg-t tbody tr').length`)) === 20 && (await run(`document.querySelectorAll('.lg-pod > a').length`)) === 3);

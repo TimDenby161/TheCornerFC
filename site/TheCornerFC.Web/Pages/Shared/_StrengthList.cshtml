@@ -1,0 +1,39 @@
+@model StrengthList
+@{
+    var on = Math.Max(0, Model.Cols.ToList().FindIndex(c => c.Key == Model.Sort));
+    var podium = Model.Rows.Count >= 3;
+}
+@functions {
+    void Stand(StrengthList.Row r, int place, int on)
+    {
+        <a class="lg-s@(place)" href="@r.Href">@Shirts.Big(r.Shirt)<b>@r.Name</b><span><b class="mz-big">@r.Cells[on].Text</b>@Markup.Ordinal(place)</span></a>
+    }
+}
+@Shirts.Defs
+<div class="lg-h@(podium ? " pod" : "")"><div class="lg-in"><h2 class="mz-big">@Model.Title</h2>
+    @if (podium){<div class="lg-pod">@{ Stand(Model.Rows[1], 2, on); Stand(Model.Rows[0], 1, on); Stand(Model.Rows[2], 3, on); }</div>}
+</div></div>
+<div class="mz-sec ls-pick">
+    @await Html.PartialAsync("_FilterMenu", (Model.Menu, Model.MenuId, Model.Path, Model.Keep, "c"))
+    <nav class="ls-by" aria-label="Rank them by">@foreach (var c in Model.Cols){<a href="@Model.Address(c.Key)" aria-current="@(c.Key == Model.Sort ? "true" : null)">@c.Short</a>}</nav>
+</div>
+<div class="mz-sec ls-sec" id="@Model.Id" data-column-tips>
+    @if (Model.Rows.Count == 0){<div class="mz-card">No @Model.Many here yet.</div>}
+    else
+    {
+        <div class="mz-card ls-card"><table class="ls-t"><thead><tr>
+            <th class="n"><span class="sr-only">Place</span></th><th class="who">Name</th>
+            @foreach (var c in Model.Cols){<th class="num sortable@(c.Key == Model.Sort ? " on" : "")" aria-sort="@(c.Key == Model.Sort ? "descending" : null)" data-tip="@c.Tip"><a href="@Model.Address(c.Key)">@c.Label</a></th>}
+        </tr></thead><tbody>
+            @for (var i = 0; i < Model.Rows.Count; i++)
+            {
+                var r = Model.Rows[i];
+                <tr class="@(i >= StrengthList.First ? "ls-more" : null)" data-href="@r.Href" title="@r.Tip"><td class="n">@(i + 1)</td>
+                    <td class="who"><div>@if (r.Wears){@Shirts.Flat(r.Shirt)}else if (r.Flag is not null){<img src="https://flagcdn.com/w80/@(r.Flag).png" alt="" loading="lazy" />}else{<i></i>}
+                        <span>@if (r.Href is not null){<a class="ls-name" href="@r.Href">@r.Name</a>}else{<b class="ls-name">@r.Name</b>}<small>@if (r.Wears && r.Flag is not null){<img class="ls-flag" src="https://flagcdn.com/w40/@(r.Flag).png" alt="" loading="lazy" />}@r.Say</small>@if (r.Width > 0){<span class="cb-ln"><i class="now sw-@r.Width"></i></span>}</span></div></td>
+                    @for (var k = 0; k < r.Cells.Count; k++){<td class="num@(k == on ? " on" : "")@(r.Cells[k].Way > 0 ? " up" : r.Cells[k].Way < 0 ? " dn" : "")">@r.Cells[k].Text</td>}</tr>
+            }
+        </tbody></table></div>
+        @if (Model.Rows.Count > StrengthList.First){<label class="mz-btn ink ls-all"><input type="checkbox" class="ls-tick" />Show all @Model.Rows.Count @Model.Many</label>}
+    }
+</div>

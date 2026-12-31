@@ -3,63 +3,8 @@
 @{
     ViewData["Title"] = $"{(Model.Confed == "all" ? "Nations" : $"{Model.Confed} nations")} · The Corner FC";
     ViewData["Description"] = "National teams ranked by strength, from every men's international since 1872.";
+    ViewData["BodyClass"] = "mz-body ls-body";
 }
-<section class="panel" data-tab="nations" data-active="true">
-    <div id="nation-side">
-        <div class="side-stick">@await Html.PartialAsync("_FilterMenu", (Model.Menu, "nation-filters", "/nations", Model.Keep, "c"))</div>
-    </div>
-    <div id="nations-body" data-column-tips data-fit-table="">
-        @{
-            const string scale = "About 7 points is one goal a game on a neutral ground.";
-            const string colours = "Colour: green is the top 5% of nations, amber the top 20%, orange the top half, red the rest.";
-            (string Key, string Cls, string Tip, string Label)[] columns =
-            [
-                ("attack", "", $"Attack: how many goals the nation is rated to score, on the same scale (higher scores more). Attack and Defence average to Current Strength; About 13 points of attack over the other side's defence is about one more goal. {colours}", "Attack"),
-                ("defence", "", $"Defence: how few goals the nation is rated to concede (higher concedes fewer). Attack and Defence average to Current Strength. {colours}", "Defence"),
-                ("style", "col-style", "Style: Attack minus Defence. Positive: an attacking side, whose games have more goals than its level suggests; negative: a defensive one. +7 is about half a goal a game more in its matches.", "Style"),
-                ("current", "", $"Current Strength: the rating now, out of 100. {scale} {colours}", "Current"),
-                ("change", "", "1 yr: how well it's playing at the minute, the change in Current Strength over the last 12 months. Green: up; red: down.", "1 yr"),
-            ];
-        }
-        <div class="table-scroll"><table class="leaderboard clubs">
-            <thead><tr>
-                <th data-tip="Position in this list, in the current sort order.">#</th>
-                <th><span class="th-club">Nation</span></th>
-                <th data-tip="The national team. Hover a row for its last 12 months and last match.">Nation</th>
-                @foreach (var col in columns)
-                {
-                    var on = Model.Sort == col.Key;
-                    <th class="num sortable @col.Cls@(on ? " active" : "")" aria-sort="@(on ? "descending" : null)" data-tip="@col.Tip Click to sort."><a href="@Model.Address(sort: col.Key)">@col.Label</a></th>
-                }
-            </tr></thead>
-            <tbody>
-                @{ var i = 0; }
-                @foreach (var n in Model.Rows)
-                {
-                    i++;
-                    <tr title="@n.Tip">
-                        <td>@i</td>
-                        <td>@if (n.Flag is not null){<img class="flag" src="https://flagcdn.com/w40/@(n.Flag).png" alt="" loading="lazy" />}</td>
-                        <td><div class="club-cell">@if (n.Page is not null){<a class="team-link" href="/nation/@Js.EncodeUriComponent(n.Page)">@n.Name</a>}else{<span class="team-link">@n.Name</span>}</div></td>
-                        <td class="num">@Chip(n.Attack, n.AttackTier)</td>
-                        <td class="num">@Chip(n.Defence, n.DefenceTier)</td>
-                        <td class="num col-style">@Signed(n.Style)</td>
-                        <td class="num"><span class="rel-chip rel-@n.Tier">@n.Current</span></td>
-                        <td class="num">@Markup.Move(n.Change)</td>
-                    </tr>
-                }
-            </tbody>
-        </table></div>
-    </div>
-</section>
-@functions {
-    static Microsoft.AspNetCore.Html.IHtmlContent Chip(string? value, int tier) => value is { } v
-        ? new Microsoft.AspNetCore.Html.HtmlString($"<span class=\"rel-chip rel-{tier}\">{v}</span>")
-        : new Microsoft.AspNetCore.Html.HtmlString("<span class=\"u-muted\">–</span>");
-    // Style without Move's colours: attacking isn't better than defending
-    static Microsoft.AspNetCore.Html.IHtmlContent Signed(double? value) => new Microsoft.AspNetCore.Html.HtmlString(
-        value switch { null => "<span class=\"u-muted\">–</span>", > 0 => $"+{Js.ToFixed(value.Value, 1)}", < 0 => Js.ToFixed(value.Value, 1), _ => "0" });
-}
-@section Scripts {
-    <script src="/table.js" nonce="@HttpContext.Nonce()"></script>
-}
+@section Head { <link rel="stylesheet" href="/match.css" asp-append-version="true" /><link rel="stylesheet" href="/club.css" asp-append-version="true" /><link rel="stylesheet" href="/league.css" asp-append-version="true" /><link rel="stylesheet" href="/lists.css" asp-append-version="true" /> }
+<section class="panel mz-page league-page ls-page" data-tab="nations" data-active="true">@await Html.PartialAsync("_StrengthList", Model.List)</section>
+@section Scripts { <script src="/table.js" nonce="@HttpContext.Nonce()"></script> }

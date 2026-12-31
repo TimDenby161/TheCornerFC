@@ -154,6 +154,20 @@ test('a match to come shows its chances and locks the paid parts', async ({ page
 	}
 });
 
+test('on a phone, the menu shows every page on one screen, and the button that opened it closes it', async ({ page, isMobile }) => {
+	test.skip(!isMobile, 'a computer has the menu down the side');
+	await page.goto('/nations');
+	const menu = page.locator('#main-menu'), button = page.getByRole('button', { name: 'Menu' });
+	await button.tap();
+	await expect(menu.locator('.menu-link').last()).toBeInViewport();
+	await expect(menu.locator('.account-btn')).toBeInViewport();
+	expect(await menu.locator('.menu-links').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+	await button.tap();
+	await expect(menu).toBeHidden();
+	await page.locator('.ls-all').tap();
+	await expect(page.locator('#nations-body tbody tr').last()).toBeVisible();
+});
+
 test('on a phone, a tap on a country in the league menu opens it, and a league in it is one tap away', async ({ page, isMobile }) => {
 	test.skip(!isMobile, 'touch screens only: a mouse opens a country by hovering');
 	await page.goto('/matches');

@@ -60,16 +60,16 @@
 		"more": "terms",
 		"key": [
 			[
-				"Baseline (Base)",
-				"The average long-term rating of the league's clubs."
+				"Long run",
+				"How good its clubs usually are, on average, out of 100."
 			],
 			[
-				"Current",
-				"The average of its clubs' ratings now."
+				"Now",
+				"How good its clubs are now, on average, out of 100."
 			],
 			[
-				"Gap",
-				"Current minus Baseline. Green: its clubs are rated above their long-term level. Red: below it."
+				"Change",
+				"Now against the long run. Green: its clubs are better than they usually are. Red: worse."
 			]
 		]
 	},
@@ -78,16 +78,16 @@
 		"more": "terms",
 		"key": [
 			[
-				"Current",
-				"The team's rating now, out of 100. About 7 points is one goal a game on a neutral ground."
+				"Now",
+				"How good the team is now, out of 100. About 7 points is one goal a game on a neutral ground."
 			],
 			[
-				"1 yr",
-				"How far its rating has moved over the last 12 months."
+				"Style",
+				"Attack minus defence. Above 0 is an attacking side, below 0 a defensive one."
 			],
 			[
-				"UEFA, CAF …",
-				"The confederation it plays in. The buttons above the table show one at a time."
+				"1 year",
+				"How far it has moved in the last 12 months."
 			]
 		]
 	},
