@@ -68,3 +68,21 @@ nav.tabs .theme-pick button[aria-pressed="true"] { background: rgba(242,244,236,
 @media (max-width: 380px) { nav.tabs .nav-many a.menu-link { font-size: 13.5px; gap: 6px; padding-inline: 8px; } }
 @media (max-width: 350px) { nav.tabs a.menu-link, nav.tabs .nav-many a.menu-link { font-size: 13px; font-stretch: 92%; gap: 5px; padding-inline: 6px; } nav.tabs .nav-first a.menu-link { font-size: 14px; } .menu-link svg { width: 17px; height: 17px; } nav.tabs .theme-pick button { font-size: 11.5px; } }
 @media (prefers-reduced-motion: reduce) { nav.tabs { transition: none; } }
+
+/* A club's shirt beside its name (owner, 2026-12-29: shirts, never badges): a little wider than the old
+   square chips, as a shirt has less to it */
+.club-logo.shirt, .efl-club-logo.shirt { display: grid; place-items: center; width: 30px; height: 27px; flex: none; } .shirt > .kf { display: block; width: 100%; height: auto; }
+:root .mt-name .club-logo.shirt { width: 28px; height: 25px; } :root #matches-list .match-card .mt-name .club-logo.shirt { width: 24px; height: 21px; }
+:root .pl-cell .pl-badge.shirt { width: 28px; height: 25px; margin-right: 0; }
+:root :is(.who-opt, .who-chip) .club-logo.shirt { width: 20px; height: 18px; }
+@container (min-width: 310px) { :root table.leaderboard.clubs:not(.managers):has(.shirt) :is(th, td):nth-child(2) { width: 38px; padding-right: 8px; } }
+/* (names are never cut: on a phone the letters are narrower, and a long name takes two lines) */
+@media (max-width: 480px) { table.leaderboard.clubs:not(.managers) .club-cell > .team-link { font-stretch: 82%; white-space: normal; overflow-wrap: normal; line-height: 1.15; } }
+@media (max-width: 380px) { table.leaderboard.clubs:not(.managers) .club-cell > .team-link { font-stretch: 62%; font-size: 13px; } :root table.leaderboard.clubs .club-logo.shirt { width: 24px; height: 21px; } :root table.leaderboard.clubs:not(.managers):has(.shirt) :is(th, td):nth-child(2) { width: 30px; padding-right: 6px; } }
+@media (min-width: 360px) and (max-width: 374px) { :root table.leaderboard.clubs:not(.managers) :is(th, td):nth-child(n+5) { width: 45px; } }
+@media (max-width: 759px) { #matches-list .match-card .match-teams .team-link { font-stretch: 80%; white-space: normal; overflow-wrap: normal; line-height: 1.15; } }
+@media (max-width: 380px) { #matches-list .match-card .match-teams .team-link { font-stretch: 70%; } }
+@media (max-width: 350px) {
+  #matches-list .match-card .match-teams .team-link { font-stretch: 62%; font-size: 12.5px; } :root #matches-list .match-card .mt-name { gap: 3px; }
+  :root #matches-list .match-card .mt-name .club-logo.shirt { width: 18px; height: 16px; } #matches-list .match-card :is(.final-box, .proj-box) { min-width: 18px; padding: 1px 2px; font-size: 12px; }
+}

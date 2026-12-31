@@ -105,6 +105,7 @@
 .lg-2 .kf { width: 32px; } .lg-2 a > span { font-stretch: 82%; } .lg-2 small { display: block; font-size: 12px; font-weight: 600; color: var(--mz-dim); }
 .lg-2 .mz-big { font-size: 22px; }
 
+@media (max-width: 380px) { .lg-2 a > span { font-stretch: 72%; } }
 @media (max-width: 350px) {
   .mz-page .lg-h h2 { font-size: 42px; } .mz-page .lg-h h2.long { font-size: 35px; } .mz-page .lg-h h2.longest { font-size: 28px; }
   .mz-page .lg-tabs a { font-size: 13.5px; }

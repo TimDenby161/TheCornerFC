@@ -1,18 +1,18 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { crestHue, crestInitials } from '../../../web/src/lib/site.ts';
+import { Shirt, type Parts } from './Shirt.tsx';
 
-// Every ranked club's kit colours, {team: "shirt,number"}, asked for once a page from /kits the
-// first time a chip is drawn (kits.json; the server's chips carry theirs in the page)
-let kits: Record<string, string> | null = null;
+// Every ranked club's colours, {team: "shirt,number,fill,trim,pattern,pattern's fill"}, asked for once a
+// page from /kits the first time a shirt is drawn (the server's own shirts are in the page)
+let kits: Record<string, string> | null = null, parts: Parts | undefined;
 let asked: Promise<void> | null = null;
 const waiting = new Set<() => void>();
 
 function loadKits() {
-	asked ??= fetch('/kits').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
-		.then((k: Record<string, string>) => { kits = k; waiting.forEach((f) => f()); waiting.clear(); });
+	asked ??= fetch('/kits?v=2').then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
+		.then(({ parts: p, ...k }: Record<string, string> & { parts?: Parts }) => { kits = k as Record<string, string>; parts = p; waiting.forEach((f) => f()); waiting.clear(); });
 }
 
-// The chip's colours: the shirt behind, the initials in the number's colour (styles.css .crest.kit)
+// A side's colours: the shirt behind, its text in the number's colour
 export function kitStyle(kit: string | undefined): CSSProperties | undefined {
 	const [shirt, number] = (kit ?? '').split(',');
 	return /^[0-9a-f]{6}$/i.test(shirt) && /^[0-9a-f]{6}$/i.test(number ?? '')
@@ -28,21 +28,20 @@ function useKit(id: number) {
 		loadKits();
 		return () => { waiting.delete(f); };
 	}, []);
-	return kitStyle(kits?.[String(id)]);
+	return kits?.[String(id)];
 }
 
-// A club's chip: its initials on its kit colours, or on a colour of its own where we have none
-// (Crest.svelte; no badges: those are trade marks). With `href` it opens that club's page;
+// A club's shirt (never its badge: those are trade marks). With `href` it opens that club's page;
 // otherwise it is hidden from screen readers.
 export function Crest({ id, name, href, size = 'club-logo' }: { id: number; name: string; href?: string; size?: string }) {
-	const style = useKit(id);
-	const cls = `${size} crest crest-h${crestHue(id)}${style ? ' kit' : ''}`, text = <b>{crestInitials(name, true)}</b>;
+	const kit = useKit(id)?.split(',').slice(2), cls = `${size} shirt`;
+	const shirt = <Shirt kit={kit?.length ? kit : undefined} parts={parts} />;
 	return href
-		? <a className={cls} style={style} href={href} title={name} aria-label={name}>{text}</a>
-		: <span className={cls} style={style} title={name} aria-hidden="true">{text}</span>;
+		? <a className={cls} href={href} title={name} aria-label={name}>{shirt}</a>
+		: <span className={cls} title={name} aria-hidden="true">{shirt}</span>;
 }
 
 // A side of a match painted in its club's shirt, its text in the number's colour (Beat the Model)
 export function KitSide({ id, className, children }: { id: number; className: string; children: ReactNode }) {
-	return <div className={className} style={useKit(id)}>{children}</div>;
+	return <div className={className} style={kitStyle(useKit(id))}>{children}</div>;
 }

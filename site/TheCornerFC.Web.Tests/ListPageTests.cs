@@ -104,7 +104,8 @@ public class ListPageTests
         Assert.Equal(HttpStatusCode.OK, status);
         Assert.Contains("<title>Clubs · The Corner FC</title>", html);
         Assert.Contains("href=\"/club/157\" data-short=\"Bayern\">Bayern München</a>", html);
-        Assert.Matches("class=\"club-logo crest crest-h\\d+ kit\" data-kit=\"dc052d,ffffff\" title=\"Bayern München\"", html);   // its kit colours
+        Assert.Matches("class=\"club-logo shirt\" title=\"Bayern München\"[^>]*><svg class=\"kf\"", html);          // its shirt
+        Assert.DoesNotContain("class=\"club-logo crest", html);                               // never a badge
         Assert.Contains("<span class=\"form-down\">-1.0</span>", html);
         Assert.Contains("<span class=\"flabel\">England</span>", html);
         Assert.DoesNotContain("id=\"tab-intro\"", html);                                     // no intro (owner, 2026-12-14)
@@ -116,7 +117,8 @@ public class ListPageTests
     {
         var (status, body) = await Get("/kits");
         Assert.Equal(HttpStatusCode.OK, status);
-        Assert.Equal("""{"157":"dc052d,ffffff","42":"ea0006,ffffff"}""", body);
+        Assert.Contains("\"157\":\"dc052d,ffffff,", body);        // the shirt's and number's colours, then the shirt as drawn
+        Assert.Contains("\"parts\":{\"outline\":\"M16", body);
     }
 
     [Fact]
@@ -230,7 +232,7 @@ public class ListPageTests
             && html.IndexOf("P. Guardiola") < html.IndexOf("R. Amorim") && html.IndexOf("R. Amorim") < html.IndexOf("V. Kompany")
             && html.IndexOf("V. Kompany") < html.IndexOf("N. Newman"));
         Assert.Contains("href=\"/nation/Germany\" title=\"Germany · National team\"", html);
-        Assert.Contains("data-kit=\"ffffff,111111\" href=\"/nation/Germany\"", html);          // in Germany's colours
+        Assert.Matches("class=\"club-logo shirt\" href=\"/nation/Germany\"[^>]*><svg[^>]*><path d=\"[^\"]*\" fill=\"#ffffff\"", html);   // in Germany's shirt
         Assert.Contains("href=\"?m=6\" title=\"Out of work since May 2025\">P. Guardiola</a>", html);   // on his name, not beside it
         Assert.DoesNotContain("href=\"/club/50\"", html);
         Assert.Contains("<a class=\"team-link\" href=\"?m=1\">M. Arteta</a>", html);

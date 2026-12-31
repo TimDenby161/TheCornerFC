@@ -114,9 +114,9 @@ public class ManagersTests
         Assert.Null(doc.Kit(4));
         Assert.Null(doc.Kit(5));
         var chip = Markup.Crest(1, "Liverpool", kit: doc.Kit(1)).ToString();
-        Assert.Contains("class=\"club-logo crest crest-h", chip);
-        Assert.Contains(" kit\" data-kit=\"c8102e,ffffff\"", chip);
-        Assert.DoesNotContain("data-kit", Markup.Crest(5, "Other").ToString());
+        Assert.Contains("class=\"club-logo shirt\"", chip);
+        Assert.Contains("fill=\"#56605a\"", Markup.Crest(5, "Other").ToString());   // no colours known: a plain shirt, not a badge
+        Assert.Contains("crest crest-h", Markup.Crest(39, "Premier League", league: true).ToString());                // a competition keeps its initials
     }
 
     [Fact]

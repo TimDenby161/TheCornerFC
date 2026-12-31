@@ -22,13 +22,13 @@ test('manager names stay readable when the window narrows', async ({ page, fault
 	}
 });
 
-test('on a phone the managers list is name, rating, career and club +/-, with nothing off to the side', async ({ page, faults }) => {
+test('on a phone the managers list is his club\'s shirt, name, rating, career and club +/-, with nothing off to the side', async ({ page, faults }) => {
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/managers');
 	const heads = page.locator('table.managers thead th');
 	await expect(heads.first()).toBeAttached();
 	expect(await heads.evaluateAll(ths => ths.filter(th => th.offsetWidth > 0).map(th => th.textContent.trim())))
-		.toEqual(['Manager', 'Rating', 'Career +/-', 'Club +/-']);
+		.toEqual(['Manager', 'Manager', 'Rating', 'Career +/-', 'Club +/-']);
 	expect(await page.locator('table.managers').evaluate(t => t.parentElement.scrollWidth <= t.parentElement.clientWidth)).toBe(true);
 });
 

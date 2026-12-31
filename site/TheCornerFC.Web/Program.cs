@@ -116,13 +116,16 @@ app.MapGet("/players/options", async (HttpContext c, Database db) =>
     c.Response.Headers.CacheControl = "public, max-age=300";
     return Results.Json(Players.Who(b.Site, b.Facets, b.Countries), Database.Json);
 });
-// Every ranked club's kit colours, {team: "shirt,number"} (KitsDoc), for the chips the browser
-// draws itself (the pickers, Beat the Model): asked for once a page, the first time one is drawn
+// Every ranked club's colours for what the browser draws itself (the pickers, Beat the Model), asked
+// for once a page: {team: "shirt,number"} with the number readable on the shirt (KitsDoc), then the
+// shirt as the server draws it, "fill,trim,pattern,pattern's fill" (Shirts); `parts` its outline and patterns
 app.MapGet("/kits", async (HttpContext c, Database db) =>
 {
-    var kits = await db.KeptDocOrNull<KitsDoc>("kits");
+    var (kits, site) = (await db.KeptDocOrNull<KitsDoc>("kits") ?? new(null), await db.KeptDoc<SiteDoc>("site"));
     c.Response.Headers.CacheControl = "public, max-age=3600";
-    return Results.Json(kits?.All() ?? [], Database.Json);
+    var all = kits.All().ToDictionary(k => k.Key, k => (object)$"{k.Value},{Shirts.For(site.TeamName(int.Parse(k.Key)), kits.Kit(int.Parse(k.Key))) switch { var s => $"{s.Fill},{s.Trim},{s.Pattern},{s.PatternFill}" }}");
+    all["parts"] = Shirts.Parts;
+    return Results.Json(all, Database.Json);
 });
 // A player's clubs season by season, for the tip over a season's rank in the Players table: asked
 // for on the first hover over his row
