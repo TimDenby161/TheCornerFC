@@ -2,6 +2,7 @@
 (publish/site_finishing.py)."""
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from thecornerfc.models.player_ratings import STATS
 from thecornerfc.pipeline import real_xg
@@ -33,6 +34,16 @@ class RealXgTests(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             for name in ("real_xg", "site_finishing", "pitchapi"):
                 self.assertNotIn(name, text.lower(), path.name)
+
+    def test_a_season_off_the_free_plan_is_skipped_but_a_bad_key_stops_the_run(self):
+        api = real_xg.PitchApi("key")
+        api.session = Mock()
+        with patch.object(real_xg.time, "sleep"):
+            api.session.get.return_value = Mock(status_code=403, headers={}, text='{"error":{"code":"PLAN_UPGRADE_REQUIRED"}}')
+            self.assertIsNone(api.get("/leagues/x/matches?season=2025"))
+            api.session.get.return_value = Mock(status_code=403, headers={}, text='{"error":{"code":"INVALID_KEY"}}')
+            with self.assertRaises(real_xg.Refused):
+                api.get("/leagues")
 
     def test_the_leagues_agree(self):
         self.assertEqual(set(real_xg.LEAGUES), set(sf.LEAGUE_EASE))

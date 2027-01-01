@@ -67,6 +67,9 @@ class PitchApi:
             self.left = int(left) if left and left.isdigit() else self.left
             if answer.status_code == 404:
                 return None
+            if answer.status_code == 403 and "PLAN_UPGRADE_REQUIRED" in answer.text:
+                log.info("PitchAPI: not on the free plan: %s", path)      # a season it no longer gives away
+                return None
             if answer.status_code in (401, 403):
                 raise Refused(f"PitchAPI refused the key ({answer.status_code})")
             if answer.status_code == 429 or answer.status_code >= 500:
