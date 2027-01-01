@@ -26,5 +26,33 @@
    "model_version": null
   }
  },
- "events": []
+ "events": [
+  {
+   "date": "2027-01-01",
+   "type": "result",
+   "evaluation": "backtest",
+   "unseen": "partly",
+   "label": "Match results, matches from September 2025 where a club had a gap filled (9,527): PitchAPI's xG where the feed has none, against production",
+   "metric": "log_loss",
+   "delta": -0.0002183821063631632,
+   "n": 9527,
+   "baseline": 0.9997547650403974,
+   "after": 0.9995363829340342,
+   "interval": [
+    -0.000884862823523332,
+    0.0004306460356545287
+   ],
+   "interval_level": 0.95,
+   "meaningful": "Fails its registered pass rule: 0.02% better on 9,527 rows, 95% interval -0.000884863 to +0.000430646 (across zero).",
+   "source": "experiments/real_xg_gaps/results.json",
+   "period": null,
+   "vs_market": null
+  },
+  {
+   "date": "2027-01-01",
+   "type": "decision",
+   "status": "Rejected",
+   "reason": "Weekly model research: failed its registered pass rule (0.02% better, interval across zero)."
+  }
+ ]
 }
